@@ -242,3 +242,21 @@ def test_group_matching_a_kind_is_not_a_second_chip():
                       groups=[AssignmentGroup(5, "Summative Assignments (S)"), AssignmentGroup(6, "Homework")])
     keys = [t["key"] for t in build_insights(data, SchoolSettings(), NOW)["tags"]]
     assert keys == ["all", "kind:S", "group:6"]
+
+
+
+# --- Differentiation tags -------------------------------------------------------
+
+
+def test_differentiation_tags_on_students_and_as_groups():
+    result = build_insights(course_from_fake(), SETTINGS, NOW)
+    students = result["students"]["students"]
+    casey = by_name(students, "Casey Cedar")  # 1002
+    assert casey["diff_tags"] == ["Extended time", "Reading support: Level 1"]
+    assert "tag:901" in casey["group_keys"] and "501" in casey["group_keys"]
+    assert by_name(students, "Avery Ash")["diff_tags"] == []  # only in a collaborative group
+    ext = next(g for g in result["groups"] if g["label"] == "Extended time")
+    assert ext["students"] == 3 and ext["type"] == "tag"
+    missing = result["views"][ext["key"]]["all"]["missing"]
+    assert {r["name"] for r in missing["students"]} == {"Casey Cedar", "Devon Dogwood", "Logan Larch"}
+    assert by_name(missing["students"], "Devon Dogwood")["diff_tags"] == ["Extended time"]

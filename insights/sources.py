@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
-from .canvas import CanvasClient
+from .canvas import CanvasClient, CanvasPermissionError
 
 
 def parse_time(value: str | None) -> datetime | None:
@@ -91,6 +91,8 @@ class Student:
     section_ids: tuple[int, ...]
     # The student's current grade in the course as Canvas shows it (percent).
     current_score: float | None = None
+    # Ids of the Canvas differentiation tags this student carries.
+    diff_tag_ids: tuple[int, ...] = ()
 
 
 @dataclass
@@ -107,6 +109,15 @@ class AssignmentGroup:
 
 
 @dataclass
+class DiffTag:
+    """A Canvas differentiation tag: a label teachers give students, kept in
+    Canvas as a non-collaborative group."""
+
+    id: int
+    name: str
+
+
+@dataclass
 class CourseData:
     id: int
     name: str
@@ -116,6 +127,7 @@ class CourseData:
     assignments: list[Assignment] = field(default_factory=list)
     submissions: list[Submission] = field(default_factory=list)
     groups: list[AssignmentGroup] = field(default_factory=list)
+    diff_tags: list[DiffTag] = field(default_factory=list)
 
 
 class CourseSource(Protocol):
@@ -184,6 +196,7 @@ class LiveCanvasSource:
             for g in c.get_all(f"/courses/{course_id}/assignment_groups")
         ]
         rubric_by_assignment = {a.id: a.rubric for a in assignments}
+        diff_tags = self._diff_tags(course_id, by_student)
 
         submissions = []
         for s in c.iter_all(
@@ -240,4 +253,41 @@ class LiveCanvasSource:
             assignments=assignments,
             submissions=submissions,
             groups=groups,
+            diff_tags=diff_tags,
         )
+
+    def _diff_tags(self, course_id: int, by_student: dict[int, Student]) -> list[DiffTag]:
+        """Differentiation tags and who has them. Canvas only shows these to
+        people allowed to see them; anyone else simply gets none."""
+        c = self.client
+        try:
+            categories = [
+                cat
+                for cat in c.get_all(
+                    f"/courses/{course_id}/group_categories", {"collaboration_state": "non_collaborative"}
+                )
+                # Older Canvas ignores the filter and returns ordinary groups.
+                if cat.get("non_collaborative")
+            ]
+            tags = []
+            for cat in categories:
+                groups = c.get_all(f"/group_categories/{cat['id']}/groups")
+                for g in groups:
+                    name = g.get("name") or ""
+                    # A tag set ("Reading support" > "Level 1") reads as both names;
+                    # a single tag is stored with the same name twice.
+                    if len(groups) > 1 and cat.get("name") and cat["name"] != name:
+                        name = f"{cat['name']}: {name}"
+                    tag = DiffTag(id=g["id"], name=name)
+                    members = 0
+                    for u in c.get_all(f"/groups/{g['id']}/users"):
+                        st = by_student.get(u.get("id"))
+                        if st and tag.id not in st.diff_tag_ids:
+                            st.diff_tag_ids = (*st.diff_tag_ids, tag.id)
+                            members += 1
+                    if members:
+                        tags.append(tag)
+        except CanvasPermissionError:
+            return []
+        return sorted(tags, key=lambda t: t.name.lower())
+

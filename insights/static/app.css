@@ -266,3 +266,20 @@ details[open] > summary .caret { transform: rotate(90deg); }
   .lede { font-size: 16px; }
 }
 .compact.hot { color: var(--red); }
+
+/* Differentiation tags: neutral labels, never a warning color. */
+.dtags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.dtag {
+  display: inline-block; font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 4px;
+  background: #eef0ec; color: #3c4a3e; border: 1px solid #dde2da; white-space: nowrap;
+}
+button.dtag { cursor: pointer; font: inherit; font-size: 12px; }
+button.dtag:hover { border-color: #9fae9f; background: #e4e9e1; }
+.dtag.big { font-size: 14px; line-height: 22px; padding: 0 9px; vertical-align: 2px; }
+.row.with-tags { grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 1fr) 96px 96px 88px minmax(160px, 1.4fr); }
+.tag-col { min-width: 0; }
+.who .dtags { margin-left: 4px; }
+@media (max-width: 680px) {
+  .row.with-tags { grid-template-columns: 1fr auto; }
+  .row .tag-col { grid-column: 1 / -1; }
+}

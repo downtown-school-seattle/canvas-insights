@@ -187,6 +187,24 @@ def sample_course(now: datetime) -> dict:
         "assignments": assignments,
         "submissions": subs,
         "groups": GROUPS,
+        # Differentiation tags: a single tag, a tag set with two tags, and an
+        # ordinary (collaborative) group set that must be ignored.
+        "categories": [
+            {"id": 81, "name": "Extended time", "non_collaborative": True},
+            {"id": 82, "name": "Reading support", "non_collaborative": True},
+            {"id": 83, "name": "Project teams", "non_collaborative": False},
+        ],
+        "cat_groups": {
+            81: [{"id": 901, "name": "Extended time"}],
+            82: [{"id": 902, "name": "Level 1"}, {"id": 903, "name": "Level 2"}],
+            83: [{"id": 904, "name": "Team A"}],
+        },
+        "group_users": {
+            901: [{"id": 1002}, {"id": 1003}, {"id": 1011}, {"id": 1099}],  # 1099: not in the course
+            902: [{"id": 1002}, {"id": 1005}],
+            903: [{"id": 1008}],
+            904: [{"id": 1000}],
+        },
     }
 
 
@@ -207,6 +225,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.calls: list[str] = []
         self.throttle_next = 0
         self.forbid_path = ""
+        self.hide_tags = False
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -319,6 +338,13 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/students/submissions": lambda: self._paged(request, self.data["submissions"]),
             f"{c}/assignment_groups": lambda: self._paged(request, self.data["groups"]),
         }
+        routes[f"{c}/group_categories"] = lambda: (
+            self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+            if self.hide_tags else self._paged(request, self.data["categories"]))
+        for cid, groups in self.data["cat_groups"].items():
+            routes[f"/api/v1/group_categories/{cid}/groups"] = (lambda g=groups: self._paged(request, g))
+        for gid, users in self.data["group_users"].items():
+            routes[f"/api/v1/groups/{gid}/users"] = (lambda u=users: self._paged(request, u))
         if path in routes:
             return routes[path]()
         if path.startswith("/api/v1/courses/"):

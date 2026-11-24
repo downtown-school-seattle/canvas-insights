@@ -7,8 +7,10 @@ def test_insights_endpoint_returns_all_views(flow, client):
     assert resp.status_code == 200, resp.data
     data = resp.get_json()
     assert data["course"]["name"] == "Algebra 1"
-    assert [g["label"] for g in data["groups"]] == ["All sections", "Block 2", "Block 5"]
-    for key in ("all", "501", "502"):
+    assert [g["label"] for g in data["groups"]] == [
+        "All students", "Block 2", "Block 5", "Extended time", "Reading support: Level 1", "Reading support: Level 2"]
+    assert [g["type"] for g in data["groups"]] == ["all", "section", "section", "tag", "tag", "tag"]
+    for key in ("all", "501", "502", "tag:901"):
         for tag in data["tags"]:
             assert set(data["views"][key][tag["key"]]) == {"feedback", "missing", "blind_spots"}
     assert data["views"]["all"]["all"]["missing"]["summary"]["students"] == 18
@@ -179,3 +181,10 @@ def test_old_cookie_from_an_earlier_version_is_ignored_and_removed(flow, client)
     client.set_cookie("insights_session", "stale", domain="tool.test")
     flow.full()
     assert client.get("/api/courses/101/insights").status_code == 200
+
+
+def test_differentiation_tags_hidden_from_this_teacher_do_not_break_the_page(flow, client, fake):
+    fake.hide_tags = True
+    flow.full()
+    data = client.get("/api/courses/101/insights").get_json()
+    assert [g["type"] for g in data["groups"]] == ["all", "section", "section"]

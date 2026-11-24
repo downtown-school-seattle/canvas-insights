@@ -15,7 +15,9 @@ that Canvas itself doesn't put in one place:
   nobody marks missing, graded work with no due date, and unpublished work
   whose due date has passed.
 
-Every view can be narrowed to summative or formative work (from "(S)" and "(F)"
+Every view can be narrowed to one section or one Canvas **differentiation
+tag** (tags also show beside each student, sortable and clickable), and to
+summative or formative work (from "(S)" and "(F)"
 in assignment titles or group names, patterns configurable) or to one
 assignment group.
 

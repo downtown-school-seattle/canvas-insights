@@ -97,7 +97,24 @@
   }
   function inTagText() { return state.tag === "all" ? "" : " in " + tagLabel(); }
   function inTag(row) { return state.tag === "all" || (row.tags || []).includes(state.tag); }
-  function inGroup(st) { return state.group === "all" || st.section_ids.includes(state.group); }
+  function inGroup(st) { return state.group === "all" || st.group_keys.includes(state.group); }
+  // Each tag is a button: choosing it shows only students with that tag.
+  function diffTags(names) {
+    if (!names || !names.length) return null;
+    return el("span", { class: "dtags" }, names.map((n) => {
+      const g = state.data.groups.find((x) => x.type === "tag" && x.label === n);
+      if (!g) return el("span", { class: "dtag", text: n });
+      const b = el("button", { type: "button", class: "dtag", title: "Show only students tagged " + n, text: n });
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.group = g.key;
+        groupSelect.value = g.key;
+        render();
+      });
+      return b;
+    }));
+  }
   function average(rows) {
     let earned = 0, possible = 0;
     for (const r of rows) if (r.pct !== null && r.pct !== undefined) { earned += r.score; possible += r.points; }
@@ -165,6 +182,7 @@
     average: (s) => { const a = average(s.feedback.filter(inTag)); return a === null ? -1 : a; },
     comments: (s) => s.comment_count,
     flags: (s) => s.flags.length,
+    tags: (s) => (s.diff_tags.length ? "0" + s.diff_tags.join(", ").toLowerCase() : "1"),
   };
 
   function sortButton(key, label, alignNum) {
@@ -173,7 +191,7 @@
       label, el("span", { class: "arrow", "aria-hidden": "true", text: on ? (state.sort.dir > 0 ? "▲" : "▼") : "" }),
     ]);
     b.addEventListener("click", () => {
-      state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: key === "name" ? 1 : -1 };
+      state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: key === "name" || key === "tags" ? 1 : -1 };
       render();
     });
     return el("span", { class: alignNum ? "col num" : "", "aria-sort": on ? (state.sort.dir > 0 ? "ascending" : "descending") : null }, b);
@@ -187,9 +205,16 @@
     for (const s of scope) for (const f of s.flags) counts[f.key] = (counts[f.key] || 0) + 1;
     const flagged = scope.filter((s) => s.flags.length).length;
 
-    const lede = el("p", { class: "lede" }, flagged
-      ? [el("strong", { class: "attention", text: plural(flagged, "student") }), " of " + scope.length + " may need support. Open a student to see why, along with every grade and comment."]
-      : ["No support flags for these " + plural(scope.length, "student") + ". Open a student to see every grade and comment."]);
+    // Name the chosen section or tag, so a filtered view is never mistaken for the class.
+    const group = state.data.groups.find((g) => g.key === state.group);
+    const lede = el("p", { class: "lede" });
+    if (group && group.type !== "all") lede.append(el("span", { class: "dtag big", text: group.label }), " ");
+    if (flagged) {
+      lede.append(el("strong", { class: "attention", text: plural(flagged, "student") }),
+        " of " + scope.length + " may need support. Open a student to see why, along with every grade and comment.");
+    } else {
+      lede.append("No support flags for these " + plural(scope.length, "student") + ". Open a student to see every grade and comment.");
+    }
 
     // One chip per flag that actually occurs, so nothing reads "0".
     const flagChip = (key, label, n) => {
@@ -222,9 +247,11 @@
       return c * state.sort.dir || a.sortable_name.localeCompare(b.sortable_name);
     });
 
+    const withTags = scope.some((s) => s.diff_tags.length);
+    const rowClass = "row" + (withTags ? " with-tags" : "");
     const roster = el("ul", { class: "roster" });
-    roster.append(el("li", {}, el("div", { class: "row head" }, [
-      sortButton("name", "Student"), sortButton("grade", "Canvas grade", true),
+    roster.append(el("li", {}, el("div", { class: rowClass + " head" }, [
+      sortButton("name", "Student"), withTags ? sortButton("tags", "Tags") : null, sortButton("grade", "Canvas grade", true),
       sortButton("average", state.tag === "all" ? "Average" : tagLabel() + " avg", true),
       sortButton("comments", "Comments", true), sortButton("flags", "Flags"),
     ])));
@@ -235,13 +262,14 @@
       if (state.commentsOnly) rows = rows.filter(hasComments);
       const low = st.current_score !== null && st.current_score < t.low_grade;
 
-      const summary = el("summary", { class: "row" }, [
+      const summary = el("summary", { class: rowClass }, [
         el("span", { class: "who" }, [
           el("span", { class: "caret", "aria-hidden": "true", text: "▶" }),
           el("span", { class: "name" }, marked(st.name, q)),
           st.sections.length ? el("span", { class: "sec", text: st.sections.join(", ") }) : null,
           el("span", { class: "compact" + (low ? " hot" : ""), text: pct(st.current_score) }),
         ]),
+        withTags ? el("span", { class: "tag-col" }, diffTags(st.diff_tags)) : null,
         el("span", { class: "col num" + (low ? " hot" : ""), text: pct(st.current_score) }),
         el("span", { class: "col num", text: pct(average(tagged)) }),
         el("span", { class: "col num" + (st.comment_count ? "" : " zero"), text: String(st.comment_count) }),
@@ -363,7 +391,7 @@
     for (const r of visible) {
       list.append(el("li", {}, el("details", {}, [
         el("summary", { class: "row missing-cols" }, [
-          el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null]),
+          el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null, diffTags(r.diff_tags)]),
           el("span", { class: "col num" + (r.flagged ? " hot" : r.recent_missing ? "" : " zero"), text: String(r.recent_missing) }),
           el("span", { class: "col num" + (r.missing ? "" : " zero"), text: String(r.missing) }),
           el("span", { class: "col num" + (r.late ? "" : " zero"), text: String(r.late) }),
@@ -494,7 +522,14 @@
     state.data = body;
     tz = body.school && body.school.timezone;
     $("course-name").textContent = body.course.name;
-    groupSelect.replaceChildren(...body.groups.map((g) => el("option", { value: g.key, text: g.label + " (" + g.students + ")" })));
+    const opt = (g) => el("option", { value: g.key, text: g.label + " (" + g.students + ")" });
+    const sections = body.groups.filter((g) => g.type === "section");
+    const dtags = body.groups.filter((g) => g.type === "tag");
+    groupSelect.replaceChildren(...[
+      ...body.groups.filter((g) => g.type === "all").map(opt),
+      sections.length ? el("optgroup", { label: "Sections" }, sections.map(opt)) : null,
+      dtags.length ? el("optgroup", { label: "Differentiation tags" }, dtags.map(opt)) : null,
+    ].filter(Boolean));
     if (!body.views[state.group]) state.group = "all";
     groupSelect.value = state.group;
     groupPicker.hidden = body.groups.length < 2;

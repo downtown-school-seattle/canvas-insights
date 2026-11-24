@@ -124,6 +124,7 @@ def missing_view(
     data: CourseData, student_ids: set[int], settings: SchoolSettings, now: datetime, labels: dict[int, str]
 ) -> dict:
     counted = {a.id: a for a in data.assignments if _counts_toward_work(a)}
+    tag_names = {t.id: t.name for t in data.diff_tags}
     window_start = now - timedelta(days=settings.recent_window_days)
     per_student: dict[int, dict] = {
         st.id: {"missing": [], "late": 0} for st in data.students if st.id in student_ids
@@ -156,6 +157,7 @@ def missing_view(
                 "name": st.name,
                 "sortable_name": st.sortable_name,
                 "sections": [labels.get(sid, "") for sid in st.section_ids],
+                "diff_tags": [tag_names[t] for t in st.diff_tag_ids if t in tag_names],
                 "missing": len(items),
                 "recent_missing": recent,
                 "late": rec["late"],
@@ -327,6 +329,7 @@ def students_view(
     tags_by_id: dict[int, list[str]],
 ) -> dict:
     counted = {a.id: a for a in data.assignments if _counts_toward_work(a)}
+    tag_names = {t.id: t.name for t in data.diff_tags}
     window_start = now - timedelta(days=settings.recent_window_days)
     subs_by_student: dict[int, list[Submission]] = defaultdict(list)
     for s in data.submissions:
@@ -432,6 +435,8 @@ def students_view(
                 "sortable_name": st.sortable_name,
                 "section_ids": [str(sid) for sid in st.section_ids],
                 "sections": [labels.get(sid, "") for sid in st.section_ids],
+                "diff_tags": [tag_names[t] for t in st.diff_tag_ids if t in tag_names],
+                "group_keys": [str(sid) for sid in st.section_ids] + [f"tag:{t}" for t in st.diff_tag_ids],
                 "current_score": st.current_score,
                 "averages": averages,
                 "flags": flags,
@@ -468,13 +473,18 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
     """Every view, for the whole course and each section, and for each tag."""
     data, tags, tags_by_id = tag_assignments(data, settings)
     labels = section_labels(data.sections, settings.section_label_pattern)
-    groups: list[tuple[str, str, set[int]]] = [("all", "All sections", {st.id for st in data.students})]
+    groups: list[tuple[str, str, set[int], str]] = [("all", "All students", {st.id for st in data.students}, "all")]
+    sections = []
     for sec in data.sections:
         members = {st.id for st in data.students if sec.id in st.section_ids}
         if members:
-            groups.append((str(sec.id), labels[sec.id], members))
-    if len(groups) == 2:
-        groups = groups[:1]  # one section: "All" already covers it
+            sections.append((str(sec.id), labels[sec.id], members, "section"))
+    if len(sections) > 1:  # one section: "All students" already covers it
+        groups += sections
+    for tag in data.diff_tags:
+        members = {st.id for st in data.students if tag.id in st.diff_tag_ids}
+        if members:
+            groups.append((f"tag:{tag.id}", tag.name, members, "tag"))
 
     views: dict[str, dict] = {}
     for tag in tags:
@@ -482,7 +492,7 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
             tagged = data
         else:
             tagged = replace(data, assignments=[a for a in data.assignments if tag["key"] in tags_by_id[a.id]])
-        for key, _, members in groups:
+        for key, _, members, _kind in groups:
             views.setdefault(key, {})[tag["key"]] = {
                 "feedback": feedback_view(tagged, members, now),
                 "missing": missing_view(tagged, members, settings, now, labels),
@@ -490,7 +500,7 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
             }
     return {
         "course": {"id": data.id, "name": data.name, "code": data.course_code},
-        "groups": [{"key": k, "label": label, "students": len(m)} for k, label, m in groups],
+        "groups": [{"key": k, "label": label, "students": len(m), "type": kind} for k, label, m, kind in groups],
         "tags": tags,
         "views": views,
         "students": students_view(data, settings, now, labels, tags_by_id),
