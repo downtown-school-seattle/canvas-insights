@@ -285,10 +285,12 @@ def tag_assignments(data: CourseData, settings: SchoolSettings) -> tuple[CourseD
         n = sum(1 for a in counted if a.kind == kind)
         if n:
             tags.append({"key": f"kind:{kind}", "label": KIND_LABELS[kind], "type": "kind", "count": n})
+    kind_sets = {frozenset(a.id for a in counted if a.kind == k) for k in ("S", "F")}
     for g in data.groups:
-        n = sum(1 for a in counted if a.group_id == g.id)
-        if n:
-            tags.append({"key": f"group:{g.id}", "label": g.name, "type": "group", "count": n})
+        ids = frozenset(a.id for a in counted if a.group_id == g.id)
+        # A group like "Summative Assignments (S)" repeats the Summative chip.
+        if ids and ids not in kind_sets:
+            tags.append({"key": f"group:{g.id}", "label": g.name, "type": "group", "count": len(ids)})
     return replace(data, assignments=assignments), tags, tags_by_id
 
 
@@ -331,17 +333,21 @@ def students_view(
         if s.assignment_id in counted:
             subs_by_student[s.user_id].append(s)
 
-    # Online work due in the window, per student, for the "inactive" flag.
-    online_due = {
+    # For the "inactive" flag, only count work Canvas can see turned in:
+    # online submissions, or work the teacher has already scored for anyone.
+    # (Paper work nobody has graded yet tells us nothing.)
+    graded_any = {s.assignment_id for s in data.submissions if s.score is not None}
+    knowable = {
         a.id
         for a in counted.values()
-        if a.submission_types and not set(a.submission_types) <= set(settings.untracked_submission_types)
+        if a.id in graded_any
+        or (a.submission_types and not set(a.submission_types) <= set(settings.untracked_submission_types))
     }
 
     out = []
     for st in data.students:
         rows = []
-        late_recent = submitted_recent = online_due_recent = missing_recent = 0
+        late_recent = missing_recent = due_recent = done_recent = 0
         for s in subs_by_student.get(st.id, []):
             a = counted[s.assignment_id]
             due = s.due_at or a.latest_due
@@ -351,10 +357,12 @@ def students_view(
                     late_recent += 1
                 if missing:
                     missing_recent += 1
-                if a.id in online_due:
-                    online_due_recent += 1
+                if a.id in knowable:
+                    due_recent += 1
+                    if s.submitted_at or s.score is not None or s.excused:
+                        done_recent += 1
             if s.submitted_at and s.submitted_at >= window_start:
-                submitted_recent += 1
+                done_recent += 1
             graded = s.workflow_state == "graded" and s.score is not None and not s.excused
             if not (graded or s.comments or s.rubric or missing or s.late):
                 continue
@@ -410,11 +418,11 @@ def students_view(
                 flag("declining", f"Last {n} scored: {recent:.0f}% on average, down from {before:.0f}%")
         if late_recent >= settings.late_threshold:
             flag("often_late", f"{late_recent} late in the last {settings.recent_window_days} days")
-        if online_due_recent >= 2 and submitted_recent == 0:
+        if due_recent >= 2 and done_recent == 0:
             flag(
                 "inactive",
-                f"Nothing turned in for {settings.recent_window_days} days; "
-                f"{online_due_recent} online assignments were due",
+                f"None of the {due_recent} assignments due in the last {settings.recent_window_days} days "
+                "has been turned in or scored",
             )
 
         out.append(

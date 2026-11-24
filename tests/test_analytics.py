@@ -210,3 +210,35 @@ def test_often_late_flag():
     data = _student_with_scores([90, 90, 90, 90], late=(0, 1, 2))
     keys = {f["key"] for f in build_insights(data, SchoolSettings(), NOW)["students"]["students"][0]["flags"]}
     assert keys == {"often_late"}
+
+
+def test_graded_work_counts_as_turned_in():
+    """Work scored without an online submission (common in math) must not
+    trigger "nothing turned in lately"."""
+    student = Student(1, "A B", "B, A", ())
+    assignments, subs = [], []
+    for i in range(3):
+        due = NOW - timedelta(days=3 + i)
+        assignments.append(Assignment(i + 1, f"P{i}", due, 1, ("online_upload",), True, "points"))
+        subs.append(Submission(i + 1, 1, "graded", None, due, 1, False, False, None, False, 0, due))
+    data = CourseData(1, "C", "C", students=[student], assignments=assignments, submissions=subs)
+    assert build_insights(data, SchoolSettings(), NOW)["students"]["students"][0]["flags"] == []
+
+
+def test_ungraded_paper_work_does_not_count_against_students():
+    student = Student(1, "A B", "B, A", ())
+    assignments = [Assignment(i + 1, f"W{i}", NOW - timedelta(days=2 + i), 10, ("on_paper",), True, "points") for i in range(3)]
+    subs = [Submission(a.id, 1, "unsubmitted", None, None, None, False, False, None, False, 0, a.due_at) for a in assignments]
+    data = CourseData(1, "C", "C", students=[student], assignments=assignments, submissions=subs)
+    assert build_insights(data, SchoolSettings(), NOW)["students"]["students"][0]["flags"] == []
+
+
+def test_group_matching_a_kind_is_not_a_second_chip():
+    from insights.sources import AssignmentGroup
+
+    a1 = Assignment(1, "Quiz", NOW, 10, ("online_quiz",), True, "points", group_id=5)
+    a2 = Assignment(2, "HW", NOW, 10, ("online_upload",), True, "points", group_id=6)
+    data = CourseData(1, "C", "C", assignments=[a1, a2],
+                      groups=[AssignmentGroup(5, "Summative Assignments (S)"), AssignmentGroup(6, "Homework")])
+    keys = [t["key"] for t in build_insights(data, SchoolSettings(), NOW)["tags"]]
+    assert keys == ["all", "kind:S", "group:6"]

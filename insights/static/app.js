@@ -1,34 +1,27 @@
-// Insights teacher page. Builds the DOM with textContent only: assignment and
-// student names come from Canvas and are never treated as HTML.
+// Insights teacher page. Builds the DOM with textContent only: names and
+// comments come from Canvas and are never treated as HTML.
 (function () {
   "use strict";
 
-  const root = document.getElementById("app");
-  const courseId = root.dataset.courseId;
-  const statusEl = document.getElementById("status");
-  const groupPicker = document.getElementById("group-picker");
-  const groupSelect = document.getElementById("group");
-  const panels = {
-    students: document.getElementById("panel-students"),
-    feedback: document.getElementById("panel-feedback"),
-    missing: document.getElementById("panel-missing"),
-    blind: document.getElementById("panel-blind"),
-  };
-  const tabs = {
-    students: document.getElementById("tab-students"),
-    feedback: document.getElementById("tab-feedback"),
-    missing: document.getElementById("tab-missing"),
-    blind: document.getElementById("tab-blind"),
-  };
+  const $ = (id) => document.getElementById(id);
+  const courseId = $("app").dataset.courseId;
+  const statusEl = $("status");
+  const loadingEl = $("loading");
+  const groupPicker = $("group-picker");
+  const groupSelect = $("group");
+  const tagsEl = $("tags");
+  const TABS = ["students", "feedback", "missing", "blind"];
+  const panels = Object.fromEntries(TABS.map((t) => [t, $("panel-" + t)]));
+  const tabs = Object.fromEntries(TABS.map((t) => [t, $("tab-" + t)]));
 
-  const tagsEl = document.getElementById("tags");
   const state = {
-    data: null, group: "all", tag: "all", tab: "students", showAll: false,
-    flag: "", search: "", open: new Set(),
+    data: null, group: "all", tag: "all", tab: "students",
+    flag: "", search: "", commentsOnly: false, showAllMissing: false,
+    sort: { key: "flags", dir: -1 }, open: new Set(),
   };
-  let tz = undefined;
+  let tz;
 
-  // --- helpers -------------------------------------------------------------
+  // --- helpers ---------------------------------------------------------------
 
   function el(tag, attrs, children) {
     const node = document.createElement(tag);
@@ -45,393 +38,412 @@
     return node;
   }
 
-  function link(text, href) {
+  // Text with the search term highlighted, built without innerHTML.
+  function marked(text, q) {
+    text = String(text || "");
+    if (!q) return document.createTextNode(text);
+    const frag = document.createDocumentFragment();
+    const lower = text.toLowerCase();
+    let i = 0, j;
+    while ((j = lower.indexOf(q, i)) !== -1) {
+      if (j > i) frag.append(text.slice(i, j));
+      frag.append(el("mark", { text: text.slice(j, j + q.length) }));
+      i = j + q.length;
+    }
+    frag.append(text.slice(i));
+    return frag;
+  }
+
+  function link(text, href, q) {
     const safe = typeof href === "string" && /^https?:\/\//i.test(href);
-    return safe ? el("a", { href, target: "_blank", rel: "noopener" }, text) : document.createTextNode(text);
-  }
-
-  function shortDate(iso) {
-    if (!iso) return "No due date";
-    return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: tz });
-  }
-
-  function days(n) {
-    if (n === null || n === undefined) return "–";
-    if (n < 1 / 24) return "< 1 hr";
-    if (n < 1) return Math.round(n * 24) + " hr";
-    return n.toFixed(1) + " days";
-  }
-
-  function pct(x) {
-    return x === null || x === undefined ? "–" : Math.round(x * 100) + "%";
-  }
-
-  function stat(value, label, flag) {
-    return el("div", { class: "stat" + (flag ? " flag" : "") }, [
-      el("div", { class: "value", text: value }),
-      el("div", { class: "label", text: label }),
-    ]);
-  }
-
-  function num(n, hotIf) {
-    return el("td", { class: "num" + (n === 0 ? " zero" : hotIf && hotIf(n) ? " hot" : ""), text: String(n) });
-  }
-
-  function plural(n, one, many) {
-    return n + " " + (n === 1 ? one : many || one + "s");
+    const body = marked(text, q);
+    return safe ? el("a", { href, target: "_blank", rel: "noopener" }, body) : body;
   }
 
   const KIND_NAMES = { S: "Summative", F: "Formative" };
   function kindBadge(kind) {
-    return kind ? el("span", { class: "kind kind-" + kind, title: KIND_NAMES[kind], text: kind }) : null;
+    return kind ? el("span", { class: "kind kind-" + kind, title: KIND_NAMES[kind], "aria-label": KIND_NAMES[kind], text: kind }) : null;
+  }
+  function titled(name, url, kind, q) {
+    return el("span", { class: "titled" }, [kindBadge(kind), link(name, url, q)]);
   }
 
-  function titled(name, url, kind) {
-    return el("span", { class: "titled" }, [kindBadge(kind), link(name, url)]);
-  }
-
-  function longDate(iso) {
+  function date(iso) {
     return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: tz }) : "";
   }
-
-  function pctText(p) {
-    return p === null || p === undefined ? "–" : Math.round(p) + "%";
+  function days(n) {
+    if (n === null || n === undefined) return "–";
+    if (n < 1 / 24) return "under an hour";
+    if (n < 1) return Math.round(n * 24) + " hr";
+    return n.toFixed(1) + " days";
   }
+  function share(x) { return x === null || x === undefined ? "–" : Math.round(x * 100) + "%"; }
+  function pct(p) { return p === null || p === undefined ? "–" : Math.round(p) + "%"; }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s"); }
 
-  function scoreText(r) {
-    if (r.excused) return "Excused";
-    if (r.score === null || r.score === undefined) return r.missing ? "No score" : "Not graded";
-    const pts = Number.isInteger(r.score) ? r.score : r.score.toFixed(1);
-    return r.points ? pts + "/" + r.points + " · " + pctText(r.pct) : String(pts);
+  function figure(value, label, attention) {
+    return el("div", { class: "figure" + (attention ? " attention" : "") }, [
+      el("div", { class: "value", text: value }),
+      el("div", { class: "label", text: label }),
+    ]);
   }
+  function num(n, hot) {
+    return el("td", { class: "num" + (n === 0 ? " zero" : hot && hot(n) ? " hot" : ""), text: String(n) });
+  }
+  function emptySheet(text) { return el("div", { class: "sheet" }, el("p", { class: "empty", text })); }
 
-  function averageOf(rows) {
+  function tagLabel() {
+    return (state.data.tags.find((t) => t.key === state.tag) || {}).label || "All work";
+  }
+  function inTagText() { return state.tag === "all" ? "" : " in " + tagLabel(); }
+  function inTag(row) { return state.tag === "all" || (row.tags || []).includes(state.tag); }
+  function inGroup(st) { return state.group === "all" || st.section_ids.includes(state.group); }
+  function average(rows) {
     let earned = 0, possible = 0;
     for (const r of rows) if (r.pct !== null && r.pct !== undefined) { earned += r.score; possible += r.points; }
     return possible ? (100 * earned) / possible : null;
   }
 
-  function inTag(row) {
-    return state.tag === "all" || (row.tags || []).includes(state.tag);
-  }
+  // --- Students --------------------------------------------------------------
 
-  function inGroup(student) {
-    return state.group === "all" || student.section_ids.includes(state.group);
-  }
-
-  // --- views ---------------------------------------------------------------
-
-  function renderFeedback(v) {
-    const s = v.summary;
-    const stats = el("div", { class: "stats" }, [
-      stat(String(s.awaiting), "submissions waiting to be graded, in " + plural(s.assignments_awaiting, "assignment"), s.awaiting > 0),
-      stat(days(s.oldest_wait_days), "longest current wait"),
-      stat(days(s.median_turnaround_days), "typical time from submission to grade"),
-      stat(pct(s.comment_rate), "of graded work has a comment from you"),
-    ]);
-
-    if (!v.assignments.length) {
-      return [stats, el("div", { class: "card" }, el("p", { class: "empty", text: "Nothing has been submitted or graded yet." }))];
+  function scoreCell(r, lowBelow) {
+    const parts = [];
+    if (r.late) parts.push(el("span", { class: "tag-late", text: "Late" }));
+    if (r.missing) parts.push(el("span", { class: "tag-missing", text: "Missing" }));
+    if (r.excused) parts.push(el("span", { class: "none", text: "Excused" }));
+    else if (r.score === null || r.score === undefined) {
+      if (!r.missing) parts.push(el("span", { class: "none", text: "Not scored" }));
+    } else {
+      const pts = Number.isInteger(r.score) ? r.score : r.score.toFixed(1);
+      parts.push(el("span", { class: "frac", text: r.points ? pts + " / " + r.points : String(pts) }));
+      if (r.points) parts.push(el("span", { class: "pct" + (r.pct < lowBelow ? " low" : ""), text: pct(r.pct) }));
     }
-
-    const rows = v.assignments.map((a) =>
-      el("tr", {}, [
-        el("td", {}, titled(a.name, a.url, a.kind)),
-        el("td", { class: "when", text: shortDate(a.due_at) }),
-        num(a.submitted),
-        num(a.graded),
-        num(a.awaiting, (n) => n > 0),
-        el("td", { class: "num", text: days(a.oldest_wait_days) }),
-        el("td", { class: "num", text: days(a.median_turnaround_days) }),
-        el("td", { class: "num", text: a.graded ? pct(a.with_comments / a.graded) : "–" }),
-      ])
-    );
-    const table = el("table", {}, [
-      el("thead", {}, el("tr", {}, [
-        el("th", { text: "Assignment" }), el("th", { text: "Due" }),
-        el("th", { class: "num", text: "Submitted" }), el("th", { class: "num", text: "Graded" }),
-        el("th", { class: "num", text: "Waiting" }), el("th", { class: "num", text: "Longest wait" }),
-        el("th", { class: "num", text: "Typical turnaround" }), el("th", { class: "num", text: "Commented" }),
-      ])),
-      el("tbody", {}, rows),
-    ]);
-    return [
-      stats,
-      el("div", { class: "card" }, el("div", { class: "table-wrap" }, table)),
-      el("p", {
-        class: "note",
-        text: "Turnaround uses the time Canvas last recorded a grade, so regrading later makes it longer. " +
-          "Paper work graded without an online submission counts as graded but has no turnaround.",
-      }),
-    ];
+    return el("span", { class: "score" }, parts);
   }
 
-  function renderMissing(v) {
-    const s = v.summary;
-    const stats = el("div", { class: "stats" }, [
-      stat(String(s.flagged), "students with " + s.threshold + " or more missing in the last " + s.window_days + " days", s.flagged > 0),
-      stat(String(s.with_missing), "of " + plural(s.students, "student") + " have missing work"),
-      stat(String(s.missing_total), "missing assignments in total"),
-      stat(String(s.late_total), "late submissions"),
-    ]);
-
-    const visible = v.students.filter((r) => state.showAll || r.missing > 0 || r.late > 0);
-    const toggle = el("input", { type: "checkbox", id: "show-all" });
-    toggle.checked = state.showAll;
-    toggle.addEventListener("change", () => { state.showAll = toggle.checked; render(); });
-
-    const list = el("ul", { class: "students" });
-    if (visible.length) {
-      list.append(el("li", { "aria-hidden": "true" }, el("div", { class: "student-row head" }, [
-        el("span", { text: "Student" }),
-        el("span", { class: "col num", text: "Missing, last " + s.window_days + " days" }),
-        el("span", { class: "col num", text: "Missing, all" }),
-        el("span", { class: "col num", text: "Late" }),
-        el("span", { text: "" }),
-      ])));
-    }
-    for (const r of visible) {
-      const summary = el("summary", { class: "student-row" }, [
-        el("span", {}, [el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null]),
-        el("span", { class: "col num" + (r.flagged ? " hot" : r.recent_missing ? "" : " zero"), text: String(r.recent_missing) }),
-        el("span", { class: "col num" + (r.missing ? "" : " zero"), text: String(r.missing) }),
-        el("span", { class: "col num" + (r.late ? "" : " zero"), text: String(r.late) }),
-        el("span", { class: "flag-cell" }, [
-          el("span", { class: "compact", text: r.missing + " missing" + (r.late ? " · " + r.late + " late" : "") }),
-          r.flagged ? el("span", { class: "badge", text: "Flagged" }) : null,
-        ]),
-      ]);
-      const items = r.missing_items.length
-        ? el("ul", { class: "items" }, r.missing_items.map((m) => el("li", {}, [titled(m.name, m.url, m.kind), " · due " + shortDate(m.due_at)])))
-        : el("p", { class: "items", text: "No missing work." });
-      list.append(el("li", {}, el("details", {}, [summary, items])));
-    }
-
-    const card = el("div", { class: "card" }, [
-      el("div", { class: "toolbar" }, [
-        el("span", { text: visible.length ? "Select a student to see what's missing." : "" }),
-        el("label", { for: "show-all" }, [toggle, "Show students with nothing missing"]),
-      ]),
-      visible.length ? list : el("p", { class: "empty", text: "No missing or late work in Canvas for these students." }),
-    ]);
-    return [
-      stats,
-      card,
-      el("p", {
-        class: "note",
-        text: "Canvas marks online work missing automatically. Paper and no-submission work only counts if it's marked " +
-          "missing by hand in the gradebook; the Blind spots tab lists where that isn't happening.",
-      }),
-    ];
-  }
-
-  const FIXES = {
-    untracked_type: "To make it count: in the gradebook, set the status of work not turned in to Missing, or collect it online.",
-    no_due_date: "To make it count: add a due date.",
-    unpublished_past_due: "Publish it if students need it, or remove the due date if it isn't in use.",
-  };
-
-  function renderBlind(v) {
-    const s = v.summary;
-    const stats = el("div", { class: "stats" }, [
-      stat(pct(s.tracked_share), "of graded assignments Canvas can track as missing"),
-      stat(String(s.by_reason.untracked_type), "paper or no-submission, none marked missing", s.by_reason.untracked_type > 0),
-      stat(String(s.by_reason.no_due_date), "graded with no due date", s.by_reason.no_due_date > 0),
-      stat(String(s.by_reason.unpublished_past_due), "unpublished past their due date"),
-    ]);
-    if (!v.assignments.length) {
-      return [stats, el("div", { class: "card" }, el("p", { class: "empty", text: "No blind spots: Canvas can track every graded assignment in this course." }))];
-    }
-    const cards = Object.keys(v.reasons)
-      .map((reason) => {
-        const rows = v.assignments.filter((a) => a.reason === reason);
-        if (!rows.length) return null;
-        return el("div", { class: "card" }, [
-          el("h2", { text: v.reasons[reason] }),
-          el("p", { class: "fix", text: FIXES[reason] }),
-          el("div", { class: "table-wrap" }, el("table", { class: "fixed" }, el("tbody", {}, rows.map((a) =>
-            el("tr", {}, [
-              el("td", {}, titled(a.name, a.url, a.kind)),
-              el("td", { class: "when", text: shortDate(a.due_at) }),
-              el("td", { class: "num", text: a.students_without_score ? plural(a.students_without_score, "student") + " with no score" : "" }),
-            ])
-          )))),
-        ]);
-      })
-      .filter(Boolean);
-    return [stats, ...cards];
-  }
-
-
-  // --- Students: support flags and all feedback in one place ---------------
-
-  function feedbackItem(r) {
-    const pills = [];
-    if (r.late) pills.push(el("span", { class: "pill late", text: "Late" }));
-    if (r.missing) pills.push(el("span", { class: "pill missing", text: "Missing" }));
-    const notes = [];
-    for (const c of r.comments) {
-      notes.push(el("blockquote", { class: "comment" + (c.by_student ? " from-student" : "") }, [
-        el("p", { text: c.text }),
-        el("cite", { text: (c.by_student ? "Student" : c.author || "Teacher") + (c.at ? " · " + longDate(c.at) : "") }),
+  function entry(r, q, lowBelow) {
+    const notes = r.comments.map((c) =>
+      el("blockquote", { class: "note-in-margin" + (c.by_student ? " student" : "") }, [
+        el("p", {}, marked(c.text, q)),
+        el("cite", { text: (c.by_student ? "Student" : c.author || "Teacher") + (c.at ? ", " + date(c.at) : "") }),
       ]));
-    }
-    const marks = r.rubric.filter((m) => m.comments || m.points !== null);
+    const marks = r.rubric.filter((m) => m.comments || (m.points !== null && m.points !== undefined));
     if (marks.length) {
-      notes.push(el("ul", { class: "rubric" }, marks.map((m) => el("li", {}, [
+      notes.push(el("ul", { class: "rubric", "aria-label": "Rubric" }, marks.map((m) => el("li", {}, [
         el("span", { class: "crit", text: m.criterion }),
         m.points !== null && m.points !== undefined ? el("span", { class: "pts", text: m.points + " pts" }) : null,
-        m.comments ? el("span", { class: "rc", text: m.comments }) : null,
+        m.comments ? el("span", { class: "rc" }, marked(m.comments, q)) : null,
       ]))));
     }
-    return el("li", { class: "fb" }, [
-      el("div", { class: "fb-top" }, [
-        el("div", {}, [titled(r.name, r.url, r.kind), el("span", { class: "fb-due", text: r.due_at ? "due " + longDate(r.due_at) : "" })]),
-        el("div", { class: "fb-score" }, [...pills, el("span", { text: scoreText(r) })]),
+    return el("li", { class: "entry" }, [
+      el("div", { class: "entry-top" }, [
+        el("div", {}, [titled(r.name, r.url, r.kind, q), r.due_at ? el("span", { class: "entry-due", text: "due " + date(r.due_at) }) : null]),
+        scoreCell(r, lowBelow),
       ]),
       ...notes,
     ]);
   }
 
-  function matches(text, q) {
-    return String(text || "").toLowerCase().includes(q);
-  }
+  const has = (text, q) => String(text || "").toLowerCase().includes(q);
+  const rowHas = (r, q) => has(r.name, q) || r.comments.some((c) => has(c.text, q)) || r.rubric.some((m) => has(m.comments, q));
+  const hasComments = (r) => r.comments.length > 0 || r.rubric.some((m) => m.comments);
 
-  function rowMatches(r, q) {
-    return matches(r.name, q) || r.comments.some((c) => matches(c.text, q)) || r.rubric.some((m) => matches(m.comments, q));
-  }
-
-  function feedbackAsText(st, rows) {
-    const lines = [st.name];
+  function asText(st, rows) {
+    const out = [st.name];
     for (const r of rows) {
-      lines.push("", r.name + " (" + scoreText(r) + ")");
-      for (const c of r.comments) if (!c.by_student) lines.push("- " + c.text);
-      for (const m of r.rubric) if (m.comments) lines.push("- " + m.criterion + ": " + m.comments);
+      const lines = r.comments.filter((c) => !c.by_student).map((c) => "- " + c.text)
+        .concat(r.rubric.filter((m) => m.comments).map((m) => "- " + m.criterion + ": " + m.comments));
+      if (!lines.length) continue;
+      out.push("", r.name + (r.pct !== null && r.pct !== undefined ? " (" + pct(r.pct) + ")" : ""), ...lines);
     }
-    return lines.join("\n");
+    return out.join("\n");
+  }
+
+  const SORTS = {
+    name: (s) => s.sortable_name.toLowerCase(),
+    grade: (s) => (s.current_score === null ? -1 : s.current_score),
+    average: (s) => { const a = average(s.feedback.filter(inTag)); return a === null ? -1 : a; },
+    comments: (s) => s.comment_count,
+    flags: (s) => s.flags.length,
+  };
+
+  function sortButton(key, label, alignNum) {
+    const on = state.sort.key === key;
+    const b = el("button", { type: "button", class: "sort" }, [
+      label, el("span", { class: "arrow", "aria-hidden": "true", text: on ? (state.sort.dir > 0 ? "▲" : "▼") : "" }),
+    ]);
+    b.addEventListener("click", () => {
+      state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: key === "name" ? 1 : -1 };
+      render();
+    });
+    return el("span", { class: alignNum ? "col num" : "", "aria-sort": on ? (state.sort.dir > 0 ? "ascending" : "descending") : null }, b);
   }
 
   function renderStudents(sv) {
+    const t = sv.thresholds;
     const q = state.search.trim().toLowerCase();
-    const tagLabel = (state.data.tags.find((t) => t.key === state.tag) || {}).label || "All work";
-    const inScope = sv.students.filter(inGroup);
-    const flaggedN = inScope.filter((s) => s.flags.length).length;
-
-    // Flag filter chips
+    const scope = sv.students.filter(inGroup);
     const counts = {};
-    for (const s of inScope) for (const f of s.flags) counts[f.key] = (counts[f.key] || 0) + 1;
-    const filterChip = (key, label, n) => {
-      const b = el("button", { type: "button", class: "chip small", "aria-pressed": state.flag === key ? "true" : "false" }, [label, el("span", { class: "count", text: String(n) })]);
-      b.addEventListener("click", () => { state.flag = state.flag === key && key ? "" : key; render(); });
+    for (const s of scope) for (const f of s.flags) counts[f.key] = (counts[f.key] || 0) + 1;
+    const flagged = scope.filter((s) => s.flags.length).length;
+
+    const lede = el("p", { class: "lede" }, flagged
+      ? [el("strong", { class: "attention", text: plural(flagged, "student") }), " of " + scope.length + " may need support. Open a student to see why, along with every grade and comment."]
+      : ["No support flags for these " + plural(scope.length, "student") + ". Open a student to see every grade and comment."]);
+
+    // One chip per flag that actually occurs, so nothing reads "0".
+    const flagChip = (key, label, n) => {
+      const b = el("button", { type: "button", class: "chip" + (key ? " flag-chip" : ""), "aria-pressed": state.flag === key ? "true" : "false" },
+        [label, el("span", { class: "count", text: String(n) })]);
+      b.addEventListener("click", () => { state.flag = state.flag === key ? "" : key; render(); });
       return b;
     };
-    const filters = el("div", { class: "chips flags", role: "group", "aria-label": "Filter students" }, [
-      filterChip("", "All students", inScope.length),
-      filterChip("flagged", "Any flag", flaggedN),
-      ...Object.keys(sv.flag_labels).filter((k) => counts[k]).map((k) => filterChip(k, sv.flag_labels[k], counts[k])),
+    const chips = el("div", { class: "chips", role: "group", "aria-label": "Show students" }, [
+      flagChip("", "Everyone", scope.length),
+      ...Object.keys(sv.flag_labels).filter((k) => counts[k]).map((k) => flagChip(k, sv.flag_labels[k], counts[k])),
     ]);
 
-    const search = el("input", { type: "search", id: "fb-search", placeholder: "Search names, assignments and comments", "aria-label": "Search feedback" });
+    const search = el("input", { type: "search", id: "fb-search", placeholder: "Search names, assignments and comments", "aria-label": "Search names, assignments and comments" });
     search.value = state.search;
     search.addEventListener("input", () => {
-      state.search = search.value;
       const pos = search.selectionStart;
+      state.search = search.value;
       render();
-      const again = document.getElementById("fb-search");
+      const again = $("fb-search");
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     });
 
-    let list = inScope.filter((s) =>
-      !state.flag ? true : state.flag === "flagged" ? s.flags.length > 0 : s.flags.some((f) => f.key === state.flag));
-    if (q) list = list.filter((s) => matches(s.name, q) || s.feedback.some((r) => inTag(r) && rowMatches(r, q)));
+    let list = scope.filter((s) => !state.flag || s.flags.some((f) => f.key === state.flag));
+    if (q) list = list.filter((s) => has(s.name, q) || s.feedback.some((r) => inTag(r) && rowHas(r, q)));
+    const key = SORTS[state.sort.key];
+    list = list.slice().sort((a, b) => {
+      const x = key(a), y = key(b);
+      const c = x < y ? -1 : x > y ? 1 : 0;
+      return c * state.sort.dir || a.sortable_name.localeCompare(b.sortable_name);
+    });
 
-    const ul = el("ul", { class: "students roster" });
-    ul.append(el("li", { "aria-hidden": "true" }, el("div", { class: "roster-row head" }, [
-      el("span", { text: "Student" }),
-      el("span", { class: "col num", text: "Grade" }),
-      el("span", { class: "col num", text: state.tag === "all" ? "Average" : tagLabel + " avg" }),
-      el("span", { class: "col num", text: "Comments" }),
-      el("span", { text: "Flags" }),
+    const roster = el("ul", { class: "roster" });
+    roster.append(el("li", {}, el("div", { class: "row head" }, [
+      sortButton("name", "Student"), sortButton("grade", "Canvas grade", true),
+      sortButton("average", state.tag === "all" ? "Average" : tagLabel() + " avg", true),
+      sortButton("comments", "Comments", true), sortButton("flags", "Flags"),
     ])));
+
     for (const st of list) {
-      const rows = st.feedback.filter(inTag).filter((r) => !q || matches(st.name, q) || rowMatches(r, q));
-      const avg = averageOf(st.feedback.filter(inTag));
-      const summary = el("summary", { class: "roster-row" }, [
-        el("span", {}, [el("span", { class: "name", text: st.name }), st.sections.length ? el("span", { class: "sec", text: st.sections.join(", ") }) : null]),
-        el("span", { class: "col num" + (st.current_score !== null && st.current_score < sv.thresholds.low_grade ? " hot" : ""), text: pctText(st.current_score) }),
-        el("span", { class: "col num", text: pctText(avg) }),
-        el("span", { class: "col num" + (st.comment_count ? "" : " zero"), text: String(st.comment_count) }),
-        el("span", { class: "flag-list" }, st.flags.length ? st.flags.map((f) => el("span", { class: "badge", title: f.detail, text: f.label })) : [el("span", { class: "none", text: "—" })]),
-      ]);
-      const copy = el("button", { type: "button", class: "ghost small", text: "Copy feedback" });
-      copy.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(feedbackAsText(st, rows)); copy.textContent = "Copied"; }
-        catch (e) { copy.textContent = "Copy blocked by the browser"; }
-      });
-      const body = el("div", { class: "detail" }, [
-        st.flags.length ? el("ul", { class: "flag-details" }, st.flags.map((f) => el("li", {}, [el("strong", { text: f.label + ": " }), f.detail]))) : null,
-        el("div", { class: "detail-bar" }, [
-          el("span", { class: "muted", text: ["Summative " + pctText(st.averages.S), "Formative " + pctText(st.averages.F)].join(" · ") }),
-          rows.length ? copy : null,
+      const tagged = st.feedback.filter(inTag);
+      let rows = q && !has(st.name, q) ? tagged.filter((r) => rowHas(r, q)) : tagged;
+      if (state.commentsOnly) rows = rows.filter(hasComments);
+      const low = st.current_score !== null && st.current_score < t.low_grade;
+
+      const summary = el("summary", { class: "row" }, [
+        el("span", { class: "who" }, [
+          el("span", { class: "caret", "aria-hidden": "true", text: "▶" }),
+          el("span", { class: "name" }, marked(st.name, q)),
+          st.sections.length ? el("span", { class: "sec", text: st.sections.join(", ") }) : null,
+          el("span", { class: "compact" + (low ? " hot" : ""), text: pct(st.current_score) }),
         ]),
-        rows.length
-          ? el("ul", { class: "fb-list" }, rows.map(feedbackItem))
-          : el("p", { class: "muted", text: q ? "No feedback matches your search." : "No graded or commented work" + (state.tag === "all" ? "" : " tagged " + tagLabel) + " yet." }),
+        el("span", { class: "col num" + (low ? " hot" : ""), text: pct(st.current_score) }),
+        el("span", { class: "col num", text: pct(average(tagged)) }),
+        el("span", { class: "col num" + (st.comment_count ? "" : " zero"), text: String(st.comment_count) }),
+        st.flags.length
+          ? el("span", { class: "flags" }, st.flags.map((f) => el("span", { class: "flag", title: f.detail, text: f.label })))
+          : el("span", { class: "ok", text: "No flags" }),
       ]);
-      const det = el("details", {}, [summary, body]);
-      // While searching, open every student with a match so the matches show.
+
+      const only = el("input", { type: "checkbox" });
+      only.checked = state.commentsOnly;
+      only.addEventListener("change", () => { state.commentsOnly = only.checked; state.open.add(st.student_id); render(); });
+      const copy = el("button", { type: "button", class: "control quiet", text: "Copy comments" });
+      copy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(asText(st, rows)); copy.textContent = "Copied"; }
+        catch (e) { copy.textContent = "Your browser blocked copying"; }
+        setTimeout(() => { copy.textContent = "Copy comments"; }, 2500);
+      });
+
+      const empty = q ? "Nothing here matches your search."
+        : state.commentsOnly ? "No comments on work" + inTagText() + " yet."
+        : "No scored or commented work" + inTagText() + " yet.";
+      const detail = el("div", { class: "detail" }, [
+        st.flags.length ? el("ul", { class: "why" }, st.flags.map((f) => el("li", {}, [el("strong", { text: f.label + ". " }), f.detail + "."]))) : null,
+        el("div", { class: "detail-bar" }, [
+          el("span", { class: "averages" }, [
+            el("span", {}, ["Summative ", el("b", { text: pct(st.averages.S) })]),
+            el("span", {}, ["Formative ", el("b", { text: pct(st.averages.F) })]),
+            el("span", {}, ["All work ", el("b", { text: pct(st.averages.all) })]),
+          ]),
+          el("span", { class: "detail-actions" }, [
+            el("label", { class: "toggle" }, [only, "Only work with comments"]),
+            st.comment_count ? copy : null,
+          ]),
+        ]),
+        rows.length ? el("ul", { class: "timeline" }, rows.map((r) => entry(r, q, t.low_grade))) : el("p", { class: "empty", text: empty }),
+      ]);
+
+      const det = el("details", {}, [summary, detail]);
       det.open = state.open.has(st.student_id) || (!!q && rows.length > 0);
-      det.addEventListener("toggle", () => { det.open ? state.open.add(st.student_id) : state.open.delete(st.student_id); });
-      ul.append(el("li", {}, det));
+      det.addEventListener("toggle", () => { if (det.open) state.open.add(st.student_id); else state.open.delete(st.student_id); });
+      roster.append(el("li", {}, det));
     }
 
-    const t = sv.thresholds;
     return [
-      el("div", { class: "stats" }, [
-        stat(String(flaggedN), "of " + plural(inScope.length, "student") + " have a support flag", flaggedN > 0),
-        stat(String(counts.missing || 0), t.missing + "+ missing in " + t.window_days + " days", (counts.missing || 0) > 0),
-        stat(String(counts.low_grade || 0), "current grade below " + t.low_grade + "%", (counts.low_grade || 0) > 0),
-        stat(String(counts.declining || 0), "scores dropping " + t.decline_points + "+ points lately", (counts.declining || 0) > 0),
+      lede,
+      el("div", { class: "sheet" }, [
+        el("div", { class: "tools" }, [el("div", { class: "search" }, search), chips]),
+        list.length ? roster : el("p", { class: "empty", text: q ? "No students or comments match “" + state.search.trim() + "”." : "No students have this flag." }),
       ]),
-      el("div", { class: "card" }, [
-        el("div", { class: "toolbar stack" }, [search, filters]),
-        list.length ? ul : el("p", { class: "empty", text: "No students match." }),
+      el("details", { class: "help" }, [
+        el("summary", { text: "How flags work" }),
+        el("ul", {}, [
+          el("li", { text: "Missing work: " + t.missing + " or more missing in the last " + t.window_days + " days." }),
+          el("li", { text: "Low grade: Canvas current grade below " + t.low_grade + "%." }),
+          el("li", { text: "Low summative average: below " + t.low_summative + "% on summative work." }),
+          el("li", { text: "Scores dropping: the last " + t.decline_window + " scores average " + t.decline_points + " or more points below the " + t.decline_window + " before them." }),
+          el("li", { text: "Often late: " + t.late + " or more late in the last " + t.window_days + " days." }),
+          el("li", { text: "Nothing turned in lately: none of the work due in the last " + t.window_days + " days has been turned in or scored." }),
+          el("li", { text: "Averages are points earned over points possible. Comments include rubric comments. Your school sets these thresholds." }),
+        ]),
       ]),
-      el("p", {
-        class: "note",
-        text: "Flags: " + t.missing + "+ missing assignments or " + t.late + "+ late in the last " + t.window_days +
-          " days; current grade or summative average below " + t.low_grade + "% / " + t.low_summative +
-          "%; last " + t.decline_window + " scores averaging " + t.decline_points +
-          "+ points below the " + t.decline_window + " before; nothing turned in for " + t.window_days +
-          " days while online work was due. Averages are points earned over points possible. Comments include rubric comments.",
-      }),
     ];
   }
+
+  // --- Grading -----------------------------------------------------------------
+
+  function renderFeedback(v) {
+    const s = v.summary;
+    const figures = el("div", { class: "figures" }, [
+      figure(String(s.awaiting), "submissions waiting for a grade" + (s.awaiting ? ", across " + plural(s.assignments_awaiting, "assignment") : ""), s.awaiting > 0),
+      figure(days(s.oldest_wait_days), "longest current wait"),
+      figure(days(s.median_turnaround_days), "typical time from submission to grade"),
+      figure(share(s.comment_rate), "of graded work has a comment"),
+    ]);
+    if (!v.assignments.length) return [figures, emptySheet("Nothing has been submitted or graded" + inTagText() + " yet.")];
+    const table = el("table", {}, [
+      el("thead", {}, el("tr", {}, [
+        el("th", { text: "Assignment" }), el("th", { text: "Due" }),
+        el("th", { class: "num", text: "Submitted" }), el("th", { class: "num", text: "Graded" }),
+        el("th", { class: "num", text: "Waiting" }), el("th", { class: "num", text: "Longest wait" }),
+        el("th", { class: "num", text: "Typical turnaround" }), el("th", { class: "num", text: "With comments" }),
+      ])),
+      el("tbody", {}, v.assignments.map((a) => el("tr", {}, [
+        el("td", {}, titled(a.name, a.url, a.kind)),
+        el("td", { class: "when", text: a.due_at ? date(a.due_at) : "No due date" }),
+        num(a.submitted), num(a.graded), num(a.awaiting, (n) => n > 0),
+        el("td", { class: "num", text: days(a.oldest_wait_days) }),
+        el("td", { class: "num", text: days(a.median_turnaround_days) }),
+        el("td", { class: "num", text: a.graded ? share(a.with_comments / a.graded) : "–" }),
+      ]))),
+    ]);
+    return [
+      figures,
+      el("div", { class: "sheet" }, el("div", { class: "table-wrap" }, table)),
+      el("p", { class: "note", text: "Turnaround runs from submission to the last time Canvas recorded a grade, so regrading lengthens it. Paper work scored without an online submission counts as graded but has no turnaround." }),
+    ];
+  }
+
+  // --- Missing work -------------------------------------------------------------
+
+  function renderMissing(v) {
+    const s = v.summary;
+    const figures = el("div", { class: "figures" }, [
+      figure(String(s.flagged), "students with " + s.threshold + "+ missing in the last " + s.window_days + " days", s.flagged > 0),
+      figure(String(s.with_missing), "of " + plural(s.students, "student") + " have something missing"),
+      figure(String(s.missing_total), "missing assignments"),
+      figure(String(s.late_total), "late submissions"),
+    ]);
+    const visible = v.students.filter((r) => state.showAllMissing || r.missing > 0 || r.late > 0);
+    const toggle = el("input", { type: "checkbox" });
+    toggle.checked = state.showAllMissing;
+    toggle.addEventListener("change", () => { state.showAllMissing = toggle.checked; render(); });
+
+    const list = el("ul", { class: "roster" });
+    if (visible.length) list.append(el("li", {}, el("div", { class: "row head missing-cols" }, [
+      el("span", { text: "Student" }), el("span", { class: "col num", text: "Missing, last " + s.window_days + " days" }),
+      el("span", { class: "col num", text: "Missing, all" }), el("span", { class: "col num", text: "Late" }), el("span", {}),
+    ])));
+    for (const r of visible) {
+      list.append(el("li", {}, el("details", {}, [
+        el("summary", { class: "row missing-cols" }, [
+          el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null]),
+          el("span", { class: "col num" + (r.flagged ? " hot" : r.recent_missing ? "" : " zero"), text: String(r.recent_missing) }),
+          el("span", { class: "col num" + (r.missing ? "" : " zero"), text: String(r.missing) }),
+          el("span", { class: "col num" + (r.late ? "" : " zero"), text: String(r.late) }),
+          el("span", { class: "flags" }, [
+            el("span", { class: "compact", text: r.missing + " missing" + (r.late ? ", " + r.late + " late" : "") }),
+            r.flagged ? el("span", { class: "flag", text: "Flagged" }) : null,
+          ]),
+        ]),
+        r.missing_items.length
+          ? el("ul", { class: "items" }, r.missing_items.map((m) => el("li", {}, [titled(m.name, m.url, m.kind), el("span", { class: "when", text: m.due_at ? "due " + date(m.due_at) : "" })])))
+          : el("p", { class: "items", text: "Nothing missing; " + plural(r.late, "late submission") + "." }),
+      ])));
+    }
+    return [
+      figures,
+      el("div", { class: "sheet" }, [
+        el("div", { class: "tools" }, el("label", { class: "toggle" }, [toggle, "Include students with nothing missing or late"])),
+        visible.length ? list : el("p", { class: "empty", text: "Nothing missing or late" + inTagText() + " for these students." }),
+      ]),
+      el("p", { class: "note", text: "Canvas marks online work missing on its own. Paper and no-submission work only counts when it's marked Missing in the gradebook; Blind spots lists where that isn't happening." }),
+    ];
+  }
+
+  // --- Blind spots ----------------------------------------------------------------
+
+  const FIXES = {
+    untracked_type: "To track it, set work that wasn't turned in to Missing in the gradebook, or collect it online.",
+    no_due_date: "To track it, add a due date.",
+    unpublished_past_due: "Publish it if students need it, or clear the due date if it isn't in use.",
+  };
+
+  function renderBlind(v) {
+    const s = v.summary;
+    const figures = el("div", { class: "figures" }, [
+      figure(share(s.tracked_share), "of graded assignments Canvas can track as missing"),
+      figure(String(s.by_reason.untracked_type), "paper or no-submission, nothing marked missing", s.by_reason.untracked_type > 0),
+      figure(String(s.by_reason.no_due_date), "graded but no due date", s.by_reason.no_due_date > 0),
+      figure(String(s.by_reason.unpublished_past_due), "unpublished and past due"),
+    ]);
+    if (!v.assignments.length) return [figures, emptySheet("No blind spots. Canvas can track every graded assignment" + inTagText() + ".")];
+    const sheets = Object.keys(v.reasons).map((reason) => {
+      const rows = v.assignments.filter((a) => a.reason === reason);
+      if (!rows.length) return null;
+      return el("div", { class: "sheet" }, [
+        el("h2", { text: v.reasons[reason] }),
+        el("p", { class: "fix", text: FIXES[reason] }),
+        el("div", { class: "table-wrap" }, el("table", { class: "fixed" }, el("tbody", {}, rows.map((a) => el("tr", {}, [
+          el("td", {}, titled(a.name, a.url, a.kind)),
+          el("td", { class: "when", text: a.due_at ? date(a.due_at) : "No due date" }),
+          el("td", { class: "num zero", text: a.students_without_score ? plural(a.students_without_score, "student") + " without a score" : "" }),
+        ]))))),
+      ]);
+    }).filter(Boolean);
+    return [figures, ...sheets];
+  }
+
+  // --- Shell --------------------------------------------------------------------
 
   function renderTags() {
     const tags = state.data.tags;
     tagsEl.hidden = tags.length < 2;
-    tagsEl.replaceChildren(...tags.map((t, i) => {
-      const b = el("button", { type: "button", class: "chip" + (t.type === "group" ? " group" : ""), "aria-pressed": state.tag === t.key ? "true" : "false" }, [
-        t.type === "kind" ? kindBadge(t.key.slice(5)) : null,
-        t.label,
-        el("span", { class: "count", text: String(t.count) }),
+    const nodes = [el("span", { class: "show-label", text: "Show" })];
+    tags.forEach((t, i) => {
+      if (t.type === "group" && tags[i - 1] && tags[i - 1].type !== "group") nodes.push(el("span", { class: "chip-gap", "aria-hidden": "true" }));
+      const b = el("button", { type: "button", class: "chip", "aria-pressed": state.tag === t.key ? "true" : "false" }, [
+        t.type === "kind" ? kindBadge(t.key.slice(5)) : null, t.label, el("span", { class: "count", text: String(t.count) }),
       ]);
       b.addEventListener("click", () => { state.tag = t.key; render(); });
-      const prev = tags[i - 1];
-      return prev && prev.type !== "group" && t.type === "group" ? [el("span", { class: "chip-sep", "aria-hidden": "true" }), b] : b;
-    }).flat());
+      nodes.push(b);
+    });
+    tagsEl.replaceChildren(...nodes);
   }
-
-  // --- page ----------------------------------------------------------------
 
   function selectTab(name, focus) {
     state.tab = name;
-    for (const [k, t] of Object.entries(tabs)) {
+    for (const k of TABS) {
       const on = k === name;
-      t.setAttribute("aria-selected", on ? "true" : "false");
-      t.tabIndex = on ? 0 : -1;
-      panels[k].hidden = !on;
+      tabs[k].setAttribute("aria-selected", on ? "true" : "false");
+      tabs[k].tabIndex = on ? 0 : -1;
+      panels[k].hidden = !on || !state.data;
     }
     if (focus) tabs[name].focus();
   }
@@ -447,62 +459,64 @@
     panels.feedback.replaceChildren(...renderFeedback(v.feedback));
     panels.missing.replaceChildren(...renderMissing(v.missing));
     panels.blind.replaceChildren(...renderBlind(v.blind_spots));
-    document.getElementById("generated").textContent =
-      "Updated " + new Date(d.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz }) + ".";
+    selectTab(state.tab, false);
+  }
+
+  function showError(message) {
+    loadingEl.hidden = true;
+    statusEl.hidden = false;
+    statusEl.className = "status error";
+    statusEl.textContent = message;
+    $("updated").textContent = "";
   }
 
   async function load() {
-    statusEl.hidden = false;
+    const first = !state.data;
+    loadingEl.hidden = !first;
+    statusEl.hidden = !first;
     statusEl.className = "status";
-    statusEl.textContent = "Loading this course from Canvas…";
+    statusEl.textContent = "Reading this course from Canvas…";
+    $("updated").textContent = first ? "" : "Refreshing…";
+    $("refresh").disabled = true;
     let resp;
     try {
       resp = await fetch("/api/courses/" + encodeURIComponent(courseId) + "/insights", { credentials: "same-origin" });
     } catch (e) {
-      return showError("Couldn't reach Insights. Check your connection and try again.");
+      $("refresh").disabled = false;
+      return showError("Couldn't reach Insights. Check your connection, then choose Refresh.");
     }
+    $("refresh").disabled = false;
     let body = {};
     try { body = await resp.json(); } catch (e) { /* not JSON */ }
-    if (resp.status === 401 && body.error === "reauth" && body.reauth_url) {
-      window.location.assign(body.reauth_url);
-      return;
-    }
-    if (!resp.ok) return showError(body.message || "Something went wrong (HTTP " + resp.status + ").");
+    if (resp.status === 401 && body.error === "reauth" && body.reauth_url) { window.location.assign(body.reauth_url); return; }
+    if (!resp.ok) return showError(body.message || "Insights couldn't load this course (HTTP " + resp.status + "). Choose Refresh to try again.");
 
     state.data = body;
     tz = body.school && body.school.timezone;
-    document.getElementById("course-name").textContent = body.course.name;
+    $("course-name").textContent = body.course.name;
     groupSelect.replaceChildren(...body.groups.map((g) => el("option", { value: g.key, text: g.label + " (" + g.students + ")" })));
     if (!body.views[state.group]) state.group = "all";
     groupSelect.value = state.group;
     groupPicker.hidden = body.groups.length < 2;
+    loadingEl.hidden = true;
     statusEl.hidden = true;
+    $("updated").textContent = "Updated " + new Date(body.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz });
     render();
   }
 
-  function showError(message) {
-    statusEl.hidden = false;
-    statusEl.className = "status error";
-    statusEl.textContent = message;
-  }
-
-  for (const [name, t] of Object.entries(tabs)) {
-    t.addEventListener("click", () => selectTab(name, false));
-    t.addEventListener("keydown", (e) => {
-      const order = Object.keys(tabs);
-      const i = order.indexOf(name);
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        const next = order[(i + (e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length];
-        selectTab(next, true);
-        e.preventDefault();
-      }
+  for (const name of TABS) {
+    tabs[name].addEventListener("click", () => selectTab(name, false));
+    tabs[name].addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const i = TABS.indexOf(name);
+      selectTab(TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length], true);
+      e.preventDefault();
     });
   }
   groupSelect.addEventListener("change", () => { state.group = groupSelect.value; render(); });
-  document.getElementById("refresh").addEventListener("click", load);
-
+  $("refresh").addEventListener("click", load);
   // Inside Canvas the course menu is already there.
-  if (window.self !== window.top) document.getElementById("back").hidden = true;
+  if (window.self !== window.top) $("back").hidden = true;
 
   selectTab("students", false);
   load();
