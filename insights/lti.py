@@ -61,6 +61,11 @@ CUSTOM_FIELDS = {
 }
 # The support view launches with this in its target link.
 SUPPORT_VIEW = "view=support"
+# Two people, on Canvas's 64x64 global navigation grid (also in
+# static/support-icon.svg).
+SUPPORT_ICON_PATH = (
+    "M13.5 20a10.5 10.5 0 1 0 21 0a10.5 10.5 0 1 0-21 0ZM17.7 20a6.3 6.3 0 1 1 12.6 0a6.3 6.3 0 1 1-12.6 0ZM4 57V54C4 43.5 13 36 24 36S44 43.5 44 54V57H39.8V54C39.8 45.7 32.7 40.2 24 40.2S8.2 45.7 8.2 54V57ZM38 23a8 8 0 1 0 16 0a8 8 0 1 0-16 0ZM42.2 23a3.8 3.8 0 1 1 7.6 0a3.8 3.8 0 1 1-7.6 0ZM46.5 37.2C54.2 37.4 60 43.3 60 51V57H55.8V51C55.8 45.6 51.7 41.6 46.4 41.4Z"
+)
 
 
 class LaunchError(Exception):
@@ -364,6 +369,9 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
         "text": "Student support",
         "visibility": "admins",
         "icon_url": f"{base}/static/support-icon.svg",
+        # Drawn inline by Canvas in its own menu color and size, like its
+        # built-in icons (icon_url alone shows as a fixed-color image).
+        "icon_svg_path_64": SUPPORT_ICON_PATH,
     }
     return {
         "title": "Insights",
