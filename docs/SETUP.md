@@ -129,7 +129,7 @@ gcloud run deploy canvas-insights \
 reach the tool directly. Every page that shows data still requires a verified
 Canvas launch.
 
-Check it's up: `TOOL/healthz` should return `{"ok": true}`, and
+Check it's up: `TOOL/health` should return `{"ok": true}`, and
 `TOOL/lti/jwks` should show one public key.
 
 Cloud Run scales to zero when no one is using it, so a school this size
