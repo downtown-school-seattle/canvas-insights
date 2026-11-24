@@ -164,3 +164,20 @@ def test_terms_are_listed_and_can_be_picked(sflow):
     rows = {r["name"]: r for r in chem["students"]}
     assert len(rows) == 13  # only Chemistry's students
     assert rows["Devon Dogwood"]["flags"] == [] and rows["Devon Dogwood"]["course_count"] == 1
+
+
+def test_default_term_is_never_included(sflow, fake):
+    from datetime import datetime, timedelta, timezone
+
+    fake.courses[102]["term"] = {"name": "Default Term", "start_at": None, "end_at": None}
+    sign_in(sflow)
+    assert sflow.client.get("/api/support/students").get_json()["course_count"] == 1
+
+    # Even when no dated term is in progress (summer), it stays out.
+    from insights import school
+
+    school.forget_all()
+    past = datetime.now(timezone.utc) - timedelta(days=400)
+    fake.courses[101]["term"] = {"name": "Last year", "start_at": past.isoformat(), "end_at": (past + timedelta(days=200)).isoformat()}
+    data = sflow.client.get("/api/support/students").get_json()
+    assert data["course_count"] == 0 and data["students"] == []
