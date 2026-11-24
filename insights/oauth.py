@@ -74,7 +74,9 @@ def start():
     s = _settings()
     user = session.get("user")
     course = request.args.get("course", "")
-    if not user or course not in session.get("courses", {}):
+    if request.args.get("next") == "support" and user and session.get("support"):
+        course = "support"
+    elif not user or course not in session.get("courses", {}):
         return render_template(
             "message.html",
             title="Open Insights from Canvas",
@@ -166,4 +168,6 @@ def callback():
         }
     )
     session["authed_at"] = time.time()
+    if st["c"] == "support":
+        return redirect(url_for("support.page"))
     return redirect(url_for("web.course", course_id=st["c"]))

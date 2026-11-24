@@ -56,8 +56,11 @@ TEACHING_ROLES = (
 CUSTOM_FIELDS = {
     "canvas_course_id": "$Canvas.course.id",
     "canvas_user_id": "$Canvas.user.id",
+    "canvas_root_account_id": "$Canvas.root_account.id",
     "canvas_api_domain": "$Canvas.api.domain",
 }
+# The support view launches with this in its target link.
+SUPPORT_VIEW = "view=support"
 
 
 class LaunchError(Exception):
@@ -234,8 +237,11 @@ def launch():
         return render_template("message.html", title="Couldn't open Insights", message=str(e)), e.status
 
     custom = claims.get(CLAIM + "custom") or {}
-    course_id = str(custom.get("canvas_course_id", "")).strip()
     canvas_user_id = str(custom.get("canvas_user_id", "")).strip()
+    if SUPPORT_VIEW in (claims.get(CLAIM + "target_link_uri") or ""):
+        return _support_launch(claims, custom, canvas_user_id)
+
+    course_id = str(custom.get("canvas_course_id", "")).strip()
     if not course_id.isdigit() or not canvas_user_id.isdigit():
         return (
             render_template(
@@ -258,11 +264,7 @@ def launch():
             403,
         )
 
-    # A different person in the same browser starts fresh.
-    if session.get("user", {}).get("canvas_user_id") != canvas_user_id:
-        session.clear()
-    session.permanent = True
-    session["user"] = {"canvas_user_id": canvas_user_id, "name": claims.get("name", "")}
+    _start_session(canvas_user_id, claims)
     courses = dict(session.get("courses", {}))
     context = claims.get(CLAIM + "context") or {}
     courses[course_id] = {"title": context.get("title", ""), "label": context.get("label", "")}
@@ -272,12 +274,59 @@ def launch():
     target = url_for("web.course", course_id=course_id)
     if current_token() is None:
         target = url_for("oauth.start", course=course_id)
+    return _continue(target)
 
+
+def _start_session(canvas_user_id: str, claims: dict) -> None:
+    # A different person in the same browser starts fresh.
+    if session.get("user", {}).get("canvas_user_id") != canvas_user_id:
+        session.clear()
+    session.permanent = True
+    session["user"] = {"canvas_user_id": canvas_user_id, "name": claims.get("name", "")}
+
+
+def _continue(target: str):
     # Continue with a same-site navigation from our own page, so the session
-    # cookie (SameSite=Lax) is sent on the next request in every browser.
+    # cookie is sent on the next request in every browser.
     resp = make_response(render_template("continue.html", target=target))
     resp.delete_cookie(STATE_COOKIE, path="/lti/", secure=True, samesite="None", partitioned=True)
     return resp
+
+
+def on_support_team(canvas_user_id: str, email: str) -> bool:
+    team = {m.lower() for m in _settings().support_team}
+    return bool(team) and (canvas_user_id in team or (email or "").lower() in team)
+
+
+def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
+    """The school-wide student support view, opened from Canvas's left menu."""
+    account_id = str(custom.get("canvas_root_account_id", "")).strip()
+    if not canvas_user_id.isdigit() or not account_id.isdigit():
+        return (
+            render_template(
+                "message.html",
+                title="Tool is not configured for the support view",
+                message="The launch did not include the Canvas user and account IDs. "
+                "Update the LTI key's configuration (see the setup guide).",
+            ),
+            400,
+        )
+    if not on_support_team(canvas_user_id, claims.get("email", "")):
+        return (
+            render_template(
+                "message.html",
+                title="Student support is for the support team",
+                message="This view shows every student across the school, so it opens only for members of "
+                "the student support team. If you should have access, ask your Insights administrator to add you.",
+            ),
+            403,
+        )
+    _start_session(canvas_user_id, claims)
+    session["support"] = {"account_id": account_id, "email": (claims.get("email") or "").lower()}
+    target = url_for("support.page")
+    if current_token() is None:
+        target = url_for("oauth.start", next="support")
+    return _continue(target)
 
 
 # --- What Canvas reads to configure the tool -------------------------------
@@ -317,6 +366,16 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
         # Optional: open outside Canvas, for browsers that block cookies in
         # frames entirely. By default it opens inside Canvas.
         placement["windowTarget"] = "_blank"
+    # Student support: the school-wide view, in Canvas's left-hand menu for
+    # admins (the tool itself limits it to the support team).
+    support = {
+        "placement": "global_navigation",
+        "message_type": "LtiResourceLinkRequest",
+        "target_link_uri": f"{launch_url}?{SUPPORT_VIEW}",
+        "text": "Student support",
+        "visibility": "admins",
+        "icon_url": f"{base}/static/support-icon.svg",
+    }
     return {
         "title": "Insights",
         "description": "Grading, feedback, missing work and Canvas blind spots for each course. "
@@ -331,7 +390,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
                 "platform": "canvas.instructure.com",
                 "domain": urlparse(base).netloc,
                 "privacy_level": "public",
-                "settings": {"placements": [placement]},
+                "settings": {"placements": [placement, support]},
             }
         ],
     }

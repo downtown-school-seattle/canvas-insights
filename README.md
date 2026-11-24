@@ -17,7 +17,13 @@ that Canvas itself doesn't put in one place:
   nobody marks missing, graded work with no due date, and unpublished work
   whose due date has passed.
 
-Every view can be narrowed to a Canvas **grading period** (the current one by
+**Student support** (optional, for a school's support team) opens from
+Canvas's left-hand menu and shows every student across every current course:
+who has flags and in which courses, lowest grade, recent missing work and
+differentiation tags, with a page per student showing each course's grade,
+flags, missing work and recent comments.
+
+Every course view can be narrowed to a Canvas **grading period** (the current one by
 default), to one section or one Canvas **differentiation
 tag** (tags also show beside each student, sortable and clickable), and to
 summative or formative work (from "(S)" and "(F)"
@@ -97,7 +103,6 @@ pages without a Canvas instance.
 
 ## Roadmap
 
-- School-wide view for admins, across all courses
 - Advisor view (students grouped by advisor)
 - Optional warehouse mode, reading from a school's own data warehouse (for
   example BigQuery fed by Canvas Data 2) instead of the live API

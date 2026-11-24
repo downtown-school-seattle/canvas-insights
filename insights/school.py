@@ -1,0 +1,194 @@
+"""Student support: every student across every current course.
+
+Reads each course the way the course view does (as the signed-in staff
+member, whose Canvas role must let them read all courses), runs the same
+per-course analysis, and combines the results by student. Nothing is
+written down; the combined result is kept in memory for a few minutes.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from .analytics import FLAG_LABELS, build_insights
+from .canvas import CanvasClient, CanvasError, CanvasPermissionError
+from .config import SchoolSettings
+from .sources import LiveCanvasSource, parse_time
+
+PARALLEL_COURSES = 6
+CACHE_SECONDS = 600
+CACHE_MAX = 20
+
+
+@dataclass
+class SchoolData:
+    students: dict[int, dict] = field(default_factory=dict)
+    courses: list[dict] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    fetched_at: float = 0.0
+    canvas_requests: int = 0
+
+
+def current_courses(client: CanvasClient, account_id: str, now: datetime) -> list[dict]:
+    """Published courses with students, in a term that's in progress."""
+    courses = client.get_all(
+        f"/accounts/{account_id}/courses",
+        {
+            "with_enrollments": "true",
+            "published": "true",
+            "state[]": ["available"],
+            "include[]": ["term", "total_students"],
+        },
+    )
+
+    def term_state(c: dict) -> str:
+        term = c.get("term") or {}
+        start, end = parse_time(term.get("start_at")), parse_time(term.get("end_at"))
+        if start is None and end is None:
+            return "undated"
+        if (start is None or start <= now) and (end is None or now <= end):
+            return "current"
+        return "other"
+
+    with_students = [c for c in courses if (c.get("total_students") or 0) > 0]
+    states = {c["id"]: term_state(c) for c in with_students}
+    # Sandboxes and test courses usually sit in an undated default term; leave
+    # them out whenever real, dated terms are in progress.
+    keep = "current" if "current" in states.values() else "undated"
+    return [
+        {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or ""}
+        for c in with_students
+        if states[c["id"]] == keep
+    ]
+
+
+def _course_result(make_client, course: dict, settings: SchoolSettings, now: datetime):
+    client = make_client()
+    data = LiveCanvasSource(client).fetch_course(course["id"])
+    result = build_insights(data, settings, now, group="all", tag="all", period=None)
+    return result, client.requests_made
+
+
+def build_school(make_client, account_id: str, settings: SchoolSettings, now: datetime) -> SchoolData:
+    lister = make_client()
+    courses = current_courses(lister, account_id, now)
+    school = SchoolData(courses=courses, canvas_requests=lister.requests_made)
+
+    with ThreadPoolExecutor(max_workers=PARALLEL_COURSES) as pool:
+        futures = {pool.submit(_course_result, make_client, c, settings, now): c for c in courses}
+        results = []
+        for fut, course in futures.items():
+            try:
+                result, made = fut.result()
+                school.canvas_requests += made
+                results.append((course, result))
+            except CanvasPermissionError:
+                school.skipped.append(course["name"])
+            except CanvasError:
+                school.skipped.append(course["name"])
+
+    for course, result in sorted(results, key=lambda cr: cr[0]["name"].lower()):
+        _add_course(school, course, result)
+    school.fetched_at = time.time()
+    return school
+
+
+def _add_course(school: SchoolData, course: dict, result: dict) -> None:
+    tag_names = {g["key"]: g.get("short") or g["label"] for g in result["groups"] if g["type"] == "tag"}
+    missing = {r["student_id"]: r for r in result["views"]["all"]["all"]["missing"]["students"]}
+    period = next((p["label"] for p in result["periods"] if p["key"] == result["selected"]["period"]), "All year")
+    for st in result["students"]["students"]:
+        sid = st["student_id"]
+        rec = school.students.setdefault(
+            sid,
+            {"student_id": sid, "name": st["name"], "sortable_name": st["sortable_name"], "tags": set(), "courses": []},
+        )
+        rec["tags"].update(tag_names[k] for k in st["diff_tags"] if k in tag_names)
+        m = missing.get(sid, {})
+        rec["courses"].append(
+            {
+                "course_id": course["id"],
+                "name": course["name"],
+                "code": course["code"],
+                "period": period,
+                "current_score": st["current_score"],
+                "averages": st["averages"],
+                "flags": st["flags"],
+                "missing": m.get("missing", 0),
+                "recent_missing": m.get("recent_missing", 0),
+                "late": m.get("late", 0),
+                "comment_count": st["comment_count"],
+                "feedback": st["feedback"],
+            }
+        )
+
+
+def summary(rec: dict) -> dict:
+    """One student's row in the school list (no feedback text)."""
+    by_flag: dict[str, list[str]] = {}
+    for c in rec["courses"]:
+        for f in c["flags"]:
+            by_flag.setdefault(f["key"], []).append(c["name"])
+    scores = [c["current_score"] for c in rec["courses"] if c["current_score"] is not None]
+    lowest = min(rec["courses"], key=lambda c: c["current_score"] if c["current_score"] is not None else 1e9)
+    return {
+        "student_id": rec["student_id"],
+        "name": rec["name"],
+        "sortable_name": rec["sortable_name"],
+        "tags": sorted(rec["tags"], key=str.lower),
+        "course_count": len(rec["courses"]),
+        "flags": [{"key": k, "label": FLAG_LABELS[k], "courses": v} for k, v in by_flag.items()],
+        "flag_count": sum(len(v) for v in by_flag.values()),
+        "flagged_courses": sum(1 for c in rec["courses"] if c["flags"]),
+        "lowest_grade": min(scores) if scores else None,
+        "lowest_course": lowest["name"] if scores else None,
+        "recent_missing": sum(c["recent_missing"] for c in rec["courses"]),
+        "missing": sum(c["missing"] for c in rec["courses"]),
+        "late": sum(c["late"] for c in rec["courses"]),
+    }
+
+
+def detail(rec: dict) -> dict:
+    """Everything about one student, course by course."""
+    courses = sorted(rec["courses"], key=lambda c: (-len(c["flags"]), c["name"].lower()))
+    return {**summary(rec), "courses": courses}
+
+
+# --- Memory cache, per staff member and account -----------------------------
+
+_cache: "OrderedDict[tuple[str, str], SchoolData]" = OrderedDict()
+_lock = threading.Lock()
+_building: dict[tuple[str, str], threading.Lock] = {}
+
+
+def get_school(key: tuple[str, str], build, fresh: bool = False) -> SchoolData:
+    """The cached school data for this person, building it at most once at a
+    time per person (a second tab waits for the first instead of re-reading
+    every course)."""
+    with _lock:
+        hit = _cache.get(key)
+        if hit and not fresh and time.time() - hit.fetched_at < CACHE_SECONDS:
+            return hit
+        building = _building.setdefault(key, threading.Lock())
+    with building:
+        with _lock:
+            hit = _cache.get(key)
+            if hit and not fresh and time.time() - hit.fetched_at < CACHE_SECONDS:
+                return hit
+        school = build()
+        with _lock:
+            _cache[key] = school
+            _cache.move_to_end(key)
+            while len(_cache) > CACHE_MAX:
+                _cache.popitem(last=False)
+        return school
+
+
+def forget_all() -> None:
+    with _lock:
+        _cache.clear()

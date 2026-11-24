@@ -12,7 +12,7 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, lti, oauth, web
+from . import api, lti, oauth, support, web
 from .config import Settings
 from .lti import PlatformKeys, tool_public_jwk
 from .security import StateSigner, TokenBox, flask_secret
@@ -56,7 +56,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         source_factory=LiveCanvasSource,
     )
 
-    for bp in (lti.bp, oauth.bp, api.bp, web.bp):
+    for bp in (lti.bp, oauth.bp, api.bp, support.bp, web.bp):
         app.register_blueprint(bp)
 
     @app.after_request
@@ -73,7 +73,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             if name in request.cookies:
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
-        if request.path.startswith(("/api/", "/courses/", "/lti/launch", "/oauth/")):
+        if request.path.startswith(("/api/", "/courses/", "/support", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

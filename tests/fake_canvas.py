@@ -6,7 +6,9 @@ runs unchanged. All names are invented.
 
 from __future__ import annotations
 
+import copy
 import json
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
@@ -23,6 +25,8 @@ CLIENT_ID = "10000000000042"
 API_CLIENT_ID = "10000000000043"
 DEPLOYMENT_ID = "1:abcdef"
 COURSE_ID = 101
+SECOND_COURSE_ID = 102
+ACCOUNT_ID = 1
 TEACHER_ID = 7
 
 FIRST = ["Avery", "Blake", "Casey", "Devon", "Emerson", "Finley", "Gray", "Harper", "Indigo", "Jordan", "Kai", "Logan",
@@ -182,6 +186,7 @@ def sample_course(now: datetime) -> dict:
 
     return {
         "course": {"id": COURSE_ID, "name": "Algebra 1", "course_code": "MATH-ALG1"},
+        "term": {"name": "2026-27", "start_at": iso(d(-90)), "end_at": iso(d(200))},
         "sections": sections,
         "enrollments": students,
         "assignments": assignments,
@@ -213,6 +218,42 @@ def sample_course(now: datetime) -> dict:
     }
 
 
+def second_course(now: datetime) -> dict:
+    """Chemistry: twelve of the same students, different results. Devon
+    (1003) is doing fine here; Gray (1006) is struggling only here."""
+    d = copy.deepcopy(sample_course(now))
+    d["course"] = {"id": SECOND_COURSE_ID, "name": "Chemistry", "course_code": "SCI-CHEM"}
+    keep = {1000 + i for i in range(6, 18)} | {1003}
+    d["enrollments"] = [e for e in d["enrollments"] if e["user_id"] in keep]
+    for e in d["enrollments"]:
+        e["grades"]["current_score"] = {1003: 88.0, 1006: 62.5}.get(e["user_id"], 85.0)
+    d["sections"] = [{"id": 601, "name": "Chemistry (Block 3)", "sis_section_id": "2026-CHEM-Block 3"}]
+    for e in d["enrollments"]:
+        e["course_section_id"] = 601
+    for a in d["assignments"]:
+        a["id"] += 100
+        a["html_url"] = f"{CANVAS}/courses/{SECOND_COURSE_ID}/assignments/{a['id']}"
+    points = {a["id"]: a["points_possible"] for a in d["assignments"]}
+    subs = []
+    for sub in d["submissions"]:
+        if sub["user_id"] not in keep:
+            continue
+        sub["assignment_id"] += 100
+        if sub["user_id"] == 1003 and sub["missing"]:  # Devon is fine in Chemistry
+            sub.update(missing=False, workflow_state="graded", score=round(0.85 * (points[sub["assignment_id"]] or 10), 1),
+                       graded_at=sub["cached_due_date"],
+                       submitted_at=sub["cached_due_date"], late_policy_status=None, excused=False)
+        if sub["user_id"] == 1006 and sub["assignment_id"] in (102, 103, 104, 105):  # Gray struggles here
+            sub.update(missing=True, workflow_state="unsubmitted", score=None, graded_at=None, submitted_at=None)
+        subs.append(sub)
+    d["submissions"] = subs
+    d["cat_groups"] = {85: [{"id": 951, "name": "Extended time"}]}
+    d["categories"] = [{"id": 85, "name": "Extended time", "non_collaborative": True}]
+    d["group_users"] = {951: [{"id": 1003}, {"id": 1006}]}
+    d["grading_periods"] = []
+    return d
+
+
 class FakeCanvas(requests.adapters.BaseAdapter):
     """Answers the handful of Canvas endpoints the tool uses."""
 
@@ -220,7 +261,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         super().__init__()
         self.platform_key = platform_key or make_key()
         self.kid = "platform-key-1"
-        self.data = sample_course(now or datetime.now(timezone.utc))
+        now = now or datetime.now(timezone.utc)
+        self.data = sample_course(now)
+        self.courses = {COURSE_ID: self.data, SECOND_COURSE_ID: second_course(now)}
         self.page_size = page_size
         self.access_token = "access-1"
         self.refresh_token = "refresh-1"
@@ -336,14 +379,19 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.throttle_next -= 1
             return self._response(request, 403, "403 Forbidden (Rate Limit Exceeded)", {"Content-Type": "text/plain"})
 
-        c = f"/api/v1/courses/{COURSE_ID}"
+        m = re.match(r"/api/v1/courses/(\d+)", path)
+        cid_in_path = int(m.group(1)) if m else COURSE_ID
+        if cid_in_path not in self.courses:
+            return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+        data = self.courses[cid_in_path]
+        c = f"/api/v1/courses/{cid_in_path}"
         routes = {
-            c: lambda: self._response(request, 200, self.data["course"]),
-            f"{c}/sections": lambda: self._paged(request, self.data["sections"]),
-            f"{c}/enrollments": lambda: self._paged(request, self.data["enrollments"]),
-            f"{c}/assignments": lambda: self._paged(request, self.data["assignments"]),
-            f"{c}/students/submissions": lambda: self._paged(request, self.data["submissions"]),
-            f"{c}/assignment_groups": lambda: self._paged(request, self.data["groups"]),
+            c: lambda: self._response(request, 200, data["course"]),
+            f"{c}/sections": lambda: self._paged(request, data["sections"]),
+            f"{c}/enrollments": lambda: self._paged(request, data["enrollments"]),
+            f"{c}/assignments": lambda: self._paged(request, data["assignments"]),
+            f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
+            f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),
         }
         q = parse_qs(urlparse(request.url).query)
         state = q.get("collaboration_state", ["collaborative"])[0]
@@ -351,32 +399,37 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         def categories():
             if self.hide_tags and state == "non_collaborative":
                 return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
-            cats = [cat for cat in self.data["categories"]
+            cats = [cat for cat in data["categories"]
                     if state == "all" or cat["non_collaborative"] == (state == "non_collaborative")]
             if not self.marker_field:  # real Canvas may not echo the field
                 cats = [{k: v for k, v in cat.items() if k != "non_collaborative"} for cat in cats]
             return self._paged(request, cats)
 
         def course_groups():
-            nc = {cat["id"] for cat in self.data["categories"] if cat["non_collaborative"]}
+            nc = {cat["id"] for cat in data["categories"] if cat["non_collaborative"]}
             out = []
-            for cid, groups in self.data["cat_groups"].items():
+            for cid, groups in data["cat_groups"].items():
                 if (cid in nc) != (state == "non_collaborative"):
                     continue
                 for g in groups:
                     row = {**g, "group_category_id": cid}
                     if self.include_users and "users" in q.get("include[]", []):
-                        row["users"] = self.data["group_users"].get(g["id"], [])
+                        row["users"] = data["group_users"].get(g["id"], [])
                     out.append(row)
             return self._paged(request, out)
 
-        routes[f"{c}/grading_periods"] = lambda: self._response(request, 200, {"grading_periods": self.data["grading_periods"]})
+        routes[f"{c}/grading_periods"] = lambda: self._response(request, 200, {"grading_periods": data["grading_periods"]})
         routes[f"{c}/group_categories"] = categories
         routes[f"{c}/groups"] = course_groups
-        for cid, groups in self.data["cat_groups"].items():
-            routes[f"/api/v1/group_categories/{cid}/groups"] = (lambda g=groups: self._paged(request, g))
-        for gid, users in self.data["group_users"].items():
-            routes[f"/api/v1/groups/{gid}/users"] = (lambda u=users: self._paged(request, u))
+        for d in self.courses.values():
+            for cid, groups in d["cat_groups"].items():
+                routes[f"/api/v1/group_categories/{cid}/groups"] = (lambda g=groups: self._paged(request, g))
+            for gid, users in d["group_users"].items():
+                routes[f"/api/v1/groups/{gid}/users"] = (lambda u=users: self._paged(request, u))
+        routes[f"/api/v1/accounts/{ACCOUNT_ID}/courses"] = lambda: self._paged(request, [
+            {**d["course"], "term": d.get("term", {}), "total_students": len(d["enrollments"])}
+            for d in self.courses.values()
+        ])
         if path in routes:
             return routes[path]()
         if path.startswith("/api/v1/courses/"):

@@ -49,8 +49,10 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/groups`
    - `url:GET|/api/v1/group_categories/:group_category_id/groups`
    - `url:GET|/api/v1/groups/:group_id/users`
+   - `url:GET|/api/v1/accounts/:account_id/courses`
 
-   The last four read differentiation tags. Canvas only shows tags to
+   The four group scopes read differentiation tags. The account courses scope
+   is only for Student support (below). Canvas only shows tags to
    people allowed to see them; anyone else gets the page without tags.
 
    Also check **Allow Include Parameters**: the tool asks for submission
@@ -60,7 +62,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
 6. Note the **client ID** (the number in the Details column) and the
    **secret** (Details → Show Key).
 
-### LTI key (puts Insights in course navigation)
+### LTI key (puts Insights in course navigation and Student support in the left-hand menu)
 
 1. Generate the configuration:
 
@@ -165,6 +167,27 @@ whole school:
    opens inside the course.
 2. The first time, Canvas asks to authorize Insights. Choose **Authorize**.
 3. The views load, starting with Students. Use **Refresh** to re-read Canvas.
+
+## Student support (optional)
+
+Student support is a school-wide page for a student support team: every
+student in every current course, with the same support flags as the course
+view, combined across courses. Each student opens to a page with their grade,
+flags, missing work and recent teacher comments in each course, linked to the
+course and to SpeedGrader.
+
+- It appears as **Student support** in Canvas's left-hand (global) menu, shown
+  only to account admins. Canvas has no finer menu visibility, so access is
+  decided by Insights: set `SUPPORT_TEAM` to the team's Canvas login emails or
+  Canvas user IDs, comma separated. Anyone else who opens it is turned away,
+  and removing someone takes effect on their next click.
+- It reads Canvas as the signed-in person, so their account role must be able
+  to list the account's courses and read their grades and submissions (an
+  account role with read-only course access is enough).
+- It reads every current course (published, with students, in a term that's
+  in progress), six at a time. The first load takes a while (roughly 15 to 60
+  seconds for a school of a few hundred courses); it's then kept in memory for
+  ten minutes per person. Refresh reads Canvas again.
 
 ## Troubleshooting
 
