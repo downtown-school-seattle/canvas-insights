@@ -264,16 +264,17 @@
     tags: (s) => (s.diff_tags.length ? "0" + s.diff_tags.map(tagShort).sort().join(", ").toLowerCase() : "1"),
   };
 
-  function sortButton(key, label, alignNum) {
+  function sortButton(key, label, alignNum, extraClass) {
     const on = state.sort.key === key;
-    const b = el("button", { type: "button", class: "sort" }, [
-      label, el("span", { class: "arrow", "aria-hidden": "true", text: on ? (state.sort.dir > 0 ? "▲" : "▼") : "" }),
-    ]);
+    // The arrow appears only on the sorted column, on the side away from the
+    // column's edge, so every label lines up with the values under it.
+    const arrow = on ? el("span", { class: "arrow", "aria-hidden": "true", text: state.sort.dir > 0 ? "▲" : "▼" }) : null;
+    const b = el("button", { type: "button", class: "sort" + (on ? " on" : "") }, alignNum ? [arrow, label] : [label, arrow]);
     b.addEventListener("click", () => {
       state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: key === "name" || key === "tags" ? 1 : -1 };
       render();
     });
-    return el("span", { class: alignNum ? "col num" : "", "aria-sort": on ? (state.sort.dir > 0 ? "ascending" : "descending") : null }, b);
+    return el("span", { class: [alignNum ? "col num" : "", extraClass || ""].join(" ").trim() || null, "aria-sort": on ? (state.sort.dir > 0 ? "ascending" : "descending") : null }, b);
   }
 
   function renderStudents(sv) {
@@ -334,7 +335,7 @@
     const rowClass = "row" + (withTags ? " with-tags" : "");
     const roster = el("ul", { class: "roster" });
     roster.append(el("li", {}, el("div", { class: rowClass + " head" }, [
-      sortButton("name", "Student"), withTags ? sortButton("tags", "Tags") : null, sortButton("grade", "Canvas grade", true),
+      sortButton("name", "Student"), withTags ? sortButton("tags", "Tags", false, "tags-head") : null, sortButton("grade", "Canvas grade", true),
       sortButton("average", state.tag === "all" ? "Average" : tagLabel() + " avg", true),
       sortButton("comments", "Comments", true), sortButton("flags", "Flags"),
     ])));
