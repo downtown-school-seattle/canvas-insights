@@ -45,10 +45,11 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/students/submissions`
    - `url:GET|/api/v1/courses/:course_id/assignment_groups`
    - `url:GET|/api/v1/courses/:course_id/group_categories`
+   - `url:GET|/api/v1/courses/:course_id/groups`
    - `url:GET|/api/v1/group_categories/:group_category_id/groups`
    - `url:GET|/api/v1/groups/:group_id/users`
 
-   The last three read differentiation tags. Canvas only shows tags to
+   The last four read differentiation tags. Canvas only shows tags to
    people allowed to see them; anyone else gets the page without tags.
 
    Also check **Allow Include Parameters**: the tool asks for submission
