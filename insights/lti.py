@@ -115,21 +115,28 @@ def login():
     params = request.values
     if params.get("iss", "").rstrip("/") != s.lti_issuer:
         abort(400, "Unknown platform issuer")
-    if params.get("client_id") and params["client_id"] != s.lti_client_id:
-        abort(400, "Unknown client ID")
+    client_id = params.get("client_id") or s.lti_client_ids[0]
+    if client_id not in s.lti_client_ids:
+        current_app.logger.warning("login from unknown LTI client ID %s; add it to LTI_CLIENT_ID", client_id)
+        return render_template(
+            "message.html",
+            title="Insights doesn't recognize this Canvas installation",
+            message=f"Canvas launched Insights with client ID {client_id}, which isn't in this "
+            "deployment's settings. Add it to LTI_CLIENT_ID (see the setup guide) and redeploy.",
+        ), 400
     if not params.get("login_hint"):
         abort(400, "Missing login_hint")
 
     nonce = random_token()
     binding = random_token()
-    state = current_app.extensions["state_signer"].dumps({"n": nonce, "b": binding})
+    state = current_app.extensions["state_signer"].dumps({"n": nonce, "b": binding, "c": client_id})
 
     query = {
         "scope": "openid",
         "response_type": "id_token",
         "response_mode": "form_post",
         "prompt": "none",
-        "client_id": s.lti_client_id,
+        "client_id": client_id,
         "redirect_uri": s.launch_url,
         "login_hint": params["login_hint"],
         "state": state,
@@ -185,7 +192,7 @@ def validate_launch(id_token: str, state: str, binding_cookie: str | None) -> di
             id_token,
             key=key,
             algorithms=["RS256"],
-            audience=s.lti_client_id,
+            audience=st.get("c") or s.lti_client_ids[0],
             issuer=s.lti_issuer,
             leeway=60,
             options={"require": ["exp", "iat", "iss", "aud", "sub", "nonce"]},
@@ -194,7 +201,7 @@ def validate_launch(id_token: str, state: str, binding_cookie: str | None) -> di
         raise LaunchError(f"id_token failed verification: {e}", 401)
 
     aud = claims["aud"]
-    if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != s.lti_client_id:
+    if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != (st.get("c") or s.lti_client_ids[0]):
         raise LaunchError("id_token azp does not match this tool", 401)
     if claims["nonce"] != st.get("n"):
         raise LaunchError("id_token nonce does not match the launch", 401)

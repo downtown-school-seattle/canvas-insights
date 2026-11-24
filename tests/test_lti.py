@@ -31,6 +31,23 @@ def test_login_rejects_unknown_issuer(client):
 def test_login_rejects_other_client(client):
     resp = client.post("/lti/login", data={"iss": "https://canvas.instructure.com", "login_hint": "x", "client_id": "999"})
     assert resp.status_code == 400
+    assert b"999" in resp.data and b"LTI_CLIENT_ID" in resp.data
+
+
+def test_several_client_ids_can_launch(make_app, fake):
+    from .conftest import Flow, https_client
+
+    app = make_app(lti_client_id=f"555, {CLIENT_ID}")
+    flow = Flow(https_client(app), fake)
+    # Canvas launches with the second key: the login and the token must both use it.
+    auth = flow.login(client_id=CLIENT_ID)
+    assert auth["client_id"] == CLIENT_ID
+    resp = flow.client.post("/lti/launch", data={"id_token": fake.sign_launch(auth["nonce"]), "state": auth["state"]})
+    assert resp.status_code == 200
+    # A token issued for a different listed key than the one that started the login is refused.
+    auth = flow.login(client_id="555")
+    resp = flow.client.post("/lti/launch", data={"id_token": fake.sign_launch(auth["nonce"]), "state": auth["state"]})
+    assert resp.status_code == 401
 
 
 def test_launch_rejects_token_signed_by_another_key(flow):

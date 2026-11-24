@@ -172,6 +172,7 @@ whole school:
 | --- | --- |
 | "Launch state is invalid or expired" | The launch took more than 10 minutes, or was replayed. Open the tool again. |
 | "The launch cookie is missing" or "Your browser blocked Insights' cookie" | The browser blocks cookies inside Canvas (Safari's default, or a strict privacy setting). Allow cookies for the tool's address, or regenerate the LTI key with `--new-tab`. |
+| "Insights doesn't recognize this Canvas installation" | Canvas launched it with a different LTI client ID (installing through Canvas Apps can create a new key). Add that ID to `LTI_CLIENT_ID`, comma separated, and redeploy. |
 | "Tool is not configured for course launches" | The LTI key is missing the `custom_fields`. Re-paste the JSON from step 2. |
 | "Canvas did not issue a token" | API key is off, the secret is wrong, or its Redirect URI doesn't exactly match `TOOL/oauth/callback`. |
 | "Signed in as someone else" | The browser is signed in to Canvas as a different person than the one who launched. |

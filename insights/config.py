@@ -102,7 +102,9 @@ class Settings:
     tool_base_url: str
     # The school's Canvas, e.g. https://example.instructure.com
     canvas_base_url: str
-    # LTI developer key (client ID only; LTI 1.3 launches use no secret).
+    # LTI developer key client ID (LTI 1.3 launches use no secret). Several
+    # can be listed, comma separated, e.g. a key made for a test course and
+    # one Canvas created when the app was installed for the whole account.
     lti_client_id: str
     # API developer key, for reading Canvas as the signed-in teacher.
     api_client_id: str
@@ -158,6 +160,10 @@ class Settings:
                 else SchoolSettings.from_toml(env.get("SCHOOL_SETTINGS_PATH"))
             ),
         )
+
+    @property
+    def lti_client_ids(self) -> tuple[str, ...]:
+        return tuple(c.strip() for c in self.lti_client_id.replace(",", " ").split() if c.strip())
 
     @property
     def launch_url(self) -> str:
