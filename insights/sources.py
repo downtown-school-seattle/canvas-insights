@@ -120,6 +120,14 @@ class DiffTag:
 
 
 @dataclass
+class GradingPeriod:
+    id: int
+    title: str
+    start: datetime | None
+    end: datetime | None
+
+
+@dataclass
 class CourseData:
     id: int
     name: str
@@ -130,6 +138,9 @@ class CourseData:
     submissions: list[Submission] = field(default_factory=list)
     groups: list[AssignmentGroup] = field(default_factory=list)
     diff_tags: list[DiffTag] = field(default_factory=list)
+    periods: list[GradingPeriod] = field(default_factory=list)
+    # Why differentiation tags couldn't be read, if they couldn't.
+    diff_tags_note: str = ""
 
 
 class CourseSource(Protocol):
@@ -256,6 +267,8 @@ class LiveCanvasSource:
             submissions=submissions,
             groups=groups,
             diff_tags=diff_tags,
+            periods=self._grading_periods(course_id),
+            diff_tags_note=self.diff_tags_note,
         )
 
     def _diff_tags(self, course_id: int, by_student: dict[int, Student]) -> list[DiffTag]:
@@ -335,3 +348,23 @@ class LiveCanvasSource:
         if failed:
             self.diff_tags_note = f"Canvas didn't share the students in {failed} differentiation tag(s) with your account"
         return sorted(tags, key=lambda t: t.name.lower())
+
+    def _grading_periods(self, course_id: int) -> list[GradingPeriod]:
+        """The course's grading periods (quarters, semesters), if it has any."""
+        try:
+            body = self.client.get(f"/courses/{course_id}/grading_periods", {"per_page": 100})
+        except CanvasPermissionError:
+            return []
+        rows = body.get("grading_periods", []) if isinstance(body, dict) else body
+        periods = [
+            GradingPeriod(
+                id=p["id"],
+                title=(p.get("title") or "").strip() or "Grading period",
+                start=parse_time(p.get("start_date")),
+                end=parse_time(p.get("end_date")),
+            )
+            for p in rows or []
+            if p.get("id") is not None
+        ]
+        return sorted(periods, key=lambda p: (p.start is None, p.start or datetime.max))
+

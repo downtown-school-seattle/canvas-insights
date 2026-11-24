@@ -10,10 +10,11 @@ def test_insights_endpoint_returns_all_views(flow, client):
     assert [g["label"] for g in data["groups"]] == [
         "All students", "Block 2", "Block 5", "Extended time", "Reading support: Level 1", "Reading support: Level 2"]
     assert [g["type"] for g in data["groups"]] == ["all", "section", "section", "tag", "tag", "tag"]
-    for key in ("all", "501", "502", "tag:901"):
-        for tag in data["tags"]:
-            assert set(data["views"][key][tag["key"]]) == {"feedback", "missing", "blind_spots"}
+    # Only the requested view is built; other filters are separate requests.
+    assert list(data["views"]) == ["all"] and list(data["views"]["all"]) == ["all"]
+    assert set(data["views"]["all"]["all"]) == {"feedback", "missing", "blind_spots"}
     assert data["views"]["all"]["all"]["missing"]["summary"]["students"] == 18
+    assert data["canvas_url"] == "https://canvas.test"
     assert len(data["students"]["students"]) == 18
     assert resp.headers["Cache-Control"] == "no-store"
 
@@ -211,3 +212,32 @@ def test_hidden_tags_are_explained(flow, client, fake):
     flow.full()
     data = client.get("/api/courses/101/insights").get_json()
     assert "differentiation tags" in data["diff_tags_note"]
+
+
+def test_changing_filters_reuses_the_course_for_two_minutes(flow, client, fake):
+    flow.full()
+    client.get("/api/courses/101/insights")
+    fake.calls.clear()
+    data = client.get("/api/courses/101/insights?group=501&tag=kind:S").get_json()
+    assert fake.calls == []  # no Canvas requests
+    assert data["selected"] == {"group": "501", "tag": "kind:S", "period": "32"}  # current quarter by default
+    assert list(data["views"]) == ["501"] and list(data["views"]["501"]) == ["kind:S"]
+    client.get("/api/courses/101/insights?refresh=1")
+    assert fake.calls  # Refresh reads Canvas again
+
+
+def test_cache_is_per_teacher(flow, client, fake):
+    flow.full()
+    client.get("/api/courses/101/insights")
+    fake.calls.clear()
+    with client.session_transaction() as sess:
+        sess["user"] = {"canvas_user_id": "8", "name": "Other"}
+        tok = sess["tok"]
+    from insights.security import TokenBox
+    box = TokenBox(client.application.config["SETTINGS"].session_secret)
+    t = box.open(tok)
+    t["canvas_user_id"] = "8"
+    with client.session_transaction() as sess:
+        sess["tok"] = box.seal(t)
+    client.get("/api/courses/101/insights")
+    assert fake.calls  # a different teacher never sees another's cached copy

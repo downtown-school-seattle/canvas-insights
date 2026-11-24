@@ -44,6 +44,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/assignments`
    - `url:GET|/api/v1/courses/:course_id/students/submissions`
    - `url:GET|/api/v1/courses/:course_id/assignment_groups`
+   - `url:GET|/api/v1/courses/:course_id/grading_periods`
    - `url:GET|/api/v1/courses/:course_id/group_categories`
    - `url:GET|/api/v1/courses/:course_id/groups`
    - `url:GET|/api/v1/group_categories/:group_category_id/groups`

@@ -469,8 +469,49 @@ def students_view(
 # --- Everything for one course ----------------------------------------------
 
 
-def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) -> dict:
-    """Every view, for the whole course and each section, and for each tag."""
+def period_options(data: CourseData, now: datetime) -> list[dict]:
+    """"All year" plus each grading period, marking the one in progress."""
+    out = [{"key": "all", "label": "All year", "current": False}]
+    for p in data.periods:
+        current = bool(p.start and p.end and p.start <= now <= p.end)
+        out.append({"key": str(p.id), "label": p.title, "current": current, "start": _iso(p.start), "end": _iso(p.end)})
+    return out
+
+
+def default_period(periods: list[dict]) -> str:
+    return next((p["key"] for p in periods if p["current"]), "all")
+
+
+def in_period(data: CourseData, period_key: str) -> CourseData:
+    """Only assignments due within the grading period (by their latest due
+    date). Work with no due date belongs to no period."""
+    if period_key == "all":
+        return data
+    p = next((p for p in data.periods if str(p.id) == period_key), None)
+    if p is None:
+        return data
+    keep = [
+        a
+        for a in data.assignments
+        if a.latest_due and (p.start is None or a.latest_due >= p.start) and (p.end is None or a.latest_due <= p.end)
+    ]
+    return replace(data, assignments=keep)
+
+
+def build_insights(
+    data: CourseData,
+    settings: SchoolSettings,
+    now: datetime,
+    group: str | None = None,
+    tag: str | None = None,
+    period: str | None = "all",
+) -> dict:
+    """The views for one group of students, one kind of work and one grading
+    period. Leave ``group`` or ``tag`` as None to build every combination."""
+    periods = period_options(data, now)
+    if period is None or not any(p["key"] == period for p in periods):
+        period = default_period(periods) if period is None else "all"
+    data = in_period(data, period)
     data, tags, tags_by_id = tag_assignments(data, settings)
     labels = section_labels(data.sections, settings.section_label_pattern)
     groups: list[tuple[str, str, set[int], str]] = [("all", "All students", {st.id for st in data.students}, "all")]
@@ -482,20 +523,22 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
     if len(sections) > 1:  # one section: "All students" already covers it
         groups += sections
     tag_extra = {}
-    for tag in data.diff_tags:
-        members = {st.id for st in data.students if tag.id in st.diff_tag_ids}
+    for dtag in data.diff_tags:
+        members = {st.id for st in data.students if dtag.id in st.diff_tag_ids}
         if members:
-            groups.append((f"tag:{tag.id}", tag.name, members, "tag"))
-            tag_extra[f"tag:{tag.id}"] = {"short": tag.short or tag.name, "set": tag.set_name}
+            groups.append((f"tag:{dtag.id}", dtag.name, members, "tag"))
+            tag_extra[f"tag:{dtag.id}"] = {"short": dtag.short or dtag.name, "set": dtag.set_name}
 
+    want_groups = [g for g in groups if group is None or g[0] == group] or groups[:1]
+    want_tags = [t for t in tags if tag is None or t["key"] == tag] or tags[:1]
     views: dict[str, dict] = {}
-    for tag in tags:
-        if tag["key"] == "all":
+    for t in want_tags:
+        if t["key"] == "all":
             tagged = data
         else:
-            tagged = replace(data, assignments=[a for a in data.assignments if tag["key"] in tags_by_id[a.id]])
-        for key, _, members, _kind in groups:
-            views.setdefault(key, {})[tag["key"]] = {
+            tagged = replace(data, assignments=[a for a in data.assignments if t["key"] in tags_by_id[a.id]])
+        for key, _, members, _kind in want_groups:
+            views.setdefault(key, {})[t["key"]] = {
                 "feedback": feedback_view(tagged, members, now),
                 "missing": missing_view(tagged, members, settings, now, labels),
                 "blind_spots": blind_spot_view(tagged, members, settings, now),
@@ -507,6 +550,8 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
             for k, label, m, kind in groups
         ],
         "tags": tags,
+        "periods": periods,
+        "selected": {"group": want_groups[0][0], "tag": want_tags[0]["key"], "period": period},
         "views": views,
         "students": students_view(data, settings, now, labels, tags_by_id),
         "generated_at": now.isoformat(),

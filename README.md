@@ -4,10 +4,12 @@ A free, MIT-licensed LTI 1.3 tool that gives teachers views of a Canvas course
 that Canvas itself doesn't put in one place:
 
 - **Students:** every grade, comment and rubric comment for each student in one
-  place, searchable, with support flags: several missing assignments, a low
+  place, searchable, with a score trend line and SpeedGrader links, and support
+  flags: several missing assignments, a low
   grade or summative average, scores dropping, often late, or nothing turned
   in lately. Thresholds are school settings.
-- **Grading & feedback:** what's waiting to be graded and for how long, typical
+- **Grading:** what's waiting to be graded and for how long (one click to
+  SpeedGrader), typical
   turnaround from submission to grade, and how much graded work has a comment.
 - **Missing work:** missing and late work by student, with a flag for students
   who have several missing assignments recently. Filterable by section.
@@ -15,7 +17,8 @@ that Canvas itself doesn't put in one place:
   nobody marks missing, graded work with no due date, and unpublished work
   whose due date has passed.
 
-Every view can be narrowed to one section or one Canvas **differentiation
+Every view can be narrowed to a Canvas **grading period** (the current one by
+default), to one section or one Canvas **differentiation
 tag** (tags also show beside each student, sortable and clickable), and to
 summative or formative work (from "(S)" and "(F)"
 in assignment titles or group names, patterns configurable) or to one
@@ -29,9 +32,11 @@ built so any school can run its own copy.
 - **It reads Canvas as the teacher.** Every request uses the signed-in
   teacher's own Canvas token, so it can only see what that teacher can already
   see in Canvas.
-- **It stores nothing.** Data is fetched from Canvas for each page load and
-  discarded. There is no database. The teacher's Canvas token is kept only in
-  their own encrypted session cookie.
+- **It writes nothing down.** There is no database. A course read from Canvas
+  is kept in the server's memory for two minutes, for that teacher only, so
+  changing a filter is instant; then it's discarded, and Refresh always reads
+  Canvas again. The teacher's Canvas token is kept only in their own encrypted
+  session cookie.
 - **Each school hosts its own copy.** No one, including the authors, ever holds
   another school's data.
 - **Students never see it.** The tab only appears for teachers, TAs, designers

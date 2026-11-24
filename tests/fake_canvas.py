@@ -187,6 +187,11 @@ def sample_course(now: datetime) -> dict:
         "assignments": assignments,
         "submissions": subs,
         "groups": GROUPS,
+        # Q1 ended 10 days ago; Q2 is in progress.
+        "grading_periods": [
+            {"id": 31, "title": "Q1", "start_date": iso(d(-80)), "end_date": iso(d(-10))},
+            {"id": 32, "title": "Q2", "start_date": iso(d(-10) + timedelta(seconds=1)), "end_date": iso(d(60))},
+        ],
         # Differentiation tags: a single tag, a tag set with two tags, and an
         # ordinary (collaborative) group set that must be ignored.
         "categories": [
@@ -365,6 +370,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                     out.append(row)
             return self._paged(request, out)
 
+        routes[f"{c}/grading_periods"] = lambda: self._response(request, 200, {"grading_periods": self.data["grading_periods"]})
         routes[f"{c}/group_categories"] = categories
         routes[f"{c}/groups"] = course_groups
         for cid, groups in self.data["cat_groups"].items():

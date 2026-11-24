@@ -17,7 +17,7 @@
   const tabs = Object.fromEntries(TABS.map((t) => [t, $("tab-" + t)]));
 
   const state = {
-    data: null, group: "all", tag: "all", tab: "students",
+    data: null, group: "all", tag: "all", period: null, tab: "students",
     flag: "", search: "", commentsOnly: false, showAllMissing: false,
     sort: { key: "flags", dir: -1 }, open: new Set(),
   };
@@ -126,6 +126,80 @@
     return possible ? (100 * earned) / possible : null;
   }
 
+
+  // --- SpeedGrader and trends ------------------------------------------------------
+
+  function speedGraderUrl(assignmentId, studentId) {
+    const base = (state.data && state.data.canvas_url) || "";
+    if (!/^https?:\/\//i.test(base)) return null;
+    return base + "/courses/" + encodeURIComponent(courseId) + "/gradebook/speed_grader?assignment_id=" +
+      encodeURIComponent(assignmentId) + (studentId ? "&student_id=" + encodeURIComponent(studentId) : "");
+  }
+  function speedGrader(assignmentId, studentId, label, strong) {
+    const href = speedGraderUrl(assignmentId, studentId);
+    return href ? el("a", { class: "sg" + (strong ? " strong" : ""), href, target: "_blank", rel: "noopener", title: "Open in SpeedGrader" }, label || "SpeedGrader") : null;
+  }
+
+  const SVG = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, children) {
+    const n = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) n.setAttribute(k, v);
+    for (const c of [].concat(children || [])) if (c) n.append(c);
+    return n;
+  }
+  function svgTitle(text) { const t = document.createElementNS(SVG, "title"); t.textContent = text; return t; }
+
+  // Scored work, oldest first, for a trend.
+  function trendPoints(rows) {
+    return rows.filter((r) => r.pct !== null && r.pct !== undefined && r.due_at)
+      .slice().sort((a, b) => (a.due_at < b.due_at ? -1 : a.due_at > b.due_at ? 1 : 0));
+  }
+  function yScale(points, top, bottom) {
+    const lo = Math.max(0, Math.min(50, ...points.map((p) => p.pct)) - 5);
+    const hi = Math.max(100, ...points.map((p) => p.pct));
+    return (v) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
+  }
+
+  // A small line beside the average: the shape of recent scores at a glance.
+  function sparkline(points, low) {
+    if (points.length < 2) return null;
+    const w = 64, h = 20, pad = 3;
+    const x = (i) => pad + (i * (w - 2 * pad)) / (points.length - 1);
+    const y = yScale(points, pad, h - pad);
+    const last = points[points.length - 1];
+    return svg("svg", { class: "spark", width: w, height: h, viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": "Score trend, last " + pct(last.pct) }, [
+      svgTitle(points.map((p) => p.name + ": " + pct(p.pct)).join("\n")),
+      svg("polyline", { points: points.map((p, i) => x(i).toFixed(1) + "," + y(p.pct).toFixed(1)).join(" "), fill: "none", class: "spark-line" }),
+      svg("circle", { cx: x(points.length - 1), cy: y(last.pct), r: 2.5, class: last.pct < low ? "spark-dot low" : "spark-dot" }),
+    ]);
+  }
+
+  // The larger trend inside a student: every score in date order, with the
+  // school's low-grade line for reference.
+  function trendChart(points, low) {
+    if (points.length < 2) return null;
+    const w = 640, h = 120, left = 36, right = 12, top = 12, bottom = h - 22;
+    const x = (i) => left + (i * (w - left - right)) / (points.length - 1);
+    const y = yScale(points, top, bottom);
+    const grid = [50, 70, 90, 100].filter((v) => y(v) >= top - 1 && y(v) <= bottom + 1);
+    const nodes = grid.map((v) => svg("g", {}, [
+      svg("line", { x1: left, x2: w - right, y1: y(v), y2: y(v), class: v === low ? "grid low" : "grid" }),
+      svg("text", { x: left - 6, y: y(v) + 4, class: "axis", "text-anchor": "end" }, document.createTextNode(v + "%")),
+    ]));
+    if (!grid.includes(low) && y(low) >= top && y(low) <= bottom) {
+      nodes.push(svg("line", { x1: left, x2: w - right, y1: y(low), y2: y(low), class: "grid low" }));
+    }
+    nodes.push(svg("polyline", { points: points.map((p, i) => x(i).toFixed(1) + "," + y(p.pct).toFixed(1)).join(" "), fill: "none", class: "trend-line" }));
+    points.forEach((p, i) => nodes.push(svg("circle", { cx: x(i), cy: y(p.pct), r: 4, class: p.pct < low ? "trend-dot low" : "trend-dot" },
+      svgTitle(p.name + " · " + date(p.due_at) + " · " + pct(p.pct)))));
+    nodes.push(svg("text", { x: left, y: h - 4, class: "axis" }, document.createTextNode(date(points[0].due_at))));
+    nodes.push(svg("text", { x: w - right, y: h - 4, class: "axis", "text-anchor": "end" }, document.createTextNode(date(points[points.length - 1].due_at))));
+    return el("figure", { class: "trend" }, [
+      svg("svg", { viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": "Scores over time, " + points.length + " assignments" }, nodes),
+      el("figcaption", { text: "Scores in due-date order. The red line is " + low + "%. Point at a dot for the assignment." }),
+    ]);
+  }
+
   // --- Students --------------------------------------------------------------
 
   function scoreCell(r, lowBelow) {
@@ -143,7 +217,7 @@
     return el("span", { class: "score" }, parts);
   }
 
-  function entry(r, q, lowBelow) {
+  function entry(r, q, lowBelow, studentId) {
     const notes = r.comments.map((c) =>
       el("blockquote", { class: "note-in-margin" + (c.by_student ? " student" : "") }, [
         el("p", {}, marked(c.text, q)),
@@ -160,7 +234,7 @@
     return el("li", { class: "entry" }, [
       el("div", { class: "entry-top" }, [
         el("div", {}, [titled(r.name, r.url, r.kind, q), r.due_at ? el("span", { class: "entry-due", text: "due " + date(r.due_at) }) : null]),
-        scoreCell(r, lowBelow),
+        el("span", { class: "entry-right" }, [scoreCell(r, lowBelow), speedGrader(r.assignment_id, studentId)]),
       ]),
       ...notes,
     ]);
@@ -280,7 +354,7 @@
         ]),
         withTags ? el("span", { class: "tag-col" }, diffTags(st.diff_tags, 2)) : null,
         el("span", { class: "col num" + (low ? " hot" : ""), text: pct(st.current_score) }),
-        el("span", { class: "col num", text: pct(average(tagged)) }),
+        el("span", { class: "col num avg" }, [sparkline(trendPoints(tagged), t.low_grade), el("span", { text: pct(average(tagged)) })]),
         el("span", { class: "col num" + (st.comment_count ? "" : " zero"), text: String(st.comment_count) }),
         st.flags.length
           ? el("span", { class: "flags" }, st.flags.map((f) => el("span", { class: "flag", title: f.detail, text: f.label })))
@@ -303,6 +377,7 @@
       const detail = el("div", { class: "detail" }, [
         st.flags.length ? el("ul", { class: "why" }, st.flags.map((f) => el("li", {}, [el("strong", { text: f.label + ". " }), f.detail + "."]))) : null,
         st.diff_tags.length > 2 ? el("p", { class: "all-tags" }, [el("span", { class: "muted", text: "Tags " }), diffTags(st.diff_tags)]) : null,
+        trendChart(trendPoints(tagged), t.low_grade),
         el("div", { class: "detail-bar" }, [
           el("span", { class: "averages" }, [
             el("span", {}, ["Summative ", el("b", { text: pct(st.averages.S) })]),
@@ -314,7 +389,7 @@
             st.comment_count ? copy : null,
           ]),
         ]),
-        rows.length ? el("ul", { class: "timeline" }, rows.map((r) => entry(r, q, t.low_grade))) : el("p", { class: "empty", text: empty }),
+        rows.length ? el("ul", { class: "timeline" }, rows.map((r) => entry(r, q, t.low_grade, st.student_id))) : el("p", { class: "empty", text: empty }),
       ]);
 
       const det = el("details", {}, [summary, detail]);
@@ -364,7 +439,12 @@
         el("th", { class: "num", text: "Typical turnaround" }), el("th", { class: "num", text: "With comments" }),
       ])),
       el("tbody", {}, v.assignments.map((a) => el("tr", {}, [
-        el("td", {}, titled(a.name, a.url, a.kind)),
+        el("td", {}, [
+          titled(a.name, a.url, a.kind),
+          el("div", { class: "sg-line" }, a.awaiting
+            ? speedGrader(a.assignment_id, null, "Grade " + a.awaiting + " in SpeedGrader", true)
+            : speedGrader(a.assignment_id, null, "SpeedGrader")),
+        ]),
         el("td", { class: "when", text: a.due_at ? date(a.due_at) : "No due date" }),
         num(a.submitted), num(a.graded), num(a.awaiting, (n) => n > 0),
         el("td", { class: "num", text: days(a.oldest_wait_days) }),
@@ -415,7 +495,7 @@
           ]),
         ]),
         r.missing_items.length
-          ? el("ul", { class: "items" }, r.missing_items.map((m) => el("li", {}, [titled(m.name, m.url, m.kind), el("span", { class: "when", text: m.due_at ? "due " + date(m.due_at) : "" })])))
+          ? el("ul", { class: "items" }, r.missing_items.map((m) => el("li", {}, [titled(m.name, m.url, m.kind), el("span", { class: "when", text: m.due_at ? "due " + date(m.due_at) : "" }), speedGrader(m.assignment_id, r.student_id)])))
           : el("p", { class: "items", text: "Nothing missing; " + plural(r.late, "late submission") + "." }),
       ])));
     }
@@ -483,7 +563,7 @@
     state.group = key;
     closeCombo();
     showGroupLabel();
-    render();
+    load(false);
   }
 
   function closeCombo() {
@@ -554,14 +634,24 @@
 
   function renderTags() {
     const tags = state.data.tags;
-    tagsEl.hidden = tags.length < 2;
-    const nodes = [el("span", { class: "show-label", text: "Show" })];
+    const periods = state.data.periods || [];
+    tagsEl.hidden = tags.length < 2 && periods.length < 2;
+    const nodes = [];
+    // Grading periods: a select, since it decides which work counts at all.
+    if (periods.length > 1) {
+      const sel = el("select", { class: "control period", "aria-label": "Grading period" },
+        periods.map((p) => el("option", { value: p.key, text: p.label + (p.current ? " (now)" : "") })));
+      sel.value = state.period || "all";
+      sel.addEventListener("change", () => { state.period = sel.value; load(false); });
+      nodes.push(sel, el("span", { class: "chip-gap", "aria-hidden": "true" }));
+    }
+    nodes.push(el("span", { class: "show-label", text: "Show" }));
     tags.forEach((t, i) => {
       if (t.type === "group" && tags[i - 1] && tags[i - 1].type !== "group") nodes.push(el("span", { class: "chip-gap", "aria-hidden": "true" }));
       const b = el("button", { type: "button", class: "chip", "aria-pressed": state.tag === t.key ? "true" : "false" }, [
         t.type === "kind" ? kindBadge(t.key.slice(5)) : null, t.label, el("span", { class: "count", text: String(t.count) }),
       ]);
-      b.addEventListener("click", () => { state.tag = t.key; render(); });
+      b.addEventListener("click", () => { state.tag = t.key; load(false); });
       nodes.push(b);
     });
     tagsEl.replaceChildren(...nodes);
@@ -581,10 +671,8 @@
   function render() {
     const d = state.data;
     if (!d) return;
-    if (!d.tags.some((t) => t.key === state.tag)) state.tag = "all";
     renderTags();
-    const byTag = d.views[state.group] || d.views.all;
-    const v = byTag[state.tag] || byTag.all;
+    const v = d.views[d.selected.group][d.selected.tag];
     panels.students.replaceChildren(...renderStudents(d.students).filter(Boolean));
     panels.feedback.replaceChildren(...renderFeedback(v.feedback));
     panels.missing.replaceChildren(...renderMissing(v.missing));
@@ -600,31 +688,45 @@
     $("updated").textContent = "";
   }
 
-  async function load() {
+  // Each filter change asks the server for just that view. The server keeps
+  // the course from Canvas for two minutes, so this is quick; Refresh
+  // (fresh = true) reads Canvas again.
+  let loadSeq = 0;
+  async function load(fresh) {
+    const seq = ++loadSeq;
     const first = !state.data;
     loadingEl.hidden = !first;
     statusEl.hidden = !first;
     statusEl.className = "status";
     statusEl.textContent = "Reading this course from Canvas…";
-    $("updated").textContent = first ? "" : "Refreshing…";
+    $("app").classList.toggle("busy", !first);
+    if (fresh) $("updated").textContent = "Refreshing…";
     $("refresh").disabled = true;
-    let resp;
+    const params = new URLSearchParams({ group: state.group, tag: state.tag });
+    if (state.period) params.set("period", state.period);
+    if (fresh) params.set("refresh", "1");
+    let resp, body = {};
     try {
-      resp = await fetch("/api/courses/" + encodeURIComponent(courseId) + "/insights", { credentials: "same-origin" });
+      resp = await fetch("/api/courses/" + encodeURIComponent(courseId) + "/insights?" + params, { credentials: "same-origin" });
+      try { body = await resp.json(); } catch (e) { /* not JSON */ }
     } catch (e) {
+      if (seq !== loadSeq) return;
       $("refresh").disabled = false;
+      $("app").classList.remove("busy");
       return showError("Couldn't reach Insights. Check your connection, then choose Refresh.");
     }
+    if (seq !== loadSeq) return; // a newer filter change is on its way
     $("refresh").disabled = false;
-    let body = {};
-    try { body = await resp.json(); } catch (e) { /* not JSON */ }
+    $("app").classList.remove("busy");
     if (resp.status === 401 && body.error === "reauth" && body.reauth_url) { window.location.assign(body.reauth_url); return; }
     if (!resp.ok) return showError(body.message || "Insights couldn't load this course (HTTP " + resp.status + "). Choose Refresh to try again.");
 
     state.data = body;
+    state.group = body.selected.group;
+    state.tag = body.selected.tag;
+    state.period = body.selected.period;
     tz = body.school && body.school.timezone;
     $("course-name").textContent = body.course.name;
-    if (!body.views[state.group]) state.group = "all";
     groupPicker.hidden = body.groups.length < 2;
     showGroupLabel();
     loadingEl.hidden = true;
@@ -642,10 +744,10 @@
       e.preventDefault();
     });
   }
-  $("refresh").addEventListener("click", load);
+  $("refresh").addEventListener("click", () => load(true));
   // Inside Canvas the course menu is already there.
   if (window.self !== window.top) $("back").hidden = true;
 
   selectTab("students", false);
-  load();
+  load(false);
 })();

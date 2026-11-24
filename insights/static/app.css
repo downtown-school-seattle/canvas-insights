@@ -135,7 +135,7 @@ th, td { text-align: left; padding: 9px 16px; border-top: 1px solid var(--rule);
 thead th { border-top: 0; color: var(--pencil); font-weight: 500; font-size: 13px; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.when { white-space: nowrap; color: var(--pencil); }
-tbody td:first-child { min-width: 220px; }
+tbody td:first-child { min-width: 190px; }
 .zero { color: var(--pencil); }
 .hot { color: var(--red); font-weight: 600; }
 table.fixed { table-layout: fixed; }
@@ -152,7 +152,7 @@ table.fixed td:nth-child(2) { width: 15%; }
 .roster { list-style: none; margin: 0; padding: 0; }
 .roster > li + li { border-top: 1px solid var(--rule); }
 .row {
-  display: grid; grid-template-columns: minmax(170px, 1.3fr) 104px 104px 92px minmax(180px, 1.7fr);
+  display: grid; grid-template-columns: minmax(170px, 1.3fr) 104px 128px 92px minmax(180px, 1.7fr);
   gap: 12px; align-items: center; padding: 10px 16px;
 }
 .row.head { padding-top: 8px; padding-bottom: 8px; color: var(--pencil); font-size: 13px; }
@@ -279,7 +279,7 @@ button.dtag:hover { border-color: #9fae9f; background: #e4e9e1; }
 .dtag.big { font-size: 14px; line-height: 22px; padding: 0 9px; vertical-align: 2px; max-width: 60ch; }
 .dtag.more { flex: none; background: transparent; border-style: dashed; color: var(--pencil); cursor: default; }
 .row > * { min-width: 0; }
-.row.with-tags { grid-template-columns: minmax(170px, 1.2fr) minmax(140px, 1.3fr) 96px 88px 84px minmax(150px, 1.2fr); }
+.row.with-tags { grid-template-columns: minmax(170px, 1.2fr) minmax(140px, 1.3fr) 96px 120px 84px minmax(150px, 1.2fr); }
 .tag-col { min-width: 0; }
 .who { flex-wrap: wrap; row-gap: 0; }
 .who .name { white-space: nowrap; }
@@ -322,3 +322,34 @@ button.dtag:hover { border-color: #9fae9f; background: #e4e9e1; }
   .combo input { width: 100%; }
   .combo-list { left: 0; right: auto; width: 100%; }
 }
+
+/* SpeedGrader links: small, ink-colored, never competing with the score. */
+.sg { font-size: 12.5px; white-space: nowrap; text-decoration: none; }
+.sg:hover { text-decoration: underline; }
+.sg-line { margin-top: 2px; }
+.sg-line .sg:not(.strong) { color: var(--pencil); }
+tr:hover .sg-line .sg { color: var(--ink); }
+.sg.strong { font-weight: 600; }
+.sg-cell { white-space: nowrap; text-align: right; }
+.entry-right { display: flex; gap: 14px; align-items: center; }
+.items .sg { margin-left: 10px; }
+
+/* Grading period select sits at the start of the Show row. */
+select.period { padding: 3px 8px; font-size: 13px; border-radius: 99px; }
+
+/* Trends */
+.avg { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.spark { flex: none; overflow: visible; }
+.spark-line { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.85; }
+.spark-dot { fill: var(--ink); }
+.spark-dot.low, .trend-dot.low { fill: var(--red); }
+.trend { margin: 0 0 12px; max-width: 680px; }
+.trend svg { width: 100%; height: auto; display: block; }
+.trend .grid { stroke: var(--rule); stroke-width: 1; }
+.trend .grid.low { stroke: var(--red); stroke-dasharray: 4 4; opacity: 0.6; }
+.trend .axis { fill: var(--pencil); font: 11px var(--sans); }
+.trend-line { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.trend-dot { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; cursor: default; }
+.trend-dot.low { stroke: var(--red); }
+.trend figcaption { color: var(--pencil); font-size: 12px; margin-top: 2px; }
+.busy section[role="tabpanel"] { opacity: 0.55; transition: opacity 120ms ease; }

@@ -264,3 +264,40 @@ def test_differentiation_tags_on_students_and_as_groups():
     missing = result["views"][ext["key"]]["all"]["missing"]
     assert {r["name"] for r in missing["students"]} == {"Casey Cedar", "Devon Dogwood", "Logan Larch"}
     assert by_name(missing["students"], "Devon Dogwood")["diff_tags"] == ["tag:901"]
+
+
+
+# --- Grading periods ----------------------------------------------------------
+
+
+def test_grading_periods_default_to_the_current_one_and_filter_by_due_date():
+    data = course_from_fake()
+    full = build_insights(data, SETTINGS, NOW)
+    assert [p["label"] for p in full["periods"]] == ["All year", "Q1", "Q2"]
+    assert [p["current"] for p in full["periods"]] == [False, False, True]
+
+    q2 = build_insights(data, SETTINGS, NOW, group="all", tag="all", period=None)
+    assert q2["selected"]["period"] == "32"
+    names = {r["name"] for r in q2["views"]["all"]["all"]["feedback"]["assignments"]}
+    # Due in the last 10 days, or later; nothing from Q1, nothing undated.
+    assert "Graphing project draft" in names and "Systems of equations quiz" in names
+    assert "Linear equations practice" not in names and "Unit 2 test (in class)" not in names
+    assert "Exit tickets" not in names
+    q1 = build_insights(data, SETTINGS, NOW, group="all", tag="all", period="31")
+    q1_names = {r["name"] for r in q1["views"]["all"]["all"]["feedback"]["assignments"]}
+    assert "Linear equations practice" in q1_names and "Graphing project draft" not in q1_names
+    # Student feedback follows the period too.
+    blake = by_name(q1["students"]["students"], "Blake Birch")
+    assert all(r["name"] != "Graphing project draft" for r in blake["feedback"])
+
+
+def test_unknown_period_falls_back_to_all_year():
+    result = build_insights(course_from_fake(), SETTINGS, NOW, group="all", tag="all", period="999")
+    assert result["selected"]["period"] == "all"
+
+
+def test_course_without_grading_periods():
+    data = CourseData(1, "C", "C")
+    result = build_insights(data, SETTINGS, NOW, group="all", tag="all", period=None)
+    assert result["periods"] == [{"key": "all", "label": "All year", "current": False}]
+    assert result["selected"]["period"] == "all"
