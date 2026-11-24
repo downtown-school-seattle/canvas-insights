@@ -31,6 +31,16 @@ LAST = ["Ash", "Birch", "Cedar", "Dogwood", "Elm", "Fir", "Ginkgo", "Hazel", "Iv
         "Maple", "Nutmeg", "Olive", "Pine", "Quince", "Rowan"]
 
 
+COMMENTS = [
+    "Strong work. Show each step so I can follow your thinking.",
+    "Check your signs in the second problem.",
+    "Nice graph. Remember to label both axes.",
+    "Let's talk in office hours about isolating the variable.",
+    "Great improvement from last week!",
+]
+GROUPS = [{"id": 21, "name": "Homework"}, {"id": 22, "name": "Assessments (S)"}, {"id": 23, "name": "Projects"}]
+
+
 def make_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -60,39 +70,42 @@ def sample_course(now: datetime) -> dict:
                 "user_id": uid,
                 "course_section_id": 501 if i < 9 else 502,
                 "user": {"id": uid, "name": f"{FIRST[i]} {LAST[i]}", "sortable_name": f"{LAST[i]}, {FIRST[i]}"},
+                "grades": {"current_score": [91.5, 84.0, 64.2, 58.9, 88.0, 79.5, 93.1, 72.0, 85.5,
+                                             90.2, 77.7, 61.0, 86.4, 95.0, 81.3, 74.8, 89.9, 83.3][i]},
             }
         )
     assignments = [
         # Online work, graded, with feedback
-        {"id": 1, "name": "Linear equations practice", "due_at": iso(d(-20)), "points_possible": 10,
+        {"id": 1, "name": "(F) Linear equations practice", "assignment_group_id": 21, "due_at": iso(d(-20)), "points_possible": 10,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
-        {"id": 2, "name": "Slope investigation", "due_at": iso(d(-9)), "points_possible": 20,
+        {"id": 2, "name": "(F) Slope investigation", "assignment_group_id": 21,
+         "rubric": [{"id": "c1", "description": "Reasoning"}, {"id": "c2", "description": "Communication"}], "due_at": iso(d(-9)), "points_possible": 20,
          "submission_types": ["online_text_entry"], "published": True, "grading_type": "points", "all_dates": []},
-        {"id": 3, "name": "Systems of equations quiz", "due_at": iso(d(-4)), "points_possible": 15,
+        {"id": 3, "name": "Systems of equations quiz", "assignment_group_id": 22, "due_at": iso(d(-4)), "points_possible": 15,
          "submission_types": ["online_quiz"], "published": True, "grading_type": "points", "all_dates": []},
-        {"id": 4, "name": "Graphing project draft", "due_at": iso(d(-2)), "points_possible": 25,
+        {"id": 4, "name": "Graphing project draft", "assignment_group_id": 23, "due_at": iso(d(-2)), "points_possible": 25,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
         # Different due dates per section: top-level due_at is empty
-        {"id": 5, "name": "Inequalities homework", "due_at": None, "points_possible": 10,
+        {"id": 5, "name": "Inequalities homework", "assignment_group_id": 21, "due_at": None, "points_possible": 10,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points",
          "all_dates": [{"due_at": iso(d(-6))}, {"due_at": iso(d(-5))}]},
         # Paper work, past due, nothing marked missing: blind spot
-        {"id": 6, "name": "Factoring worksheet (paper)", "due_at": iso(d(-7)), "points_possible": 10,
+        {"id": 6, "name": "Factoring worksheet (paper)", "assignment_group_id": 21, "due_at": iso(d(-7)), "points_possible": 10,
          "submission_types": ["on_paper"], "published": True, "grading_type": "points", "all_dates": []},
         # Paper work where the teacher marked missing by hand: tracked
-        {"id": 7, "name": "Unit 2 test (in class)", "due_at": iso(d(-12)), "points_possible": 50,
+        {"id": 7, "name": "(S) Unit 2 test (in class)", "assignment_group_id": 22, "due_at": iso(d(-12)), "points_possible": 50,
          "submission_types": ["on_paper"], "published": True, "grading_type": "points", "all_dates": []},
         # No due date: blind spot
-        {"id": 8, "name": "Exit tickets", "due_at": None, "points_possible": 5,
+        {"id": 8, "name": "Exit tickets", "assignment_group_id": 21, "due_at": None, "points_possible": 5,
          "submission_types": ["none"], "published": True, "grading_type": "points", "all_dates": []},
         # Unpublished, past due: blind spot
-        {"id": 9, "name": "Polynomials reflection", "due_at": iso(d(-3)), "points_possible": 10,
+        {"id": 9, "name": "Polynomials reflection", "assignment_group_id": 23, "due_at": iso(d(-3)), "points_possible": 10,
          "submission_types": ["online_text_entry"], "published": False, "grading_type": "points", "all_dates": []},
         # Not graded: ignored
-        {"id": 10, "name": "Class survey", "due_at": iso(d(-15)), "points_possible": 0,
+        {"id": 10, "name": "Class survey", "assignment_group_id": 21, "due_at": iso(d(-15)), "points_possible": 0,
          "submission_types": ["not_graded"], "published": True, "grading_type": "not_graded", "all_dates": []},
         # Future
-        {"id": 11, "name": "Quadratics project", "due_at": iso(d(10)), "points_possible": 40,
+        {"id": 11, "name": "Quadratics project", "assignment_group_id": 23, "due_at": iso(d(10)), "points_possible": 40,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
     ]
     for a in assignments:
@@ -101,12 +114,17 @@ def sample_course(now: datetime) -> dict:
     subs = []
 
     def sub(a_id, uid, state="unsubmitted", submitted=None, graded=None, score=None, late=False, missing=False,
-            lps=None, excused=False, comments=0, due=None):
+            lps=None, excused=False, comments=0, due=None, rubric=None):
         subs.append({
             "assignment_id": a_id, "user_id": uid, "workflow_state": state,
             "submitted_at": iso(submitted), "graded_at": iso(graded), "score": score, "late": late,
             "missing": missing, "late_policy_status": lps, "excused": excused, "cached_due_date": iso(due),
-            "submission_comments": [{"author_id": TEACHER_ID, "comment": "x"} for _ in range(comments)],
+            "submission_comments": [
+                {"author_id": TEACHER_ID, "author_name": "Taylor Teacher", "created_at": iso(graded or d(-1)),
+                 "comment": COMMENTS[(a_id * 7 + uid + k) % len(COMMENTS)]}
+                for k in range(comments)
+            ],
+            "rubric_assessment": rubric,
         })
 
     for i, st in enumerate(students):
@@ -121,7 +139,10 @@ def sample_course(now: datetime) -> dict:
         if struggling:
             sub(2, uid, missing=True, due=d(-9))
         else:
-            sub(2, uid, "graded", d(-9.2), d(-4.1 + (i % 3) * 0.3), 17, late=(i == 5), comments=1 if i % 2 else 0, due=d(-9))
+            sub(2, uid, "graded", d(-9.2), d(-4.1 + (i % 3) * 0.3), 17 if i % 4 else 11, late=(i == 5),
+                comments=1 if i % 2 else 0, due=d(-9),
+                rubric={"c1": {"points": 4, "comments": "Clear steps"},
+                        "c2": {"points": 3, "comments": "Label your axes" if i % 2 else ""}})
         # 3: quiz auto-graded
         if struggling:
             sub(3, uid, missing=True, due=d(-4))
@@ -165,6 +186,7 @@ def sample_course(now: datetime) -> dict:
         "enrollments": students,
         "assignments": assignments,
         "submissions": subs,
+        "groups": GROUPS,
     }
 
 
@@ -295,6 +317,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/enrollments": lambda: self._paged(request, self.data["enrollments"]),
             f"{c}/assignments": lambda: self._paged(request, self.data["assignments"]),
             f"{c}/students/submissions": lambda: self._paged(request, self.data["submissions"]),
+            f"{c}/assignment_groups": lambda: self._paged(request, self.data["groups"]),
         }
         if path in routes:
             return routes[path]()

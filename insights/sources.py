@@ -33,6 +33,11 @@ class Assignment:
     # Every due date in effect (sections and students can have their own);
     # the top-level due_at is empty when overrides differ.
     all_due_dates: tuple[datetime, ...] = ()
+    group_id: int | None = None
+    # "S" (summative), "F" (formative) or None; set by the analytics.
+    kind: str | None = None
+    # Rubric criterion id -> its description, when the assignment has a rubric.
+    rubric: dict[str, str] = field(default_factory=dict)
 
     @property
     def has_due_date(self) -> bool:
@@ -59,6 +64,23 @@ class Submission:
     teacher_comment_count: int
     # This student's own due date for the assignment.
     due_at: datetime | None = None
+    comments: list[Comment] = field(default_factory=list)
+    rubric: list[RubricMark] = field(default_factory=list)
+
+
+@dataclass
+class Comment:
+    author: str
+    text: str
+    at: datetime | None
+    by_student: bool
+
+
+@dataclass
+class RubricMark:
+    criterion: str
+    points: float | None
+    comments: str
 
 
 @dataclass
@@ -67,6 +89,8 @@ class Student:
     name: str
     sortable_name: str
     section_ids: tuple[int, ...]
+    # The student's current grade in the course as Canvas shows it (percent).
+    current_score: float | None = None
 
 
 @dataclass
@@ -74,6 +98,12 @@ class Section:
     id: int
     name: str
     sis_id: str | None
+
+
+@dataclass
+class AssignmentGroup:
+    id: int
+    name: str
 
 
 @dataclass
@@ -85,6 +115,7 @@ class CourseData:
     students: list[Student] = field(default_factory=list)
     assignments: list[Assignment] = field(default_factory=list)
     submissions: list[Submission] = field(default_factory=list)
+    groups: list[AssignmentGroup] = field(default_factory=list)
 
 
 class CourseSource(Protocol):
@@ -112,6 +143,7 @@ class LiveCanvasSource:
             u = e.get("user") or {}
             uid = e["user_id"]
             sec = e.get("course_section_id")
+            score = (e.get("grades") or {}).get("current_score")
             if uid in by_student:
                 st = by_student[uid]
                 if sec and sec not in st.section_ids:
@@ -122,6 +154,7 @@ class LiveCanvasSource:
                     name=u.get("name") or u.get("short_name") or f"Student {uid}",
                     sortable_name=u.get("sortable_name") or u.get("name") or "",
                     section_ids=(sec,) if sec else (),
+                    current_score=float(score) if score is not None else None,
                 )
 
         assignments = [
@@ -137,6 +170,8 @@ class LiveCanvasSource:
                 all_due_dates=tuple(
                     d for d in (parse_time(x.get("due_at")) for x in a.get("all_dates") or []) if d
                 ),
+                group_id=a.get("assignment_group_id"),
+                rubric={str(r["id"]): r.get("description") or "" for r in a.get("rubric") or [] if "id" in r},
             )
             for a in c.get_all(
                 f"/courses/{course_id}/assignments",
@@ -144,15 +179,22 @@ class LiveCanvasSource:
             )
         ]
 
+        groups = [
+            AssignmentGroup(id=g["id"], name=g.get("name") or "")
+            for g in c.get_all(f"/courses/{course_id}/assignment_groups")
+        ]
+        rubric_by_assignment = {a.id: a.rubric for a in assignments}
+
         submissions = []
         for s in c.iter_all(
             f"/courses/{course_id}/students/submissions",
-            {"student_ids[]": ["all"], "include[]": ["submission_comments"]},
+            {"student_ids[]": ["all"], "include[]": ["submission_comments", "rubric_assessment"]},
         ):
             uid = s.get("user_id")
             if uid not in by_student:
                 continue  # dropped or inactive student
             comments = s.get("submission_comments") or []
+            rubric_names = rubric_by_assignment.get(s["assignment_id"], {})
             submissions.append(
                 Submission(
                     assignment_id=s["assignment_id"],
@@ -167,6 +209,25 @@ class LiveCanvasSource:
                     excused=bool(s.get("excused")),
                     teacher_comment_count=sum(1 for cm in comments if cm.get("author_id") != uid),
                     due_at=parse_time(s.get("cached_due_date")),
+                    comments=[
+                        Comment(
+                            author=cm.get("author_name") or "",
+                            text=cm.get("comment") or "",
+                            at=parse_time(cm.get("created_at")),
+                            by_student=cm.get("author_id") == uid,
+                        )
+                        for cm in comments
+                        if (cm.get("comment") or "").strip()
+                    ],
+                    rubric=[
+                        RubricMark(
+                            criterion=rubric_names.get(str(cid), "Criterion"),
+                            points=mark.get("points"),
+                            comments=mark.get("comments") or "",
+                        )
+                        for cid, mark in (s.get("rubric_assessment") or {}).items()
+                        if isinstance(mark, dict)
+                    ],
                 )
             )
 
@@ -178,4 +239,5 @@ class LiveCanvasSource:
             students=sorted(by_student.values(), key=lambda st: st.sortable_name.lower()),
             assignments=assignments,
             submissions=submissions,
+            groups=groups,
         )

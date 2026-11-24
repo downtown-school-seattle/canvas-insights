@@ -30,7 +30,7 @@ def test_section_labels_use_pattern_then_name():
 
 
 def test_feedback_view():
-    out = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]["feedback"]
+    out = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]["all"]["feedback"]
     rows = out["assignments"]
     draft = by_name(rows, "Graphing project draft")
     assert draft["awaiting"] == 10  # i=6..17 minus i=7 and i=11 (missing)
@@ -51,7 +51,7 @@ def test_feedback_view():
 
 
 def test_missing_view_flags_recent_missing_work():
-    out = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]["missing"]
+    out = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]["all"]["missing"]
     flagged = [r["name"] for r in out["students"] if r["flagged"]]
     assert set(flagged) == {"Casey Cedar", "Devon Dogwood", "Logan Larch"}
     assert out["students"][0]["flagged"]
@@ -70,7 +70,7 @@ def test_missing_view_flags_recent_missing_work():
 
 
 def test_blind_spot_view():
-    out = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]["blind_spots"]
+    out = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]["all"]["blind_spots"]
     reasons = {r["name"]: r["reason"] for r in out["assignments"]}
     assert reasons == {
         "Factoring worksheet (paper)": "untracked_type",
@@ -89,11 +89,11 @@ def test_blind_spot_view():
 
 def test_views_per_section():
     result = build_insights(course_from_fake(), SETTINGS, NOW)
-    b2 = result["views"]["501"]["missing"]
+    b2 = result["views"]["501"]["all"]["missing"]
     assert b2["summary"]["students"] == 9
     assert {r["name"] for r in b2["students"] if r["flagged"]} == {"Casey Cedar", "Devon Dogwood"}
-    assert result["views"]["502"]["feedback"]["summary"]["awaiting"] == 8
-    assert result["views"]["501"]["feedback"]["summary"]["awaiting"] == 2
+    assert result["views"]["502"]["all"]["feedback"]["summary"]["awaiting"] == 8
+    assert result["views"]["501"]["all"]["feedback"]["summary"]["awaiting"] == 2
 
 
 def test_single_section_course_has_no_section_picker():
@@ -112,8 +112,101 @@ def test_missing_window_and_threshold_follow_settings():
     ]
     data = CourseData(1, "C", "C", students=[student], assignments=[a, b], submissions=subs)
     strict = SchoolSettings(missing_flag_threshold=2, recent_window_days=30)
-    row = build_insights(data, strict, NOW)["views"]["all"]["missing"]["students"][0]
+    row = build_insights(data, strict, NOW)["views"]["all"]["all"]["missing"]["students"][0]
     assert row["recent_missing"] == 2 and row["flagged"]
     loose = SchoolSettings(missing_flag_threshold=2, recent_window_days=7)
-    row = build_insights(data, loose, NOW)["views"]["all"]["missing"]["students"][0]
+    row = build_insights(data, loose, NOW)["views"]["all"]["all"]["missing"]["students"][0]
     assert row["recent_missing"] == 1 and not row["flagged"]
+
+
+# --- Tags -------------------------------------------------------------------
+
+
+def test_tags_from_titles_and_group_names():
+    result = build_insights(course_from_fake(), SETTINGS, NOW)
+    tags = {t["key"]: (t["label"], t["count"]) for t in result["tags"]}
+    assert tags["all"][1] == 9
+    assert tags["kind:S"] == ("Summative", 2)  # "(S)" title, and the "Assessments (S)" group
+    assert tags["kind:F"] == ("Formative", 2)  # "(F)" titles
+    assert tags["group:21"] == ("Homework", 5)
+    # Titles lose their "(S)"/"(F)" prefix; the kind travels separately.
+    rows = result["views"]["all"]["all"]["feedback"]["assignments"]
+    slope = by_name(rows, "Slope investigation")
+    assert slope["kind"] == "F"
+
+
+def test_views_filter_by_tag():
+    views = build_insights(course_from_fake(), SETTINGS, NOW)["views"]["all"]
+    summative = [r["name"] for r in views["kind:S"]["feedback"]["assignments"]]
+    assert sorted(summative) == ["Systems of equations quiz", "Unit 2 test (in class)"]
+    # Missing work counts only that tag's assignments.
+    devon = by_name(views["kind:S"]["missing"]["students"], "Devon Dogwood")
+    assert devon["missing"] == 2
+    homework_blind = [r["name"] for r in views["group:21"]["blind_spots"]["assignments"]]
+    assert sorted(homework_blind) == ["Exit tickets", "Factoring worksheet (paper)"]
+
+
+def test_kind_patterns_follow_settings():
+    from insights.analytics import assignment_kind
+
+    assert assignment_kind("(S) Test", "", SETTINGS) == "S"
+    assert assignment_kind("Lab", "Formative work", SETTINGS) == "F"
+    assert assignment_kind("Essay", "Major", SETTINGS) is None
+    custom = SchoolSettings(summative_pattern=r"\bmajor\b", formative_pattern=r"\bminor\b")
+    assert assignment_kind("Essay", "Major", custom) == "S"
+
+
+# --- Students -----------------------------------------------------------------
+
+
+def test_students_view_has_all_feedback_in_one_place():
+    students = build_insights(course_from_fake(), SETTINGS, NOW)["students"]
+    blake = by_name(students["students"], "Blake Birch")
+    slope = next(r for r in blake["feedback"] if r["name"] == "Slope investigation")
+    assert slope["pct"] == 85.0 and slope["kind"] == "F"
+    assert set(slope["tags"]) == {"all", "kind:F", "group:21"}
+    assert slope["comments"][0]["text"] and slope["comments"][0]["author"] == "Taylor Teacher"
+    assert [m["criterion"] for m in slope["rubric"]] == ["Reasoning", "Communication"]
+    assert slope["rubric"][1]["comments"] == "Label your axes"
+    assert blake["comment_count"] >= 3
+    assert blake["current_score"] == 84.0
+    # Newest first.
+    dues = [r["due_at"] for r in blake["feedback"] if r["due_at"]]
+    assert dues == sorted(dues, reverse=True)
+
+
+def test_support_flags():
+    students = build_insights(course_from_fake(), SETTINGS, NOW)["students"]
+    devon = by_name(students["students"], "Devon Dogwood")
+    assert {f["key"] for f in devon["flags"]} == {"missing", "low_grade", "inactive"}
+    assert next(f["detail"] for f in devon["flags"] if f["key"] == "low_grade") == "Current grade 59%"
+    assert students["students"][0]["flags"]  # flagged students first
+    assert students["summary"]["by_flag"]["low_grade"] == 3
+    strict = SchoolSettings(low_summative_threshold=85)
+    flagged = build_insights(course_from_fake(), strict, NOW)["students"]["summary"]["by_flag"]["low_summative"]
+    assert flagged > 0
+
+
+def _student_with_scores(pcts_oldest_first, late=()):
+    student = Student(1, "A B", "B, A", ())
+    assignments, subs = [], []
+    for i, pct in enumerate(pcts_oldest_first):
+        due = NOW - timedelta(days=len(pcts_oldest_first) - i)
+        assignments.append(Assignment(i + 1, f"A{i}", due, 100, ("online_upload",), True, "points"))
+        subs.append(Submission(i + 1, 1, "graded", due, due, pct, i in late, False, None, False, 0, due))
+    return CourseData(1, "C", "C", students=[student], assignments=assignments, submissions=subs)
+
+
+def test_declining_scores_flag():
+    data = _student_with_scores([90, 88, 92, 86, 70, 72, 68, 74])
+    flags = build_insights(data, SchoolSettings(), NOW)["students"]["students"][0]["flags"]
+    decline = next(f for f in flags if f["key"] == "declining")
+    assert "71%" in decline["detail"] and "89%" in decline["detail"]
+    steady = _student_with_scores([80, 82, 79, 81, 80, 78, 82, 80])
+    assert not build_insights(steady, SchoolSettings(), NOW)["students"]["students"][0]["flags"]
+
+
+def test_often_late_flag():
+    data = _student_with_scores([90, 90, 90, 90], late=(0, 1, 2))
+    keys = {f["key"] for f in build_insights(data, SchoolSettings(), NOW)["students"]["students"][0]["flags"]}
+    assert keys == {"often_late"}

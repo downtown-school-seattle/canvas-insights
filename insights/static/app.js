@@ -9,17 +9,23 @@
   const groupPicker = document.getElementById("group-picker");
   const groupSelect = document.getElementById("group");
   const panels = {
+    students: document.getElementById("panel-students"),
     feedback: document.getElementById("panel-feedback"),
     missing: document.getElementById("panel-missing"),
     blind: document.getElementById("panel-blind"),
   };
   const tabs = {
+    students: document.getElementById("tab-students"),
     feedback: document.getElementById("tab-feedback"),
     missing: document.getElementById("tab-missing"),
     blind: document.getElementById("tab-blind"),
   };
 
-  const state = { data: null, group: "all", tab: "feedback", showAll: false };
+  const tagsEl = document.getElementById("tags");
+  const state = {
+    data: null, group: "all", tag: "all", tab: "students", showAll: false,
+    flag: "", search: "", open: new Set(),
+  };
   let tz = undefined;
 
   // --- helpers -------------------------------------------------------------
@@ -75,6 +81,44 @@
     return n + " " + (n === 1 ? one : many || one + "s");
   }
 
+  const KIND_NAMES = { S: "Summative", F: "Formative" };
+  function kindBadge(kind) {
+    return kind ? el("span", { class: "kind kind-" + kind, title: KIND_NAMES[kind], text: kind }) : null;
+  }
+
+  function titled(name, url, kind) {
+    return el("span", { class: "titled" }, [kindBadge(kind), link(name, url)]);
+  }
+
+  function longDate(iso) {
+    return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: tz }) : "";
+  }
+
+  function pctText(p) {
+    return p === null || p === undefined ? "–" : Math.round(p) + "%";
+  }
+
+  function scoreText(r) {
+    if (r.excused) return "Excused";
+    if (r.score === null || r.score === undefined) return r.missing ? "No score" : "Not graded";
+    const pts = Number.isInteger(r.score) ? r.score : r.score.toFixed(1);
+    return r.points ? pts + "/" + r.points + " · " + pctText(r.pct) : String(pts);
+  }
+
+  function averageOf(rows) {
+    let earned = 0, possible = 0;
+    for (const r of rows) if (r.pct !== null && r.pct !== undefined) { earned += r.score; possible += r.points; }
+    return possible ? (100 * earned) / possible : null;
+  }
+
+  function inTag(row) {
+    return state.tag === "all" || (row.tags || []).includes(state.tag);
+  }
+
+  function inGroup(student) {
+    return state.group === "all" || student.section_ids.includes(state.group);
+  }
+
   // --- views ---------------------------------------------------------------
 
   function renderFeedback(v) {
@@ -92,7 +136,7 @@
 
     const rows = v.assignments.map((a) =>
       el("tr", {}, [
-        el("td", {}, link(a.name, a.url)),
+        el("td", {}, titled(a.name, a.url, a.kind)),
         el("td", { class: "when", text: shortDate(a.due_at) }),
         num(a.submitted),
         num(a.graded),
@@ -158,7 +202,7 @@
         ]),
       ]);
       const items = r.missing_items.length
-        ? el("ul", { class: "items" }, r.missing_items.map((m) => el("li", {}, [link(m.name, m.url), " · due " + shortDate(m.due_at)])))
+        ? el("ul", { class: "items" }, r.missing_items.map((m) => el("li", {}, [titled(m.name, m.url, m.kind), " · due " + shortDate(m.due_at)])))
         : el("p", { class: "items", text: "No missing work." });
       list.append(el("li", {}, el("details", {}, [summary, items])));
     }
@@ -207,7 +251,7 @@
           el("p", { class: "fix", text: FIXES[reason] }),
           el("div", { class: "table-wrap" }, el("table", { class: "fixed" }, el("tbody", {}, rows.map((a) =>
             el("tr", {}, [
-              el("td", {}, link(a.name, a.url)),
+              el("td", {}, titled(a.name, a.url, a.kind)),
               el("td", { class: "when", text: shortDate(a.due_at) }),
               el("td", { class: "num", text: a.students_without_score ? plural(a.students_without_score, "student") + " with no score" : "" }),
             ])
@@ -216,6 +260,167 @@
       })
       .filter(Boolean);
     return [stats, ...cards];
+  }
+
+
+  // --- Students: support flags and all feedback in one place ---------------
+
+  function feedbackItem(r) {
+    const pills = [];
+    if (r.late) pills.push(el("span", { class: "pill late", text: "Late" }));
+    if (r.missing) pills.push(el("span", { class: "pill missing", text: "Missing" }));
+    const notes = [];
+    for (const c of r.comments) {
+      notes.push(el("blockquote", { class: "comment" + (c.by_student ? " from-student" : "") }, [
+        el("p", { text: c.text }),
+        el("cite", { text: (c.by_student ? "Student" : c.author || "Teacher") + (c.at ? " · " + longDate(c.at) : "") }),
+      ]));
+    }
+    const marks = r.rubric.filter((m) => m.comments || m.points !== null);
+    if (marks.length) {
+      notes.push(el("ul", { class: "rubric" }, marks.map((m) => el("li", {}, [
+        el("span", { class: "crit", text: m.criterion }),
+        m.points !== null && m.points !== undefined ? el("span", { class: "pts", text: m.points + " pts" }) : null,
+        m.comments ? el("span", { class: "rc", text: m.comments }) : null,
+      ]))));
+    }
+    return el("li", { class: "fb" }, [
+      el("div", { class: "fb-top" }, [
+        el("div", {}, [titled(r.name, r.url, r.kind), el("span", { class: "fb-due", text: r.due_at ? "due " + longDate(r.due_at) : "" })]),
+        el("div", { class: "fb-score" }, [...pills, el("span", { text: scoreText(r) })]),
+      ]),
+      ...notes,
+    ]);
+  }
+
+  function matches(text, q) {
+    return String(text || "").toLowerCase().includes(q);
+  }
+
+  function rowMatches(r, q) {
+    return matches(r.name, q) || r.comments.some((c) => matches(c.text, q)) || r.rubric.some((m) => matches(m.comments, q));
+  }
+
+  function feedbackAsText(st, rows) {
+    const lines = [st.name];
+    for (const r of rows) {
+      lines.push("", r.name + " (" + scoreText(r) + ")");
+      for (const c of r.comments) if (!c.by_student) lines.push("- " + c.text);
+      for (const m of r.rubric) if (m.comments) lines.push("- " + m.criterion + ": " + m.comments);
+    }
+    return lines.join("\n");
+  }
+
+  function renderStudents(sv) {
+    const q = state.search.trim().toLowerCase();
+    const tagLabel = (state.data.tags.find((t) => t.key === state.tag) || {}).label || "All work";
+    const inScope = sv.students.filter(inGroup);
+    const flaggedN = inScope.filter((s) => s.flags.length).length;
+
+    // Flag filter chips
+    const counts = {};
+    for (const s of inScope) for (const f of s.flags) counts[f.key] = (counts[f.key] || 0) + 1;
+    const filterChip = (key, label, n) => {
+      const b = el("button", { type: "button", class: "chip small", "aria-pressed": state.flag === key ? "true" : "false" }, [label, el("span", { class: "count", text: String(n) })]);
+      b.addEventListener("click", () => { state.flag = state.flag === key && key ? "" : key; render(); });
+      return b;
+    };
+    const filters = el("div", { class: "chips flags", role: "group", "aria-label": "Filter students" }, [
+      filterChip("", "All students", inScope.length),
+      filterChip("flagged", "Any flag", flaggedN),
+      ...Object.keys(sv.flag_labels).filter((k) => counts[k]).map((k) => filterChip(k, sv.flag_labels[k], counts[k])),
+    ]);
+
+    const search = el("input", { type: "search", id: "fb-search", placeholder: "Search names, assignments and comments", "aria-label": "Search feedback" });
+    search.value = state.search;
+    search.addEventListener("input", () => {
+      state.search = search.value;
+      const pos = search.selectionStart;
+      render();
+      const again = document.getElementById("fb-search");
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+
+    let list = inScope.filter((s) =>
+      !state.flag ? true : state.flag === "flagged" ? s.flags.length > 0 : s.flags.some((f) => f.key === state.flag));
+    if (q) list = list.filter((s) => matches(s.name, q) || s.feedback.some((r) => inTag(r) && rowMatches(r, q)));
+
+    const ul = el("ul", { class: "students roster" });
+    ul.append(el("li", { "aria-hidden": "true" }, el("div", { class: "roster-row head" }, [
+      el("span", { text: "Student" }),
+      el("span", { class: "col num", text: "Grade" }),
+      el("span", { class: "col num", text: state.tag === "all" ? "Average" : tagLabel + " avg" }),
+      el("span", { class: "col num", text: "Comments" }),
+      el("span", { text: "Flags" }),
+    ])));
+    for (const st of list) {
+      const rows = st.feedback.filter(inTag).filter((r) => !q || matches(st.name, q) || rowMatches(r, q));
+      const avg = averageOf(st.feedback.filter(inTag));
+      const summary = el("summary", { class: "roster-row" }, [
+        el("span", {}, [el("span", { class: "name", text: st.name }), st.sections.length ? el("span", { class: "sec", text: st.sections.join(", ") }) : null]),
+        el("span", { class: "col num" + (st.current_score !== null && st.current_score < sv.thresholds.low_grade ? " hot" : ""), text: pctText(st.current_score) }),
+        el("span", { class: "col num", text: pctText(avg) }),
+        el("span", { class: "col num" + (st.comment_count ? "" : " zero"), text: String(st.comment_count) }),
+        el("span", { class: "flag-list" }, st.flags.length ? st.flags.map((f) => el("span", { class: "badge", title: f.detail, text: f.label })) : [el("span", { class: "none", text: "—" })]),
+      ]);
+      const copy = el("button", { type: "button", class: "ghost small", text: "Copy feedback" });
+      copy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(feedbackAsText(st, rows)); copy.textContent = "Copied"; }
+        catch (e) { copy.textContent = "Copy blocked by the browser"; }
+      });
+      const body = el("div", { class: "detail" }, [
+        st.flags.length ? el("ul", { class: "flag-details" }, st.flags.map((f) => el("li", {}, [el("strong", { text: f.label + ": " }), f.detail]))) : null,
+        el("div", { class: "detail-bar" }, [
+          el("span", { class: "muted", text: ["Summative " + pctText(st.averages.S), "Formative " + pctText(st.averages.F)].join(" · ") }),
+          rows.length ? copy : null,
+        ]),
+        rows.length
+          ? el("ul", { class: "fb-list" }, rows.map(feedbackItem))
+          : el("p", { class: "muted", text: q ? "No feedback matches your search." : "No graded or commented work" + (state.tag === "all" ? "" : " tagged " + tagLabel) + " yet." }),
+      ]);
+      const det = el("details", {}, [summary, body]);
+      // While searching, open every student with a match so the matches show.
+      det.open = state.open.has(st.student_id) || (!!q && rows.length > 0);
+      det.addEventListener("toggle", () => { det.open ? state.open.add(st.student_id) : state.open.delete(st.student_id); });
+      ul.append(el("li", {}, det));
+    }
+
+    const t = sv.thresholds;
+    return [
+      el("div", { class: "stats" }, [
+        stat(String(flaggedN), "of " + plural(inScope.length, "student") + " have a support flag", flaggedN > 0),
+        stat(String(counts.missing || 0), t.missing + "+ missing in " + t.window_days + " days", (counts.missing || 0) > 0),
+        stat(String(counts.low_grade || 0), "current grade below " + t.low_grade + "%", (counts.low_grade || 0) > 0),
+        stat(String(counts.declining || 0), "scores dropping " + t.decline_points + "+ points lately", (counts.declining || 0) > 0),
+      ]),
+      el("div", { class: "card" }, [
+        el("div", { class: "toolbar stack" }, [search, filters]),
+        list.length ? ul : el("p", { class: "empty", text: "No students match." }),
+      ]),
+      el("p", {
+        class: "note",
+        text: "Flags: " + t.missing + "+ missing assignments or " + t.late + "+ late in the last " + t.window_days +
+          " days; current grade or summative average below " + t.low_grade + "% / " + t.low_summative +
+          "%; last " + t.decline_window + " scores averaging " + t.decline_points +
+          "+ points below the " + t.decline_window + " before; nothing turned in for " + t.window_days +
+          " days while online work was due. Averages are points earned over points possible. Comments include rubric comments.",
+      }),
+    ];
+  }
+
+  function renderTags() {
+    const tags = state.data.tags;
+    tagsEl.hidden = tags.length < 2;
+    tagsEl.replaceChildren(...tags.map((t, i) => {
+      const b = el("button", { type: "button", class: "chip" + (t.type === "group" ? " group" : ""), "aria-pressed": state.tag === t.key ? "true" : "false" }, [
+        t.type === "kind" ? kindBadge(t.key.slice(5)) : null,
+        t.label,
+        el("span", { class: "count", text: String(t.count) }),
+      ]);
+      b.addEventListener("click", () => { state.tag = t.key; render(); });
+      const prev = tags[i - 1];
+      return prev && prev.type !== "group" && t.type === "group" ? [el("span", { class: "chip-sep", "aria-hidden": "true" }), b] : b;
+    }).flat());
   }
 
   // --- page ----------------------------------------------------------------
@@ -234,7 +439,11 @@
   function render() {
     const d = state.data;
     if (!d) return;
-    const v = d.views[state.group] || d.views.all;
+    if (!d.tags.some((t) => t.key === state.tag)) state.tag = "all";
+    renderTags();
+    const byTag = d.views[state.group] || d.views.all;
+    const v = byTag[state.tag] || byTag.all;
+    panels.students.replaceChildren(...renderStudents(d.students));
     panels.feedback.replaceChildren(...renderFeedback(v.feedback));
     panels.missing.replaceChildren(...renderMissing(v.missing));
     panels.blind.replaceChildren(...renderBlind(v.blind_spots));
@@ -295,6 +504,6 @@
   // Inside Canvas the course menu is already there.
   if (window.self !== window.top) document.getElementById("back").hidden = true;
 
-  selectTab("feedback", false);
+  selectTab("students", false);
   load();
 })();

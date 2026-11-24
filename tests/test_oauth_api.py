@@ -9,8 +9,10 @@ def test_insights_endpoint_returns_all_views(flow, client):
     assert data["course"]["name"] == "Algebra 1"
     assert [g["label"] for g in data["groups"]] == ["All sections", "Block 2", "Block 5"]
     for key in ("all", "501", "502"):
-        assert set(data["views"][key]) == {"feedback", "missing", "blind_spots"}
-    assert data["views"]["all"]["missing"]["summary"]["students"] == 18
+        for tag in data["tags"]:
+            assert set(data["views"][key][tag["key"]]) == {"feedback", "missing", "blind_spots"}
+    assert data["views"]["all"]["all"]["missing"]["summary"]["students"] == 18
+    assert len(data["students"]["students"]) == 18
     assert resp.headers["Cache-Control"] == "no-store"
 
 
@@ -20,7 +22,7 @@ def test_api_follows_pagination(flow, client, fake):
     data = client.get("/api/courses/101/insights").get_json()
     submissions_pages = sum(1 for c in fake.calls if c.endswith("/students/submissions"))
     assert submissions_pages > 1
-    assert data["views"]["all"]["missing"]["summary"]["students"] == 18
+    assert data["views"]["all"]["all"]["missing"]["summary"]["students"] == 18
 
 
 def test_api_retries_when_throttled(flow, client, fake):

@@ -9,6 +9,21 @@ timezone = "America/Los_Angeles"
 # Flag a student with this many missing assignments due in the recent window.
 missing_threshold = 3
 recent_window_days = 14
+# Flag a current grade, or a summative average, below these percentages.
+low_grade = 70
+low_summative = 70
+# Flag when the last `decline_window` scored assignments average at least
+# `decline_points` below the ones before them.
+decline_points = 10
+decline_window = 4
+# Flag this many late submissions in the recent window.
+late_threshold = 3
+
+[tags]
+# Summative and formative come from the assignment title, then its assignment
+# group's name. Case-insensitive regular expressions.
+summative_pattern = '\(S\)|summative'
+formative_pattern = '\(F\)|formative'
 
 [blind_spots]
 # Canvas never marks these submission types missing on its own, so missing

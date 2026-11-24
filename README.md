@@ -1,8 +1,12 @@
 # Insights for Canvas
 
-A free, MIT-licensed LTI 1.3 tool that gives teachers three views of a Canvas
-course that Canvas itself doesn't put in one place:
+A free, MIT-licensed LTI 1.3 tool that gives teachers views of a Canvas course
+that Canvas itself doesn't put in one place:
 
+- **Students:** every grade, comment and rubric comment for each student in one
+  place, searchable, with support flags: several missing assignments, a low
+  grade or summative average, scores dropping, often late, or nothing turned
+  in lately. Thresholds are school settings.
 - **Grading & feedback:** what's waiting to be graded and for how long, typical
   turnaround from submission to grade, and how much graded work has a comment.
 - **Missing work:** missing and late work by student, with a flag for students
@@ -10,6 +14,10 @@ course that Canvas itself doesn't put in one place:
 - **Blind spots:** assignments Canvas can't track: paper or no-submission work
   nobody marks missing, graded work with no due date, and unpublished work
   whose due date has passed.
+
+Every view can be narrowed to summative or formative work (from "(S)" and "(F)"
+in assignment titles or group names, patterns configurable) or to one
+assignment group.
 
 Started at [The Downtown School](https://www.downtownschool.org/) in Seattle and
 built so any school can run its own copy.
@@ -53,8 +61,9 @@ Canvas ──LTI 1.3 launch──▶ Insights (Flask on Cloud Run) ──▶ tea
    against Canvas's published keys.
 2. The first time, Canvas asks the teacher to authorize the tool to read
    Canvas as them (OAuth2). The token is refreshed automatically after that.
-3. Each page load reads the course's sections, enrollments, assignments and
-   submissions from the Canvas API, computes the three views, and returns them.
+3. Each page load reads the course's sections, enrollments, assignments,
+   assignment groups and submissions (with comments and rubric assessments)
+   from the Canvas API, computes the views, and returns them.
 
 Code map:
 
@@ -64,7 +73,7 @@ Code map:
 | `insights/oauth.py` | Canvas OAuth2 sign-in and token refresh |
 | `insights/canvas.py` | Canvas API client: pagination and throttling |
 | `insights/sources.py` | Reads a course from Canvas into plain objects |
-| `insights/analytics.py` | The three views, as pure functions |
+| `insights/analytics.py` | The views, tags and support flags, as pure functions |
 | `insights/api.py` | The JSON endpoint behind the page |
 | `insights/static/` | The teacher page (no build step, no outside scripts) |
 

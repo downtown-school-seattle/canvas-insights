@@ -18,14 +18,18 @@
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" id="tab-feedback" aria-controls="panel-feedback" aria-selected="true">Grading &amp; feedback</button>
+    <button role="tab" id="tab-students" aria-controls="panel-students" aria-selected="true">Students</button>
+    <button role="tab" id="tab-feedback" aria-controls="panel-feedback" aria-selected="false">Grading &amp; feedback</button>
     <button role="tab" id="tab-missing" aria-controls="panel-missing" aria-selected="false">Missing work</button>
     <button role="tab" id="tab-blind" aria-controls="panel-blind" aria-selected="false">Blind spots</button>
   </nav>
 
+  <div class="chips" id="tags" role="group" aria-label="Show assignments" hidden></div>
+
   <p id="status" class="status" role="status">Loading this course from Canvas…</p>
 
-  <section id="panel-feedback" role="tabpanel" aria-labelledby="tab-feedback"></section>
+  <section id="panel-students" role="tabpanel" aria-labelledby="tab-students"></section>
+  <section id="panel-feedback" role="tabpanel" aria-labelledby="tab-feedback" hidden></section>
   <section id="panel-missing" role="tabpanel" aria-labelledby="tab-missing" hidden></section>
   <section id="panel-blind" role="tabpanel" aria-labelledby="tab-blind" hidden></section>
 

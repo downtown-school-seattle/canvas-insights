@@ -43,9 +43,11 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/enrollments`
    - `url:GET|/api/v1/courses/:course_id/assignments`
    - `url:GET|/api/v1/courses/:course_id/students/submissions`
+   - `url:GET|/api/v1/courses/:course_id/assignment_groups`
 
    Also check **Allow Include Parameters**: the tool asks for submission
-   comments and section due dates, which are include parameters.
+   comments, rubric assessments and section due dates, which are include
+   parameters.
 5. **Save**, then switch the key **ON**.
 6. Note the **client ID** (the number in the Details column) and the
    **secret** (Details → Show Key).
@@ -154,7 +156,7 @@ whole school:
 1. As a teacher, open a course. **Insights** appears in course navigation and
    opens inside the course.
 2. The first time, Canvas asks to authorize Insights. Choose **Authorize**.
-3. The three views load. Use **Refresh** to re-read Canvas.
+3. The views load, starting with Students. Use **Refresh** to re-read Canvas.
 
 ## Troubleshooting
 
