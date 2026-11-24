@@ -114,7 +114,9 @@ class DiffTag:
     Canvas as a non-collaborative group."""
 
     id: int
-    name: str
+    name: str  # full label, e.g. "Reading support: Level 1"
+    short: str = ""  # the tag's own name, e.g. "Level 1"
+    set_name: str = ""  # the tag set it belongs to, when that adds anything
 
 
 @dataclass
@@ -303,12 +305,12 @@ class LiveCanvasSource:
 
         tags, failed = [], 0
         for g in groups:
-            name = (g.get("name") or "").strip()
+            short = (g.get("name") or "").strip()
             set_name = sets.get(g["group_category_id"], "")
             # A tag set ("Reading support" > "Level 1") reads as both names; a
             # single tag is stored with its name on the set and the tag.
-            if per_set[g["group_category_id"]] > 1 and set_name and set_name != name:
-                name = f"{set_name}: {name}"
+            in_set = per_set[g["group_category_id"]] > 1 and set_name and set_name != short
+            name = f"{set_name}: {short}" if in_set else short
             users = g.get("users")
             if users is None:
                 try:
@@ -316,7 +318,12 @@ class LiveCanvasSource:
                 except CanvasPermissionError:
                     failed += 1
                     continue
-            tag = DiffTag(id=g["id"], name=name or set_name or "Tag")
+            tag = DiffTag(
+                id=g["id"],
+                name=name or set_name or "Tag",
+                short=short or set_name or "Tag",
+                set_name=set_name if in_set else "",
+            )
             members = 0
             for u in users:
                 st = by_student.get(u.get("id"))

@@ -124,7 +124,7 @@ def missing_view(
     data: CourseData, student_ids: set[int], settings: SchoolSettings, now: datetime, labels: dict[int, str]
 ) -> dict:
     counted = {a.id: a for a in data.assignments if _counts_toward_work(a)}
-    tag_names = {t.id: t.name for t in data.diff_tags}
+    tag_ids = {t.id for t in data.diff_tags}
     window_start = now - timedelta(days=settings.recent_window_days)
     per_student: dict[int, dict] = {
         st.id: {"missing": [], "late": 0} for st in data.students if st.id in student_ids
@@ -157,7 +157,7 @@ def missing_view(
                 "name": st.name,
                 "sortable_name": st.sortable_name,
                 "sections": [labels.get(sid, "") for sid in st.section_ids],
-                "diff_tags": [tag_names[t] for t in st.diff_tag_ids if t in tag_names],
+                "diff_tags": [f"tag:{t}" for t in st.diff_tag_ids if t in tag_ids],
                 "missing": len(items),
                 "recent_missing": recent,
                 "late": rec["late"],
@@ -329,7 +329,7 @@ def students_view(
     tags_by_id: dict[int, list[str]],
 ) -> dict:
     counted = {a.id: a for a in data.assignments if _counts_toward_work(a)}
-    tag_names = {t.id: t.name for t in data.diff_tags}
+    tag_ids = {t.id for t in data.diff_tags}
     window_start = now - timedelta(days=settings.recent_window_days)
     subs_by_student: dict[int, list[Submission]] = defaultdict(list)
     for s in data.submissions:
@@ -435,7 +435,7 @@ def students_view(
                 "sortable_name": st.sortable_name,
                 "section_ids": [str(sid) for sid in st.section_ids],
                 "sections": [labels.get(sid, "") for sid in st.section_ids],
-                "diff_tags": [tag_names[t] for t in st.diff_tag_ids if t in tag_names],
+                "diff_tags": [f"tag:{t}" for t in st.diff_tag_ids if t in tag_ids],
                 "group_keys": [str(sid) for sid in st.section_ids] + [f"tag:{t}" for t in st.diff_tag_ids],
                 "current_score": st.current_score,
                 "averages": averages,
@@ -481,10 +481,12 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
             sections.append((str(sec.id), labels[sec.id], members, "section"))
     if len(sections) > 1:  # one section: "All students" already covers it
         groups += sections
+    tag_extra = {}
     for tag in data.diff_tags:
         members = {st.id for st in data.students if tag.id in st.diff_tag_ids}
         if members:
             groups.append((f"tag:{tag.id}", tag.name, members, "tag"))
+            tag_extra[f"tag:{tag.id}"] = {"short": tag.short or tag.name, "set": tag.set_name}
 
     views: dict[str, dict] = {}
     for tag in tags:
@@ -500,7 +502,10 @@ def build_insights(data: CourseData, settings: SchoolSettings, now: datetime) ->
             }
     return {
         "course": {"id": data.id, "name": data.name, "code": data.course_code},
-        "groups": [{"key": k, "label": label, "students": len(m), "type": kind} for k, label, m, kind in groups],
+        "groups": [
+            {"key": k, "label": label, "students": len(m), "type": kind, **tag_extra.get(k, {})}
+            for k, label, m, kind in groups
+        ],
         "tags": tags,
         "views": views,
         "students": students_view(data, settings, now, labels, tags_by_id),

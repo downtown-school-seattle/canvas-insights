@@ -101,22 +101,23 @@
   function inTag(row) { return state.tag === "all" || (row.tags || []).includes(state.tag); }
   function inGroup(st) { return state.group === "all" || st.group_keys.includes(state.group); }
   // Each tag is a button: choosing it shows only students with that tag.
-  function diffTags(names, limit) {
-    if (!names || !names.length) return null;
-    const shown = limit && names.length > limit + 1 ? names.slice(0, limit) : names;
-    const more = names.length - shown.length;
-    const out = el("span", { class: "dtags" }, shown.map((n) => {
-      const g = state.data.groups.find((x) => x.type === "tag" && x.label === n);
-      if (!g) return el("span", { class: "dtag", text: n });
-      const b = el("button", { type: "button", class: "dtag", title: "Show only students tagged " + n, text: n });
-      b.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setGroup(g.key);
-      });
+  // Differentiation tags, by key. Chips show the tag's own name (the set
+  // name, like "DTS Managed 1", repeats on every tag and is left to the
+  // picker); the full name is on hover. Each chip filters to its tag.
+  function tagGroup(key) { return state.data.groups.find((g) => g.key === key); }
+  function tagShort(key) { const g = tagGroup(key); return g ? g.short || g.label : ""; }
+  function diffTags(keys, limit) {
+    if (!keys || !keys.length) return null;
+    const shown = limit && keys.length > limit + 1 ? keys.slice(0, limit) : keys;
+    const more = keys.length - shown.length;
+    const out = el("span", { class: "dtags" }, shown.map((k) => {
+      const g = tagGroup(k);
+      if (!g) return null;
+      const b = el("button", { type: "button", class: "dtag", title: g.label + " · show only these students", text: g.short || g.label });
+      b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); setGroup(g.key); });
       return b;
-    }));
-    if (more) out.append(el("span", { class: "dtag more", title: names.slice(shown.length).join(", "), text: "+" + more + " more" }));
+    }).filter(Boolean));
+    if (more) out.append(el("span", { class: "dtag more", title: keys.slice(shown.length).map(tagShort).join("\n"), text: "+" + more + " more" }));
     return out;
   }
   function average(rows) {
@@ -186,7 +187,7 @@
     average: (s) => { const a = average(s.feedback.filter(inTag)); return a === null ? -1 : a; },
     comments: (s) => s.comment_count,
     flags: (s) => s.flags.length,
-    tags: (s) => (s.diff_tags.length ? "0" + s.diff_tags.join(", ").toLowerCase() : "1"),
+    tags: (s) => (s.diff_tags.length ? "0" + s.diff_tags.map(tagShort).sort().join(", ").toLowerCase() : "1"),
   };
 
   function sortButton(key, label, alignNum) {
@@ -401,7 +402,10 @@
     for (const r of visible) {
       list.append(el("li", {}, el("details", {}, [
         el("summary", { class: "row missing-cols" }, [
-          el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null, diffTags(r.diff_tags, 2)]),
+          el("span", { class: "who-cell" }, [
+            el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null]),
+            diffTags(r.diff_tags, 2),
+          ]),
           el("span", { class: "col num" + (r.flagged ? " hot" : r.recent_missing ? "" : " zero"), text: String(r.recent_missing) }),
           el("span", { class: "col num" + (r.missing ? "" : " zero"), text: String(r.missing) }),
           el("span", { class: "col num" + (r.late ? "" : " zero"), text: String(r.late) }),
@@ -466,7 +470,7 @@
 
   function groupLabel(key) {
     const g = state.data && state.data.groups.find((x) => x.key === key);
-    return g ? g.label : "All students";
+    return g ? (g.short && g.set ? g.short + " (" + g.set + ")" : g.short || g.label) : "All students";
   }
 
   function showGroupLabel() {
@@ -501,7 +505,10 @@
       const i = comboItems.length;
       comboItems.push(g);
       const li = el("li", { role: "option", id: "group-opt-" + i, class: "combo-opt" + (g.key === state.group ? " current" : ""), "aria-selected": g.key === state.group ? "true" : "false" }, [
-        el("span", {}, marked(label || g.label, q)),
+        el("span", { class: "opt-name" }, [
+          el("span", {}, marked(label || g.short || g.label, q)),
+          g.set ? el("span", { class: "opt-set" }, marked(g.set, q)) : null,
+        ]),
         el("span", { class: "count", text: String(g.students) }),
       ]);
       li.addEventListener("mousedown", (e) => { e.preventDefault(); setGroup(g.key); });

@@ -252,11 +252,15 @@ def test_differentiation_tags_on_students_and_as_groups():
     result = build_insights(course_from_fake(), SETTINGS, NOW)
     students = result["students"]["students"]
     casey = by_name(students, "Casey Cedar")  # 1002
-    assert casey["diff_tags"] == ["Extended time", "Reading support: Level 1"]
+    assert casey["diff_tags"] == ["tag:901", "tag:902"]
+    level1 = next(g for g in result["groups"] if g["key"] == "tag:902")
+    assert (level1["label"], level1["short"], level1["set"]) == ("Reading support: Level 1", "Level 1", "Reading support")
+    ext_group = next(g for g in result["groups"] if g["key"] == "tag:901")
+    assert (ext_group["short"], ext_group["set"]) == ("Extended time", "")
     assert "tag:901" in casey["group_keys"] and "501" in casey["group_keys"]
     assert by_name(students, "Avery Ash")["diff_tags"] == []  # only in a collaborative group
     ext = next(g for g in result["groups"] if g["label"] == "Extended time")
     assert ext["students"] == 3 and ext["type"] == "tag"
     missing = result["views"][ext["key"]]["all"]["missing"]
     assert {r["name"] for r in missing["students"]} == {"Casey Cedar", "Devon Dogwood", "Logan Larch"}
-    assert by_name(missing["students"], "Devon Dogwood")["diff_tags"] == ["Extended time"]
+    assert by_name(missing["students"], "Devon Dogwood")["diff_tags"] == ["tag:901"]
