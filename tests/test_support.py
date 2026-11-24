@@ -81,8 +81,10 @@ def test_school_list_combines_courses(sflow, fake):
     assert low["courses"] == ["Chemistry"]
     assert gray["recent_missing"] >= 3
 
-    # Students needing attention come first.
-    assert data["students"][0]["flagged_courses"] >= data["students"][-1]["flagged_courses"]
+    # Most concerning first: a low grade outranks a dip in scores.
+    concern = [r["concern"] for r in data["students"]]
+    assert concern == sorted(concern, reverse=True)
+    assert devon["concern"] > 0 and data["students"][-1]["concern"] == 0
     assert "Extended time" in data["tags"]
     # No comment text in the list.
     assert "feedback" not in data["students"][0]
@@ -133,3 +135,19 @@ def test_canvas_config_has_the_support_menu_link(client):
 
     assert SUPPORT_ICON_PATH in client.get("/static/support-icon.svg").get_data(as_text=True)
     assert config["custom_fields"]["canvas_root_account_id"] == "$Canvas.root_account.id"
+
+
+def test_serious_flags_outrank_a_dip_in_scores():
+    from insights.school import concern_order, summary
+
+    def rec(name, flags, score):
+        return {"student_id": 1, "name": name, "sortable_name": name, "tags": set(),
+                "courses": [{"name": "Course", "current_score": score, "recent_missing": 0, "missing": 0, "late": 0,
+                             "flags": [{"key": k} for k in flags]}]}
+
+    dipping = summary(rec("Dip", ["declining"], 94))
+    dipping["concern"] *= 3  # even dipping in three courses...
+    failing = summary(rec("Low", ["low_grade"], 34))
+    assert sorted([dipping, failing], key=concern_order)[0]["name"] == "Low"  # ...ties, and the lower grade wins
+    both = summary(rec("Both", ["declining", "low_grade"], 60))
+    assert [f["key"] for f in both["flags"]] == ["low_grade", "declining"]
