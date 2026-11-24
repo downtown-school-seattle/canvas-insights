@@ -30,7 +30,6 @@ app = create_app(
         session_secret="demo-only-" + "x" * 40,
         tool_private_key_pem=pem(make_key()),
         school=SchoolSettings(name="Demo School", section_label_pattern=r"(Block ?\d+)"),
-        support_team=("taylor@school.test",),
     ),
     http=fake_session(fake),
 )
@@ -51,7 +50,7 @@ def demo():
 @app.route("/demo/support")
 def demo_support():
     demo()
-    session["support"] = {"account_id": str(ACCOUNT_ID), "email": "taylor@school.test"}
+    session["support"] = {"account_id": str(ACCOUNT_ID)}
     return redirect("/support")
 
 

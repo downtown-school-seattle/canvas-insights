@@ -19,7 +19,7 @@ def support_app(make_app):
     from insights import school
 
     school.forget_all()
-    yield make_app(support_team=("taylor@school.test",))
+    yield make_app()
     school.forget_all()
 
 
@@ -46,17 +46,14 @@ def test_support_team_member_reaches_the_page(sflow):
     assert b"Student support" in page.data
 
 
-def test_others_are_turned_away(make_app, fake):
-    app = make_app(support_team=("someone-else@school.test",))
-    flow = Flow(https_client(app), fake)
-    resp = flow.launch(**SUPPORT_LAUNCH)
+def test_canvas_permissions_decide_what_it_shows(sflow, fake):
+    # No access list: someone whose Canvas role can't list the school's
+    # courses gets a plain explanation instead of data.
+    fake.forbid_path = "/accounts/1/courses"
+    sign_in(sflow)
+    resp = sflow.client.get("/api/support/students")
     assert resp.status_code == 403
-    assert b"support team" in resp.data
-
-
-def test_empty_team_means_nobody(make_app, fake):
-    flow = Flow(https_client(make_app()), fake)
-    assert flow.launch(**SUPPORT_LAUNCH).status_code == 403
+    assert "read all courses" in resp.get_json()["message"]
 
 
 def test_course_launch_does_not_open_support(flow, client):
@@ -111,15 +108,6 @@ def test_school_is_read_once_then_kept_for_a_while(sflow, fake):
     assert fake.calls == []
     sflow.client.get("/api/support/students?refresh=1")
     assert any("/accounts/1/courses" in c for c in fake.calls)
-
-
-def test_removing_someone_from_the_team_takes_effect_immediately(sflow, support_app):
-    sign_in(sflow)
-    assert sflow.client.get("/api/support/students").status_code == 200
-    from dataclasses import replace
-
-    support_app.config["SETTINGS"] = replace(support_app.config["SETTINGS"], support_team=())
-    assert sflow.client.get("/api/support/students").status_code == 403
 
 
 def test_courses_outside_the_current_term_are_left_out(sflow, fake):

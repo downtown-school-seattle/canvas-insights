@@ -170,20 +170,19 @@ whole school:
 
 ## Student support (optional)
 
-Student support is a school-wide page for a student support team: every
+Student support is a school-wide page: every
 student in every current course, with the same support flags as the course
 view, combined across courses. Each student opens to a page with their grade,
 flags, missing work and recent teacher comments in each course, linked to the
 course and to SpeedGrader.
 
-- It appears as **Student support** in Canvas's left-hand (global) menu, shown
-  only to account admins. Canvas has no finer menu visibility, so access is
-  decided by Insights: set `SUPPORT_TEAM` to the team's Canvas login emails or
-  Canvas user IDs, comma separated. Anyone else who opens it is turned away,
-  and removing someone takes effect on their next click.
-- It reads Canvas as the signed-in person, so their account role must be able
-  to list the account's courses and read their grades and submissions (an
-  account role with read-only course access is enough).
+- It appears as **Student support** in Canvas's left-hand (global) menu,
+  shown only to account admins. There's no separate access list: it reads
+  Canvas as the signed-in person, so each person sees only the courses their
+  Canvas role can read.
+- To see the whole school, a person's account role must be able to list the
+  account's courses and read grades and submissions (read-only course access
+  is enough). Courses they can't read are listed as skipped.
 - It reads every current course (published, with students, in a term that's
   in progress), six at a time. The first load takes a while (roughly 15 to 60
   seconds for a school of a few hundred courses); it's then kept in memory for

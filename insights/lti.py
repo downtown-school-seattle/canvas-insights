@@ -293,13 +293,12 @@ def _continue(target: str):
     return resp
 
 
-def on_support_team(canvas_user_id: str, email: str) -> bool:
-    team = {m.lower() for m in _settings().support_team}
-    return bool(team) and (canvas_user_id in team or (email or "").lower() in team)
-
-
 def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
-    """The school-wide student support view, opened from Canvas's left menu."""
+    """The school-wide student support view, opened from Canvas's left menu.
+
+    Canvas decides who gets in: the menu link shows only to admins, and the
+    view reads courses as the signed-in person, so it shows only what their
+    Canvas role can see."""
     account_id = str(custom.get("canvas_root_account_id", "")).strip()
     if not canvas_user_id.isdigit() or not account_id.isdigit():
         return (
@@ -311,18 +310,8 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
             ),
             400,
         )
-    if not on_support_team(canvas_user_id, claims.get("email", "")):
-        return (
-            render_template(
-                "message.html",
-                title="Student support is for the support team",
-                message="This view shows every student across the school, so it opens only for members of "
-                "the student support team. If you should have access, ask your Insights administrator to add you.",
-            ),
-            403,
-        )
     _start_session(canvas_user_id, claims)
-    session["support"] = {"account_id": account_id, "email": (claims.get("email") or "").lower()}
+    session["support"] = {"account_id": account_id}
     target = url_for("support.page")
     if current_token() is None:
         target = url_for("oauth.start", next="support")
@@ -367,7 +356,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
         # frames entirely. By default it opens inside Canvas.
         placement["windowTarget"] = "_blank"
     # Student support: the school-wide view, in Canvas's left-hand menu for
-    # admins (the tool itself limits it to the support team).
+    # admins. It shows what the person's Canvas role can read.
     support = {
         "placement": "global_navigation",
         "message_type": "LtiResourceLinkRequest",

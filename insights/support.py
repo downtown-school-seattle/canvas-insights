@@ -1,4 +1,4 @@
-"""The student support view: pages and JSON for the support team."""
+"""The student support view: pages and JSON, school-wide."""
 
 from __future__ import annotations
 
@@ -10,18 +10,15 @@ from flask import Blueprint, current_app, jsonify, render_template, request, ses
 from . import school
 from .analytics import FLAG_LABELS
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
-from .lti import on_support_team
 from .oauth import clear_token, current_token
 
 bp = Blueprint("support", __name__)
 
 
 def _allowed() -> bool:
-    user = session.get("user") or {}
-    sup = session.get("support") or {}
-    # Checked on every request, so removing someone from the team takes
-    # effect without waiting for their session to end.
-    return bool(user and sup) and on_support_team(user.get("canvas_user_id", ""), sup.get("email", ""))
+    # Opened from Canvas's left-hand menu; what it shows is limited by the
+    # person's own Canvas permissions.
+    return bool(session.get("user") and session.get("support"))
 
 
 def _error(status: int, code: str, message: str, **extra):
@@ -34,7 +31,7 @@ def page():
         return render_template(
             "message.html",
             title="Open Student support from Canvas",
-            message="Open Student support from the left-hand menu in Canvas. It's for the student support team.",
+            message="Open Student support from the left-hand menu in Canvas.",
         ), 401
     s = current_app.config["SETTINGS"]
     return render_template("support.html", school_name=s.school.name)
@@ -85,7 +82,7 @@ def _meta(data: school.SchoolData) -> dict:
 @bp.route("/api/support/students")
 def students():
     if not _allowed():
-        return _error(403, "forbidden", "Student support is for the student support team.")
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
     data, err = _school(fresh=request.args.get("refresh") == "1")
     if err:
         return err
@@ -114,7 +111,7 @@ def students():
 @bp.route("/api/support/students/<int:student_id>")
 def student(student_id: int):
     if not _allowed():
-        return _error(403, "forbidden", "Student support is for the student support team.")
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
     data, err = _school(fresh=False)
     if err:
         return err

@@ -120,9 +120,6 @@ class Settings:
     lti_deployment_ids: tuple[str, ...] = ()
     # Set to the scopes on the API developer key when it enforces scopes.
     api_scopes: tuple[str, ...] = ()
-    # Who may open the school-wide student support view: emails or Canvas
-    # user IDs, comma separated. Empty means nobody.
-    support_team: tuple[str, ...] = ()
     school: SchoolSettings = field(default_factory=SchoolSettings)
 
     @classmethod
@@ -155,7 +152,6 @@ class Settings:
             lti_platform_jwks_url=env.get("LTI_PLATFORM_JWKS_URL", DEFAULT_PLATFORM_JWKS),
             lti_deployment_ids=listed("LTI_DEPLOYMENT_IDS"),
             api_scopes=listed("API_SCOPES"),
-            support_team=listed("SUPPORT_TEAM"),
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
             school=(

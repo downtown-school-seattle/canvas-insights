@@ -17,7 +17,7 @@ that Canvas itself doesn't put in one place:
   nobody marks missing, graded work with no due date, and unpublished work
   whose due date has passed.
 
-**Student support** (optional, for a school's support team) opens from
+**Student support** (for account admins, such as a student support team) opens from
 Canvas's left-hand menu and shows every student across every current course:
 who has flags and in which courses, lowest grade, recent missing work and
 differentiation tags, with a page per student showing each course's grade,
