@@ -140,6 +140,10 @@
 
   function renderList() {
     const d = state.data;
+    if (!d.course_count) {
+      listEl.replaceChildren(el("p", { class: "lede", text: "No Canvas term is in progress today, so there are no current courses to show. Student support reads courses in terms whose dates cover today (never the Default Term)." }));
+      return;
+    }
     const t = d.thresholds;
     const q = state.search.trim().toLowerCase();
     const counts = {};

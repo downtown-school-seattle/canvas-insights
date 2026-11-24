@@ -55,16 +55,13 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
             return "current"
         return "other"
 
-    with_students = [c for c in courses if (c.get("total_students") or 0) > 0]
-    states = {c["id"]: term_state(c) for c in with_students}
-    # Sandboxes and test courses usually sit in an undated default term; leave
-    # them out whenever real, dated terms are in progress.
-    keep = "current" if "current" in states.values() else "undated"
+    # Only terms with dates covering today. Undated terms (Canvas's Default
+    # Term, where sandboxes and test courses usually sit) are never included.
     return [
         {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
          "term": ((c.get("term") or {}).get("name") or "No term")}
-        for c in with_students
-        if states[c["id"]] == keep
+        for c in courses
+        if (c.get("total_students") or 0) > 0 and term_state(c) == "current"
     ]
 
 
