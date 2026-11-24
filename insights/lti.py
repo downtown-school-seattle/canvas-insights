@@ -291,7 +291,7 @@ def jwks():
     return jsonify({"keys": [current_app.extensions["tool_jwk"]]})
 
 
-def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
+def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: bool = False) -> dict:
     """The LTI developer key configuration Canvas needs for this tool."""
     base = tool_base_url.rstrip("/")
     launch_url = f"{base}/lti/launch"
@@ -305,10 +305,11 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
         # "enabled" shows the tab in every course where the app is installed;
         # "disabled" leaves it hidden until a teacher turns it on.
         "default": "disabled" if default == "disabled" else "enabled",
-        # Open in a new tab: keeps cookies first-party and lets Canvas's
-        # sign-in page work, which iframes increasingly block.
-        "windowTarget": "_blank",
     }
+    if new_tab:
+        # Optional: open outside Canvas, for browsers that block cookies in
+        # frames entirely. By default it opens inside Canvas.
+        placement["windowTarget"] = "_blank"
     return {
         "title": "Insights",
         "description": "Grading, feedback, missing work and Canvas blind spots for each course. "
@@ -332,5 +333,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
 @bp.route("/config.json")
 def canvas_config():
     """Paste this URL into a Canvas LTI developer key ("Enter URL")."""
-    config = build_canvas_config(_settings().tool_base_url, request.args.get("default", "enabled"))
+    config = build_canvas_config(
+        _settings().tool_base_url, request.args.get("default", "enabled"), request.args.get("new_tab") == "1"
+    )
     return Response(json.dumps(config, indent=2), mimetype="application/json")

@@ -48,9 +48,9 @@ Canvas ──LTI 1.3 launch──▶ Insights (Flask on Cloud Run) ──▶ tea
          as the signed-in teacher
 ```
 
-1. A teacher clicks **Insights** in course navigation. Canvas opens the tool in
-   a new tab with a signed LTI 1.3 launch, which the tool verifies against
-   Canvas's published keys.
+1. A teacher clicks **Insights** in course navigation. Canvas opens the tool
+   inside the course with a signed LTI 1.3 launch, which the tool verifies
+   against Canvas's published keys.
 2. The first time, Canvas asks the teacher to authorize the tool to read
    Canvas as them (OAuth2). The token is refreshed automatically after that.
 3. Each page load reads the course's sections, enrollments, assignments and
@@ -85,7 +85,7 @@ pages without a Canvas instance.
 - Advisor view (students grouped by advisor)
 - Optional warehouse mode, reading from a school's own data warehouse (for
   example BigQuery fed by Canvas Data 2) instead of the live API
-- Opening inside Canvas instead of a new tab (LTI platform storage)
+- LTI platform storage, for browsers that block all cookies inside Canvas
 
 ## License
 

@@ -135,7 +135,7 @@ def test_callback_without_cookie_explains_the_problem(flow, client):
 
     flow.launch()
     state = parse_qs(urlparse(client.get("/oauth/start?course=101").headers["Location"]).query)["state"][0]
-    client.delete_cookie("insights_session", domain="tool.test")
+    client.delete_cookie("__Host-insights", domain="tool.test")
     resp = client.get(f"/oauth/callback?code=good-code&state={state}")
     assert resp.status_code == 400
     assert b"cookie" in resp.data
@@ -143,7 +143,7 @@ def test_callback_without_cookie_explains_the_problem(flow, client):
 
 def test_session_cookie_works_inside_a_frame(flow, client):
     resp = flow.launch()
-    cookie = next(h for h in resp.headers.getlist("Set-Cookie") if h.startswith("insights_session="))
+    cookie = next(h for h in resp.headers.getlist("Set-Cookie") if h.startswith("__Host-insights="))
     assert "SameSite=None" in cookie and "Secure" in cookie and "Partitioned" in cookie
 
 
@@ -167,3 +167,13 @@ def test_token_rejected_right_after_sign_in_does_not_loop(flow, client, fake):
     resp = client.get("/api/courses/101/insights")
     assert resp.status_code == 502
     assert resp.get_json()["error"] == "canvas"
+
+
+def test_old_cookie_from_an_earlier_version_is_ignored_and_removed(flow, client):
+    """A stale cookie with the old name must not shadow the current session."""
+    client.set_cookie("insights_session", "stale", domain="tool.test")
+    resp = client.get("/")
+    assert any(h.startswith("insights_session=;") for h in resp.headers.getlist("Set-Cookie"))
+    client.set_cookie("insights_session", "stale", domain="tool.test")
+    flow.full()
+    assert client.get("/api/courses/101/insights").status_code == 200

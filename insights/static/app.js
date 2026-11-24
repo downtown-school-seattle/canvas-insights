@@ -292,6 +292,9 @@
   groupSelect.addEventListener("change", () => { state.group = groupSelect.value; render(); });
   document.getElementById("refresh").addEventListener("click", load);
 
+  // Inside Canvas the course menu is already there.
+  if (window.self !== window.top) document.getElementById("back").hidden = true;
+
   selectTab("feedback", false);
   load();
 })();

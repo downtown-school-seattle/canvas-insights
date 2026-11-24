@@ -118,7 +118,9 @@ def test_jwks_and_canvas_config(client):
     placement = config["extensions"][0]["settings"]["placements"][0]
     assert placement["placement"] == "course_navigation"
     assert placement["visibility"] == "admins"
-    assert placement["windowTarget"] == "_blank"
+    assert "windowTarget" not in placement  # opens inside Canvas by default
+    tab = json.loads(client.get("/lti/config.json?new_tab=1").data)
+    assert tab["extensions"][0]["settings"]["placements"][0]["windowTarget"] == "_blank"
     assert config["extensions"][0]["domain"] == "tool.test"
 
 

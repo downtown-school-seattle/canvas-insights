@@ -59,7 +59,8 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    ```
 
    Add `--hidden` if the course tab should start hidden, so each teacher turns
-   it on in Course Settings → Navigation.
+   it on in Course Settings → Navigation. Insights opens inside Canvas; add
+   `--new-tab` to open it in its own tab instead.
 2. **+ Developer Key → + LTI Key.**
 3. **Key Name:** Insights. **Redirect URIs:** `TOOL/lti/launch`
 4. **Method:** Paste JSON, and paste the output from step 1.
@@ -151,7 +152,7 @@ whole school:
 ## 7. Try it
 
 1. As a teacher, open a course. **Insights** appears in course navigation and
-   opens in a new tab.
+   opens inside the course.
 2. The first time, Canvas asks to authorize Insights. Choose **Authorize**.
 3. The three views load. Use **Refresh** to re-read Canvas.
 
@@ -160,7 +161,7 @@ whole school:
 | What you see | Likely cause |
 | --- | --- |
 | "Launch state is invalid or expired" | The launch took more than 10 minutes, or was replayed. Open the tool again. |
-| "The launch cookie is missing" | The browser blocked the tool's cookie. Allow cookies for the tool's address. |
+| "The launch cookie is missing" or "Your browser blocked Insights' cookie" | The browser blocks cookies inside Canvas (Safari's default, or a strict privacy setting). Allow cookies for the tool's address, or regenerate the LTI key with `--new-tab`. |
 | "Tool is not configured for course launches" | The LTI key is missing the `custom_fields`. Re-paste the JSON from step 2. |
 | "Canvas did not issue a token" | API key is off, the secret is wrong, or its Redirect URI doesn't exactly match `TOOL/oauth/callback`. |
 | "Signed in as someone else" | The browser is signed in to Canvas as a different person than the one who launched. |

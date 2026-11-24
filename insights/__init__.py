@@ -19,6 +19,10 @@ from .security import StateSigner, TokenBox, flask_secret
 from .sources import LiveCanvasSource
 
 
+SESSION_COOKIE = "__Host-insights"
+LEGACY_COOKIES = ("insights_session",)
+
+
 def create_app(settings: Settings | None = None, http: requests.Session | None = None) -> Flask:
     settings = settings or Settings.from_env()
     http = http or requests.Session()
@@ -30,7 +34,9 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     app.config.update(
         SETTINGS=settings,
         SECRET_KEY=flask_secret(settings.session_secret),
-        SESSION_COOKIE_NAME="insights_session",
+        # A new name, so a cookie left by an older version (stored differently)
+        # can't shadow this one. "__Host-" also ties it to this exact host.
+        SESSION_COOKIE_NAME=SESSION_COOKIE,
         SESSION_COOKIE_SECURE=True,
         SESSION_COOKIE_HTTPONLY=True,
         # Canvas may show the tool inside a frame (even when it opens a new
@@ -63,6 +69,10 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         )
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        for name in LEGACY_COOKIES:
+            if name in request.cookies:
+                resp.delete_cookie(name, secure=True, samesite="Lax")
+                resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
         if request.path.startswith(("/api/", "/courses/", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
