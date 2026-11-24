@@ -427,3 +427,6 @@ a.row:hover .name { text-decoration: underline; text-decoration-thickness: 1px; 
 }
 .support #list, .support #detail, .support .loading-block { margin-top: 18px; }
 .kind.kind-none { visibility: hidden; }
+.term-select { padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); font: inherit; font-size: 14px; max-width: 260px; }
+@media (max-width: 1000px) { .tag-pick { flex-wrap: wrap; } }
+.nowrap { white-space: nowrap; }

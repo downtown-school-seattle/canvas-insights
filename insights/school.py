@@ -61,7 +61,8 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
     # them out whenever real, dated terms are in progress.
     keep = "current" if "current" in states.values() else "undated"
     return [
-        {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or ""}
+        {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
+         "term": ((c.get("term") or {}).get("name") or "No term")}
         for c in with_students
         if states[c["id"]] == keep
     ]
@@ -115,6 +116,7 @@ def _add_course(school: SchoolData, course: dict, result: dict) -> None:
                 "course_id": course["id"],
                 "name": course["name"],
                 "code": course["code"],
+                "term": course["term"],
                 "period": period,
                 "current_score": st["current_score"],
                 "averages": st["averages"],
@@ -132,6 +134,22 @@ def _add_course(school: SchoolData, course: dict, result: dict) -> None:
 # missing work and nothing turned in outweigh a dip in scores or late work,
 # which fire often and on their own rarely mean a student is in trouble.
 FLAG_WEIGHTS = {"low_grade": 3, "low_summative": 3, "missing": 3, "inactive": 3, "declining": 1, "often_late": 1}
+
+
+def terms(school: SchoolData) -> list[dict]:
+    """The terms the current courses are in, biggest first."""
+    counts: dict[str, int] = {}
+    for c in school.courses:
+        counts[c["term"]] = counts.get(c["term"], 0) + 1
+    return [{"name": n, "courses": k} for n, k in sorted(counts.items(), key=lambda t: (-t[1], t[0].lower()))]
+
+
+def in_term(rec: dict, term: str | None) -> dict | None:
+    """The student with only their courses in this term (None if they have none)."""
+    if not term:
+        return rec
+    courses = [c for c in rec["courses"] if c["term"] == term]
+    return {**rec, "courses": courses} if courses else None
 
 
 def summary(rec: dict) -> dict:

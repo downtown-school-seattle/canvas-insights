@@ -223,6 +223,7 @@ def second_course(now: datetime) -> dict:
     (1003) is doing fine here; Gray (1006) is struggling only here."""
     d = copy.deepcopy(sample_course(now))
     d["course"] = {"id": SECOND_COURSE_ID, "name": "Chemistry", "course_code": "SCI-CHEM"}
+    d["term"] = {**d["term"], "name": "2026-27 Fall Semester"}
     keep = {1000 + i for i in range(6, 18)} | {1003}
     d["enrollments"] = [e for e in d["enrollments"] if e["user_id"] in keep]
     for e in d["enrollments"]:

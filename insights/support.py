@@ -73,6 +73,7 @@ def _meta(data: school.SchoolData) -> dict:
     return {
         "generated_at": datetime.fromtimestamp(data.fetched_at, timezone.utc).isoformat(),
         "course_count": len(data.courses),
+        "terms": school.terms(data),
         "skipped": data.skipped,
         "canvas_url": s.canvas_base_url,
         "school": {"name": s.school.name, "timezone": s.school.timezone},
@@ -86,13 +87,17 @@ def students():
     data, err = _school(fresh=request.args.get("refresh") == "1")
     if err:
         return err
-    rows = [school.summary(rec) for rec in data.students.values()]
+    term = request.args.get("term") or None
+    picked = (school.in_term(rec, term) for rec in data.students.values())
+    rows = [school.summary(rec) for rec in picked if rec]
     rows.sort(key=school.concern_order)
     s = current_app.config["SETTINGS"].school
     return jsonify(
         {
             **_meta(data),
             "students": rows,
+            "term": term,
+            "term_course_count": sum(1 for c in data.courses if not term or c["term"] == term),
             "tags": sorted({t for r in rows for t in r["tags"]}, key=str.lower),
             "flag_labels": FLAG_LABELS,
             "thresholds": {
