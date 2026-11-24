@@ -1,0 +1,181 @@
+"""Where course data comes from.
+
+``LiveCanvasSource`` reads the Canvas API with the signed-in teacher's token.
+A warehouse source (e.g. BigQuery fed by Canvas Data 2) can implement the same
+``fetch_course`` method later; the views don't care which one they get.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Protocol
+
+from .canvas import CanvasClient
+
+
+def parse_time(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+@dataclass
+class Assignment:
+    id: int
+    name: str
+    due_at: datetime | None
+    points_possible: float | None
+    submission_types: tuple[str, ...]
+    published: bool
+    grading_type: str
+    html_url: str = ""
+    # Every due date in effect (sections and students can have their own);
+    # the top-level due_at is empty when overrides differ.
+    all_due_dates: tuple[datetime, ...] = ()
+
+    @property
+    def has_due_date(self) -> bool:
+        return self.due_at is not None or bool(self.all_due_dates)
+
+    @property
+    def latest_due(self) -> datetime | None:
+        dates = [d for d in (self.due_at, *self.all_due_dates) if d is not None]
+        return max(dates) if dates else None
+
+
+@dataclass
+class Submission:
+    assignment_id: int
+    user_id: int
+    workflow_state: str
+    submitted_at: datetime | None
+    graded_at: datetime | None
+    score: float | None
+    late: bool
+    missing: bool
+    late_policy_status: str | None
+    excused: bool
+    teacher_comment_count: int
+    # This student's own due date for the assignment.
+    due_at: datetime | None = None
+
+
+@dataclass
+class Student:
+    id: int
+    name: str
+    sortable_name: str
+    section_ids: tuple[int, ...]
+
+
+@dataclass
+class Section:
+    id: int
+    name: str
+    sis_id: str | None
+
+
+@dataclass
+class CourseData:
+    id: int
+    name: str
+    course_code: str
+    sections: list[Section] = field(default_factory=list)
+    students: list[Student] = field(default_factory=list)
+    assignments: list[Assignment] = field(default_factory=list)
+    submissions: list[Submission] = field(default_factory=list)
+
+
+class CourseSource(Protocol):
+    def fetch_course(self, course_id: int) -> CourseData: ...
+
+
+class LiveCanvasSource:
+    def __init__(self, client: CanvasClient):
+        self.client = client
+
+    def fetch_course(self, course_id: int) -> CourseData:
+        c = self.client
+        course = c.get(f"/courses/{course_id}")
+
+        sections = [
+            Section(id=s["id"], name=s.get("name") or "", sis_id=s.get("sis_section_id"))
+            for s in c.get_all(f"/courses/{course_id}/sections")
+        ]
+
+        by_student: dict[int, Student] = {}
+        for e in c.get_all(
+            f"/courses/{course_id}/enrollments",
+            {"type[]": ["StudentEnrollment"], "state[]": ["active"]},
+        ):
+            u = e.get("user") or {}
+            uid = e["user_id"]
+            sec = e.get("course_section_id")
+            if uid in by_student:
+                st = by_student[uid]
+                if sec and sec not in st.section_ids:
+                    st.section_ids = (*st.section_ids, sec)
+            else:
+                by_student[uid] = Student(
+                    id=uid,
+                    name=u.get("name") or u.get("short_name") or f"Student {uid}",
+                    sortable_name=u.get("sortable_name") or u.get("name") or "",
+                    section_ids=(sec,) if sec else (),
+                )
+
+        assignments = [
+            Assignment(
+                id=a["id"],
+                name=a.get("name") or "",
+                due_at=parse_time(a.get("due_at")),
+                points_possible=a.get("points_possible"),
+                submission_types=tuple(a.get("submission_types") or ()),
+                published=bool(a.get("published", True)),
+                grading_type=a.get("grading_type") or "points",
+                html_url=a.get("html_url") or "",
+                all_due_dates=tuple(
+                    d for d in (parse_time(x.get("due_at")) for x in a.get("all_dates") or []) if d
+                ),
+            )
+            for a in c.get_all(
+                f"/courses/{course_id}/assignments",
+                {"order_by": "due_at", "include[]": ["all_dates"]},
+            )
+        ]
+
+        submissions = []
+        for s in c.iter_all(
+            f"/courses/{course_id}/students/submissions",
+            {"student_ids[]": ["all"], "include[]": ["submission_comments"]},
+        ):
+            uid = s.get("user_id")
+            if uid not in by_student:
+                continue  # dropped or inactive student
+            comments = s.get("submission_comments") or []
+            submissions.append(
+                Submission(
+                    assignment_id=s["assignment_id"],
+                    user_id=uid,
+                    workflow_state=s.get("workflow_state") or "unsubmitted",
+                    submitted_at=parse_time(s.get("submitted_at")),
+                    graded_at=parse_time(s.get("graded_at")),
+                    score=s.get("score"),
+                    late=bool(s.get("late")),
+                    missing=bool(s.get("missing")),
+                    late_policy_status=s.get("late_policy_status"),
+                    excused=bool(s.get("excused")),
+                    teacher_comment_count=sum(1 for cm in comments if cm.get("author_id") != uid),
+                    due_at=parse_time(s.get("cached_due_date")),
+                )
+            )
+
+        return CourseData(
+            id=course["id"],
+            name=course.get("name") or "",
+            course_code=course.get("course_code") or "",
+            sections=sections,
+            students=sorted(by_student.values(), key=lambda st: st.sortable_name.lower()),
+            assignments=assignments,
+            submissions=submissions,
+        )

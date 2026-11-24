@@ -1,0 +1,308 @@
+"""A fake Canvas (API, OAuth and LTI key set) for tests and the local demo.
+
+It plugs into ``requests`` as a transport adapter, so the app's real HTTP code
+runs unchanged. All names are invented.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+
+import jwt
+import requests
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+CANVAS = "https://canvas.test"
+SSO = "https://sso.test"
+ISSUER = "https://canvas.instructure.com"
+CLIENT_ID = "10000000000042"
+API_CLIENT_ID = "10000000000043"
+DEPLOYMENT_ID = "1:abcdef"
+COURSE_ID = 101
+TEACHER_ID = 7
+
+FIRST = ["Avery", "Blake", "Casey", "Devon", "Emerson", "Finley", "Gray", "Harper", "Indigo", "Jordan", "Kai", "Logan",
+         "Morgan", "Noel", "Oakley", "Parker", "Quinn", "Reese"]
+LAST = ["Ash", "Birch", "Cedar", "Dogwood", "Elm", "Fir", "Ginkgo", "Hazel", "Ivy", "Juniper", "Kapok", "Larch",
+        "Maple", "Nutmeg", "Olive", "Pine", "Quince", "Rowan"]
+
+
+def make_key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def pem(key) -> str:
+    return key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+
+
+def iso(dt: datetime | None) -> str | None:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
+
+
+def sample_course(now: datetime) -> dict:
+    """A small course with every case the views care about."""
+    d = lambda days: now + timedelta(days=days)  # noqa: E731
+    sections = [
+        {"id": 501, "name": "Algebra 1 (Block 2)", "sis_section_id": "2026-ALG1-Block 2"},
+        {"id": 502, "name": "Algebra 1 (Block 5)", "sis_section_id": "2026-ALG1-Block 5"},
+    ]
+    students = []
+    for i in range(18):
+        uid = 1000 + i
+        students.append(
+            {
+                "user_id": uid,
+                "course_section_id": 501 if i < 9 else 502,
+                "user": {"id": uid, "name": f"{FIRST[i]} {LAST[i]}", "sortable_name": f"{LAST[i]}, {FIRST[i]}"},
+            }
+        )
+    assignments = [
+        # Online work, graded, with feedback
+        {"id": 1, "name": "Linear equations practice", "due_at": iso(d(-20)), "points_possible": 10,
+         "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
+        {"id": 2, "name": "Slope investigation", "due_at": iso(d(-9)), "points_possible": 20,
+         "submission_types": ["online_text_entry"], "published": True, "grading_type": "points", "all_dates": []},
+        {"id": 3, "name": "Systems of equations quiz", "due_at": iso(d(-4)), "points_possible": 15,
+         "submission_types": ["online_quiz"], "published": True, "grading_type": "points", "all_dates": []},
+        {"id": 4, "name": "Graphing project draft", "due_at": iso(d(-2)), "points_possible": 25,
+         "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
+        # Different due dates per section: top-level due_at is empty
+        {"id": 5, "name": "Inequalities homework", "due_at": None, "points_possible": 10,
+         "submission_types": ["online_upload"], "published": True, "grading_type": "points",
+         "all_dates": [{"due_at": iso(d(-6))}, {"due_at": iso(d(-5))}]},
+        # Paper work, past due, nothing marked missing: blind spot
+        {"id": 6, "name": "Factoring worksheet (paper)", "due_at": iso(d(-7)), "points_possible": 10,
+         "submission_types": ["on_paper"], "published": True, "grading_type": "points", "all_dates": []},
+        # Paper work where the teacher marked missing by hand: tracked
+        {"id": 7, "name": "Unit 2 test (in class)", "due_at": iso(d(-12)), "points_possible": 50,
+         "submission_types": ["on_paper"], "published": True, "grading_type": "points", "all_dates": []},
+        # No due date: blind spot
+        {"id": 8, "name": "Exit tickets", "due_at": None, "points_possible": 5,
+         "submission_types": ["none"], "published": True, "grading_type": "points", "all_dates": []},
+        # Unpublished, past due: blind spot
+        {"id": 9, "name": "Polynomials reflection", "due_at": iso(d(-3)), "points_possible": 10,
+         "submission_types": ["online_text_entry"], "published": False, "grading_type": "points", "all_dates": []},
+        # Not graded: ignored
+        {"id": 10, "name": "Class survey", "due_at": iso(d(-15)), "points_possible": 0,
+         "submission_types": ["not_graded"], "published": True, "grading_type": "not_graded", "all_dates": []},
+        # Future
+        {"id": 11, "name": "Quadratics project", "due_at": iso(d(10)), "points_possible": 40,
+         "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
+    ]
+    for a in assignments:
+        a["html_url"] = f"{CANVAS}/courses/{COURSE_ID}/assignments/{a['id']}"
+
+    subs = []
+
+    def sub(a_id, uid, state="unsubmitted", submitted=None, graded=None, score=None, late=False, missing=False,
+            lps=None, excused=False, comments=0, due=None):
+        subs.append({
+            "assignment_id": a_id, "user_id": uid, "workflow_state": state,
+            "submitted_at": iso(submitted), "graded_at": iso(graded), "score": score, "late": late,
+            "missing": missing, "late_policy_status": lps, "excused": excused, "cached_due_date": iso(due),
+            "submission_comments": [{"author_id": TEACHER_ID, "comment": "x"} for _ in range(comments)],
+        })
+
+    for i, st in enumerate(students):
+        uid = st["user_id"]
+        struggling = i in (2, 3, 11)
+        # 1: everyone submitted, graded within ~2 days, most with comments
+        if i == 3:
+            sub(1, uid, missing=True, due=d(-20))
+        else:
+            sub(1, uid, "graded", d(-20.5), d(-18.4), 8, comments=1 if i % 3 else 0, due=d(-20))
+        # 2: graded slower
+        if struggling:
+            sub(2, uid, missing=True, due=d(-9))
+        else:
+            sub(2, uid, "graded", d(-9.2), d(-4.1 + (i % 3) * 0.3), 17, late=(i == 5), comments=1 if i % 2 else 0, due=d(-9))
+        # 3: quiz auto-graded
+        if struggling:
+            sub(3, uid, missing=True, due=d(-4))
+        else:
+            sub(3, uid, "graded", d(-4.2), d(-4.2), 12, due=d(-4))
+        # 4: submitted, mostly awaiting grading
+        if struggling or i == 7:
+            sub(4, uid, missing=True, due=d(-2))
+        elif i < 6:
+            sub(4, uid, "graded", d(-2.3), d(-0.5), 22, comments=1, due=d(-2))
+        else:
+            sub(4, uid, "submitted", d(-2.1 - (i % 4) * 0.2), due=d(-2))
+        # 5: section-specific due dates
+        due5 = d(-6) if st["course_section_id"] == 501 else d(-5)
+        if struggling:
+            sub(5, uid, missing=True, due=due5)
+        else:
+            sub(5, uid, "graded", due5 - timedelta(hours=3), due5 + timedelta(days=1), 9, due=due5)
+        # 6: paper, only half graded, nothing marked missing
+        if i % 2 == 0:
+            sub(6, uid, "graded", None, d(-3), 8, due=d(-7))
+        else:
+            sub(6, uid, due=d(-7))
+        # 7: paper test, graded, absences marked missing by hand
+        if i in (3, 11):
+            sub(7, uid, lps="missing", missing=True, due=d(-12))
+        else:
+            sub(7, uid, "graded", None, d(-8), 40, due=d(-12))
+        # 8: no due date
+        sub(8, uid, "graded" if i % 3 else "unsubmitted", None, d(-1) if i % 3 else None, 5 if i % 3 else None)
+        # 11: future
+        sub(11, uid, due=d(10))
+    # An excused student on assignment 2
+    for s in subs:
+        if s["assignment_id"] == 2 and s["user_id"] == 1016:
+            s.update(excused=True, workflow_state="graded", missing=False)
+
+    return {
+        "course": {"id": COURSE_ID, "name": "Algebra 1", "course_code": "MATH-ALG1"},
+        "sections": sections,
+        "enrollments": students,
+        "assignments": assignments,
+        "submissions": subs,
+    }
+
+
+class FakeCanvas(requests.adapters.BaseAdapter):
+    """Answers the handful of Canvas endpoints the tool uses."""
+
+    def __init__(self, platform_key=None, now: datetime | None = None, page_size: int = 100):
+        super().__init__()
+        self.platform_key = platform_key or make_key()
+        self.kid = "platform-key-1"
+        self.data = sample_course(now or datetime.now(timezone.utc))
+        self.page_size = page_size
+        self.access_token = "access-1"
+        self.refresh_token = "refresh-1"
+        self.token_user = TEACHER_ID
+        self.expires_in = 3600
+        self.revoked = False
+        self.calls: list[str] = []
+        self.throttle_next = 0
+
+    # -- helpers -----------------------------------------------------------
+    def sign_launch(self, nonce: str, **overrides) -> str:
+        now = int(time.time())
+        claims = {
+            "iss": ISSUER,
+            "aud": CLIENT_ID,
+            "sub": "lti-user-abc",
+            "iat": now,
+            "exp": now + 300,
+            "nonce": nonce,
+            "name": "Taylor Teacher",
+            "https://purl.imsglobal.org/spec/lti/claim/version": "1.3.0",
+            "https://purl.imsglobal.org/spec/lti/claim/message_type": "LtiResourceLinkRequest",
+            "https://purl.imsglobal.org/spec/lti/claim/deployment_id": DEPLOYMENT_ID,
+            "https://purl.imsglobal.org/spec/lti/claim/target_link_uri": "https://tool.test/lti/launch",
+            "https://purl.imsglobal.org/spec/lti/claim/resource_link": {"id": "rl-1"},
+            "https://purl.imsglobal.org/spec/lti/claim/roles": [
+                "http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor"
+            ],
+            "https://purl.imsglobal.org/spec/lti/claim/context": {"id": "ctx-1", "title": "Algebra 1", "label": "MATH-ALG1"},
+            "https://purl.imsglobal.org/spec/lti/claim/custom": {
+                "canvas_course_id": str(COURSE_ID),
+                "canvas_user_id": str(TEACHER_ID),
+                "canvas_api_domain": "canvas.test",
+            },
+        }
+        key = overrides.pop("_key", self.platform_key)
+        kid = overrides.pop("_kid", self.kid)
+        claims.update(overrides)
+        for k in [k for k, v in claims.items() if v is None]:
+            del claims[k]
+        return jwt.encode(claims, key, algorithm="RS256", headers={"kid": kid})
+
+    def _response(self, request, status=200, body=None, headers=None):
+        r = requests.Response()
+        r.status_code = status
+        r.url = request.url
+        r.request = request
+        r.headers.update({"Content-Type": "application/json", "X-Rate-Limit-Remaining": "700", **(headers or {})})
+        r._content = json.dumps(body).encode() if not isinstance(body, (bytes, str)) else (
+            body.encode() if isinstance(body, str) else body)
+        r.encoding = "utf-8"
+        return r
+
+    def _paged(self, request, items):
+        q = parse_qs(urlparse(request.url).query)
+        page = int(q.get("page", ["1"])[0])
+        size = self.page_size
+        chunk = items[(page - 1) * size: page * size]
+        headers = {}
+        if page * size < len(items):
+            base = request.url.split("?")[0]
+            rest = "&".join(f"{k}={v}" for k, vals in q.items() if k != "page" for v in vals)
+            headers["Link"] = f'<{base}?{rest}&page={page + 1}>; rel="next"'
+        return self._response(request, 200, chunk, headers)
+
+    # -- transport ---------------------------------------------------------
+    def send(self, request, **kwargs):
+        url = urlparse(request.url)
+        path = url.path
+        self.calls.append(f"{request.method} {path}")
+
+        if request.url.startswith(SSO) and path == "/api/lti/security/jwks":
+            jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.platform_key.public_key()))
+            jwk.update(kid=self.kid, alg="RS256", use="sig")
+            return self._response(request, 200, {"keys": [jwk]})
+
+        if not request.url.startswith(CANVAS):
+            return self._response(request, 404, {"errors": "unknown host"})
+
+        if path == "/login/oauth2/token" and request.method == "POST":
+            form = parse_qs(request.body if isinstance(request.body, str) else request.body.decode())
+            if form.get("client_id") != [API_CLIENT_ID] or form.get("client_secret") != ["api-secret"]:
+                return self._response(request, 401, {"error": "invalid_client"})
+            grant = form.get("grant_type", [""])[0]
+            if grant == "authorization_code" and form.get("code") == ["good-code"]:
+                return self._response(request, 200, {
+                    "access_token": self.access_token, "token_type": "Bearer",
+                    "refresh_token": self.refresh_token, "expires_in": self.expires_in,
+                    "user": {"id": self.token_user, "name": "Taylor Teacher"},
+                })
+            if grant == "refresh_token" and form.get("refresh_token") == [self.refresh_token]:
+                self.access_token = "access-2"
+                self.revoked = False
+                return self._response(request, 200, {
+                    "access_token": self.access_token, "token_type": "Bearer", "expires_in": 3600,
+                    "user": {"id": self.token_user, "name": "Taylor Teacher"},
+                })
+            return self._response(request, 400, {"error": "invalid_grant"})
+
+        if not path.startswith("/api/v1/"):
+            return self._response(request, 404, {"errors": "not found"})
+        if self.revoked or request.headers.get("Authorization") != f"Bearer {self.access_token}":
+            return self._response(request, 401, {"errors": [{"message": "Invalid access token."}]})
+        if self.throttle_next:
+            self.throttle_next -= 1
+            return self._response(request, 403, "403 Forbidden (Rate Limit Exceeded)", {"Content-Type": "text/plain"})
+
+        c = f"/api/v1/courses/{COURSE_ID}"
+        routes = {
+            c: lambda: self._response(request, 200, self.data["course"]),
+            f"{c}/sections": lambda: self._paged(request, self.data["sections"]),
+            f"{c}/enrollments": lambda: self._paged(request, self.data["enrollments"]),
+            f"{c}/assignments": lambda: self._paged(request, self.data["assignments"]),
+            f"{c}/students/submissions": lambda: self._paged(request, self.data["submissions"]),
+        }
+        if path in routes:
+            return routes[path]()
+        if path.startswith("/api/v1/courses/"):
+            return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+        return self._response(request, 404, {"errors": "not found"})
+
+    def close(self):
+        pass
+
+
+def fake_session(fake: FakeCanvas) -> requests.Session:
+    s = requests.Session()
+    s.mount(CANVAS, fake)
+    s.mount(SSO, fake)
+    return s

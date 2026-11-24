@@ -1,0 +1,65 @@
+"""Insights for Canvas: an LTI 1.3 tool that shows teachers grading and
+feedback status, missing work and Canvas blind spots for their course.
+
+It reads Canvas as the signed-in teacher and stores no student data.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import requests
+from flask import Flask, request
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from . import api, lti, oauth, web
+from .config import Settings
+from .lti import PlatformKeys, tool_public_jwk
+from .security import StateSigner, TokenBox, flask_secret
+from .sources import LiveCanvasSource
+
+
+def create_app(settings: Settings | None = None, http: requests.Session | None = None) -> Flask:
+    settings = settings or Settings.from_env()
+    http = http or requests.Session()
+    http.headers["User-Agent"] = "canvas-insights"
+
+    app = Flask(__name__)
+    # Cloud Run (and most hosts) terminate HTTPS in front of the app.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    app.config.update(
+        SETTINGS=settings,
+        SECRET_KEY=flask_secret(settings.session_secret),
+        SESSION_COOKIE_NAME="insights_session",
+        SESSION_COOKIE_SECURE=True,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    )
+    app.json.sort_keys = False  # keep views in the order they're built
+    app.extensions.update(
+        http=http,
+        state_signer=StateSigner(settings.session_secret),
+        token_box=TokenBox(settings.session_secret),
+        platform_keys=PlatformKeys(settings.lti_platform_jwks_url, http),
+        tool_jwk=tool_public_jwk(settings.tool_private_key_pem),
+        source_factory=LiveCanvasSource,
+    )
+
+    for bp in (lti.bp, oauth.bp, api.bp, web.bp):
+        app.register_blueprint(bp)
+
+    @app.after_request
+    def security_headers(resp):
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        )
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.path.startswith(("/api/", "/courses/", "/lti/launch", "/oauth/")):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    return app

@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from flask import Blueprint, current_app, render_template, session
+
+bp = Blueprint("web", __name__)
+
+
+@bp.route("/")
+def home():
+    return render_template(
+        "message.html",
+        title="Insights for Canvas",
+        message="Open Insights from a course's navigation in Canvas.",
+    )
+
+
+@bp.route("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+@bp.route("/courses/<int:course_id>")
+def course(course_id: int):
+    launched = session.get("courses", {}).get(str(course_id))
+    if not session.get("user") or launched is None:
+        return render_template(
+            "message.html",
+            title="Open Insights from Canvas",
+            message="Open Insights from this course's navigation in Canvas.",
+        ), 401
+    s = current_app.config["SETTINGS"]
+    return render_template(
+        "app.html",
+        course_id=course_id,
+        course_title=launched.get("title") or "Course",
+        canvas_course_url=f"{s.canvas_base_url}/courses/{course_id}",
+        school_name=s.school.name,
+    )
