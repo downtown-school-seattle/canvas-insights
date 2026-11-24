@@ -147,6 +147,7 @@ def login():
         secure=True,
         httponly=True,
         samesite="None",
+        partitioned=True,
         path="/lti/",
     )
     return resp
@@ -222,6 +223,7 @@ def launch():
             request.cookies.get(STATE_COOKIE),
         )
     except LaunchError as e:
+        current_app.logger.warning("launch rejected: %s", e)
         return render_template("message.html", title="Couldn't open Insights", message=str(e)), e.status
 
     custom = claims.get(CLAIM + "custom") or {}
@@ -267,7 +269,7 @@ def launch():
     # Continue with a same-site navigation from our own page, so the session
     # cookie (SameSite=Lax) is sent on the next request in every browser.
     resp = make_response(render_template("continue.html", target=target))
-    resp.delete_cookie(STATE_COOKIE, path="/lti/", secure=True, samesite="None")
+    resp.delete_cookie(STATE_COOKIE, path="/lti/", secure=True, samesite="None", partitioned=True)
     return resp
 
 

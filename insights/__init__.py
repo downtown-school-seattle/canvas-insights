@@ -33,7 +33,11 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         SESSION_COOKIE_NAME="insights_session",
         SESSION_COOKIE_SECURE=True,
         SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Lax",
+        # Canvas may show the tool inside a frame (even when it opens a new
+        # tab), where browsers only send SameSite=None cookies. Partitioned
+        # keeps the cookie working where third-party cookies are restricted.
+        SESSION_COOKIE_SAMESITE="None",
+        SESSION_COOKIE_PARTITIONED=True,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     )
     app.json.sort_keys = False  # keep views in the order they're built
@@ -54,7 +58,8 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         resp.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "base-uri 'none'; form-action 'self'; "
+            f"frame-ancestors 'self' {settings.canvas_base_url}",
         )
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
