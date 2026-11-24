@@ -56,8 +56,11 @@ TEACHING_ROLES = (
 CUSTOM_FIELDS = {
     "canvas_course_id": "$Canvas.course.id",
     "canvas_user_id": "$Canvas.user.id",
+    "canvas_root_account_id": "$Canvas.root_account.id",
     "canvas_api_domain": "$Canvas.api.domain",
 }
+# The support view launches with this in its target link.
+SUPPORT_VIEW = "view=support"
 
 
 class LaunchError(Exception):
@@ -115,21 +118,28 @@ def login():
     params = request.values
     if params.get("iss", "").rstrip("/") != s.lti_issuer:
         abort(400, "Unknown platform issuer")
-    if params.get("client_id") and params["client_id"] != s.lti_client_id:
-        abort(400, "Unknown client ID")
+    client_id = params.get("client_id") or s.lti_client_ids[0]
+    if client_id not in s.lti_client_ids:
+        current_app.logger.warning("login from unknown LTI client ID %s; add it to LTI_CLIENT_ID", client_id)
+        return render_template(
+            "message.html",
+            title="Insights doesn't recognize this Canvas installation",
+            message=f"Canvas launched Insights with client ID {client_id}, which isn't in this "
+            "deployment's settings. Add it to LTI_CLIENT_ID (see the setup guide) and redeploy.",
+        ), 400
     if not params.get("login_hint"):
         abort(400, "Missing login_hint")
 
     nonce = random_token()
     binding = random_token()
-    state = current_app.extensions["state_signer"].dumps({"n": nonce, "b": binding})
+    state = current_app.extensions["state_signer"].dumps({"n": nonce, "b": binding, "c": client_id})
 
     query = {
         "scope": "openid",
         "response_type": "id_token",
         "response_mode": "form_post",
         "prompt": "none",
-        "client_id": s.lti_client_id,
+        "client_id": client_id,
         "redirect_uri": s.launch_url,
         "login_hint": params["login_hint"],
         "state": state,
@@ -147,6 +157,7 @@ def login():
         secure=True,
         httponly=True,
         samesite="None",
+        partitioned=True,
         path="/lti/",
     )
     return resp
@@ -184,7 +195,7 @@ def validate_launch(id_token: str, state: str, binding_cookie: str | None) -> di
             id_token,
             key=key,
             algorithms=["RS256"],
-            audience=s.lti_client_id,
+            audience=st.get("c") or s.lti_client_ids[0],
             issuer=s.lti_issuer,
             leeway=60,
             options={"require": ["exp", "iat", "iss", "aud", "sub", "nonce"]},
@@ -193,7 +204,7 @@ def validate_launch(id_token: str, state: str, binding_cookie: str | None) -> di
         raise LaunchError(f"id_token failed verification: {e}", 401)
 
     aud = claims["aud"]
-    if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != s.lti_client_id:
+    if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != (st.get("c") or s.lti_client_ids[0]):
         raise LaunchError("id_token azp does not match this tool", 401)
     if claims["nonce"] != st.get("n"):
         raise LaunchError("id_token nonce does not match the launch", 401)
@@ -222,11 +233,15 @@ def launch():
             request.cookies.get(STATE_COOKIE),
         )
     except LaunchError as e:
+        current_app.logger.warning("launch rejected: %s", e)
         return render_template("message.html", title="Couldn't open Insights", message=str(e)), e.status
 
     custom = claims.get(CLAIM + "custom") or {}
-    course_id = str(custom.get("canvas_course_id", "")).strip()
     canvas_user_id = str(custom.get("canvas_user_id", "")).strip()
+    if SUPPORT_VIEW in (claims.get(CLAIM + "target_link_uri") or ""):
+        return _support_launch(claims, custom, canvas_user_id)
+
+    course_id = str(custom.get("canvas_course_id", "")).strip()
     if not course_id.isdigit() or not canvas_user_id.isdigit():
         return (
             render_template(
@@ -249,11 +264,7 @@ def launch():
             403,
         )
 
-    # A different person in the same browser starts fresh.
-    if session.get("user", {}).get("canvas_user_id") != canvas_user_id:
-        session.clear()
-    session.permanent = True
-    session["user"] = {"canvas_user_id": canvas_user_id, "name": claims.get("name", "")}
+    _start_session(canvas_user_id, claims)
     courses = dict(session.get("courses", {}))
     context = claims.get(CLAIM + "context") or {}
     courses[course_id] = {"title": context.get("title", ""), "label": context.get("label", "")}
@@ -263,12 +274,48 @@ def launch():
     target = url_for("web.course", course_id=course_id)
     if current_token() is None:
         target = url_for("oauth.start", course=course_id)
+    return _continue(target)
 
+
+def _start_session(canvas_user_id: str, claims: dict) -> None:
+    # A different person in the same browser starts fresh.
+    if session.get("user", {}).get("canvas_user_id") != canvas_user_id:
+        session.clear()
+    session.permanent = True
+    session["user"] = {"canvas_user_id": canvas_user_id, "name": claims.get("name", "")}
+
+
+def _continue(target: str):
     # Continue with a same-site navigation from our own page, so the session
-    # cookie (SameSite=Lax) is sent on the next request in every browser.
+    # cookie is sent on the next request in every browser.
     resp = make_response(render_template("continue.html", target=target))
-    resp.delete_cookie(STATE_COOKIE, path="/lti/", secure=True, samesite="None")
+    resp.delete_cookie(STATE_COOKIE, path="/lti/", secure=True, samesite="None", partitioned=True)
     return resp
+
+
+def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
+    """The school-wide student support view, opened from Canvas's left menu.
+
+    Canvas decides who gets in: the menu link shows only to admins, and the
+    view reads courses as the signed-in person, so it shows only what their
+    Canvas role can see."""
+    account_id = str(custom.get("canvas_root_account_id", "")).strip()
+    if not canvas_user_id.isdigit() or not account_id.isdigit():
+        return (
+            render_template(
+                "message.html",
+                title="Tool is not configured for the support view",
+                message="The launch did not include the Canvas user and account IDs. "
+                "Update the LTI key's configuration (see the setup guide).",
+            ),
+            400,
+        )
+    _start_session(canvas_user_id, claims)
+    session["support"] = {"account_id": account_id}
+    target = url_for("support.page")
+    if current_token() is None:
+        target = url_for("oauth.start", next="support")
+    return _continue(target)
 
 
 # --- What Canvas reads to configure the tool -------------------------------
@@ -289,7 +336,7 @@ def jwks():
     return jsonify({"keys": [current_app.extensions["tool_jwk"]]})
 
 
-def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
+def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: bool = False) -> dict:
     """The LTI developer key configuration Canvas needs for this tool."""
     base = tool_base_url.rstrip("/")
     launch_url = f"{base}/lti/launch"
@@ -303,9 +350,20 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
         # "enabled" shows the tab in every course where the app is installed;
         # "disabled" leaves it hidden until a teacher turns it on.
         "default": "disabled" if default == "disabled" else "enabled",
-        # Open in a new tab: keeps cookies first-party and lets Canvas's
-        # sign-in page work, which iframes increasingly block.
-        "windowTarget": "_blank",
+    }
+    if new_tab:
+        # Optional: open outside Canvas, for browsers that block cookies in
+        # frames entirely. By default it opens inside Canvas.
+        placement["windowTarget"] = "_blank"
+    # Student support: the school-wide view, in Canvas's left-hand menu for
+    # admins. It shows what the person's Canvas role can read.
+    support = {
+        "placement": "global_navigation",
+        "message_type": "LtiResourceLinkRequest",
+        "target_link_uri": f"{launch_url}?{SUPPORT_VIEW}",
+        "text": "Student support",
+        "visibility": "admins",
+        "icon_url": f"{base}/static/support-icon.svg",
     }
     return {
         "title": "Insights",
@@ -321,7 +379,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
                 "platform": "canvas.instructure.com",
                 "domain": urlparse(base).netloc,
                 "privacy_level": "public",
-                "settings": {"placements": [placement]},
+                "settings": {"placements": [placement, support]},
             }
         ],
     }
@@ -330,5 +388,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
 @bp.route("/config.json")
 def canvas_config():
     """Paste this URL into a Canvas LTI developer key ("Enter URL")."""
-    config = build_canvas_config(_settings().tool_base_url, request.args.get("default", "enabled"))
+    config = build_canvas_config(
+        _settings().tool_base_url, request.args.get("default", "enabled"), request.args.get("new_tab") == "1"
+    )
     return Response(json.dumps(config, indent=2), mimetype="application/json")

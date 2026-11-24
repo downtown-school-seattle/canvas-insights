@@ -43,14 +43,26 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/enrollments`
    - `url:GET|/api/v1/courses/:course_id/assignments`
    - `url:GET|/api/v1/courses/:course_id/students/submissions`
+   - `url:GET|/api/v1/courses/:course_id/assignment_groups`
+   - `url:GET|/api/v1/courses/:course_id/grading_periods`
+   - `url:GET|/api/v1/courses/:course_id/group_categories`
+   - `url:GET|/api/v1/courses/:course_id/groups`
+   - `url:GET|/api/v1/group_categories/:group_category_id/groups`
+   - `url:GET|/api/v1/groups/:group_id/users`
+   - `url:GET|/api/v1/accounts/:account_id/courses`
+
+   The four group scopes read differentiation tags. The account courses scope
+   is only for Student support (below). Canvas only shows tags to
+   people allowed to see them; anyone else gets the page without tags.
 
    Also check **Allow Include Parameters**: the tool asks for submission
-   comments and section due dates, which are include parameters.
+   comments, rubric assessments and section due dates, which are include
+   parameters.
 5. **Save**, then switch the key **ON**.
 6. Note the **client ID** (the number in the Details column) and the
    **secret** (Details → Show Key).
 
-### LTI key (puts Insights in course navigation)
+### LTI key (puts Insights in course navigation and Student support in the left-hand menu)
 
 1. Generate the configuration:
 
@@ -59,7 +71,8 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    ```
 
    Add `--hidden` if the course tab should start hidden, so each teacher turns
-   it on in Course Settings → Navigation.
+   it on in Course Settings → Navigation. Insights opens inside Canvas; add
+   `--new-tab` to open it in its own tab instead.
 2. **+ Developer Key → + LTI Key.**
 3. **Key Name:** Insights. **Redirect URIs:** `TOOL/lti/launch`
 4. **Method:** Paste JSON, and paste the output from step 1.
@@ -129,7 +142,7 @@ gcloud run deploy canvas-insights \
 reach the tool directly. Every page that shows data still requires a verified
 Canvas launch.
 
-Check it's up: `TOOL/healthz` should return `{"ok": true}`, and
+Check it's up: `TOOL/health` should return `{"ok": true}`, and
 `TOOL/lti/jwks` should show one public key.
 
 Cloud Run scales to zero when no one is using it, so a school this size
@@ -151,16 +164,37 @@ whole school:
 ## 7. Try it
 
 1. As a teacher, open a course. **Insights** appears in course navigation and
-   opens in a new tab.
+   opens inside the course.
 2. The first time, Canvas asks to authorize Insights. Choose **Authorize**.
-3. The three views load. Use **Refresh** to re-read Canvas.
+3. The views load, starting with Students. Use **Refresh** to re-read Canvas.
+
+## Student support (optional)
+
+Student support is a school-wide page: every
+student in every current course, with the same support flags as the course
+view, combined across courses. Each student opens to a page with their grade,
+flags, missing work and recent teacher comments in each course, linked to the
+course and to SpeedGrader.
+
+- It appears as **Student support** in Canvas's left-hand (global) menu,
+  shown only to account admins. There's no separate access list: it reads
+  Canvas as the signed-in person, so each person sees only the courses their
+  Canvas role can read.
+- To see the whole school, a person's account role must be able to list the
+  account's courses and read grades and submissions (read-only course access
+  is enough). Courses they can't read are listed as skipped.
+- It reads every current course (published, with students, in a term that's
+  in progress), six at a time. The first load takes a while (roughly 15 to 60
+  seconds for a school of a few hundred courses); it's then kept in memory for
+  ten minutes per person. Refresh reads Canvas again.
 
 ## Troubleshooting
 
 | What you see | Likely cause |
 | --- | --- |
 | "Launch state is invalid or expired" | The launch took more than 10 minutes, or was replayed. Open the tool again. |
-| "The launch cookie is missing" | The browser blocked the tool's cookie. Allow cookies for the tool's address. |
+| "The launch cookie is missing" or "Your browser blocked Insights' cookie" | The browser blocks cookies inside Canvas (Safari's default, or a strict privacy setting). Allow cookies for the tool's address, or regenerate the LTI key with `--new-tab`. |
+| "Insights doesn't recognize this Canvas installation" | Canvas launched it with a different LTI client ID (installing through Canvas Apps can create a new key). Add that ID to `LTI_CLIENT_ID`, comma separated, and redeploy. |
 | "Tool is not configured for course launches" | The LTI key is missing the `custom_fields`. Re-paste the JSON from step 2. |
 | "Canvas did not issue a token" | API key is off, the secret is wrong, or its Redirect URI doesn't exactly match `TOOL/oauth/callback`. |
 | "Signed in as someone else" | The browser is signed in to Canvas as a different person than the one who launched. |

@@ -12,11 +12,15 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, lti, oauth, web
+from . import api, lti, oauth, support, web
 from .config import Settings
 from .lti import PlatformKeys, tool_public_jwk
 from .security import StateSigner, TokenBox, flask_secret
 from .sources import LiveCanvasSource
+
+
+SESSION_COOKIE = "__Host-insights"
+LEGACY_COOKIES = ("insights_session",)
 
 
 def create_app(settings: Settings | None = None, http: requests.Session | None = None) -> Flask:
@@ -30,10 +34,16 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     app.config.update(
         SETTINGS=settings,
         SECRET_KEY=flask_secret(settings.session_secret),
-        SESSION_COOKIE_NAME="insights_session",
+        # A new name, so a cookie left by an older version (stored differently)
+        # can't shadow this one. "__Host-" also ties it to this exact host.
+        SESSION_COOKIE_NAME=SESSION_COOKIE,
         SESSION_COOKIE_SECURE=True,
         SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Lax",
+        # Canvas may show the tool inside a frame (even when it opens a new
+        # tab), where browsers only send SameSite=None cookies. Partitioned
+        # keeps the cookie working where third-party cookies are restricted.
+        SESSION_COOKIE_SAMESITE="None",
+        SESSION_COOKIE_PARTITIONED=True,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     )
     app.json.sort_keys = False  # keep views in the order they're built
@@ -46,7 +56,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         source_factory=LiveCanvasSource,
     )
 
-    for bp in (lti.bp, oauth.bp, api.bp, web.bp):
+    for bp in (lti.bp, oauth.bp, api.bp, support.bp, web.bp):
         app.register_blueprint(bp)
 
     @app.after_request
@@ -54,11 +64,16 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         resp.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "base-uri 'none'; form-action 'self'; "
+            f"frame-ancestors 'self' {settings.canvas_base_url}",
         )
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.path.startswith(("/api/", "/courses/", "/lti/launch", "/oauth/")):
+        for name in LEGACY_COOKIES:
+            if name in request.cookies:
+                resp.delete_cookie(name, secure=True, samesite="Lax")
+                resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
+        if request.path.startswith(("/api/", "/courses/", "/support", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

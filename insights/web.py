@@ -14,8 +14,9 @@ def home():
     )
 
 
-@bp.route("/healthz")
-def healthz():
+# Not /healthz: Cloud Run reserves paths ending in "z".
+@bp.route("/health")
+def health():
     return {"ok": True}
 
 

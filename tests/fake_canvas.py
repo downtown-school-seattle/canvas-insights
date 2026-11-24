@@ -6,7 +6,9 @@ runs unchanged. All names are invented.
 
 from __future__ import annotations
 
+import copy
 import json
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
@@ -23,12 +25,24 @@ CLIENT_ID = "10000000000042"
 API_CLIENT_ID = "10000000000043"
 DEPLOYMENT_ID = "1:abcdef"
 COURSE_ID = 101
+SECOND_COURSE_ID = 102
+ACCOUNT_ID = 1
 TEACHER_ID = 7
 
 FIRST = ["Avery", "Blake", "Casey", "Devon", "Emerson", "Finley", "Gray", "Harper", "Indigo", "Jordan", "Kai", "Logan",
          "Morgan", "Noel", "Oakley", "Parker", "Quinn", "Reese"]
 LAST = ["Ash", "Birch", "Cedar", "Dogwood", "Elm", "Fir", "Ginkgo", "Hazel", "Ivy", "Juniper", "Kapok", "Larch",
         "Maple", "Nutmeg", "Olive", "Pine", "Quince", "Rowan"]
+
+
+COMMENTS = [
+    "Strong work. Show each step so I can follow your thinking.",
+    "Check your signs in the second problem.",
+    "Nice graph. Remember to label both axes.",
+    "Let's talk in office hours about isolating the variable.",
+    "Great improvement from last week!",
+]
+GROUPS = [{"id": 21, "name": "Homework"}, {"id": 22, "name": "Assessments (S)"}, {"id": 23, "name": "Projects"}]
 
 
 def make_key():
@@ -60,39 +74,42 @@ def sample_course(now: datetime) -> dict:
                 "user_id": uid,
                 "course_section_id": 501 if i < 9 else 502,
                 "user": {"id": uid, "name": f"{FIRST[i]} {LAST[i]}", "sortable_name": f"{LAST[i]}, {FIRST[i]}"},
+                "grades": {"current_score": [91.5, 84.0, 64.2, 58.9, 88.0, 79.5, 93.1, 72.0, 85.5,
+                                             90.2, 77.7, 61.0, 86.4, 95.0, 81.3, 74.8, 89.9, 83.3][i]},
             }
         )
     assignments = [
         # Online work, graded, with feedback
-        {"id": 1, "name": "Linear equations practice", "due_at": iso(d(-20)), "points_possible": 10,
+        {"id": 1, "name": "(F) Linear equations practice", "assignment_group_id": 21, "due_at": iso(d(-20)), "points_possible": 10,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
-        {"id": 2, "name": "Slope investigation", "due_at": iso(d(-9)), "points_possible": 20,
+        {"id": 2, "name": "(F) Slope investigation", "assignment_group_id": 21,
+         "rubric": [{"id": "c1", "description": "Reasoning"}, {"id": "c2", "description": "Communication"}], "due_at": iso(d(-9)), "points_possible": 20,
          "submission_types": ["online_text_entry"], "published": True, "grading_type": "points", "all_dates": []},
-        {"id": 3, "name": "Systems of equations quiz", "due_at": iso(d(-4)), "points_possible": 15,
+        {"id": 3, "name": "Systems of equations quiz", "assignment_group_id": 22, "due_at": iso(d(-4)), "points_possible": 15,
          "submission_types": ["online_quiz"], "published": True, "grading_type": "points", "all_dates": []},
-        {"id": 4, "name": "Graphing project draft", "due_at": iso(d(-2)), "points_possible": 25,
+        {"id": 4, "name": "Graphing project draft", "assignment_group_id": 23, "due_at": iso(d(-2)), "points_possible": 25,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
         # Different due dates per section: top-level due_at is empty
-        {"id": 5, "name": "Inequalities homework", "due_at": None, "points_possible": 10,
+        {"id": 5, "name": "Inequalities homework", "assignment_group_id": 21, "due_at": None, "points_possible": 10,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points",
          "all_dates": [{"due_at": iso(d(-6))}, {"due_at": iso(d(-5))}]},
         # Paper work, past due, nothing marked missing: blind spot
-        {"id": 6, "name": "Factoring worksheet (paper)", "due_at": iso(d(-7)), "points_possible": 10,
+        {"id": 6, "name": "Factoring worksheet (paper)", "assignment_group_id": 21, "due_at": iso(d(-7)), "points_possible": 10,
          "submission_types": ["on_paper"], "published": True, "grading_type": "points", "all_dates": []},
         # Paper work where the teacher marked missing by hand: tracked
-        {"id": 7, "name": "Unit 2 test (in class)", "due_at": iso(d(-12)), "points_possible": 50,
+        {"id": 7, "name": "(S) Unit 2 test (in class)", "assignment_group_id": 22, "due_at": iso(d(-12)), "points_possible": 50,
          "submission_types": ["on_paper"], "published": True, "grading_type": "points", "all_dates": []},
         # No due date: blind spot
-        {"id": 8, "name": "Exit tickets", "due_at": None, "points_possible": 5,
+        {"id": 8, "name": "Exit tickets", "assignment_group_id": 21, "due_at": None, "points_possible": 5,
          "submission_types": ["none"], "published": True, "grading_type": "points", "all_dates": []},
         # Unpublished, past due: blind spot
-        {"id": 9, "name": "Polynomials reflection", "due_at": iso(d(-3)), "points_possible": 10,
+        {"id": 9, "name": "Polynomials reflection", "assignment_group_id": 23, "due_at": iso(d(-3)), "points_possible": 10,
          "submission_types": ["online_text_entry"], "published": False, "grading_type": "points", "all_dates": []},
         # Not graded: ignored
-        {"id": 10, "name": "Class survey", "due_at": iso(d(-15)), "points_possible": 0,
+        {"id": 10, "name": "Class survey", "assignment_group_id": 21, "due_at": iso(d(-15)), "points_possible": 0,
          "submission_types": ["not_graded"], "published": True, "grading_type": "not_graded", "all_dates": []},
         # Future
-        {"id": 11, "name": "Quadratics project", "due_at": iso(d(10)), "points_possible": 40,
+        {"id": 11, "name": "Quadratics project", "assignment_group_id": 23, "due_at": iso(d(10)), "points_possible": 40,
          "submission_types": ["online_upload"], "published": True, "grading_type": "points", "all_dates": []},
     ]
     for a in assignments:
@@ -101,12 +118,17 @@ def sample_course(now: datetime) -> dict:
     subs = []
 
     def sub(a_id, uid, state="unsubmitted", submitted=None, graded=None, score=None, late=False, missing=False,
-            lps=None, excused=False, comments=0, due=None):
+            lps=None, excused=False, comments=0, due=None, rubric=None):
         subs.append({
             "assignment_id": a_id, "user_id": uid, "workflow_state": state,
             "submitted_at": iso(submitted), "graded_at": iso(graded), "score": score, "late": late,
             "missing": missing, "late_policy_status": lps, "excused": excused, "cached_due_date": iso(due),
-            "submission_comments": [{"author_id": TEACHER_ID, "comment": "x"} for _ in range(comments)],
+            "submission_comments": [
+                {"author_id": TEACHER_ID, "author_name": "Taylor Teacher", "created_at": iso(graded or d(-1)),
+                 "comment": COMMENTS[(a_id * 7 + uid + k) % len(COMMENTS)]}
+                for k in range(comments)
+            ],
+            "rubric_assessment": rubric,
         })
 
     for i, st in enumerate(students):
@@ -121,7 +143,10 @@ def sample_course(now: datetime) -> dict:
         if struggling:
             sub(2, uid, missing=True, due=d(-9))
         else:
-            sub(2, uid, "graded", d(-9.2), d(-4.1 + (i % 3) * 0.3), 17, late=(i == 5), comments=1 if i % 2 else 0, due=d(-9))
+            sub(2, uid, "graded", d(-9.2), d(-4.1 + (i % 3) * 0.3), 17 if i % 4 else 11, late=(i == 5),
+                comments=1 if i % 2 else 0, due=d(-9),
+                rubric={"c1": {"points": 4, "comments": "Clear steps"},
+                        "c2": {"points": 3, "comments": "Label your axes" if i % 2 else ""}})
         # 3: quiz auto-graded
         if struggling:
             sub(3, uid, missing=True, due=d(-4))
@@ -161,11 +186,72 @@ def sample_course(now: datetime) -> dict:
 
     return {
         "course": {"id": COURSE_ID, "name": "Algebra 1", "course_code": "MATH-ALG1"},
+        "term": {"name": "2026-27", "start_at": iso(d(-90)), "end_at": iso(d(200))},
         "sections": sections,
         "enrollments": students,
         "assignments": assignments,
         "submissions": subs,
+        "groups": GROUPS,
+        # Q1 ended 10 days ago; Q2 is in progress.
+        "grading_periods": [
+            {"id": 31, "title": "Q1", "start_date": iso(d(-80)), "end_date": iso(d(-10))},
+            {"id": 32, "title": "Q2", "start_date": iso(d(-10) + timedelta(seconds=1)), "end_date": iso(d(60))},
+        ],
+        # Differentiation tags: a single tag, a tag set with two tags, and an
+        # ordinary (collaborative) group set that must be ignored.
+        "categories": [
+            {"id": 81, "name": "Extended time", "non_collaborative": True},
+            {"id": 82, "name": "Reading support", "non_collaborative": True},
+            {"id": 83, "name": "Project teams", "non_collaborative": False},
+        ],
+        "cat_groups": {
+            81: [{"id": 901, "name": "Extended time"}],
+            82: [{"id": 902, "name": "Level 1"}, {"id": 903, "name": "Level 2"}],
+            83: [{"id": 904, "name": "Team A"}],
+        },
+        "group_users": {
+            901: [{"id": 1002}, {"id": 1003}, {"id": 1011}, {"id": 1099}],  # 1099: not in the course
+            902: [{"id": 1002}, {"id": 1005}],
+            903: [{"id": 1008}],
+            904: [{"id": 1000}],
+        },
     }
+
+
+def second_course(now: datetime) -> dict:
+    """Chemistry: twelve of the same students, different results. Devon
+    (1003) is doing fine here; Gray (1006) is struggling only here."""
+    d = copy.deepcopy(sample_course(now))
+    d["course"] = {"id": SECOND_COURSE_ID, "name": "Chemistry", "course_code": "SCI-CHEM"}
+    keep = {1000 + i for i in range(6, 18)} | {1003}
+    d["enrollments"] = [e for e in d["enrollments"] if e["user_id"] in keep]
+    for e in d["enrollments"]:
+        e["grades"]["current_score"] = {1003: 88.0, 1006: 62.5}.get(e["user_id"], 85.0)
+    d["sections"] = [{"id": 601, "name": "Chemistry (Block 3)", "sis_section_id": "2026-CHEM-Block 3"}]
+    for e in d["enrollments"]:
+        e["course_section_id"] = 601
+    for a in d["assignments"]:
+        a["id"] += 100
+        a["html_url"] = f"{CANVAS}/courses/{SECOND_COURSE_ID}/assignments/{a['id']}"
+    points = {a["id"]: a["points_possible"] for a in d["assignments"]}
+    subs = []
+    for sub in d["submissions"]:
+        if sub["user_id"] not in keep:
+            continue
+        sub["assignment_id"] += 100
+        if sub["user_id"] == 1003 and sub["missing"]:  # Devon is fine in Chemistry
+            sub.update(missing=False, workflow_state="graded", score=round(0.85 * (points[sub["assignment_id"]] or 10), 1),
+                       graded_at=sub["cached_due_date"],
+                       submitted_at=sub["cached_due_date"], late_policy_status=None, excused=False)
+        if sub["user_id"] == 1006 and sub["assignment_id"] in (102, 103, 104, 105):  # Gray struggles here
+            sub.update(missing=True, workflow_state="unsubmitted", score=None, graded_at=None, submitted_at=None)
+        subs.append(sub)
+    d["submissions"] = subs
+    d["cat_groups"] = {85: [{"id": 951, "name": "Extended time"}]}
+    d["categories"] = [{"id": 85, "name": "Extended time", "non_collaborative": True}]
+    d["group_users"] = {951: [{"id": 1003}, {"id": 1006}]}
+    d["grading_periods"] = []
+    return d
 
 
 class FakeCanvas(requests.adapters.BaseAdapter):
@@ -175,7 +261,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         super().__init__()
         self.platform_key = platform_key or make_key()
         self.kid = "platform-key-1"
-        self.data = sample_course(now or datetime.now(timezone.utc))
+        now = now or datetime.now(timezone.utc)
+        self.data = sample_course(now)
+        self.courses = {COURSE_ID: self.data, SECOND_COURSE_ID: second_course(now)}
         self.page_size = page_size
         self.access_token = "access-1"
         self.refresh_token = "refresh-1"
@@ -184,6 +272,10 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.revoked = False
         self.calls: list[str] = []
         self.throttle_next = 0
+        self.forbid_path = ""
+        self.hide_tags = False
+        self.marker_field = False
+        self.include_users = True
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -278,19 +370,66 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         if not path.startswith("/api/v1/"):
             return self._response(request, 404, {"errors": "not found"})
         if self.revoked or request.headers.get("Authorization") != f"Bearer {self.access_token}":
-            return self._response(request, 401, {"errors": [{"message": "Invalid access token."}]})
+            return self._response(request, 401, {"errors": [{"message": "Invalid access token."}]},
+                                  {"WWW-Authenticate": 'Bearer realm="canvas-lms"'})
+        if self.forbid_path and urlparse(request.url).path.endswith(self.forbid_path):
+            return self._response(request, 401, {"status": "unauthorized",
+                                                 "errors": [{"message": "user not authorized to perform that action"}]})
         if self.throttle_next:
             self.throttle_next -= 1
             return self._response(request, 403, "403 Forbidden (Rate Limit Exceeded)", {"Content-Type": "text/plain"})
 
-        c = f"/api/v1/courses/{COURSE_ID}"
+        m = re.match(r"/api/v1/courses/(\d+)", path)
+        cid_in_path = int(m.group(1)) if m else COURSE_ID
+        if cid_in_path not in self.courses:
+            return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+        data = self.courses[cid_in_path]
+        c = f"/api/v1/courses/{cid_in_path}"
         routes = {
-            c: lambda: self._response(request, 200, self.data["course"]),
-            f"{c}/sections": lambda: self._paged(request, self.data["sections"]),
-            f"{c}/enrollments": lambda: self._paged(request, self.data["enrollments"]),
-            f"{c}/assignments": lambda: self._paged(request, self.data["assignments"]),
-            f"{c}/students/submissions": lambda: self._paged(request, self.data["submissions"]),
+            c: lambda: self._response(request, 200, data["course"]),
+            f"{c}/sections": lambda: self._paged(request, data["sections"]),
+            f"{c}/enrollments": lambda: self._paged(request, data["enrollments"]),
+            f"{c}/assignments": lambda: self._paged(request, data["assignments"]),
+            f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
+            f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),
         }
+        q = parse_qs(urlparse(request.url).query)
+        state = q.get("collaboration_state", ["collaborative"])[0]
+
+        def categories():
+            if self.hide_tags and state == "non_collaborative":
+                return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+            cats = [cat for cat in data["categories"]
+                    if state == "all" or cat["non_collaborative"] == (state == "non_collaborative")]
+            if not self.marker_field:  # real Canvas may not echo the field
+                cats = [{k: v for k, v in cat.items() if k != "non_collaborative"} for cat in cats]
+            return self._paged(request, cats)
+
+        def course_groups():
+            nc = {cat["id"] for cat in data["categories"] if cat["non_collaborative"]}
+            out = []
+            for cid, groups in data["cat_groups"].items():
+                if (cid in nc) != (state == "non_collaborative"):
+                    continue
+                for g in groups:
+                    row = {**g, "group_category_id": cid}
+                    if self.include_users and "users" in q.get("include[]", []):
+                        row["users"] = data["group_users"].get(g["id"], [])
+                    out.append(row)
+            return self._paged(request, out)
+
+        routes[f"{c}/grading_periods"] = lambda: self._response(request, 200, {"grading_periods": data["grading_periods"]})
+        routes[f"{c}/group_categories"] = categories
+        routes[f"{c}/groups"] = course_groups
+        for d in self.courses.values():
+            for cid, groups in d["cat_groups"].items():
+                routes[f"/api/v1/group_categories/{cid}/groups"] = (lambda g=groups: self._paged(request, g))
+            for gid, users in d["group_users"].items():
+                routes[f"/api/v1/groups/{gid}/users"] = (lambda u=users: self._paged(request, u))
+        routes[f"/api/v1/accounts/{ACCOUNT_ID}/courses"] = lambda: self._paged(request, [
+            {**d["course"], "term": d.get("term", {}), "total_students": len(d["enrollments"])}
+            for d in self.courses.values()
+        ])
         if path in routes:
             return routes[path]()
         if path.startswith("/api/v1/courses/"):

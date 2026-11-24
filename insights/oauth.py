@@ -12,7 +12,6 @@ from urllib.parse import urlencode
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
 
-from .security import random_token
 
 bp = Blueprint("oauth", __name__, url_prefix="/oauth")
 
@@ -75,18 +74,19 @@ def start():
     s = _settings()
     user = session.get("user")
     course = request.args.get("course", "")
-    if not user or course not in session.get("courses", {}):
+    if request.args.get("next") == "support" and user and session.get("support"):
+        course = "support"
+    elif not user or course not in session.get("courses", {}):
         return render_template(
             "message.html",
             title="Open Insights from Canvas",
             message="Your session has ended. Open Insights again from the course navigation in Canvas.",
         ), 401
 
-    binding = random_token()
-    session["oauth_b"] = binding
-    state = current_app.extensions["state_signer"].dumps(
-        {"u": user["canvas_user_id"], "c": course, "b": binding}
-    )
+    # No per-browser binding is needed here: the callback only accepts a
+    # token whose Canvas user is the person who launched, which already stops
+    # someone from planting their own Canvas account in another session.
+    state = current_app.extensions["state_signer"].dumps({"u": user["canvas_user_id"], "c": course})
     query = {
         "client_id": s.api_client_id,
         "response_type": "code",
@@ -103,12 +103,27 @@ def callback():
     s = _settings()
     st = current_app.extensions["state_signer"].loads(request.args.get("state", ""), max_age=STATE_MAX_AGE)
     user = session.get("user") or {}
-    if st is None or st.get("b") != session.pop("oauth_b", None) or st.get("u") != user.get("canvas_user_id"):
+    if st is None:
+        current_app.logger.warning("oauth callback: state invalid or expired")
         return render_template(
             "message.html",
             title="Couldn't connect to Canvas",
-            message="The sign-in link expired or was opened in a different browser. "
-            "Open Insights again from Canvas.",
+            message="The sign-in link expired. Open Insights again from Canvas.",
+        ), 400
+    if not user:
+        current_app.logger.warning("oauth callback: no session cookie")
+        return render_template(
+            "message.html",
+            title="Your browser blocked Insights' cookie",
+            message="Canvas sent you back, but the browser didn't return Insights' sign-in cookie. "
+            "Allow cookies for this site (including in Canvas), then open Insights again from Canvas.",
+        ), 400
+    if st.get("u") != user.get("canvas_user_id"):
+        current_app.logger.warning("oauth callback: state is for a different user")
+        return render_template(
+            "message.html",
+            title="Couldn't connect to Canvas",
+            message="This sign-in was started by a different Canvas account. Open Insights again from Canvas.",
         ), 400
 
     if request.args.get("error"):
@@ -152,4 +167,7 @@ def callback():
             "expires_at": time.time() + int(tok.get("expires_in", 3600)),
         }
     )
+    session["authed_at"] = time.time()
+    if st["c"] == "support":
+        return redirect(url_for("support.page"))
     return redirect(url_for("web.course", course_id=st["c"]))

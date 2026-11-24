@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Student support · Insights{% endblock %}
+{% block body %}
+<div class="app support" id="app">
+  <header class="top">
+    <div>
+      <p class="school">{{ school_name }} Insights</p>
+      <h1 id="title">Student support</h1>
+    </div>
+    <div class="top-actions">
+      <span class="updated" id="updated" aria-live="polite"></span>
+      <button type="button" id="refresh" class="control">Refresh</button>
+    </div>
+  </header>
+
+  <div id="loading" class="loading-block">
+    <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <p class="status" role="status" id="status">Reading every current course from Canvas. The first time can take up to a minute.</p>
+  </div>
+
+  <section id="list" hidden></section>
+  <section id="detail" hidden></section>
+
+  <footer class="foot">
+    <p>Read from Canvas with your own account. Insights keeps this in memory for ten minutes so moving between students is quick, and writes nothing down. Refresh reads Canvas again.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='support.js') }}" defer></script>
+{% endblock %}

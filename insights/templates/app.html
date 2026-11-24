@@ -4,33 +4,46 @@
 <div class="app" id="app" data-course-id="{{ course_id }}">
   <header class="top">
     <div>
-      <p class="eyebrow">{{ school_name }} · Insights</p>
+      <p class="school">{{ school_name }} Insights</p>
       <h1 id="course-name">{{ course_title }}</h1>
     </div>
     <div class="top-actions">
-      <label class="group-picker" id="group-picker" hidden>
-        <span>Section</span>
-        <select id="group"></select>
-      </label>
-      <button type="button" id="refresh" class="ghost">Refresh</button>
-      <a class="ghost" href="{{ canvas_course_url }}">Back to Canvas</a>
+      <div class="picker" id="group-picker" hidden>
+        <label for="group-input">Students</label>
+        <div class="combo">
+          <input id="group-input" class="control" type="text" role="combobox" autocomplete="off" spellcheck="false"
+                 aria-expanded="false" aria-controls="group-list" aria-autocomplete="list"
+                 placeholder="All students · type to search">
+          <button type="button" id="group-clear" class="combo-clear" aria-label="Show all students" hidden>×</button>
+          <ul id="group-list" class="combo-list" role="listbox" aria-label="Sections and differentiation tags" hidden></ul>
+        </div>
+      </div>
+      <span class="updated" id="updated" aria-live="polite"></span>
+      <button type="button" id="refresh" class="control">Refresh</button>
+      <a class="control quiet" id="back" href="{{ canvas_course_url }}">Back to Canvas</a>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" id="tab-feedback" aria-controls="panel-feedback" aria-selected="true">Grading &amp; feedback</button>
-    <button role="tab" id="tab-missing" aria-controls="panel-missing" aria-selected="false">Missing work</button>
-    <button role="tab" id="tab-blind" aria-controls="panel-blind" aria-selected="false">Blind spots</button>
-  </nav>
+  <div class="band">
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-students" aria-controls="panel-students" aria-selected="true">Students</button>
+      <button role="tab" id="tab-feedback" aria-controls="panel-feedback" aria-selected="false">Grading</button>
+      <button role="tab" id="tab-missing" aria-controls="panel-missing" aria-selected="false">Missing work</button>
+      <button role="tab" id="tab-blind" aria-controls="panel-blind" aria-selected="false">Blind spots</button>
+    </nav>
+    <div class="show" id="tags" role="group" aria-label="Show assignments" hidden></div>
+  </div>
 
-  <p id="status" class="status" role="status">Loading this course from Canvas…</p>
+  <div id="loading" class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <p id="status" class="status" role="status">Reading this course from Canvas…</p>
 
-  <section id="panel-feedback" role="tabpanel" aria-labelledby="tab-feedback"></section>
+  <section id="panel-students" role="tabpanel" aria-labelledby="tab-students"></section>
+  <section id="panel-feedback" role="tabpanel" aria-labelledby="tab-feedback" hidden></section>
   <section id="panel-missing" role="tabpanel" aria-labelledby="tab-missing" hidden></section>
   <section id="panel-blind" role="tabpanel" aria-labelledby="tab-blind" hidden></section>
 
   <footer class="foot">
-    <p>Read live from Canvas with your own account. Insights stores nothing. <span id="generated"></span></p>
+    <p>Read from Canvas with your own account. Insights keeps the course in memory for two minutes so filters are quick, and writes nothing down. Refresh reads Canvas again.</p>
   </footer>
 </div>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>

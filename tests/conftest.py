@@ -73,6 +73,15 @@ def make_settings(tool_key_pem, **overrides) -> Settings:
     return Settings(**values)
 
 
+@pytest.fixture(autouse=True)
+def empty_cache():
+    from insights.api import forget_all
+
+    forget_all()
+    yield
+    forget_all()
+
+
 @pytest.fixture
 def fake(platform_key):
     return FakeCanvas(platform_key)

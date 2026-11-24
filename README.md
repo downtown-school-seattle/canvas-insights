@@ -1,15 +1,34 @@
 # Insights for Canvas
 
-A free, MIT-licensed LTI 1.3 tool that gives teachers three views of a Canvas
-course that Canvas itself doesn't put in one place:
+A free, MIT-licensed LTI 1.3 tool that gives teachers views of a Canvas course
+that Canvas itself doesn't put in one place:
 
-- **Grading & feedback:** what's waiting to be graded and for how long, typical
+- **Students:** every grade, comment and rubric comment for each student in one
+  place, searchable, with a score trend line and SpeedGrader links, and support
+  flags: several missing assignments, a low
+  grade or summative average, scores dropping, often late, or nothing turned
+  in lately. Thresholds are school settings.
+- **Grading:** what's waiting to be graded and for how long (one click to
+  SpeedGrader), typical
   turnaround from submission to grade, and how much graded work has a comment.
 - **Missing work:** missing and late work by student, with a flag for students
   who have several missing assignments recently. Filterable by section.
 - **Blind spots:** assignments Canvas can't track: paper or no-submission work
   nobody marks missing, graded work with no due date, and unpublished work
   whose due date has passed.
+
+**Student support** (for account admins, such as a student support team) opens from
+Canvas's left-hand menu and shows every student across every current course:
+who has flags and in which courses, lowest grade, recent missing work and
+differentiation tags, with a page per student showing each course's grade,
+flags, missing work and recent comments.
+
+Every course view can be narrowed to a Canvas **grading period** (the current one by
+default), to one section or one Canvas **differentiation
+tag** (tags also show beside each student, sortable and clickable), and to
+summative or formative work (from "(S)" and "(F)"
+in assignment titles or group names, patterns configurable) or to one
+assignment group.
 
 Started at [The Downtown School](https://www.downtownschool.org/) in Seattle and
 built so any school can run its own copy.
@@ -19,9 +38,11 @@ built so any school can run its own copy.
 - **It reads Canvas as the teacher.** Every request uses the signed-in
   teacher's own Canvas token, so it can only see what that teacher can already
   see in Canvas.
-- **It stores nothing.** Data is fetched from Canvas for each page load and
-  discarded. There is no database. The teacher's Canvas token is kept only in
-  their own encrypted session cookie.
+- **It writes nothing down.** There is no database. A course read from Canvas
+  is kept in the server's memory for two minutes, for that teacher only, so
+  changing a filter is instant; then it's discarded, and Refresh always reads
+  Canvas again. The teacher's Canvas token is kept only in their own encrypted
+  session cookie.
 - **Each school hosts its own copy.** No one, including the authors, ever holds
   another school's data.
 - **Students never see it.** The tab only appears for teachers, TAs, designers
@@ -48,13 +69,14 @@ Canvas ──LTI 1.3 launch──▶ Insights (Flask on Cloud Run) ──▶ tea
          as the signed-in teacher
 ```
 
-1. A teacher clicks **Insights** in course navigation. Canvas opens the tool in
-   a new tab with a signed LTI 1.3 launch, which the tool verifies against
-   Canvas's published keys.
+1. A teacher clicks **Insights** in course navigation. Canvas opens the tool
+   inside the course with a signed LTI 1.3 launch, which the tool verifies
+   against Canvas's published keys.
 2. The first time, Canvas asks the teacher to authorize the tool to read
    Canvas as them (OAuth2). The token is refreshed automatically after that.
-3. Each page load reads the course's sections, enrollments, assignments and
-   submissions from the Canvas API, computes the three views, and returns them.
+3. Each page load reads the course's sections, enrollments, assignments,
+   assignment groups and submissions (with comments and rubric assessments)
+   from the Canvas API, computes the views, and returns them.
 
 Code map:
 
@@ -64,7 +86,7 @@ Code map:
 | `insights/oauth.py` | Canvas OAuth2 sign-in and token refresh |
 | `insights/canvas.py` | Canvas API client: pagination and throttling |
 | `insights/sources.py` | Reads a course from Canvas into plain objects |
-| `insights/analytics.py` | The three views, as pure functions |
+| `insights/analytics.py` | The views, tags and support flags, as pure functions |
 | `insights/api.py` | The JSON endpoint behind the page |
 | `insights/static/` | The teacher page (no build step, no outside scripts) |
 
@@ -81,11 +103,10 @@ pages without a Canvas instance.
 
 ## Roadmap
 
-- School-wide view for admins, across all courses
 - Advisor view (students grouped by advisor)
 - Optional warehouse mode, reading from a school's own data warehouse (for
   example BigQuery fed by Canvas Data 2) instead of the live API
-- Opening inside Canvas instead of a new tab (LTI platform storage)
+- LTI platform storage, for browsers that block all cookies inside Canvas
 
 ## License
 

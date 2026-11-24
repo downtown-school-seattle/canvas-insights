@@ -44,6 +44,16 @@ class SchoolSettings:
     # then its name, to label the class block or period (e.g. r"Block ?(\d+)").
     # Empty means "use the section name as is".
     section_label_pattern: str = ""
+    # Support flags (each student can carry several).
+    low_grade_threshold: float = 70.0  # current grade below this, in percent
+    low_summative_threshold: float = 70.0  # summative average below this
+    decline_points: float = 10.0  # recent scores this many points below earlier ones
+    decline_window: int = 4  # how many scored assignments count as "recent"
+    late_threshold: int = 3  # this many late in the recent window
+    # Tags: case-insensitive regexes tried on the assignment title, then on
+    # its assignment group's name.
+    summative_pattern: str = r"\(S\)|summative"
+    formative_pattern: str = r"\(F\)|formative"
 
     @classmethod
     def from_toml(cls, path: str | os.PathLike | None) -> "SchoolSettings":
@@ -64,6 +74,7 @@ class SchoolSettings:
         flags = data.get("flags", {})
         blind = data.get("blind_spots", {})
         sections = data.get("sections", {})
+        tags = data.get("tags", {})
         d = cls()
         return cls(
             name=school.get("name", d.name),
@@ -74,6 +85,13 @@ class SchoolSettings:
                 blind.get("untracked_submission_types", d.untracked_submission_types)
             ),
             section_label_pattern=sections.get("label_pattern", d.section_label_pattern),
+            low_grade_threshold=float(flags.get("low_grade", d.low_grade_threshold)),
+            low_summative_threshold=float(flags.get("low_summative", d.low_summative_threshold)),
+            decline_points=float(flags.get("decline_points", d.decline_points)),
+            decline_window=int(flags.get("decline_window", d.decline_window)),
+            late_threshold=int(flags.get("late_threshold", d.late_threshold)),
+            summative_pattern=tags.get("summative_pattern", d.summative_pattern),
+            formative_pattern=tags.get("formative_pattern", d.formative_pattern),
         )
 
 
@@ -84,7 +102,9 @@ class Settings:
     tool_base_url: str
     # The school's Canvas, e.g. https://example.instructure.com
     canvas_base_url: str
-    # LTI developer key (client ID only; LTI 1.3 launches use no secret).
+    # LTI developer key client ID (LTI 1.3 launches use no secret). Several
+    # can be listed, comma separated, e.g. a key made for a test course and
+    # one Canvas created when the app was installed for the whole account.
     lti_client_id: str
     # API developer key, for reading Canvas as the signed-in teacher.
     api_client_id: str
@@ -140,6 +160,10 @@ class Settings:
                 else SchoolSettings.from_toml(env.get("SCHOOL_SETTINGS_PATH"))
             ),
         )
+
+    @property
+    def lti_client_ids(self) -> tuple[str, ...]:
+        return tuple(c.strip() for c in self.lti_client_id.replace(",", " ").split() if c.strip())
 
     @property
     def launch_url(self) -> str:
