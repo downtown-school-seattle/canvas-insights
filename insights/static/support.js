@@ -7,7 +7,7 @@
   const listEl = $("list");
   const detailEl = $("detail");
   const state = {
-    data: null, search: "", tag: "", flag: "",
+    data: null, search: "", tag: "", flag: "", term: "",
     sort: { key: "flags", dir: -1 }, scrollY: 0,
   };
   let tz;
@@ -51,6 +51,18 @@
     return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: tz }) : "";
   }
   function pct(p) { return p === null || p === undefined ? "–" : Math.round(p) + "%"; }
+  function listed(items) {
+    return items.length < 2 ? items.join("") : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+  }
+  // Term names like "2026-27 Fall Semester" shouldn't break at the hyphen.
+  function listedNodes(items) {
+    const out = [];
+    items.forEach((x, i) => {
+      if (i) out.push(i === items.length - 1 ? " and " : ", ");
+      out.push(el("span", { class: "nowrap", text: x }));
+    });
+    return out;
+  }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s"); }
   const has = (text, q) => String(text || "").toLowerCase().includes(q);
 
@@ -146,8 +158,18 @@
 
     const lede = el("p", { class: "lede" }, [
       el("strong", { class: flagged ? "attention" : "", text: plural(flagged, "student") }),
-      " of " + d.students.length + " have a support flag in at least one course, across " + plural(d.course_count, "current course") + ".",
+      " of " + d.students.length + " have a support flag in at least one course, across " + plural(d.term_course_count, "current course") +
+        " in ", ...listedNodes(d.term ? [d.term] : d.terms.map((x) => x.name)), ".",
     ]);
+    // Which current terms to include (Canvas terms whose dates cover today).
+    const termSelect = d.terms.length > 1 ? el("select", { class: "term-select", "aria-label": "Term" }, [
+      el("option", { value: "", text: "All current terms" }),
+      ...d.terms.map((x) => el("option", { value: x.name, text: x.name + " (" + plural(x.courses, "course") + ")" })),
+    ]) : null;
+    if (termSelect) {
+      termSelect.value = d.term || "";
+      termSelect.addEventListener("change", () => { state.term = termSelect.value; load(false); });
+    }
     const skipped = d.skipped.length
       ? el("p", { class: "note", text: "Couldn't read " + plural(d.skipped.length, "course") + ": " + d.skipped.join(", ") + ". Your Canvas account may not have access to them." })
       : null;
@@ -205,7 +227,7 @@
     listEl.replaceChildren(...[
       lede, skipped,
       el("div", { class: "sheet" }, [
-        el("div", { class: "tools" }, [el("div", { class: "search" }, search), el("span", { class: "tag-pick" }, [tagInput, tagList, clearTag])]),
+        el("div", { class: "tools" }, [el("div", { class: "search" }, search), el("span", { class: "tag-pick" }, [termSelect, tagInput, tagList, clearTag])]),
         el("div", { class: "tools subtle" }, chips),
         rows.length > 1 || filters.length ? el("p", { class: "count-line", text: plural(rows.length, "student") + (filters.length ? " " + filters.join(", ") : "") + "." }) : null,
         rows.length ? roster : el("p", { class: "empty", text: "No students match." }),
@@ -259,7 +281,7 @@
       ]) : null,
       el("p", { class: "course-links" }, [
         courseLink ? el("a", { href: courseLink, target: "_blank", rel: "noopener" }, "Open course in Canvas") : null,
-        el("span", { class: "muted", text: c.period && c.period !== "All year" ? " · " + c.period : "" }),
+        el("span", { class: "muted", text: " · " + [c.term, c.period && c.period !== "All year" ? c.period : ""].filter(Boolean).join(", ") }),
       ]),
     ]);
     const det = el("details", { class: "course-card" + (c.flags.length ? " flagged" : "") }, [head, body]);
@@ -332,10 +354,13 @@
     const first = !state.data;
     $("loading").hidden = !first;
     $("refresh").disabled = true;
-    $("updated").textContent = first ? "" : "Refreshing… this reads every course";
+    $("updated").textContent = first ? "" : fresh ? "Refreshing… this reads every course" : "Loading…";
     let resp, body = {};
     try {
-      resp = await fetch("/api/support/students" + (fresh ? "?refresh=1" : ""), { credentials: "same-origin" });
+      const params = new URLSearchParams();
+      if (fresh) params.set("refresh", "1");
+      if (state.term) params.set("term", state.term);
+      resp = await fetch("/api/support/students" + (params.toString() ? "?" + params : ""), { credentials: "same-origin" });
       try { body = await resp.json(); } catch (e) { /* not JSON */ }
     } catch (e) {
       $("refresh").disabled = false;

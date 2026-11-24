@@ -151,3 +151,16 @@ def test_serious_flags_outrank_a_dip_in_scores():
     assert sorted([dipping, failing], key=concern_order)[0]["name"] == "Low"  # ...ties, and the lower grade wins
     both = summary(rec("Both", ["declining", "low_grade"], 60))
     assert [f["key"] for f in both["flags"]] == ["low_grade", "declining"]
+
+
+def test_terms_are_listed_and_can_be_picked(sflow):
+    sign_in(sflow)
+    data = sflow.client.get("/api/support/students").get_json()
+    assert {t["name"] for t in data["terms"]} == {"2026-27", "2026-27 Fall Semester"}
+    assert data["term_course_count"] == 2
+
+    chem = sflow.client.get("/api/support/students?term=2026-27 Fall Semester").get_json()
+    assert chem["term_course_count"] == 1
+    rows = {r["name"]: r for r in chem["students"]}
+    assert len(rows) == 13  # only Chemistry's students
+    assert rows["Devon Dogwood"]["flags"] == [] and rows["Devon Dogwood"]["course_count"] == 1
