@@ -39,9 +39,16 @@ def insights(course_id: int):
         data = source.fetch_course(course_id)
     except CanvasAuthError:
         clear_token()
+        # A token that was just issued and is already rejected won't be fixed
+        # by signing in again; stop instead of looping through Canvas.
+        if time.time() - session.get("authed_at", 0) < 120:
+            current_app.logger.warning("Canvas rejected a token issued moments ago")
+            return _error(502, "canvas", "Canvas rejected the sign-in it just issued. Check the API developer key "
+                          "(it must be on, and its scopes must include the ones in the setup guide).")
         return _error(401, "reauth", "Canvas needs you to sign in again.", reauth_url=url_for("oauth.start", course=course_id))
-    except CanvasPermissionError:
-        return _error(403, "forbidden", "Your Canvas account can't read this course's grades and submissions.")
+    except CanvasPermissionError as e:
+        current_app.logger.warning("course %s: %s", course_id, e)
+        return _error(403, "forbidden", "Canvas didn't let your account read part of this course. " + str(e))
     except CanvasError as e:
         current_app.logger.warning("Canvas error for course %s: %s", course_id, e)
         return _error(502, "canvas", "Canvas didn't respond as expected. Try again in a minute.")

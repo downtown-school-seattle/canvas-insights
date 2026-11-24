@@ -165,4 +165,5 @@ def callback():
             "expires_at": time.time() + int(tok.get("expires_in", 3600)),
         }
     )
+    session["authed_at"] = time.time()
     return redirect(url_for("web.course", course_id=st["c"]))

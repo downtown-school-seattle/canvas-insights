@@ -72,6 +72,8 @@ def test_expired_token_is_refreshed(flow, client, app, fake):
 
 def test_revoked_token_asks_to_reauthorize(flow, client, fake):
     flow.full()
+    with client.session_transaction() as sess:
+        sess["authed_at"] = 0  # signed in a while ago
     fake.revoked = True
     resp = client.get("/api/courses/101/insights")
     assert resp.status_code == 401
@@ -143,3 +145,25 @@ def test_session_cookie_works_inside_a_frame(flow, client):
     resp = flow.launch()
     cookie = next(h for h in resp.headers.getlist("Set-Cookie") if h.startswith("insights_session="))
     assert "SameSite=None" in cookie and "Secure" in cookie and "Partitioned" in cookie
+
+
+def test_canvas_not_authorized_is_not_a_sign_in_loop(flow, client, fake):
+    """Canvas says 401 "user not authorized" for permissions; that must not
+    send the teacher back through Canvas sign-in."""
+    flow.full()
+    fake.forbid_path = "/enrollments"
+    resp = client.get("/api/courses/101/insights")
+    assert resp.status_code == 403
+    body = resp.get_json()
+    assert body["error"] == "forbidden"
+    assert "/api/v1/courses/:id/enrollments" in body["message"]
+    with client.session_transaction() as sess:
+        assert "tok" in sess  # token kept
+
+
+def test_token_rejected_right_after_sign_in_does_not_loop(flow, client, fake):
+    flow.full()
+    fake.revoked = True
+    resp = client.get("/api/courses/101/insights")
+    assert resp.status_code == 502
+    assert resp.get_json()["error"] == "canvas"

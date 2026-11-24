@@ -7,10 +7,12 @@ https://canvas.instructure.com/doc/api/file.throttling.html
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Callable, Iterator
 
 import requests
+from urllib.parse import urlparse
 
 RETRY_DELAYS = (1, 2, 4, 8)
 LOW_BUDGET = 100.0  # slow down when X-Rate-Limit-Remaining drops below this
@@ -34,6 +36,21 @@ def _throttled(resp: requests.Response) -> bool:
     if resp.status_code == 429:
         return True
     return resp.status_code == 403 and "rate limit" in resp.text.lower()
+
+
+def _endpoint(url: str) -> str:
+    """The API path with IDs replaced, safe to log."""
+    return re.sub(r"/\d+", "/:id", urlparse(url).path)
+
+
+def _canvas_message(resp: requests.Response) -> str:
+    try:
+        errors = resp.json().get("errors")
+        if isinstance(errors, list) and errors:
+            return str(errors[0].get("message", ""))[:200]
+        return str(errors or resp.json().get("message", ""))[:200]
+    except ValueError:
+        return resp.text[:200]
 
 
 class CanvasClient:
@@ -60,10 +77,15 @@ class CanvasClient:
                 self.sleep(delay)
                 continue
             break
-        if resp.status_code == 401:
+        # Canvas answers 401 both for a bad token and for "not allowed"; only
+        # a bad token comes with a WWW-Authenticate header.
+        if resp.status_code == 401 and "WWW-Authenticate" in resp.headers:
             raise CanvasAuthError("Canvas rejected the access token", 401)
-        if resp.status_code in (403, 404) and not _throttled(resp):
-            raise CanvasPermissionError("You don't have access to this in Canvas", resp.status_code)
+        if resp.status_code in (401, 403, 404) and not _throttled(resp):
+            raise CanvasPermissionError(
+                f"Canvas refused {_endpoint(url)} (HTTP {resp.status_code}): {_canvas_message(resp)}",
+                resp.status_code,
+            )
         if resp.status_code >= 400:
             raise CanvasError(f"Canvas returned HTTP {resp.status_code}", resp.status_code)
         remaining = resp.headers.get("X-Rate-Limit-Remaining")

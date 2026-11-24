@@ -184,6 +184,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.revoked = False
         self.calls: list[str] = []
         self.throttle_next = 0
+        self.forbid_path = ""
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -278,7 +279,11 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         if not path.startswith("/api/v1/"):
             return self._response(request, 404, {"errors": "not found"})
         if self.revoked or request.headers.get("Authorization") != f"Bearer {self.access_token}":
-            return self._response(request, 401, {"errors": [{"message": "Invalid access token."}]})
+            return self._response(request, 401, {"errors": [{"message": "Invalid access token."}]},
+                                  {"WWW-Authenticate": 'Bearer realm="canvas-lms"'})
+        if self.forbid_path and urlparse(request.url).path.endswith(self.forbid_path):
+            return self._response(request, 401, {"status": "unauthorized",
+                                                 "errors": [{"message": "user not authorized to perform that action"}]})
         if self.throttle_next:
             self.throttle_next -= 1
             return self._response(request, 403, "403 Forbidden (Rate Limit Exceeded)", {"Content-Type": "text/plain"})
