@@ -87,7 +87,7 @@ def students():
     if err:
         return err
     rows = [school.summary(rec) for rec in data.students.values()]
-    rows.sort(key=lambda r: (-r["flagged_courses"], -r["flag_count"], r["sortable_name"].lower()))
+    rows.sort(key=school.concern_order)
     s = current_app.config["SETTINGS"].school
     return jsonify(
         {

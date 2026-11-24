@@ -111,7 +111,9 @@
     name: (s) => s.sortable_name.toLowerCase(),
     grade: (s) => (s.lowest_grade === null ? 999 : s.lowest_grade),
     missing: (s) => s.recent_missing * 1000 + s.missing,
-    flags: (s) => s.flagged_courses * 100 + s.flag_count,
+    // Weighted by how serious each flag is (worked out by Insights), then
+    // lowest grade, so a low grade outranks a small dip in scores.
+    flags: (s) => s.concern * 1000 + (101 - (s.lowest_grade === null ? 101 : s.lowest_grade)),
   };
   function sortButton(key, label, num) {
     const on = state.sort.key === key;
@@ -181,7 +183,7 @@
     const roster = el("ul", { class: "roster" });
     roster.append(el("li", {}, el("div", { class: "row head school-cols" }, [
       sortButton("name", "Student"), el("span", { text: "Tags" }), sortButton("grade", "Lowest grade", true),
-      sortButton("missing", "Missing, " + t.window_days + " days", true), sortButton("flags", "Flags"),
+      sortButton("missing", "Missing, " + t.window_days + " days", true), sortButton("flags", "Concern"),
     ])));
     for (const s of rows) {
       const a = el("a", { class: "row school-cols", href: "#student=" + s.student_id }, [
@@ -208,7 +210,7 @@
         rows.length > 1 || filters.length ? el("p", { class: "count-line", text: plural(rows.length, "student") + (filters.length ? " " + filters.join(", ") : "") + "." }) : null,
         rows.length ? roster : el("p", { class: "empty", text: "No students match." }),
       ].filter(Boolean)),
-      el("p", { class: "note", text: "Flags use the same rules as the course view, applied in each course's current grading period. Missing, last " + t.window_days + " days, counts across all of a student's courses." }),
+      el("p", { class: "note", text: "Sorted by concern: a low grade, low summative average, missing work or nothing turned in counts three times as much as scores dropping or late work, and more courses count more; ties go to the lower grade. Flags use the same rules as the course view, in each course's current grading period." }),
     ].filter(Boolean));
   }
 

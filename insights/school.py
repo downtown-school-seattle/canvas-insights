@@ -128,6 +128,12 @@ def _add_course(school: SchoolData, course: dict, result: dict) -> None:
         )
 
 
+# How much each flag counts toward a student's place in the list. Grades,
+# missing work and nothing turned in outweigh a dip in scores or late work,
+# which fire often and on their own rarely mean a student is in trouble.
+FLAG_WEIGHTS = {"low_grade": 3, "low_summative": 3, "missing": 3, "inactive": 3, "declining": 1, "often_late": 1}
+
+
 def summary(rec: dict) -> dict:
     """One student's row in the school list (no feedback text)."""
     by_flag: dict[str, list[str]] = {}
@@ -136,13 +142,15 @@ def summary(rec: dict) -> dict:
             by_flag.setdefault(f["key"], []).append(c["name"])
     scores = [c["current_score"] for c in rec["courses"] if c["current_score"] is not None]
     lowest = min(rec["courses"], key=lambda c: c["current_score"] if c["current_score"] is not None else 1e9)
+    order = sorted(by_flag, key=lambda k: (-FLAG_WEIGHTS.get(k, 1), -len(by_flag[k])))
     return {
         "student_id": rec["student_id"],
         "name": rec["name"],
         "sortable_name": rec["sortable_name"],
         "tags": sorted(rec["tags"], key=str.lower),
         "course_count": len(rec["courses"]),
-        "flags": [{"key": k, "label": FLAG_LABELS[k], "courses": v} for k, v in by_flag.items()],
+        "flags": [{"key": k, "label": FLAG_LABELS[k], "courses": by_flag[k]} for k in order],
+        "concern": sum(FLAG_WEIGHTS.get(k, 1) * len(v) for k, v in by_flag.items()),
         "flag_count": sum(len(v) for v in by_flag.values()),
         "flagged_courses": sum(1 for c in rec["courses"] if c["flags"]),
         "lowest_grade": min(scores) if scores else None,
@@ -151,6 +159,12 @@ def summary(rec: dict) -> dict:
         "missing": sum(c["missing"] for c in rec["courses"]),
         "late": sum(c["late"] for c in rec["courses"]),
     }
+
+
+def concern_order(row: dict) -> tuple:
+    """Most concerning first: weighted flags, then lowest grade."""
+    grade = row["lowest_grade"] if row["lowest_grade"] is not None else 101
+    return (-row["concern"], grade, row["sortable_name"].lower())
 
 
 def detail(rec: dict) -> dict:
