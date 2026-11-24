@@ -60,7 +60,6 @@ h1 { margin: 0; font: 600 28px/1.15 var(--serif); letter-spacing: -0.01em; }
 .control:hover { border-color: var(--pencil); }
 .control.quiet { border-color: transparent; background: transparent; color: var(--ink); padding: 6px 8px; }
 .control.quiet:hover { background: var(--ink-wash); }
-label.picker { display: flex; gap: 8px; align-items: center; color: var(--pencil); font-size: 13px; }
 
 /* --- Sticky band: tabs and "Show" --------------------------------------- */
 .band {
@@ -282,4 +281,35 @@ button.dtag:hover { border-color: #9fae9f; background: #e4e9e1; }
 @media (max-width: 680px) {
   .row.with-tags { grid-template-columns: 1fr auto; }
   .row .tag-col { grid-column: 1 / -1; }
+}
+
+/* Students picker: a search box over sections and tags. */
+.picker { display: flex; gap: 8px; align-items: center; color: var(--pencil); font-size: 13px; }
+.combo { position: relative; }
+.combo input { width: 260px; padding-right: 30px; }
+.combo input::placeholder { color: var(--pencil); }
+.combo-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  border: 0; background: none; color: var(--pencil); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 4px;
+}
+.combo-clear:hover { background: var(--ink-wash); color: var(--graphite); }
+.combo-list {
+  position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; width: max(100%, 300px);
+  max-height: min(360px, 60vh); overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
+  background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(36, 39, 43, 0.12); color: var(--graphite); font-size: 14px;
+}
+.combo-head { padding: 8px 12px 4px; color: var(--pencil); font-size: 12px; }
+.combo-opt { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; cursor: pointer; }
+.combo-opt .count { color: var(--pencil); font-variant-numeric: tabular-nums; }
+.combo-opt.active, .combo-opt:hover { background: var(--ink-wash); }
+.combo-opt.current { font-weight: 600; }
+.combo-empty { padding: 10px 12px; color: var(--pencil); }
+.dtag.more { background: transparent; border-style: dashed; color: var(--pencil); cursor: default; }
+.all-tags { margin: 0 0 10px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+@media (max-width: 680px) {
+  .picker { width: 100%; }
+  .combo { flex: 1; }
+  .combo input { width: 100%; }
+  .combo-list { left: 0; right: auto; width: 100%; }
 }

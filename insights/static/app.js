@@ -8,7 +8,9 @@
   const statusEl = $("status");
   const loadingEl = $("loading");
   const groupPicker = $("group-picker");
-  const groupSelect = $("group");
+  const groupInput = $("group-input");
+  const groupList = $("group-list");
+  const groupClear = $("group-clear");
   const tagsEl = $("tags");
   const TABS = ["students", "feedback", "missing", "blind"];
   const panels = Object.fromEntries(TABS.map((t) => [t, $("panel-" + t)]));
@@ -99,21 +101,23 @@
   function inTag(row) { return state.tag === "all" || (row.tags || []).includes(state.tag); }
   function inGroup(st) { return state.group === "all" || st.group_keys.includes(state.group); }
   // Each tag is a button: choosing it shows only students with that tag.
-  function diffTags(names) {
+  function diffTags(names, limit) {
     if (!names || !names.length) return null;
-    return el("span", { class: "dtags" }, names.map((n) => {
+    const shown = limit && names.length > limit + 1 ? names.slice(0, limit) : names;
+    const more = names.length - shown.length;
+    const out = el("span", { class: "dtags" }, shown.map((n) => {
       const g = state.data.groups.find((x) => x.type === "tag" && x.label === n);
       if (!g) return el("span", { class: "dtag", text: n });
       const b = el("button", { type: "button", class: "dtag", title: "Show only students tagged " + n, text: n });
       b.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        state.group = g.key;
-        groupSelect.value = g.key;
-        render();
+        setGroup(g.key);
       });
       return b;
     }));
+    if (more) out.append(el("span", { class: "dtag more", title: names.slice(shown.length).join(", "), text: "+" + more + " more" }));
+    return out;
   }
   function average(rows) {
     let earned = 0, possible = 0;
@@ -269,7 +273,7 @@
           st.sections.length ? el("span", { class: "sec", text: st.sections.join(", ") }) : null,
           el("span", { class: "compact" + (low ? " hot" : ""), text: pct(st.current_score) }),
         ]),
-        withTags ? el("span", { class: "tag-col" }, diffTags(st.diff_tags)) : null,
+        withTags ? el("span", { class: "tag-col" }, diffTags(st.diff_tags, 2)) : null,
         el("span", { class: "col num" + (low ? " hot" : ""), text: pct(st.current_score) }),
         el("span", { class: "col num", text: pct(average(tagged)) }),
         el("span", { class: "col num" + (st.comment_count ? "" : " zero"), text: String(st.comment_count) }),
@@ -293,6 +297,7 @@
         : "No scored or commented work" + inTagText() + " yet.";
       const detail = el("div", { class: "detail" }, [
         st.flags.length ? el("ul", { class: "why" }, st.flags.map((f) => el("li", {}, [el("strong", { text: f.label + ". " }), f.detail + "."]))) : null,
+        st.diff_tags.length > 2 ? el("p", { class: "all-tags" }, [el("span", { class: "muted", text: "Tags " }), diffTags(st.diff_tags)]) : null,
         el("div", { class: "detail-bar" }, [
           el("span", { class: "averages" }, [
             el("span", {}, ["Summative ", el("b", { text: pct(st.averages.S) })]),
@@ -391,7 +396,7 @@
     for (const r of visible) {
       list.append(el("li", {}, el("details", {}, [
         el("summary", { class: "row missing-cols" }, [
-          el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null, diffTags(r.diff_tags)]),
+          el("span", { class: "who" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", { class: "name", text: r.name }), r.sections.length ? el("span", { class: "sec", text: r.sections.join(", ") }) : null, diffTags(r.diff_tags, 2)]),
           el("span", { class: "col num" + (r.flagged ? " hot" : r.recent_missing ? "" : " zero"), text: String(r.recent_missing) }),
           el("span", { class: "col num" + (r.missing ? "" : " zero"), text: String(r.missing) }),
           el("span", { class: "col num" + (r.late ? "" : " zero"), text: String(r.late) }),
@@ -447,6 +452,91 @@
     }).filter(Boolean);
     return [figures, ...sheets];
   }
+
+
+  // --- Students picker: search sections and differentiation tags ---------------
+
+  let comboItems = [];
+  let comboActive = -1;
+
+  function groupLabel(key) {
+    const g = state.data && state.data.groups.find((x) => x.key === key);
+    return g ? g.label : "All students";
+  }
+
+  function showGroupLabel() {
+    groupInput.value = state.group === "all" ? "" : groupLabel(state.group);
+    groupInput.placeholder = state.group === "all" ? "All students · type to search" : "Type to search";
+    groupClear.hidden = state.group === "all";
+  }
+
+  function setGroup(key) {
+    state.group = key;
+    closeCombo();
+    showGroupLabel();
+    render();
+  }
+
+  function closeCombo() {
+    groupList.hidden = true;
+    groupInput.setAttribute("aria-expanded", "false");
+    groupInput.removeAttribute("aria-activedescendant");
+    comboActive = -1;
+  }
+
+  function openCombo(filter) {
+    if (!state.data) return;
+    const q = (filter || "").trim().toLowerCase();
+    const groups = state.data.groups.filter((g) => !q || g.label.toLowerCase().includes(q));
+    const sections = groups.filter((g) => g.type === "section");
+    const tags = groups.filter((g) => g.type === "tag");
+    comboItems = [];
+    const nodes = [];
+    const option = (g, label) => {
+      const i = comboItems.length;
+      comboItems.push(g);
+      const li = el("li", { role: "option", id: "group-opt-" + i, class: "combo-opt" + (g.key === state.group ? " current" : ""), "aria-selected": g.key === state.group ? "true" : "false" }, [
+        el("span", {}, marked(label || g.label, q)),
+        el("span", { class: "count", text: String(g.students) }),
+      ]);
+      li.addEventListener("mousedown", (e) => { e.preventDefault(); setGroup(g.key); });
+      return li;
+    };
+    if (!q) nodes.push(option(state.data.groups[0], "All students"));
+    if (sections.length) nodes.push(el("li", { class: "combo-head", role: "presentation", text: "Sections" }), ...sections.map((g) => option(g)));
+    if (tags.length) nodes.push(el("li", { class: "combo-head", role: "presentation", text: "Differentiation tags (" + tags.length + ")" }), ...tags.map((g) => option(g)));
+    if (!comboItems.length) nodes.push(el("li", { class: "combo-empty", role: "presentation", text: "No sections or tags match “" + filter.trim() + "”." }));
+    groupList.replaceChildren(...nodes);
+    groupList.hidden = false;
+    groupInput.setAttribute("aria-expanded", "true");
+    moveActive(q && comboItems.length ? 0 : -1);
+  }
+
+  function moveActive(i) {
+    const prev = $("group-opt-" + comboActive);
+    if (prev) prev.classList.remove("active");
+    comboActive = i;
+    const cur = $("group-opt-" + i);
+    if (cur) {
+      cur.classList.add("active");
+      cur.scrollIntoView({ block: "nearest" });
+      groupInput.setAttribute("aria-activedescendant", cur.id);
+    } else {
+      groupInput.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  groupInput.addEventListener("focus", () => { groupInput.select(); openCombo(""); });
+  groupInput.addEventListener("input", () => openCombo(groupInput.value));
+  groupInput.addEventListener("blur", () => { closeCombo(); showGroupLabel(); });
+  groupInput.addEventListener("keydown", (e) => {
+    if (groupList.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) { openCombo(""); e.preventDefault(); return; }
+    if (e.key === "ArrowDown") { moveActive(Math.min(comboActive + 1, comboItems.length - 1)); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { moveActive(Math.max(comboActive - 1, 0)); e.preventDefault(); }
+    else if (e.key === "Enter") { if (comboItems[comboActive]) setGroup(comboItems[comboActive].key); e.preventDefault(); }
+    else if (e.key === "Escape") { closeCombo(); showGroupLabel(); groupInput.blur(); }
+  });
+  groupClear.addEventListener("click", () => setGroup("all"));
 
   // --- Shell --------------------------------------------------------------------
 
@@ -522,17 +612,9 @@
     state.data = body;
     tz = body.school && body.school.timezone;
     $("course-name").textContent = body.course.name;
-    const opt = (g) => el("option", { value: g.key, text: g.label + " (" + g.students + ")" });
-    const sections = body.groups.filter((g) => g.type === "section");
-    const dtags = body.groups.filter((g) => g.type === "tag");
-    groupSelect.replaceChildren(...[
-      ...body.groups.filter((g) => g.type === "all").map(opt),
-      sections.length ? el("optgroup", { label: "Sections" }, sections.map(opt)) : null,
-      dtags.length ? el("optgroup", { label: "Differentiation tags" }, dtags.map(opt)) : null,
-    ].filter(Boolean));
     if (!body.views[state.group]) state.group = "all";
-    groupSelect.value = state.group;
     groupPicker.hidden = body.groups.length < 2;
+    showGroupLabel();
     loadingEl.hidden = true;
     statusEl.hidden = true;
     $("updated").textContent = "Updated " + new Date(body.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz });
@@ -548,7 +630,6 @@
       e.preventDefault();
     });
   }
-  groupSelect.addEventListener("change", () => { state.group = groupSelect.value; render(); });
   $("refresh").addEventListener("click", load);
   // Inside Canvas the course menu is already there.
   if (window.self !== window.top) $("back").hidden = true;

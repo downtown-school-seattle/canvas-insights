@@ -8,10 +8,16 @@
       <h1 id="course-name">{{ course_title }}</h1>
     </div>
     <div class="top-actions">
-      <label class="picker" id="group-picker" hidden>
-        <span>Students</span>
-        <select id="group" class="control"></select>
-      </label>
+      <div class="picker" id="group-picker" hidden>
+        <label for="group-input">Students</label>
+        <div class="combo">
+          <input id="group-input" class="control" type="text" role="combobox" autocomplete="off" spellcheck="false"
+                 aria-expanded="false" aria-controls="group-list" aria-autocomplete="list"
+                 placeholder="All students · type to search">
+          <button type="button" id="group-clear" class="combo-clear" aria-label="Show all students" hidden>×</button>
+          <ul id="group-list" class="combo-list" role="listbox" aria-label="Sections and differentiation tags" hidden></ul>
+        </div>
+      </div>
       <span class="updated" id="updated" aria-live="polite"></span>
       <button type="button" id="refresh" class="control">Refresh</button>
       <a class="control quiet" id="back" href="{{ canvas_course_url }}">Back to Canvas</a>
