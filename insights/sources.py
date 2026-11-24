@@ -257,37 +257,74 @@ class LiveCanvasSource:
         )
 
     def _diff_tags(self, course_id: int, by_student: dict[int, Student]) -> list[DiffTag]:
-        """Differentiation tags and who has them. Canvas only shows these to
-        people allowed to see them; anyone else simply gets none."""
-        c = self.client
-        try:
-            categories = [
-                cat
-                for cat in c.get_all(
-                    f"/courses/{course_id}/group_categories", {"collaboration_state": "non_collaborative"}
-                )
-                # Older Canvas ignores the filter and returns ordinary groups.
-                if cat.get("non_collaborative")
-            ]
-            tags = []
-            for cat in categories:
-                groups = c.get_all(f"/group_categories/{cat['id']}/groups")
-                for g in groups:
-                    name = g.get("name") or ""
-                    # A tag set ("Reading support" > "Level 1") reads as both names;
-                    # a single tag is stored with the same name twice.
-                    if len(groups) > 1 and cat.get("name") and cat["name"] != name:
-                        name = f"{cat['name']}: {name}"
-                    tag = DiffTag(id=g["id"], name=name)
-                    members = 0
-                    for u in c.get_all(f"/groups/{g['id']}/users"):
-                        st = by_student.get(u.get("id"))
-                        if st and tag.id not in st.diff_tag_ids:
-                            st.diff_tag_ids = (*st.diff_tag_ids, tag.id)
-                            members += 1
-                    if members:
-                        tags.append(tag)
-        except CanvasPermissionError:
-            return []
-        return sorted(tags, key=lambda t: t.name.lower())
+        """Differentiation tags and who has them.
 
+        Canvas keeps tags as "non-collaborative" groups. Canvas only shows them
+        to people allowed to see them; anyone else gets none, and the reason
+        is kept in ``self.diff_tags_note`` for the page to show.
+        """
+        c = self.client
+        self.diff_tags_note = ""
+        try:
+            tag_sets = c.get_all(f"/courses/{course_id}/group_categories", {"collaboration_state": "non_collaborative"})
+            # Don't rely on a marker field: a set that also appears in the
+            # ordinary (collaborative) list is a group set, not tags. That also
+            # covers a Canvas that ignores the filter and returns everything.
+            ordinary = {g["id"] for g in c.get_all(f"/courses/{course_id}/group_categories")}
+            sets = {
+                g["id"]: (g.get("name") or "").strip()
+                for g in tag_sets
+                if g["id"] not in ordinary and g.get("non_collaborative") is not False
+            }
+            if not sets:
+                return []
+
+            # One paginated call for every tag with its students, if this
+            # Canvas allows it; otherwise ask each tag for its students.
+            groups = [
+                g
+                for g in c.get_all(
+                    f"/courses/{course_id}/groups",
+                    {"collaboration_state": "non_collaborative", "include[]": ["users"]},
+                )
+                if g.get("group_category_id") in sets
+            ]
+            seen_sets = {g["group_category_id"] for g in groups}
+            for set_id in sets.keys() - seen_sets:
+                for g in c.get_all(f"/group_categories/{set_id}/groups"):
+                    groups.append({**g, "group_category_id": set_id})
+        except CanvasPermissionError as e:
+            self.diff_tags_note = f"Canvas didn't share differentiation tags with your account ({e})"
+            return []
+
+        per_set: dict[int, int] = {}
+        for g in groups:
+            per_set[g["group_category_id"]] = per_set.get(g["group_category_id"], 0) + 1
+
+        tags, failed = [], 0
+        for g in groups:
+            name = (g.get("name") or "").strip()
+            set_name = sets.get(g["group_category_id"], "")
+            # A tag set ("Reading support" > "Level 1") reads as both names; a
+            # single tag is stored with its name on the set and the tag.
+            if per_set[g["group_category_id"]] > 1 and set_name and set_name != name:
+                name = f"{set_name}: {name}"
+            users = g.get("users")
+            if users is None:
+                try:
+                    users = c.get_all(f"/groups/{g['id']}/users")
+                except CanvasPermissionError:
+                    failed += 1
+                    continue
+            tag = DiffTag(id=g["id"], name=name or set_name or "Tag")
+            members = 0
+            for u in users:
+                st = by_student.get(u.get("id"))
+                if st and tag.id not in st.diff_tag_ids:
+                    st.diff_tag_ids = (*st.diff_tag_ids, tag.id)
+                    members += 1
+            if members:
+                tags.append(tag)
+        if failed:
+            self.diff_tags_note = f"Canvas didn't share the students in {failed} differentiation tag(s) with your account"
+        return sorted(tags, key=lambda t: t.name.lower())

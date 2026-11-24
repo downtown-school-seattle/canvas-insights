@@ -54,6 +54,10 @@ def insights(course_id: int):
         return _error(502, "canvas", "Canvas didn't respond as expected. Try again in a minute.")
 
     result = build_insights(data, s.school, datetime.now(timezone.utc))
+    note = getattr(source, "diff_tags_note", "")
+    if note:
+        current_app.logger.warning("course %s: %s", course_id, note)
+    result["diff_tags_note"] = note
     result["school"] = {"name": s.school.name, "timezone": s.school.timezone}
     result["canvas_requests"] = client.requests_made
     return jsonify(result)

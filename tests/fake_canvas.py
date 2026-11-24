@@ -226,6 +226,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.throttle_next = 0
         self.forbid_path = ""
         self.hide_tags = False
+        self.marker_field = False
+        self.include_users = True
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -338,9 +340,33 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/students/submissions": lambda: self._paged(request, self.data["submissions"]),
             f"{c}/assignment_groups": lambda: self._paged(request, self.data["groups"]),
         }
-        routes[f"{c}/group_categories"] = lambda: (
-            self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
-            if self.hide_tags else self._paged(request, self.data["categories"]))
+        q = parse_qs(urlparse(request.url).query)
+        state = q.get("collaboration_state", ["collaborative"])[0]
+
+        def categories():
+            if self.hide_tags and state == "non_collaborative":
+                return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+            cats = [cat for cat in self.data["categories"]
+                    if state == "all" or cat["non_collaborative"] == (state == "non_collaborative")]
+            if not self.marker_field:  # real Canvas may not echo the field
+                cats = [{k: v for k, v in cat.items() if k != "non_collaborative"} for cat in cats]
+            return self._paged(request, cats)
+
+        def course_groups():
+            nc = {cat["id"] for cat in self.data["categories"] if cat["non_collaborative"]}
+            out = []
+            for cid, groups in self.data["cat_groups"].items():
+                if (cid in nc) != (state == "non_collaborative"):
+                    continue
+                for g in groups:
+                    row = {**g, "group_category_id": cid}
+                    if self.include_users and "users" in q.get("include[]", []):
+                        row["users"] = self.data["group_users"].get(g["id"], [])
+                    out.append(row)
+            return self._paged(request, out)
+
+        routes[f"{c}/group_categories"] = categories
+        routes[f"{c}/groups"] = course_groups
         for cid, groups in self.data["cat_groups"].items():
             routes[f"/api/v1/group_categories/{cid}/groups"] = (lambda g=groups: self._paged(request, g))
         for gid, users in self.data["group_users"].items():

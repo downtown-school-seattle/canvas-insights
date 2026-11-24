@@ -188,3 +188,26 @@ def test_differentiation_tags_hidden_from_this_teacher_do_not_break_the_page(flo
     flow.full()
     data = client.get("/api/courses/101/insights").get_json()
     assert [g["type"] for g in data["groups"]] == ["all", "section", "section"]
+
+
+def test_tags_read_in_few_requests_when_canvas_includes_users(flow, client, fake):
+    flow.full()
+    fake.calls.clear()
+    data = client.get("/api/courses/101/insights").get_json()
+    assert sum(1 for g in data["groups"] if g["type"] == "tag") == 3
+    assert not any("/groups/90" in c for c in fake.calls)  # no per-tag member calls
+    assert data["diff_tags_note"] == ""
+
+
+def test_tags_fall_back_to_per_tag_members(flow, client, fake):
+    fake.include_users = False
+    flow.full()
+    data = client.get("/api/courses/101/insights").get_json()
+    assert sum(1 for g in data["groups"] if g["type"] == "tag") == 3
+
+
+def test_hidden_tags_are_explained(flow, client, fake):
+    fake.hide_tags = True
+    flow.full()
+    data = client.get("/api/courses/101/insights").get_json()
+    assert "differentiation tags" in data["diff_tags_note"]

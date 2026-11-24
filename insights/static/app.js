@@ -220,6 +220,10 @@
       lede.append("No support flags for these " + plural(scope.length, "student") + ". Open a student to see every grade and comment.");
     }
 
+    const tagNote = state.data.diff_tags_note
+      ? el("p", { class: "note", text: "Differentiation tags aren't showing: " + state.data.diff_tags_note + "." })
+      : null;
+
     // One chip per flag that actually occurs, so nothing reads "0".
     const flagChip = (key, label, n) => {
       const b = el("button", { type: "button", class: "chip" + (key ? " flag-chip" : ""), "aria-pressed": state.flag === key ? "true" : "false" },
@@ -320,6 +324,7 @@
 
     return [
       lede,
+      tagNote,
       el("div", { class: "sheet" }, [
         el("div", { class: "tools" }, [el("div", { class: "search" }, search), chips]),
         list.length ? roster : el("p", { class: "empty", text: q ? "No students or comments match “" + state.search.trim() + "”." : "No students have this flag." }),
@@ -573,7 +578,7 @@
     renderTags();
     const byTag = d.views[state.group] || d.views.all;
     const v = byTag[state.tag] || byTag.all;
-    panels.students.replaceChildren(...renderStudents(d.students));
+    panels.students.replaceChildren(...renderStudents(d.students).filter(Boolean));
     panels.feedback.replaceChildren(...renderFeedback(v.feedback));
     panels.missing.replaceChildren(...renderMissing(v.missing));
     panels.blind.replaceChildren(...renderBlind(v.blind_spots));
