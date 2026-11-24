@@ -128,4 +128,8 @@ def test_canvas_config_has_the_support_menu_link(client):
     nav = placements["global_navigation"]
     assert nav["target_link_uri"].endswith("/lti/launch?view=support")
     assert nav["text"] == "Student support" and nav["icon_url"].endswith("/static/support-icon.svg")
+    assert nav["icon_svg_path_64"].startswith("M")
+    from insights.lti import SUPPORT_ICON_PATH
+
+    assert SUPPORT_ICON_PATH in client.get("/static/support-icon.svg").get_data(as_text=True)
     assert config["custom_fields"]["canvas_root_account_id"] == "$Canvas.root_account.id"
