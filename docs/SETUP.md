@@ -1,0 +1,174 @@
+# Setting up Insights
+
+This guide deploys Insights on Google Cloud Run and connects it to Canvas.
+You need:
+
+- A Google Cloud project with billing turned on, and the `gcloud` CLI.
+- A Canvas admin, for about 15 minutes.
+- This repository.
+
+The order matters a little: Canvas needs the tool's address, and the tool
+needs the IDs Canvas gives you. So pick the address first, create the Canvas
+keys, then deploy.
+
+## 1. Pick the tool's address
+
+Either works:
+
+- **The Cloud Run address** (simplest). It's predictable before you deploy:
+  `https://SERVICE-PROJECT_NUMBER.REGION.run.app`. With the commands below:
+  `https://canvas-insights-PROJECT_NUMBER.us-west1.run.app`. Find your project
+  number with `gcloud projects describe PROJECT_ID --format='value(projectNumber)'`.
+- **Your own subdomain**, such as `https://insights.yourschool.org`. Cloud Run
+  [domain mapping](https://docs.cloud.google.com/run/docs/mapping-custom-domains)
+  supports `us-west1` but is still in Preview; Google recommends a load
+  balancer or Firebase Hosting for production.
+
+If the address changes later, update both Canvas keys and `TOOL_BASE_URL`.
+
+Below, `TOOL` means that address, with no trailing slash.
+
+## 2. Create the two Canvas developer keys
+
+A Canvas admin does this in **Admin → (root account) → Developer Keys**.
+
+### API key (lets the tool read Canvas as the teacher)
+
+1. **+ Developer Key → + API Key.**
+2. **Key Name:** Insights. **Owner Email:** whoever maintains the tool.
+3. **Redirect URIs:** `TOOL/oauth/callback`
+4. **Enforce Scopes** (recommended): turn it on, and select:
+   - `url:GET|/api/v1/courses/:id`
+   - `url:GET|/api/v1/courses/:course_id/sections`
+   - `url:GET|/api/v1/courses/:course_id/enrollments`
+   - `url:GET|/api/v1/courses/:course_id/assignments`
+   - `url:GET|/api/v1/courses/:course_id/students/submissions`
+
+   Also check **Allow Include Parameters**: the tool asks for submission
+   comments and section due dates, which are include parameters.
+5. **Save**, then switch the key **ON**.
+6. Note the **client ID** (the number in the Details column) and the
+   **secret** (Details → Show Key).
+
+### LTI key (puts Insights in course navigation)
+
+1. Generate the configuration:
+
+   ```
+   python scripts/canvas_config.py TOOL
+   ```
+
+   Add `--hidden` if the course tab should start hidden, so each teacher turns
+   it on in Course Settings → Navigation.
+2. **+ Developer Key → + LTI Key.**
+3. **Key Name:** Insights. **Redirect URIs:** `TOOL/lti/launch`
+4. **Method:** Paste JSON, and paste the output from step 1.
+5. **Save**, then switch the key **ON**.
+6. Note its **client ID**.
+
+## 3. Create the secrets
+
+```
+python scripts/generate_secrets.py
+```
+
+This writes `tool-private-key.pem` and prints a `SESSION_SECRET`. Store them
+and the API key's secret in Secret Manager, then delete the `.pem` file:
+
+```
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com secretmanager.googleapis.com
+
+printf '%s' 'THE_SESSION_SECRET' | gcloud secrets create insights-session-secret --data-file=-
+gcloud secrets create insights-tool-key --data-file=tool-private-key.pem
+printf '%s' 'THE_API_KEY_SECRET' | gcloud secrets create insights-api-secret --data-file=-
+rm tool-private-key.pem
+```
+
+Give the tool its own service account that can read only those secrets:
+
+```
+gcloud iam service-accounts create canvas-insights --display-name "Insights for Canvas"
+for s in insights-session-secret insights-tool-key insights-api-secret; do
+  gcloud secrets add-iam-policy-binding $s \
+    --member "serviceAccount:canvas-insights@PROJECT_ID.iam.gserviceaccount.com" \
+    --role roles/secretmanager.secretAccessor
+done
+```
+
+## 4. Fill in the settings
+
+```
+cp deploy/env.example.yaml deploy/env.yaml
+```
+
+Edit `deploy/env.yaml`: `TOOL_BASE_URL`, `CANVAS_BASE_URL` (your Canvas
+address), the two client IDs, and the `SCHOOL_SETTINGS` block. If you didn't
+enforce scopes on the API key, delete the `API_SCOPES` entry. `deploy/env.yaml`
+is ignored by git.
+
+If your Canvas is self-hosted or you're testing on Instructure's beta or test
+environment, also set `LTI_ISSUER`, `LTI_AUTH_ENDPOINT` and
+`LTI_PLATFORM_JWKS_URL` (see `insights/config.py`).
+
+## 5. Deploy
+
+From the repository folder:
+
+```
+gcloud run deploy canvas-insights \
+  --source . \
+  --region us-west1 \
+  --allow-unauthenticated \
+  --service-account canvas-insights@PROJECT_ID.iam.gserviceaccount.com \
+  --env-vars-file deploy/env.yaml \
+  --set-secrets SESSION_SECRET=insights-session-secret:latest,TOOL_PRIVATE_KEY=insights-tool-key:latest,API_CLIENT_SECRET=insights-api-secret:latest
+```
+
+`--allow-unauthenticated` is required because Canvas and teachers' browsers
+reach the tool directly. Every page that shows data still requires a verified
+Canvas launch.
+
+Check it's up: `TOOL/healthz` should return `{"ok": true}`, and
+`TOOL/lti/jwks` should show one public key.
+
+Cloud Run scales to zero when no one is using it, so a school this size
+typically stays within or near the free tier.
+
+## 6. Install it in Canvas
+
+For a pilot, install it in one sub-account or a few courses rather than the
+whole school:
+
+1. In the sub-account (or course): **Settings → Apps → View App
+   Configurations → + App**.
+2. **Configuration Type:** By Client ID. Paste the **LTI key's** client ID.
+   **Submit**, then **Install**.
+3. Optional: to accept launches only from this installation, open the app's
+   gear menu → **Deployment Id**, and put that value in `LTI_DEPLOYMENT_IDS`
+   in `deploy/env.yaml`. Redeploy.
+
+## 7. Try it
+
+1. As a teacher, open a course. **Insights** appears in course navigation and
+   opens in a new tab.
+2. The first time, Canvas asks to authorize Insights. Choose **Authorize**.
+3. The three views load. Use **Refresh** to re-read Canvas.
+
+## Troubleshooting
+
+| What you see | Likely cause |
+| --- | --- |
+| "Launch state is invalid or expired" | The launch took more than 10 minutes, or was replayed. Open the tool again. |
+| "The launch cookie is missing" | The browser blocked the tool's cookie. Allow cookies for the tool's address. |
+| "Tool is not configured for course launches" | The LTI key is missing the `custom_fields`. Re-paste the JSON from step 2. |
+| "Canvas did not issue a token" | API key is off, the secret is wrong, or its Redirect URI doesn't exactly match `TOOL/oauth/callback`. |
+| "Signed in as someone else" | The browser is signed in to Canvas as a different person than the one who launched. |
+| "Your Canvas account can't read this course's grades" | Canvas permissions: the teacher's role can't view submissions in this course, or a scope is missing on the API key. |
+
+Logs: **Cloud Run → canvas-insights → Logs**. The tool never logs student
+data.
+
+## Updating
+
+Pull the latest version and run the same `gcloud run deploy` command.

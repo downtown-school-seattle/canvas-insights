@@ -1,0 +1,92 @@
+# Insights for Canvas
+
+A free, MIT-licensed LTI 1.3 tool that gives teachers three views of a Canvas
+course that Canvas itself doesn't put in one place:
+
+- **Grading & feedback:** what's waiting to be graded and for how long, typical
+  turnaround from submission to grade, and how much graded work has a comment.
+- **Missing work:** missing and late work by student, with a flag for students
+  who have several missing assignments recently. Filterable by section.
+- **Blind spots:** assignments Canvas can't track: paper or no-submission work
+  nobody marks missing, graded work with no due date, and unpublished work
+  whose due date has passed.
+
+Started at [The Downtown School](https://www.downtownschool.org/) in Seattle and
+built so any school can run its own copy.
+
+## How it handles student data
+
+- **It reads Canvas as the teacher.** Every request uses the signed-in
+  teacher's own Canvas token, so it can only see what that teacher can already
+  see in Canvas.
+- **It stores nothing.** Data is fetched from Canvas for each page load and
+  discarded. There is no database. The teacher's Canvas token is kept only in
+  their own encrypted session cookie.
+- **Each school hosts its own copy.** No one, including the authors, ever holds
+  another school's data.
+- **Students never see it.** The tab only appears for teachers, TAs, designers
+  and admins, and launches from other roles are refused.
+
+## Setting it up
+
+About an afternoon for a school's tech lead plus about 15 minutes for a Canvas
+admin. See **[docs/SETUP.md](docs/SETUP.md)** for Google Cloud Run; any host
+that runs a Python container works.
+
+## School settings
+
+Thresholds, the submission types Canvas can't track, and how to read a class
+block from a section name are per-school settings, not code. See
+[`school.example.toml`](school.example.toml).
+
+## How it works
+
+```
+Canvas ──LTI 1.3 launch──▶ Insights (Flask on Cloud Run) ──▶ teacher's browser
+   ▲                              │
+   └──── Canvas API, read-only, ──┘
+         as the signed-in teacher
+```
+
+1. A teacher clicks **Insights** in course navigation. Canvas opens the tool in
+   a new tab with a signed LTI 1.3 launch, which the tool verifies against
+   Canvas's published keys.
+2. The first time, Canvas asks the teacher to authorize the tool to read
+   Canvas as them (OAuth2). The token is refreshed automatically after that.
+3. Each page load reads the course's sections, enrollments, assignments and
+   submissions from the Canvas API, computes the three views, and returns them.
+
+Code map:
+
+| File | What it does |
+| --- | --- |
+| `insights/lti.py` | LTI 1.3 login and launch, the tool's public key, Canvas configuration JSON |
+| `insights/oauth.py` | Canvas OAuth2 sign-in and token refresh |
+| `insights/canvas.py` | Canvas API client: pagination and throttling |
+| `insights/sources.py` | Reads a course from Canvas into plain objects |
+| `insights/analytics.py` | The three views, as pure functions |
+| `insights/api.py` | The JSON endpoint behind the page |
+| `insights/static/` | The teacher page (no build step, no outside scripts) |
+
+## Development
+
+```
+pip install -r requirements.txt pytest
+python -m pytest                # tests run against a fake Canvas
+python scripts/demo.py          # then open http://localhost:8000/demo
+```
+
+The demo signs you in as a teacher of an invented course, so you can try the
+pages without a Canvas instance.
+
+## Roadmap
+
+- School-wide view for admins, across all courses
+- Advisor view (students grouped by advisor)
+- Optional warehouse mode, reading from a school's own data warehouse (for
+  example BigQuery fed by Canvas Data 2) instead of the live API
+- Opening inside Canvas instead of a new tab (LTI platform storage)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

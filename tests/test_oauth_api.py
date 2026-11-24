@@ -1,0 +1,117 @@
+from insights.security import TokenBox
+
+
+def test_insights_endpoint_returns_all_views(flow, client):
+    flow.full()
+    resp = client.get("/api/courses/101/insights")
+    assert resp.status_code == 200, resp.data
+    data = resp.get_json()
+    assert data["course"]["name"] == "Algebra 1"
+    assert [g["label"] for g in data["groups"]] == ["All sections", "Block 2", "Block 5"]
+    for key in ("all", "501", "502"):
+        assert set(data["views"][key]) == {"feedback", "missing", "blind_spots"}
+    assert data["views"]["all"]["missing"]["summary"]["students"] == 18
+    assert resp.headers["Cache-Control"] == "no-store"
+
+
+def test_api_follows_pagination(flow, client, fake):
+    fake.page_size = 25
+    flow.full()
+    data = client.get("/api/courses/101/insights").get_json()
+    submissions_pages = sum(1 for c in fake.calls if c.endswith("/students/submissions"))
+    assert submissions_pages > 1
+    assert data["views"]["all"]["missing"]["summary"]["students"] == 18
+
+
+def test_api_retries_when_throttled(flow, client, fake):
+    flow.full()
+    fake.throttle_next = 2
+    assert client.get("/api/courses/101/insights").status_code == 200
+
+
+def test_tokens_are_encrypted_in_the_cookie(flow, client, app):
+    flow.full()
+    with client.session_transaction() as sess:
+        sealed = sess["tok"]
+    assert "access-1" not in sealed
+    assert TokenBox(app.config["SETTINGS"].session_secret).open(sealed)["access_token"] == "access-1"
+
+
+def test_oauth_rejects_a_different_canvas_account(flow, fake):
+    fake.token_user = 999
+    assert flow.launch().status_code == 200
+    resp = flow.authorize()
+    assert resp.status_code == 403
+    assert b"different account" in resp.data
+
+
+def test_oauth_rejects_replayed_or_foreign_state(flow, client):
+    flow.launch()
+    client.get("/oauth/start?course=101")
+    resp = client.get("/oauth/callback?code=good-code&state=forged")
+    assert resp.status_code == 400
+
+
+def test_oauth_denied_by_teacher(flow, client):
+    flow.launch()
+    from urllib.parse import parse_qs, urlparse
+
+    loc = client.get("/oauth/start?course=101").headers["Location"]
+    state = parse_qs(urlparse(loc).query)["state"][0]
+    resp = client.get(f"/oauth/callback?error=access_denied&state={state}")
+    assert resp.status_code == 403
+
+
+def test_expired_token_is_refreshed(flow, client, app, fake):
+    fake.expires_in = 30  # inside the refresh margin
+    flow.full()
+    resp = client.get("/api/courses/101/insights")
+    assert resp.status_code == 200
+    assert fake.access_token == "access-2"
+
+
+def test_revoked_token_asks_to_reauthorize(flow, client, fake):
+    flow.full()
+    fake.revoked = True
+    resp = client.get("/api/courses/101/insights")
+    assert resp.status_code == 401
+    body = resp.get_json()
+    assert body["error"] == "reauth"
+    assert body["reauth_url"] == "/oauth/start?course=101"
+    # The dead token was dropped, so the next launch goes straight to OAuth.
+    with client.session_transaction() as sess:
+        assert "tok" not in sess
+
+
+def test_second_launch_skips_oauth(flow, client):
+    flow.full()
+    resp = flow.launch()
+    assert b"/courses/101" in resp.data and b"oauth" not in resp.data
+
+
+def test_different_teacher_in_same_browser_starts_fresh(flow, client):
+    flow.full()
+    custom = {"canvas_course_id": "101", "canvas_user_id": "8"}
+    resp = flow.launch(**{"https://purl.imsglobal.org/spec/lti/claim/custom": custom})
+    assert b"/oauth/start" in resp.data
+    assert client.get("/api/courses/101/insights").get_json()["error"] == "reauth"
+
+
+def test_api_requires_launch(client):
+    assert client.get("/api/courses/101/insights").status_code == 401
+
+
+def test_api_reports_canvas_permission_problems(flow, client):
+    flow.full()
+    with client.session_transaction() as sess:
+        courses = dict(sess["courses"])
+        courses["202"] = {"title": "Other"}
+        sess["courses"] = courses
+    resp = client.get("/api/courses/202/insights")
+    assert resp.status_code == 403
+
+
+def test_security_headers(client):
+    resp = client.get("/")
+    assert "default-src 'self'" in resp.headers["Content-Security-Policy"]
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"

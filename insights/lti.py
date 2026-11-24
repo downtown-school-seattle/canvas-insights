@@ -1,0 +1,334 @@
+"""LTI 1.3 launch: OIDC login initiation, id_token validation, and the two
+documents Canvas reads to configure the tool (its public key set and its JSON
+configuration).
+
+Flow (https://www.imsglobal.org/spec/security/v1p0/#openid_connect_launch_flow):
+
+1. Canvas sends the browser to /lti/login.
+2. We send it back to Canvas's authorize endpoint with a signed ``state`` and a
+   ``nonce``, and set a cookie that ties ``state`` to this browser.
+3. Canvas form-posts a signed ``id_token`` to /lti/launch.
+4. We verify the signature against Canvas's published keys, the audience,
+   issuer, expiry, nonce, deployment and message type, then start a session.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import time
+from urllib.parse import urlencode, urlparse
+
+import jwt
+import requests
+from cryptography.hazmat.primitives import serialization
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+from .oauth import current_token
+from .security import random_token
+
+bp = Blueprint("lti", __name__, url_prefix="/lti")
+
+STATE_COOKIE = "lti_state"
+STATE_MAX_AGE = 600  # seconds between login and launch
+
+CLAIM = "https://purl.imsglobal.org/spec/lti/claim/"
+TEACHING_ROLES = (
+    "http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+    "http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+    "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+    "http://purl.imsglobal.org/vocab/lis/v2/system/person#SysAdmin",
+)
+
+CUSTOM_FIELDS = {
+    "canvas_course_id": "$Canvas.course.id",
+    "canvas_user_id": "$Canvas.user.id",
+    "canvas_api_domain": "$Canvas.api.domain",
+}
+
+
+class LaunchError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+class PlatformKeys:
+    """Canvas's public signing keys, fetched on demand and cached briefly.
+
+    Canvas rotates keys monthly; an unknown ``kid`` forces one refetch.
+    """
+
+    def __init__(self, url: str, http: requests.Session | None = None, ttl: int = 3600):
+        self.url = url
+        self.http = http or requests.Session()
+        self.ttl = ttl
+        self._keys: dict[str, object] = {}
+        self._fetched = 0.0
+
+    def _refresh(self) -> None:
+        resp = self.http.get(self.url, timeout=10)
+        resp.raise_for_status()
+        keys = {}
+        for jwk in resp.json().get("keys", []):
+            kid = jwk.get("kid")
+            if kid and jwk.get("kty") == "RSA":
+                keys[kid] = jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(jwk))
+        self._keys = keys
+        self._fetched = time.time()
+
+    def get(self, kid: str):
+        stale = time.time() - self._fetched > self.ttl
+        # An unknown kid triggers a refetch, but at most once a minute, so
+        # forged launches can't make us hammer Canvas.
+        unknown = kid not in self._keys and time.time() - self._fetched > 60
+        if stale or unknown:
+            self._refresh()
+        if kid not in self._keys:
+            raise LaunchError("Launch was signed with a key Canvas does not publish", 401)
+        return self._keys[kid]
+
+
+def _settings():
+    return current_app.config["SETTINGS"]
+
+
+# --- Step 1-2: login initiation -------------------------------------------
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    s = _settings()
+    params = request.values
+    if params.get("iss", "").rstrip("/") != s.lti_issuer:
+        abort(400, "Unknown platform issuer")
+    if params.get("client_id") and params["client_id"] != s.lti_client_id:
+        abort(400, "Unknown client ID")
+    if not params.get("login_hint"):
+        abort(400, "Missing login_hint")
+
+    nonce = random_token()
+    binding = random_token()
+    state = current_app.extensions["state_signer"].dumps({"n": nonce, "b": binding})
+
+    query = {
+        "scope": "openid",
+        "response_type": "id_token",
+        "response_mode": "form_post",
+        "prompt": "none",
+        "client_id": s.lti_client_id,
+        "redirect_uri": s.launch_url,
+        "login_hint": params["login_hint"],
+        "state": state,
+        "nonce": nonce,
+    }
+    if params.get("lti_message_hint"):
+        query["lti_message_hint"] = params["lti_message_hint"]
+
+    resp = redirect(f"{s.lti_auth_endpoint}?{urlencode(query)}", code=302)
+    # SameSite=None so the cookie comes back on Canvas's cross-site form post.
+    resp.set_cookie(
+        STATE_COOKIE,
+        binding,
+        max_age=STATE_MAX_AGE,
+        secure=True,
+        httponly=True,
+        samesite="None",
+        path="/lti/",
+    )
+    return resp
+
+
+# --- Step 3-4: launch -----------------------------------------------------
+
+
+def validate_launch(id_token: str, state: str, binding_cookie: str | None) -> dict:
+    """Return the verified id_token claims or raise LaunchError."""
+    s = _settings()
+    if not id_token or not state:
+        raise LaunchError("Missing id_token or state")
+
+    st = current_app.extensions["state_signer"].loads(state, max_age=STATE_MAX_AGE)
+    if st is None:
+        raise LaunchError("Launch state is invalid or expired; open the tool again from Canvas", 401)
+    if not binding_cookie or binding_cookie != st.get("b"):
+        raise LaunchError(
+            "This browser did not start the launch (the launch cookie is missing). "
+            "If cookies are blocked for this site, allow them and open the tool again.",
+            401,
+        )
+
+    try:
+        kid = jwt.get_unverified_header(id_token).get("kid")
+    except jwt.PyJWTError as e:
+        raise LaunchError(f"Malformed id_token: {e}", 401)
+    if not kid:
+        raise LaunchError("id_token has no key ID", 401)
+    key = current_app.extensions["platform_keys"].get(kid)
+
+    try:
+        claims = jwt.decode(
+            id_token,
+            key=key,
+            algorithms=["RS256"],
+            audience=s.lti_client_id,
+            issuer=s.lti_issuer,
+            leeway=60,
+            options={"require": ["exp", "iat", "iss", "aud", "sub", "nonce"]},
+        )
+    except jwt.PyJWTError as e:
+        raise LaunchError(f"id_token failed verification: {e}", 401)
+
+    aud = claims["aud"]
+    if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != s.lti_client_id:
+        raise LaunchError("id_token azp does not match this tool", 401)
+    if claims["nonce"] != st.get("n"):
+        raise LaunchError("id_token nonce does not match the launch", 401)
+    if claims.get(CLAIM + "version") != "1.3.0":
+        raise LaunchError("Unsupported LTI version")
+    if claims.get(CLAIM + "message_type") != "LtiResourceLinkRequest":
+        raise LaunchError("Unsupported LTI message type")
+    deployment = claims.get(CLAIM + "deployment_id")
+    if not deployment:
+        raise LaunchError("Missing deployment ID")
+    if s.lti_deployment_ids and deployment not in s.lti_deployment_ids:
+        raise LaunchError("This Canvas deployment is not allowed to use this tool", 403)
+    return claims
+
+
+def is_teaching_role(roles: list[str]) -> bool:
+    return any(r in TEACHING_ROLES for r in roles)
+
+
+@bp.route("/launch", methods=["POST"])
+def launch():
+    try:
+        claims = validate_launch(
+            request.form.get("id_token", ""),
+            request.form.get("state", ""),
+            request.cookies.get(STATE_COOKIE),
+        )
+    except LaunchError as e:
+        return render_template("message.html", title="Couldn't open Insights", message=str(e)), e.status
+
+    custom = claims.get(CLAIM + "custom") or {}
+    course_id = str(custom.get("canvas_course_id", "")).strip()
+    canvas_user_id = str(custom.get("canvas_user_id", "")).strip()
+    if not course_id.isdigit() or not canvas_user_id.isdigit():
+        return (
+            render_template(
+                "message.html",
+                title="Tool is not configured for course launches",
+                message="The launch did not include the Canvas course and user IDs. "
+                "Check the developer key's custom fields (see the setup guide).",
+            ),
+            400,
+        )
+
+    roles = claims.get(CLAIM + "roles") or []
+    if not is_teaching_role(roles):
+        return (
+            render_template(
+                "message.html",
+                title="Insights is for teachers",
+                message="This tool shows course-wide information, so it opens only for teachers and administrators.",
+            ),
+            403,
+        )
+
+    # A different person in the same browser starts fresh.
+    if session.get("user", {}).get("canvas_user_id") != canvas_user_id:
+        session.clear()
+    session.permanent = True
+    session["user"] = {"canvas_user_id": canvas_user_id, "name": claims.get("name", "")}
+    courses = dict(session.get("courses", {}))
+    context = claims.get(CLAIM + "context") or {}
+    courses[course_id] = {"title": context.get("title", ""), "label": context.get("label", "")}
+    # Keep the cookie small: remember the five most recent courses.
+    session["courses"] = dict(list(courses.items())[-5:])
+
+    target = url_for("web.course", course_id=course_id)
+    if current_token() is None:
+        target = url_for("oauth.start", course=course_id)
+
+    # Continue with a same-site navigation from our own page, so the session
+    # cookie (SameSite=Lax) is sent on the next request in every browser.
+    resp = make_response(render_template("continue.html", target=target))
+    resp.delete_cookie(STATE_COOKIE, path="/lti/", secure=True, samesite="None")
+    return resp
+
+
+# --- What Canvas reads to configure the tool -------------------------------
+
+
+def tool_public_jwk(private_key_pem: str) -> dict:
+    private_key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
+    jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
+    thumb_src = json.dumps({"e": jwk["e"], "kty": "RSA", "n": jwk["n"]}, separators=(",", ":"), sort_keys=True)
+    jwk["kid"] = base64.urlsafe_b64encode(hashlib.sha256(thumb_src.encode()).digest()).rstrip(b"=").decode()
+    jwk["alg"] = "RS256"
+    jwk["use"] = "sig"
+    return jwk
+
+
+@bp.route("/jwks")
+def jwks():
+    return jsonify({"keys": [current_app.extensions["tool_jwk"]]})
+
+
+def build_canvas_config(tool_base_url: str, default: str = "enabled") -> dict:
+    """The LTI developer key configuration Canvas needs for this tool."""
+    base = tool_base_url.rstrip("/")
+    launch_url = f"{base}/lti/launch"
+    placement = {
+        "placement": "course_navigation",
+        "message_type": "LtiResourceLinkRequest",
+        "target_link_uri": launch_url,
+        "text": "Insights",
+        # Teachers, TAs, designers and admins only; students never see the tab.
+        "visibility": "admins",
+        # "enabled" shows the tab in every course where the app is installed;
+        # "disabled" leaves it hidden until a teacher turns it on.
+        "default": "disabled" if default == "disabled" else "enabled",
+        # Open in a new tab: keeps cookies first-party and lets Canvas's
+        # sign-in page work, which iframes increasingly block.
+        "windowTarget": "_blank",
+    }
+    return {
+        "title": "Insights",
+        "description": "Grading, feedback, missing work and Canvas blind spots for each course. "
+        "Reads Canvas as the signed-in teacher and stores no student data.",
+        "oidc_initiation_url": f"{base}/lti/login",
+        "target_link_uri": launch_url,
+        "public_jwk_url": f"{base}/lti/jwks",
+        "scopes": [],
+        "custom_fields": CUSTOM_FIELDS,
+        "extensions": [
+            {
+                "platform": "canvas.instructure.com",
+                "domain": urlparse(base).netloc,
+                "privacy_level": "public",
+                "settings": {"placements": [placement]},
+            }
+        ],
+    }
+
+
+@bp.route("/config.json")
+def canvas_config():
+    """Paste this URL into a Canvas LTI developer key ("Enter URL")."""
+    config = build_canvas_config(_settings().tool_base_url, request.args.get("default", "enabled"))
+    return Response(json.dumps(config, indent=2), mimetype="application/json")

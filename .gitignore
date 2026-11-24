@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+*.pem
+# Each school's own settings stay out of the shared repo.
+school.toml
+deploy/env.yaml

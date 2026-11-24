@@ -1,0 +1,22 @@
+# Copy to school.toml and point SCHOOL_SETTINGS_PATH at it.
+# Every setting is optional; the values below are the defaults.
+
+[school]
+name = "Our school"
+timezone = "America/Los_Angeles"
+
+[flags]
+# Flag a student with this many missing assignments due in the recent window.
+missing_threshold = 3
+recent_window_days = 14
+
+[blind_spots]
+# Canvas never marks these submission types missing on its own, so missing
+# work only shows up if a teacher marks it by hand in the gradebook.
+untracked_submission_types = ["on_paper", "none"]
+
+[sections]
+# Optional regex with one capture group. It is tried on each section's SIS ID,
+# then its name, to label a class block or period. Empty uses the name as is.
+# Example: label_pattern = '(Block ?\d+)'
+label_pattern = ""
