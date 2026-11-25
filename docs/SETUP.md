@@ -50,9 +50,15 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/group_categories/:group_category_id/groups`
    - `url:GET|/api/v1/groups/:group_id/users`
    - `url:GET|/api/v1/accounts/:account_id/courses`
+   - `url:POST|/api/v1/courses/:course_id/group_categories`
+   - `url:POST|/api/v1/group_categories/:group_category_id/groups`
+   - `url:POST|/api/v1/groups/:group_id/memberships`
+   - `url:DELETE|/api/v1/groups/:group_id/users/:user_id`
 
    The four group scopes read differentiation tags. The account courses scope
-   is only for Student support (below). Canvas only shows tags to
+   is only for Student support (below), and the last four (the only ones that
+   change anything) are for managing differentiation tags there. Leave them
+   off if you don't want tags managed from Insights. Canvas only shows tags to
    people allowed to see them; anyone else gets the page without tags.
 
    Also check **Allow Include Parameters**: the tool asks for submission
@@ -188,6 +194,23 @@ course and to SpeedGrader.
   time. The first load takes a while (roughly 15 to 60
   seconds for a school of a few hundred courses); it's then kept in memory for
   ten minutes per person. Refresh reads Canvas again.
+
+### Managing differentiation tags
+
+Student support has a **Differentiation tags** view, and each student's page
+has a tag grid:
+
+- A tag is the same tag in every course when its tag set and name match
+  ("Accommodations: Extended time"). The tags view lists every tag in current
+  courses and the students who have it in some of their courses but not
+  others, with buttons to add it where it's missing.
+- On a student's page, check the courses where they should have each tag, or
+  add a tag (an existing one, or a new name), and save. Insights creates the
+  tag, and its tag set, in courses that don't have it yet.
+- Changes are made in Canvas as the signed-in person. Canvas only allows them
+  in courses where that person's role can manage differentiation tags; each
+  course reports whether it worked. Canvas records who made each change.
+- Nothing is stored outside Canvas.
 
 ## Troubleshooting
 

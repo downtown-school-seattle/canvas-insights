@@ -272,6 +272,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.expires_in = 3600
         self.revoked = False
         self.calls: list[str] = []
+        self.writes: list[tuple] = []
+        self.forbid_writes: set[int] = set()
+        self.next_id = 5000
         self.throttle_next = 0
         self.forbid_path = ""
         self.hide_tags = False
@@ -380,6 +383,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.throttle_next -= 1
             return self._response(request, 403, "403 Forbidden (Rate Limit Exceeded)", {"Content-Type": "text/plain"})
 
+        if request.method in ("POST", "DELETE"):
+            return self._write(request, path)
+
         m = re.match(r"/api/v1/courses/(\d+)", path)
         cid_in_path = int(m.group(1)) if m else COURSE_ID
         if cid_in_path not in self.courses:
@@ -435,6 +441,59 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             return routes[path]()
         if path.startswith("/api/v1/courses/"):
             return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+        return self._response(request, 404, {"errors": "not found"})
+
+    # --- Changes to differentiation tags -----------------------------------
+
+    def _course_of(self, kind: str, ident: int):
+        for d in self.courses.values():
+            if kind == "category" and any(cat["id"] == ident for cat in d["categories"]):
+                return d
+            if kind == "group" and any(g["id"] == ident for gs in d["cat_groups"].values() for g in gs):
+                return d
+        return None
+
+    def _write(self, request, path):
+        form = {k: v[0] for k, v in parse_qs(request.body or "").items()}
+        self.writes.append((request.method, path, form))
+        denied = self._response(request, 401, {"status": "unauthorized",
+                                               "errors": [{"message": "user not authorized to perform that action"}]})
+        if m := re.fullmatch(r"/api/v1/courses/(\d+)/group_categories", path):
+            d = self.courses.get(int(m.group(1)))
+            if d is None or d["course"]["id"] in self.forbid_writes:
+                return denied
+            self.next_id += 1
+            cat = {"id": self.next_id, "name": form["name"], "non_collaborative": form.get("non_collaborative") == "true"}
+            d["categories"].append(cat)
+            d["cat_groups"][cat["id"]] = []
+            return self._response(request, 200, cat)
+        if m := re.fullmatch(r"/api/v1/group_categories/(\d+)/groups", path):
+            cid = int(m.group(1))
+            d = self._course_of("category", cid)
+            if d is None or d["course"]["id"] in self.forbid_writes:
+                return denied
+            self.next_id += 1
+            g = {"id": self.next_id, "name": form["name"]}
+            d["cat_groups"][cid].append(g)
+            d["group_users"][g["id"]] = []
+            return self._response(request, 200, {**g, "group_category_id": cid})
+        if m := re.fullmatch(r"/api/v1/groups/(\d+)/memberships", path):
+            gid = int(m.group(1))
+            d = self._course_of("group", gid)
+            if d is None or d["course"]["id"] in self.forbid_writes:
+                return denied
+            users = d["group_users"].setdefault(gid, [])
+            uid = int(form["user_id"])
+            if all(u["id"] != uid for u in users):
+                users.append({"id": uid})
+            return self._response(request, 200, {"id": self.next_id, "group_id": gid, "user_id": uid})
+        if m := re.fullmatch(r"/api/v1/groups/(\d+)/users/(\d+)", path):
+            gid, uid = int(m.group(1)), int(m.group(2))
+            d = self._course_of("group", gid)
+            if d is None or d["course"]["id"] in self.forbid_writes:
+                return denied
+            d["group_users"][gid] = [u for u in d["group_users"].get(gid, []) if u["id"] != uid]
+            return self._response(request, 200, {"ok": True})
         return self._response(request, 404, {"errors": "not found"})
 
     def close(self):

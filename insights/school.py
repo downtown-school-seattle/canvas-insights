@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from . import tags
 from .analytics import FLAG_LABELS, build_insights
 from .canvas import CanvasClient, CanvasError, CanvasPermissionError
 from .config import SchoolSettings
@@ -32,6 +33,10 @@ class SchoolData:
     skipped: list[str] = field(default_factory=list)
     fetched_at: float = 0.0
     canvas_requests: int = 0
+    # Every differentiation tag in each course, with its members (tags.py).
+    course_tags: dict[int, list[dict]] = field(default_factory=dict)
+    # Held while changing tags, so two changes don't interleave.
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
 
 def current_courses(client: CanvasClient, account_id: str, now: datetime) -> list[dict]:
@@ -67,9 +72,12 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
 
 def _course_result(make_client, course: dict, settings: SchoolSettings, now: datetime):
     client = make_client()
-    data = LiveCanvasSource(client).fetch_course(course["id"])
+    source = LiveCanvasSource(client)
+    data = source.fetch_course(course["id"])
     result = build_insights(data, settings, now, group="all", tag="all", period=None)
-    return result, client.requests_made
+    for t in source.tag_catalog:
+        t["label"] = tags.label(t["set"], t["name"])
+    return result, client.requests_made, source.tag_catalog
 
 
 def build_school(make_client, account_id: str, settings: SchoolSettings, now: datetime) -> SchoolData:
@@ -82,8 +90,9 @@ def build_school(make_client, account_id: str, settings: SchoolSettings, now: da
         results = []
         for fut, course in futures.items():
             try:
-                result, made = fut.result()
+                result, made, catalog = fut.result()
                 school.canvas_requests += made
+                school.course_tags[course["id"]] = catalog
                 results.append((course, result))
             except CanvasPermissionError:
                 school.skipped.append(course["name"])
@@ -92,12 +101,13 @@ def build_school(make_client, account_id: str, settings: SchoolSettings, now: da
 
     for course, result in sorted(results, key=lambda cr: cr[0]["name"].lower()):
         _add_course(school, course, result)
+    for sid in school.students:
+        tags.refresh_student(school, sid)
     school.fetched_at = time.time()
     return school
 
 
 def _add_course(school: SchoolData, course: dict, result: dict) -> None:
-    tag_names = {g["key"]: g.get("short") or g["label"] for g in result["groups"] if g["type"] == "tag"}
     missing = {r["student_id"]: r for r in result["views"]["all"]["all"]["missing"]["students"]}
     period = next((p["label"] for p in result["periods"] if p["key"] == result["selected"]["period"]), "All year")
     for st in result["students"]["students"]:
@@ -106,7 +116,6 @@ def _add_course(school: SchoolData, course: dict, result: dict) -> None:
             sid,
             {"student_id": sid, "name": st["name"], "sortable_name": st["sortable_name"], "tags": set(), "courses": []},
         )
-        rec["tags"].update(tag_names[k] for k in st["diff_tags"] if k in tag_names)
         m = missing.get(sid, {})
         rec["courses"].append(
             {

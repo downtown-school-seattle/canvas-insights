@@ -181,3 +181,98 @@ def test_default_term_is_never_included(sflow, fake):
     fake.courses[101]["term"] = {"name": "Last year", "start_at": past.isoformat(), "end_at": (past + timedelta(days=200)).isoformat()}
     data = sflow.client.get("/api/support/students").get_json()
     assert data["course_count"] == 0 and data["students"] == []
+
+
+# --- Managing differentiation tags ------------------------------------------------
+
+
+def csrf(sflow):
+    page = sflow.client.get("/support").get_data(as_text=True)
+    return re.search(r'name="csrf-token" content="([^"]+)"', page).group(1)
+
+
+def change(sflow, student, token, **body):
+    return sflow.client.post(f"/api/support/students/{student}/tags", json=body, headers={"X-CSRF-Token": token})
+
+
+def test_student_page_shows_tags_course_by_course(sflow):
+    sign_in(sflow)
+    grid = sflow.client.get("/api/support/students/1003").get_json()["tag_grid"]
+    assert [c["name"] for c in grid["courses"]] == ["Algebra 1", "Chemistry"]
+    ext = next(t for t in grid["tags"] if t["label"] == "Extended time")
+    assert sorted(ext["in"]) == [101, 102]
+
+
+def test_catalog_shows_where_each_student_is_missing_a_tag(sflow):
+    sign_in(sflow)
+    data = sflow.client.get("/api/support/tags").get_json()
+    ext = next(t for t in data["tags"] if t["label"] == "Extended time")
+    by_id = {s["student_id"]: s for s in ext["students"]}
+    assert by_id[1006]["missing_from"] == [101]  # tagged in Chemistry, not Algebra
+    assert by_id[1011]["missing_from"] == [102]
+    assert by_id[1002]["missing_from"] == []  # only takes Algebra
+    assert ext["gaps"] == 2
+    assert any(t["label"] == "Reading support: Level 1" for t in data["tags"])
+
+
+def test_adding_a_tag_uses_the_existing_one_or_creates_it(sflow, fake):
+    sign_in(sflow)
+    token = csrf(sflow)
+    resp = change(sflow, 1006, token, set="Reading support", name="Level 1", add=[101, 102], remove=[])
+    assert resp.status_code == 200, resp.data
+    results = {r["course_id"]: r for r in resp.get_json()["results"]}
+    assert results[101]["ok"] and not results[101]["created"]  # Algebra already has it
+    assert results[102]["ok"] and results[102]["created"]  # Chemistry gets the set and tag
+    methods = [(m, p) for m, p, _ in fake.writes]
+    assert ("POST", "/api/v1/groups/902/memberships") in methods
+    assert ("POST", "/api/v1/courses/102/group_categories") in methods
+    new_set = next(f for m, p, f in fake.writes if p == "/api/v1/courses/102/group_categories")
+    assert new_set == {"name": "Reading support", "non_collaborative": "true"}
+    grid = resp.get_json()["tag_grid"]
+    level1 = next(t for t in grid["tags"] if t["label"] == "Reading support: Level 1")
+    assert sorted(level1["in"]) == [101, 102]
+    # The list reflects it right away, without reading Canvas again.
+    fake.calls.clear()
+    rows = {r["student_id"]: r for r in sflow.client.get("/api/support/students").get_json()["students"]}
+    assert "Reading support: Level 1" in rows[1006]["tags"]
+    assert not any("accounts" in c for c in fake.calls)
+
+
+def test_a_brand_new_single_tag(sflow, fake):
+    sign_in(sflow)
+    resp = change(sflow, 1003, csrf(sflow), set="", name="Peer tutor", add=[101], remove=[])
+    assert resp.get_json()["results"][0]["ok"]
+    cat = next(f for m, p, f in fake.writes if p == "/api/v1/courses/101/group_categories")
+    group = next(f for m, p, f in fake.writes if p.endswith("/groups") and p.startswith("/api/v1/group_categories/"))
+    assert cat["name"] == "Peer tutor" and group["name"] == "Peer tutor"
+    assert "Peer tutor" in resp.get_json()["tags"]
+
+
+def test_removing_a_tag(sflow, fake):
+    sign_in(sflow)
+    resp = change(sflow, 1003, csrf(sflow), set="Extended time", name="Extended time", add=[], remove=[102])
+    assert resp.get_json()["results"][0]["ok"]
+    assert ("DELETE", "/api/v1/groups/951/users/1003", {}) in fake.writes
+    ext = next(t for t in resp.get_json()["tag_grid"]["tags"] if t["label"] == "Extended time")
+    assert ext["in"] == [101]
+
+
+def test_one_course_refusing_doesnt_stop_the_others(sflow, fake):
+    sign_in(sflow)
+    fake.forbid_writes = {102}
+    resp = change(sflow, 1011, csrf(sflow), set="", name="Extended time", add=[102], remove=[])
+    result = resp.get_json()["results"][0]
+    assert not result["ok"] and "permission" in result["message"]
+    resp = change(sflow, 1006, csrf(sflow), set="", name="Extended time", add=[101], remove=[])
+    assert resp.get_json()["results"][0]["ok"]
+
+
+def test_changes_need_the_page_token_and_the_students_own_courses(sflow, fake):
+    sign_in(sflow)
+    token = csrf(sflow)
+    assert change(sflow, 1003, "wrong", name="X", add=[101]).status_code == 400
+    resp = sflow.client.post("/api/support/students/1003/tags", data={"name": "X", "add": "101"}, headers={"X-CSRF-Token": token})
+    assert resp.status_code == 400  # not JSON
+    assert change(sflow, 1002, token, name="X", add=[102]).status_code == 400  # 1002 doesn't take Chemistry
+    assert change(sflow, 1003, token, name="  ", add=[101]).status_code == 400
+    assert fake.writes == []

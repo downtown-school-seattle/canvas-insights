@@ -9,6 +9,7 @@
   const state = {
     data: null, search: "", tag: "", flag: "", term: "",
     sort: { key: "flags", dir: -1 }, scrollY: 0,
+    catalog: null, dirty: false, tagSearch: "", gapsOnly: false, openTags: new Set(),
   };
   let tz;
 
@@ -312,13 +313,14 @@
     const flaggedCourses = s.courses.filter((c) => c.flags.length).length;
     detailEl.replaceChildren(
       backLink(),
-      el("div", { class: "student-head" }, [
+      el("div", { class: "student-head", id: "student-head" }, [
         el("h2", { class: "student-name", text: s.name }),
         tagChips(s.tags),
       ]),
       el("p", { class: "lede" }, flaggedCourses
         ? [el("strong", { class: "attention", text: "Flags in " + flaggedCourses + " of " + plural(s.course_count, "course") }), ". Lowest grade " + pct(s.lowest_grade) + (s.lowest_course ? " in " + s.lowest_course : "") + "; " + plural(s.recent_missing, "assignment") + " missing in the last " + t.window_days + " days."]
         : ["No flags in any of " + plural(s.course_count, "course") + ". Lowest grade " + pct(s.lowest_grade) + (s.lowest_course ? " in " + s.lowest_course : "") + "."]),
+      tagEditor(s, body.tag_grid),
       el("div", { class: "course-list" }, s.courses.map((c) => courseCard(c, s, body.low_grade))),
     );
     document.title = s.name + " · Student support";
@@ -326,8 +328,266 @@
   }
 
   function backLink() {
-    const a = el("a", { href: "#", class: "back" }, "← All students");
-    return a;
+    const back = state.from === "tags" ? "#tags" : "#";
+    return el("a", { href: back, class: "back" }, back === "#tags" ? "← Differentiation tags" : "← All students");
+  }
+
+  // --- Differentiation tags --------------------------------------------------------------
+
+  const tagsEl = $("tagsView");
+  const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+
+  async function getCatalog(force) {
+    if (state.catalog && !force) return state.catalog;
+    const resp = await fetch("/api/support/tags", { credentials: "same-origin" });
+    const body = await resp.json();
+    if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); throw new Error("reauth"); }
+    if (!resp.ok) throw new Error(body.message || "Couldn't load the tags.");
+    state.catalog = body;
+    return body;
+  }
+
+  // Gives (add) or takes away (remove) one tag in some of a student's courses.
+  async function changeTag(studentId, tag, add, remove) {
+    const resp = await fetch("/api/support/students/" + studentId + "/tags", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ set: tag.set, name: tag.name, add, remove }),
+    });
+    let body = {};
+    try { body = await resp.json(); } catch (e) { /* not JSON */ }
+    if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); throw new Error("reauth"); }
+    if (!resp.ok) throw new Error(body.message || "Canvas didn't respond as expected (HTTP " + resp.status + ").");
+    state.dirty = true;
+    state.catalog = null;
+    return body;
+  }
+
+  function outcome(tagLabel, results) {
+    const done = results.filter((r) => r.ok), failed = results.filter((r) => !r.ok);
+    const lines = [];
+    const verb = (r) => (r.action === "add" ? "Added" : "Removed");
+    for (const action of ["add", "remove"]) {
+      const these = done.filter((r) => r.action === action);
+      if (these.length) lines.push(el("li", { class: "ok-line", text: verb(these[0]) + " " + tagLabel + (action === "add" ? " in " : " from ") + listed(these.map((r) => r.course)) + "." }));
+    }
+    for (const r of failed) lines.push(el("li", { class: "error", text: r.course + ": " + r.message }));
+    return lines;
+  }
+
+  function tagEditor(s, grid) {
+    const box = el("section", { class: "sheet tag-editor", "aria-labelledby": "tag-editor-h" });
+    let rows;  // [{tag, orig:Set, now:Set}]
+    const results = el("ul", { class: "results", "aria-live": "polite" });
+
+    function reset(g) {
+      grid = g;
+      rows = g.tags.map((t) => ({ tag: t, orig: new Set(t.in), now: new Set(t.in) }));
+      draw();
+    }
+
+    function pending() {
+      return rows.filter((r) => r.now.size !== r.orig.size || [...r.now].some((c) => !r.orig.has(c)));
+    }
+
+    function draw() {
+      const courses = grid.courses;
+      const table = el("table", { class: "tag-grid" }, [
+        el("thead", {}, el("tr", {}, [
+          el("th", { scope: "col", text: "Tag" }),
+          ...courses.map((c) => el("th", { scope: "col", class: "course-col", title: c.name }, el("span", { text: c.name }))),
+          el("th", { scope: "col", class: "visually-hidden", text: "All courses" }),
+        ])),
+        el("tbody", {}, rows.length ? rows.map((r) => {
+          const changed = pending().includes(r);
+          return el("tr", { class: changed ? "changed" : "" }, [
+            el("th", { scope: "row", text: r.tag.label }),
+            ...courses.map((c) => {
+              const box = el("input", { type: "checkbox", "aria-label": r.tag.label + " in " + c.name });
+              box.checked = r.now.has(c.course_id);
+              box.addEventListener("change", () => { box.checked ? r.now.add(c.course_id) : r.now.delete(c.course_id); draw(); });
+              return el("td", { class: "cell" + (r.orig.has(c.course_id) !== r.now.has(c.course_id) ? " diff" : "") }, box);
+            }),
+            el("td", { class: "row-actions" }, (() => {
+              const all = r.now.size === courses.length;
+              const b = el("button", { type: "button", class: "control quiet", text: all ? "None" : "All courses" });
+              b.addEventListener("click", () => { r.now = all ? new Set() : new Set(courses.map((c) => c.course_id)); draw(); });
+              return b;
+            })()),
+          ]);
+        }) : el("tr", {}, el("td", { colspan: courses.length + 2, class: "muted", text: "No differentiation tags in any course yet." }))),
+      ]);
+
+      // Add a tag: pick any tag used at school, or type a new one.
+      const input = el("input", { type: "text", list: "tag-options", class: "tag-filter", placeholder: "Choose a tag or type a new one", "aria-label": "Tag to add" });
+      const options = el("datalist", { id: "tag-options" }, (state.catalog ? state.catalog.tags : []).map((t) => el("option", { value: t.label })));
+      const addBtn = el("button", { type: "button", class: "control", text: "Add to all courses" });
+      const addRow = () => {
+        const text = input.value.trim();
+        if (!text) return;
+        const known = state.catalog && state.catalog.tags.find((t) => t.label.toLowerCase() === text.toLowerCase());
+        const tag = known ? { key: known.key, label: known.label, set: known.set, name: known.name } : { key: "new:" + text.toLowerCase(), label: text, set: "", name: text };
+        const existing = rows.find((r) => r.tag.label.toLowerCase() === tag.label.toLowerCase());
+        if (existing) existing.now = new Set(courses.map((c) => c.course_id));
+        else rows.push({ tag, orig: new Set(), now: new Set(courses.map((c) => c.course_id)) });
+        draw();
+      };
+      addBtn.addEventListener("click", addRow);
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addRow(); } });
+
+      const changes = pending();
+      const save = el("button", { type: "button", class: "control primary", text: changes.length ? "Save " + plural(changes.length, "change") + " in Canvas" : "Save in Canvas" });
+      save.disabled = !changes.length;
+      const undo = el("button", { type: "button", class: "control quiet", text: "Undo" });
+      undo.disabled = !changes.length;
+      undo.addEventListener("click", () => reset(grid));
+      save.addEventListener("click", async () => {
+        save.disabled = undo.disabled = true;
+        save.textContent = "Saving…";
+        const lines = [];
+        let last = null;
+        for (const r of changes) {
+          const add = [...r.now].filter((c) => !r.orig.has(c)), remove = [...r.orig].filter((c) => !r.now.has(c));
+          try {
+            const body = await changeTag(s.student_id, r.tag, add, remove);
+            last = body;
+            lines.push(...outcome(r.tag.label, body.results));
+          } catch (e) {
+            if (e.message === "reauth") return;
+            lines.push(el("li", { class: "error", text: r.tag.label + ": " + e.message }));
+          }
+        }
+        if (last) {
+          s.tags = last.tags;
+          const head = $("student-head");
+          if (head) head.replaceChildren(head.firstChild, ...[tagChips(s.tags)].filter(Boolean));
+          reset(last.tag_grid);
+        } else draw();
+        results.replaceChildren(...lines);
+      });
+
+      box.replaceChildren(
+        el("div", { class: "editor-head" }, [
+          el("h3", { id: "tag-editor-h", text: "Differentiation tags" }),
+          el("p", { class: "muted", text: "Check where this student should have each tag, then save. Changes are made in Canvas as you, course by course." }),
+        ]),
+        el("div", { class: "grid-wrap" }, table),
+        el("div", { class: "editor-foot" }, [
+          el("span", { class: "tag-pick" }, [input, options, addBtn]),
+          el("span", { class: "save-bar" }, [undo, save]),
+        ]),
+        results,
+      );
+    }
+
+    reset(grid);
+    if (!state.catalog) getCatalog().then(() => draw()).catch(() => {});
+    return box;
+  }
+
+  async function showTags() {
+    tagsEl.hidden = false;
+    document.title = "Differentiation tags · Student support";
+    let cat;
+    if (!state.catalog) tagsEl.replaceChildren(el("p", { class: "status", text: "Loading tags…" }));
+    try { cat = await getCatalog(); } catch (e) {
+      if (e.message !== "reauth") tagsEl.replaceChildren(el("p", { class: "status error", text: e.message }));
+      return;
+    }
+    renderTags(cat);
+  }
+
+  function renderTags(cat) {
+    const names = cat.course_names;
+    const q = state.tagSearch.trim().toLowerCase();
+    let tags = cat.tags;
+    if (state.gapsOnly) tags = tags.filter((t) => t.gaps);
+    if (q) tags = tags.filter((t) => has(t.label, q) || t.students.some((s) => has(s.name, q)));
+    const withGaps = cat.tags.filter((t) => t.gaps).length;
+
+    const search = el("input", { type: "search", id: "t-search", placeholder: "Search tags or students", "aria-label": "Search tags or students" });
+    search.value = state.tagSearch;
+    search.addEventListener("input", () => {
+      const pos = search.selectionStart;
+      state.tagSearch = search.value;
+      renderTags(cat);
+      const again = $("t-search");
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+    const gapsBox = el("input", { type: "checkbox", id: "t-gaps" });
+    gapsBox.checked = state.gapsOnly;
+    gapsBox.addEventListener("change", () => { state.gapsOnly = gapsBox.checked; renderTags(cat); });
+
+    const list = el("div", { class: "tag-list" }, tags.map((t) => {
+      const det = el("details", { class: "tag-card" + (t.gaps ? " has-gaps" : "") });
+      det.open = state.openTags.has(t.key) || (q && tags.length <= 3);
+      det.addEventListener("toggle", () => { det.open ? state.openTags.add(t.key) : state.openTags.delete(t.key); });
+      const status = el("ul", { class: "results", "aria-live": "polite" });
+
+      async function fill(students, button) {
+        button.disabled = true;
+        const lines = [];
+        for (const s of students) {
+          button.textContent = "Adding… (" + (students.indexOf(s) + 1) + " of " + students.length + ")";
+          try {
+            const body = await changeTag(s.student_id, t, s.missing_from, []);
+            lines.push(...outcome(t.label, body.results).map((li) => { li.textContent = s.name + ": " + li.textContent; return li; }));
+          } catch (e) {
+            if (e.message === "reauth") return;
+            lines.push(el("li", { class: "error", text: s.name + ": " + e.message }));
+          }
+        }
+        const fresh = await getCatalog(true).catch(() => cat);
+        renderTags(fresh);
+        const again = [...tagsEl.querySelectorAll(".tag-card")].find((d) => d.dataset.key === t.key);
+        if (again) again.querySelector(".results").replaceChildren(...lines);
+      }
+
+      const gapped = t.students.filter((s) => s.missing_from.length);
+      const fillAll = gapped.length > 1 ? el("button", { type: "button", class: "control", text: "Add for all " + gapped.length + " students in every course they take" }) : null;
+      if (fillAll) fillAll.addEventListener("click", () => fill(gapped, fillAll));
+
+      det.dataset.key = t.key;
+      det.append(
+        el("summary", { class: "tag-head" }, [
+          el("span", { class: "course-name" }, [el("span", { class: "caret", "aria-hidden": "true", text: "▶" }), el("span", {}, marked(t.label, q))]),
+          el("span", { class: "muted", text: plural(t.students.length, "student") + " · in " + plural(t.course_count, "course") }),
+          t.gaps ? el("span", { class: "gap-badge", text: plural(t.gaps, "student") + " missing it in some courses" }) : el("span", { class: "ok", text: "Consistent" }),
+        ]),
+        el("div", { class: "course-body" }, [
+          t.students.length ? el("ul", { class: "plain tag-students" }, t.students.map((s) => {
+            const total = s.in.length + s.missing_from.length;
+            const add = s.missing_from.length ? el("button", { type: "button", class: "control quiet", text: "Add in " + plural(s.missing_from.length, "more course") }) : null;
+            if (add) add.addEventListener("click", () => fill([s], add));
+            return el("li", {}, [
+              el("a", { href: "#student=" + s.student_id, class: "who-link" }, marked(s.name, q)),
+              el("span", { class: "muted", text: "in " + s.in.length + " of " + plural(total, "course") }),
+              s.missing_from.length ? el("span", { class: "missing-from", text: "not in " + listed(s.missing_from.map((c) => names[c] || "a course")) }) : null,
+              add,
+            ]);
+          })) : el("p", { class: "muted", text: "No students have this tag yet." }),
+          fillAll ? el("p", {}, fillAll) : null,
+          status,
+        ]),
+      );
+      return det;
+    }));
+
+    tagsEl.replaceChildren(
+      el("p", { class: "lede" }, [
+        plural(cat.tags.length, "differentiation tag") + " in current courses. ",
+        withGaps ? el("strong", { text: plural(withGaps, "tag") + " " + (withGaps === 1 ? "is" : "are") + " missing" }) : "None are missing",
+        withGaps ? " for some students in some of their courses." : " for any student in any of their courses.",
+      ]),
+      el("div", { class: "sheet" }, [
+        el("div", { class: "tools" }, [
+          el("div", { class: "search" }, search),
+          el("label", { class: "check" }, [gapsBox, " Only tags with gaps"]),
+        ]),
+        tags.length ? list : el("p", { class: "empty", text: "No tags match." }),
+      ]),
+      el("p", { class: "note", text: "A tag counts as the same tag in every course when its tag set and name match. A gap isn't always a mistake: some tags only apply in some courses. Changes are made in Canvas as you, and Canvas only allows them where your role can manage differentiation tags." }),
+    );
   }
 
   // --- Shell ---------------------------------------------------------------------------
@@ -335,11 +595,24 @@
   function route() {
     if (!state.data) return;
     const m = location.hash.match(/student=(\d+)/);
+    const onTags = location.hash.startsWith("#tags");
+    $("views").hidden = !!m;
+    $("nav-students").setAttribute("aria-current", !m && !onTags ? "page" : "false");
+    $("nav-tags").setAttribute("aria-current", onTags ? "page" : "false");
     if (m) {
-      state.scrollY = window.scrollY;
+      if (listEl.hidden === false) state.scrollY = window.scrollY;
+      state.from = tagsEl.hidden === false ? "tags" : state.from === "tags" && detailEl.hidden === false ? "tags" : "list";
+      tagsEl.hidden = true;
       showStudent(m[1]);
+    } else if (onTags) {
+      detailEl.hidden = true;
+      listEl.hidden = true;
+      showTags();
+    } else if (state.dirty) {
+      load(false);  // tags changed: the list reads the updated copy (quick)
     } else {
       detailEl.hidden = true;
+      tagsEl.hidden = true;
       listEl.hidden = false;
       document.title = "Student support · Insights";
       renderList();
@@ -374,6 +647,7 @@
     if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); return; }
     if (!resp.ok) return showError(body.message || "Couldn't load the school (HTTP " + resp.status + ").");
     state.data = body;
+    state.dirty = false;
     tz = body.school && body.school.timezone;
     $("loading").hidden = true;
     $("updated").textContent = "Updated " + new Date(body.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz });

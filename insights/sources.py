@@ -150,6 +150,9 @@ class CourseSource(Protocol):
 class LiveCanvasSource:
     def __init__(self, client: CanvasClient):
         self.client = client
+        # Every differentiation tag in the last course read, including ones
+        # nobody has yet, with its tag set and members (for managing tags).
+        self.tag_catalog: list[dict] = []
 
     def fetch_course(self, course_id: int) -> CourseData:
         c = self.client
@@ -280,6 +283,7 @@ class LiveCanvasSource:
         """
         c = self.client
         self.diff_tags_note = ""
+        self.tag_catalog = []
         try:
             tag_sets = c.get_all(f"/courses/{course_id}/group_categories", {"collaboration_state": "non_collaborative"})
             # Don't rely on a marker field: a set that also appears in the
@@ -331,6 +335,16 @@ class LiveCanvasSource:
                 except CanvasPermissionError:
                     failed += 1
                     continue
+            self.tag_catalog.append(
+                {
+                    "group_id": g["id"],
+                    "set_id": g["group_category_id"],
+                    "set": set_name,
+                    "name": short or set_name or "Tag",
+                    "label": name or set_name or "Tag",
+                    "members": {u.get("id") for u in users},
+                }
+            )
             tag = DiffTag(
                 id=g["id"],
                 name=name or set_name or "Tag",
