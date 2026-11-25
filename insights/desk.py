@@ -39,6 +39,8 @@ PEOPLE = "people"
 MAX_TEXT = 2000
 MAX_ABSENCE_DAYS = 60
 COURSE_CACHE_SECONDS = 300
+# "(S)"/"(F)" in a title: shown as a badge instead.
+KIND_PREFIX = re.compile(r"\s*\((S|F)\)\s*", re.IGNORECASE)
 
 _course_cache: dict[tuple[str, str], tuple[float, list[dict]]] = {}
 
@@ -226,7 +228,7 @@ def _course_work(client: CanvasClient, course_id: int, start: datetime, end: dat
             continue
         items.append({
             "id": a["id"],
-            "name": a.get("name") or "",
+            "name": KIND_PREFIX.sub("", a.get("name") or "").strip() or a.get("name") or "",
             "due_at": _iso(due),
             "kind": assignment_kind(a.get("name", ""), groups.get(a.get("assignment_group_id"), ""), s),
             "url": a.get("html_url") or "",
