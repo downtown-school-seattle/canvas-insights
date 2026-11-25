@@ -54,6 +54,58 @@ class SchoolSettings:
     # its assignment group's name.
     summative_pattern: str = r"\(S\)|summative"
     formative_pattern: str = r"\(F\)|formative"
+    # --- Requests: test accommodations and planned absences ---------------
+    # What students can ask for on an in-class summative.
+    accommodations: tuple[str, ...] = (
+        "Time and a Half",
+        "Double Time",
+        "Lock screen for oral instructions",
+        "Lock screen for laptop-writing",
+        "Cue Tool",
+        "Low distraction setting (nc headphones, dividers, facing away from rest of class, etc.)",
+    )
+    # Test start times ("HH:MM", 24-hour) and how they're shown.
+    test_start_times: tuple[tuple[str, str], ...] = (
+        ("08:25", "8:25 AM (blocks 1 / 4)"),
+        ("11:00", "11:00 AM (blocks 2 / 5)"),
+        ("13:00", "1:00 PM (blocks 3 / 6)"),
+    )
+    # How long a test runs, in minutes. An accommodation listed in
+    # test_blocks changes that: one number is one longer sitting, two
+    # numbers are two sittings on the same day.
+    test_minutes: int = 70
+    test_blocks: tuple[tuple[str, tuple[int, ...]], ...] = (
+        ("Time and a Half", (110,)),
+        ("Double Time", (70, 70)),
+    )
+    min_gap_minutes: int = 30  # between the two sittings of a split test
+    booking_notice_hours: int = 24
+    # Shown to students when they choose these accommodations.
+    accommodation_notes: tuple[tuple[str, str], ...] = (
+        ("Cue Tool", "Cue Tools must be approved by your teacher 24 hours before the test."),
+        ("Double Time", "Double time is two sittings of 70 minutes on the same day, at least 30 minutes apart."),
+    )
+    absence_reasons: tuple[str, ...] = (
+        "Family obligation",
+        "Religious / spiritual observance",
+        "Extracurricular (e.g. sports competition)",
+        "College visit",
+        "Planned medical",
+    )
+    # A planned absence lists work due while the student is out and this
+    # many days after they return.
+    absence_lookahead_days: int = 7
+    # Label of the link in Canvas's left-hand menu.
+    menu_label: str = "Support & requests"
+
+    def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
+        """Sitting lengths for a test with these accommodations: the longest
+        option wins (a split counts by its total)."""
+        best: tuple[int, ...] = (self.test_minutes,)
+        for name, blocks in self.test_blocks:
+            if name in chosen and sum(blocks) > sum(best):
+                best = tuple(blocks)
+        return best
 
     @classmethod
     def from_toml(cls, path: str | os.PathLike | None) -> "SchoolSettings":
@@ -75,6 +127,7 @@ class SchoolSettings:
         blind = data.get("blind_spots", {})
         sections = data.get("sections", {})
         tags = data.get("tags", {})
+        req = data.get("requests", {})
         d = cls()
         return cls(
             name=school.get("name", d.name),
@@ -92,6 +145,21 @@ class SchoolSettings:
             late_threshold=int(flags.get("late_threshold", d.late_threshold)),
             summative_pattern=tags.get("summative_pattern", d.summative_pattern),
             formative_pattern=tags.get("formative_pattern", d.formative_pattern),
+            accommodations=tuple(req.get("accommodations", d.accommodations)),
+            test_start_times=tuple(
+                (str(t["time"]), str(t.get("label") or t["time"])) for t in req["start_times"]
+            ) if "start_times" in req else d.test_start_times,
+            test_minutes=int(req.get("test_minutes", d.test_minutes)),
+            test_blocks=tuple(
+                (name, tuple(int(m) for m in mins)) for name, mins in req["test_blocks"].items()
+            ) if "test_blocks" in req else d.test_blocks,
+            min_gap_minutes=int(req.get("min_gap_minutes", d.min_gap_minutes)),
+            booking_notice_hours=int(req.get("booking_notice_hours", d.booking_notice_hours)),
+            accommodation_notes=tuple(req["accommodation_notes"].items())
+            if "accommodation_notes" in req else d.accommodation_notes,
+            absence_reasons=tuple(req.get("absence_reasons", d.absence_reasons)),
+            absence_lookahead_days=int(req.get("absence_lookahead_days", d.absence_lookahead_days)),
+            menu_label=str(req.get("menu_label", d.menu_label)),
         )
 
 
@@ -121,6 +189,18 @@ class Settings:
     # Set to the scopes on the API developer key when it enforces scopes.
     api_scopes: tuple[str, ...] = ()
     school: SchoolSettings = field(default_factory=SchoolSettings)
+    # Where requests (test accommodations, planned absences) are kept:
+    # "firestore" in production; "memory" for tests and local demos only
+    # (lost on restart).
+    requests_store: str = "memory"
+    # Google Cloud project holding the Firestore database. Empty means the
+    # project Insights runs in (read from Cloud Run).
+    gcp_project: str = ""
+    # Google Calendar for test accommodation invites, and the Google
+    # Workspace account Insights acts as to manage it (it must be able to
+    # edit that calendar). Leave either empty to skip calendar invites.
+    calendar_id: str = ""
+    calendar_organizer: str = ""
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -152,6 +232,10 @@ class Settings:
             lti_platform_jwks_url=env.get("LTI_PLATFORM_JWKS_URL", DEFAULT_PLATFORM_JWKS),
             lti_deployment_ids=listed("LTI_DEPLOYMENT_IDS"),
             api_scopes=listed("API_SCOPES"),
+            requests_store=env.get("REQUESTS_STORE", "firestore").strip() or "firestore",
+            gcp_project=env.get("GCP_PROJECT", env.get("GOOGLE_CLOUD_PROJECT", "")).strip(),
+            calendar_id=env.get("ACCOMMODATIONS_CALENDAR_ID", "").strip(),
+            calendar_organizer=env.get("CALENDAR_ORGANIZER", "").strip(),
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
             school=(

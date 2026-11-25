@@ -1,0 +1,596 @@
+// Requests: test accommodation bookings and planned absences. Builds the DOM
+// with textContent only; names and notes come from Canvas and from people.
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const view = $("view");
+  const nav = $("views");
+  const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  let me = null;   // /api/requests/me
+  let tz;
+
+  // --- Helpers -------------------------------------------------------------
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of [].concat(children || [])) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+  function safeUrl(u) { return typeof u === "string" && /^https?:\/\//i.test(u) ? u : null; }
+  function link(text, href) {
+    const h = safeUrl(href);
+    return h ? el("a", { href: h, target: "_blank", rel: "noopener" }, text) : document.createTextNode(text);
+  }
+  function day(iso) {  // "2026-12-04" -> "Fri Dec 4"
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  }
+  function when(isoTime) {
+    return new Date(isoTime).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+  }
+  function dates(a, b) { return a === b ? day(a) : day(a) + " to " + day(b); }
+  function clock(hhmm) {
+    if (!hhmm) return "";
+    const [h, m] = hhmm.split(":").map(Number);
+    return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM");
+  }
+  function todayIso() { return new Date().toLocaleDateString("en-CA", { timeZone: tz }); }
+  function addDays(iso, n) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  }
+  function localDue(isoTime) {  // ISO -> "YYYY-MM-DD" in the school's time zone
+    return new Date(isoTime).toLocaleDateString("en-CA", { timeZone: tz });
+  }
+  function kindBadge(kind) {
+    const names = { S: "Summative", F: "Formative" };
+    return kind ? el("span", { class: "kind kind-" + kind, title: names[kind], "aria-label": names[kind], text: kind }) : null;
+  }
+  function field(label, input, hint) {
+    const id = input.id || ("f" + Math.random().toString(36).slice(2));
+    input.id = id;
+    return el("div", { class: "field" }, [el("label", { for: id, text: label }), input, hint ? el("p", { class: "hint", text: hint }) : null]);
+  }
+  function status(kind, text) { return el("p", { class: "status" + (kind ? " " + kind : ""), role: "status", text }); }
+
+  async function api(path, body) {
+    const opts = { credentials: "same-origin", headers: {} };
+    if (body !== undefined) {
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      opts.headers["X-CSRF-Token"] = csrf;
+      opts.body = JSON.stringify(body);
+    }
+    let resp, data = {};
+    try { resp = await fetch(path, opts); } catch (e) { throw new Error("Couldn't reach Insights. Check your connection and try again."); }
+    try { data = await resp.json(); } catch (e) { /* not JSON */ }
+    if (resp.status === 401 && data.reauth_url) { location.assign(data.reauth_url); throw new Error("Signing in to Canvas again…"); }
+    if (!resp.ok) throw new Error(data.message || "Something went wrong (HTTP " + resp.status + ").");
+    return data;
+  }
+
+  function busy(button, label) {
+    const old = button.textContent;
+    button.disabled = true;
+    button.textContent = label;
+    return () => { button.disabled = false; button.textContent = old; };
+  }
+
+  // --- Status words ----------------------------------------------------------------
+
+  const COURSE_STATUS = { pending: "Waiting for approval", approved: "Approved", changes: "Changes requested" };
+  function courseBadge(c) {
+    return el("span", { class: "state state-" + c.status, text: COURSE_STATUS[c.status] + (c.updated_after_decision ? " · plan updated since" : "") });
+  }
+  function bookingBadge(b) {
+    const words = { scheduled: "Booked", needs_time: "Needs a time", cancelled: "Cancelled" };
+    return el("span", { class: "state state-" + b.status, text: words[b.status] || b.status });
+  }
+  function bookingTime(b) {
+    if (b.status === "needs_time" || !b.start) return "Time to be set";
+    return clock(b.start) + (b.second_start ? " and " + clock(b.second_start) : "");
+  }
+
+  // --- Tabs ------------------------------------------------------------------------------
+
+  function tabs() {
+    const items = [];
+    if (me.student_courses.length) items.push(["#mine", "My requests"]);
+    if (me.teacher_courses.length) items.push(["#teaching", "My classes"]);
+    if (me.admin) items.push(["#all", "Whole school"]);
+    nav.replaceChildren(...items.map(([href, label]) => el("a", { href, text: label })));
+    nav.hidden = items.length < 2;
+    return items.map(([href]) => href);
+  }
+  function markTab(hash) {
+    for (const a of nav.querySelectorAll("a")) a.setAttribute("aria-current", a.getAttribute("href") === hash ? "page" : "false");
+  }
+
+  // --- Lists ------------------------------------------------------------------------------
+
+  function absenceRows(list, who) {
+    if (!list.length) return el("p", { class: "empty", text: who === "mine" ? "No planned absences." : "No planned absences in your classes." });
+    list = list.slice().sort((a, b) => (a.start < b.start ? -1 : 1));
+    return el("ul", { class: "req-list" }, list.map((a) => {
+      const waiting = a.courses.filter((c) => c.status !== "approved").length;
+      return el("li", {}, el("a", { class: "req-row", href: "#absence/" + a.id }, [
+        el("span", { class: "req-main" }, [
+          el("strong", { text: who === "mine" ? dates(a.start, a.end) : a.student_name }),
+          el("span", { class: "muted", text: who === "mine" ? a.reasons.join(", ") : dates(a.start, a.end) + " · " + a.reasons.join(", ") }),
+        ]),
+        el("span", { class: "req-courses" }, a.courses.map((c) => el("span", { class: "req-course" }, [el("span", { text: c.name }), courseBadge(c)]))),
+        el("span", { class: "req-side", text: waiting ? plural(waiting, "class", "classes") + " waiting" : "All approved" }),
+      ]));
+    }));
+  }
+
+  function bookingRows(list, who, refresh) {
+    if (!list.length) return el("p", { class: "empty", text: who === "mine" ? "No test accommodations booked." : "No accommodated tests coming up in your classes." });
+    list = list.slice().sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
+    return el("ul", { class: "req-list" }, list.map((b) => {
+      const actions = el("span", { class: "req-actions" });
+      if (b.status !== "cancelled" && who !== "all") {
+        const cancel = el("button", { type: "button", class: "control quiet", text: "Cancel" });
+        cancel.addEventListener("click", async () => {
+          if (!confirm("Cancel this booking? The calendar invite will be cancelled too.")) return;
+          const done = busy(cancel, "Cancelling…");
+          try { await api("/api/requests/bookings/" + b.id + "/cancel", {}); refresh(); } catch (e) { done(); alert(e.message); }
+        });
+        actions.append(cancel);
+      }
+      if (b.status === "needs_time" && who === "teaching") actions.prepend(setTime(b, refresh));
+      return el("li", { class: "req-row booking" + (b.status === "cancelled" ? " is-cancelled" : "") }, [
+        el("span", { class: "req-main" }, [
+          el("strong", { text: day(b.date) + " · " + bookingTime(b) }),
+          el("span", { class: "muted", text: (who === "mine" ? "" : b.student_name + " · ") + b.course_name + (b.assessment && b.assessment.name ? " · " + b.assessment.name : "") }),
+          b.custom_request ? el("span", { class: "muted", text: "Student's note: " + b.custom_request }) : null,
+        ]),
+        el("span", { class: "req-courses" }, b.accommodations.map((a) => el("span", { class: "acc", text: a }))),
+        el("span", { class: "req-side" }, [bookingBadge(b), actions]),
+      ]);
+    }));
+  }
+
+  function setTime(b, refresh) {
+    const input = el("input", { type: "time", class: "inline-input", "aria-label": "Start time", step: "300" });
+    const go = el("button", { type: "button", class: "control", text: "Set time" });
+    go.addEventListener("click", async () => {
+      if (!input.value) { input.focus(); return; }
+      const done = busy(go, "Saving…");
+      try { await api("/api/requests/bookings/" + b.id + "/schedule", { start: input.value }); refresh(); } catch (e) { done(); alert(e.message); }
+    });
+    return el("span", { class: "set-time" }, [input, go]);
+  }
+
+  async function showList(scope) {
+    view.replaceChildren(status("", "Loading…"));
+    let data;
+    try { data = await api("/api/requests" + (scope === "all" ? "?scope=all" : "")); } catch (e) { return view.replaceChildren(status("error", e.message)); }
+    const refresh = () => showList(scope);
+    if (scope === "mine") {
+      const plan = el("a", { class: "control primary", href: "#absence/new", text: "Plan an absence" });
+      const bookIt = el("a", { class: "control primary", href: "#booking/new", text: "Book test accommodations" });
+      view.replaceChildren(
+        el("div", { class: "actions-bar" }, [bookIt, plan]),
+        el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Test accommodations" }), bookingRows(data.mine.bookings, "mine", refresh)]),
+        el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(data.mine.absences, "mine")]),
+      );
+    } else {
+      const block = scope === "all" ? data.all : data.teaching;
+      const waiting = block.absences.filter((a) => a.courses.some((c) => c.status === "pending" && (scope === "all" || data.teaching.course_ids.includes(c.course_id))));
+      const upcoming = block.bookings.filter((b) => b.status !== "cancelled" && b.date >= data.today);
+      const needsTime = upcoming.filter((b) => b.status === "needs_time");
+      view.replaceChildren(
+        el("p", { class: "lede" }, scope === "all"
+          ? [el("strong", { text: plural(upcoming.length, "accommodated test") }), " coming up and ", el("strong", { text: plural(block.absences.length, "planned absence") }), " across the school."]
+          : [waiting.length ? el("strong", { class: "attention", text: plural(waiting.length, "absence plan") + " waiting for you" }) : "No absence plans waiting for you",
+             needsTime.length ? [". ", el("strong", { class: "attention", text: plural(needsTime.length, "test booking") + " need a time" })] : "", "."]),
+        el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Accommodated tests" }), bookingRows(block.bookings.filter((b) => b.date >= data.today || b.status === "needs_time"), scope, refresh)]),
+        el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(block.absences, scope)]),
+      );
+    }
+  }
+
+  // --- Booking form ------------------------------------------------------------------------
+
+  function showBookingForm() {
+    const o = me.options;
+    const course = el("select", { required: true }, [el("option", { value: "", text: "Choose a class" }), ...me.student_courses.map((c) => el("option", { value: c.id, text: c.name }))]);
+    const assessment = el("select", { disabled: true }, el("option", { value: "", text: "Choose a class first" }));
+    const otherName = el("input", { type: "text", placeholder: "What's the test?", hidden: true, maxlength: "255" });
+    const date = el("input", { type: "date", required: true, min: todayIso() });
+    const accBoxes = o.accommodations.map((a) => el("input", { type: "checkbox", value: a }));
+    const accNotes = el("ul", { class: "notes" });
+    const startName = "start-" + Math.random().toString(36).slice(2);
+    const starts = [...o.start_times.map((t) => ({ value: t.time, label: t.label })), { value: "", label: "None of these times work for me" }];
+    const startRadios = starts.map((s) => el("input", { type: "radio", name: startName, value: s.value }));
+    const custom = el("textarea", { rows: "2", maxlength: "2000", placeholder: "e.g. I have a doctor's appointment until 10. Your teacher will choose a time with you." });
+    const customField = field("What would work?", custom);
+    customField.hidden = true;
+    const second = el("select");
+    const secondField = field("Second sitting starts", second, " ");
+    secondField.hidden = true;
+    const note = el("textarea", { rows: "2", maxlength: "2000", placeholder: "Anything your teacher should know (optional)" });
+    const result = el("div", { "aria-live": "polite" });
+    const submit = el("button", { type: "submit", class: "control primary", text: "Book" });
+
+    let items = [];
+    course.addEventListener("change", async () => {
+      assessment.replaceChildren(el("option", { value: "", text: "Loading…" }));
+      assessment.disabled = true;
+      if (!course.value) return;
+      try {
+        items = (await api("/api/requests/assessments?course=" + course.value)).items;
+      } catch (e) { items = []; }
+      assessment.replaceChildren(
+        el("option", { value: "", text: items.length ? "Choose the test" : "No upcoming work found" }),
+        ...items.map((it) => el("option", { value: it.id, text: (it.kind === "S" ? "(S) " : "") + it.name + " · due " + day(localDue(it.due_at)) })),
+        el("option", { value: "other", text: "Something else" }),
+      );
+      assessment.disabled = false;
+    });
+    assessment.addEventListener("change", () => {
+      otherName.hidden = assessment.value !== "other";
+      const it = items.find((x) => String(x.id) === assessment.value);
+      if (it && !date.value) date.value = localDue(it.due_at);
+    });
+
+    function blocks() {
+      const chosen = accBoxes.filter((b) => b.checked).map((b) => b.value);
+      let best = [o.test_minutes];
+      for (const [name, b] of Object.entries(o.blocks)) if (chosen.includes(name) && b.reduce((x, y) => x + y) > best.reduce((x, y) => x + y)) best = b;
+      return { chosen, best };
+    }
+    function update() {
+      const { chosen, best } = blocks();
+      accNotes.replaceChildren(...chosen.filter((a) => o.accommodation_notes[a]).map((a) => el("li", { text: o.accommodation_notes[a] })));
+      const start = (startRadios.find((r) => r.checked) || {}).value;
+      customField.hidden = start !== "";
+      const split = best.length > 1 && start;
+      secondField.hidden = !split;
+      if (split) {
+        const [h, m] = start.split(":").map(Number);
+        const earliest = h * 60 + m + best[0] + o.min_gap_minutes;
+        const later = o.start_times.filter((t) => { const [th, tm] = t.time.split(":").map(Number); return th * 60 + tm >= earliest; });
+        const keep = second.value;
+        second.replaceChildren(...(later.length ? later.map((t) => el("option", { value: t.time, text: t.label })) : [el("option", { value: "", text: "No later start time that day: choose a different first sitting" })]));
+        if (later.some((t) => t.time === keep)) second.value = keep;
+        secondField.querySelector(".hint").textContent = "Each sitting is " + best[0] + " minutes, at least " + o.min_gap_minutes + " minutes apart.";
+      }
+      const minutes = best.reduce((x, y) => x + y);
+      submit.textContent = start === "" ? "Send to my teacher" : "Book" + (best.length > 1 ? " two sittings" : " (" + minutes + " minutes)");
+    }
+    accBoxes.forEach((b) => b.addEventListener("change", update));
+    startRadios.forEach((r) => r.addEventListener("change", update));
+
+    const form = el("form", { class: "sheet req-form", novalidate: true }, [
+      el("h2", { class: "sheet-h", text: "Book test accommodations" }),
+      el("p", { class: "muted pad", text: "For an in-class summative. Book at least " + o.notice_hours + " hours ahead; you'll test in your usual classroom." + (me.calendar ? " You and your teacher get a calendar invite." : "") }),
+      el("div", { class: "form-grid" }, [
+        field("Class", course),
+        el("div", { class: "field" }, [el("label", { for: "assess", text: "Test" }), assessment, otherName]),
+        field("Date", date),
+      ]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Accommodations" }), el("div", { class: "checks" }, accBoxes.map((b, i) => el("label", { class: "check" }, [b, " " + o.accommodations[i]]))), accNotes]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Start time" }), el("div", { class: "checks" }, startRadios.map((r, i) => el("label", { class: "check" }, [r, " " + starts[i].label]))), el("p", { class: "hint", text: "Tests start and finish the same day. There's no testing during Community Time." })]),
+      secondField, customField,
+      field("Note for your teacher", note),
+      el("div", { class: "form-foot" }, [el("a", { href: "#mine", class: "control quiet", text: "Back" }), submit]),
+      result,
+    ]);
+    assessment.id = "assess";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { chosen } = blocks();
+      const start = (startRadios.find((r) => r.checked) || {});
+      const problems = [];
+      if (!course.value) problems.push("Choose a class.");
+      if (!date.value) problems.push("Choose the test date.");
+      if (!chosen.length) problems.push("Choose at least one accommodation.");
+      if (start.value === undefined) problems.push("Choose a start time.");
+      if (start.value === "" && !custom.value.trim()) problems.push("Say what time would work.");
+      if (problems.length) return result.replaceChildren(status("error", problems.join(" ")));
+      const it = items.find((x) => String(x.id) === assessment.value);
+      const done = busy(submit, "Booking…");
+      try {
+        const r = await api("/api/requests/bookings", {
+          course_id: Number(course.value), assessment_id: it ? it.id : null,
+          assessment_name: it ? it.name : otherName.value.trim(), date: date.value,
+          start: start.value, second_start: secondField.hidden ? "" : second.value,
+          custom_request: start.value === "" ? custom.value.trim() : "", accommodations: chosen, note: note.value.trim(),
+        });
+        flash = r.status === "needs_time" ? "Sent to your teacher, who will choose a time with you." : "Booked." + (r.invited ? " Check your calendar for the invite." : "");
+        location.hash = "#mine";
+      } catch (err) { done(); result.replaceChildren(status("error", err.message)); }
+    });
+    update();
+    view.replaceChildren(form);
+  }
+
+  // --- Planned absence: new ------------------------------------------------------------------
+
+  function itemLine(it, extra) {
+    return el("div", { class: "item-head" }, [
+      kindBadge(it.kind) || el("span", { class: "kind kind-none", "aria-hidden": "true" }),
+      link(it.name, it.url),
+      el("span", { class: "muted", text: " due " + when(it.due_at) }),
+      it.new ? el("span", { class: "new-badge", text: "New since planned" }) : null,
+      extra || null,
+    ]);
+  }
+
+  function planInputs(it, existing) {
+    const text = el("textarea", { rows: "1", maxlength: "2000", placeholder: "Your plan, e.g. turn it in early, or ask for a new due date" });
+    const by = el("input", { type: "date", "aria-label": "Done by" });
+    if (existing) { text.value = existing.plan || ""; by.value = existing.by || ""; }
+    return { node: el("div", { class: "plan-row" }, [text, el("label", { class: "by" }, ["Done by ", by])]), read: () => ({ plan: text.value.trim(), by: by.value }) };
+  }
+
+  function showAbsenceForm() {
+    const o = me.options;
+    const start = el("input", { type: "date", min: todayIso(), required: true });
+    const end = el("input", { type: "date", min: todayIso(), required: true });
+    const reasons = o.reasons.map((r) => el("input", { type: "checkbox", value: r }));
+    const note = el("textarea", { rows: "2", maxlength: "2000", placeholder: "Anything your teachers should know (optional)" });
+    const work = el("div", { class: "work" }, el("p", { class: "muted pad", text: "Choose your dates to see the work due while you're out." }));
+    const result = el("div", { "aria-live": "polite" });
+    const submit = el("button", { type: "submit", class: "control primary", text: "Send to my teachers" });
+    let courses = [];  // [{course, miss, inputs:{aid: reader}, extra}]
+    let seq = 0;
+
+    async function loadWork() {
+      if (!start.value || !end.value) return;
+      if (end.value < start.value) { end.value = start.value; }
+      const mine = ++seq;
+      work.replaceChildren(status("", "Reading your classes from Canvas…"));
+      let data;
+      try { data = await api("/api/requests/absence-preview?start=" + start.value + "&end=" + end.value); } catch (e) { return work.replaceChildren(status("error", e.message)); }
+      if (mine !== seq) return;
+      courses = data.courses.map((c) => {
+        const miss = el("input", { type: "checkbox", checked: true });
+        const inputs = {};
+        const extra = el("textarea", { rows: "1", maxlength: "2000", placeholder: "Anything else for this class, e.g. a lab or presentation to make up" });
+        const body = el("div", { class: "course-body" }, [
+          c.items.length ? el("ul", { class: "plain items" }, c.items.map((it) => {
+            const p = planInputs(it);
+            inputs[it.id] = p.read;
+            return el("li", {}, [itemLine(it), p.node]);
+          })) : el("p", { class: "muted", text: "Nothing due in Canvas while you're out or in the " + o.lookahead_days + " days after." }),
+          extra,
+        ]);
+        miss.addEventListener("change", () => { body.hidden = !miss.checked; });
+        const teachers = c.teachers.map((t) => t.name).join(", ") || "no teacher listed";
+        const card = el("div", { class: "course-card plan-card" }, [
+          el("label", { class: "course-head check" }, [miss, el("span", { class: "course-name", text: c.name }), el("span", { class: "muted", text: teachers })]),
+          body,
+        ]);
+        return { course: c, miss, inputs, extra, card };
+      });
+      work.replaceChildren(
+        el("p", { class: "muted pad", text: "Work due " + dates(start.value, data.window_end) + ". Uncheck any class you won't miss. Each teacher approves their class's part of your plan." }),
+        ...courses.map((x) => x.card),
+      );
+    }
+    start.addEventListener("change", () => { if (!end.value || end.value < start.value) end.value = start.value; end.min = start.value; loadWork(); });
+    end.addEventListener("change", loadWork);
+
+    const form = el("form", { class: "sheet req-form", novalidate: true }, [
+      el("h2", { class: "sheet-h", text: "Plan an absence" }),
+      el("p", { class: "muted pad", text: "Plan at least a week ahead. Summative deadlines are usually set two or more weeks out; if you'll be away while a summative is in progress, plan with your teacher to work ahead." }),
+      el("div", { class: "form-grid" }, [field("First day away", start), field("Last day away", end)]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Reason" }), el("div", { class: "checks" }, reasons.map((b, i) => el("label", { class: "check" }, [b, " " + o.reasons[i]])))]),
+      field("Note for your teachers", note),
+      work,
+      el("div", { class: "form-foot" }, [el("a", { href: "#mine", class: "control quiet", text: "Back" }), submit]),
+      result,
+    ]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const chosenReasons = reasons.filter((b) => b.checked).map((b) => b.value);
+      const missing = courses.filter((x) => x.miss.checked);
+      const problems = [];
+      if (!start.value || !end.value) problems.push("Choose your dates.");
+      if (!chosenReasons.length) problems.push("Choose a reason.");
+      if (start.value && !missing.length) problems.push("Choose at least one class you'll miss.");
+      if (problems.length) return result.replaceChildren(status("error", problems.join(" ")));
+      const payload = {};
+      for (const x of missing) {
+        const plans = {};
+        for (const [aid, read] of Object.entries(x.inputs)) { const p = read(); if (p.plan || p.by) plans[aid] = p; }
+        payload[x.course.id] = { plans, extra: x.extra.value.trim() };
+      }
+      const done = busy(submit, "Sending…");
+      try {
+        const r = await api("/api/requests/absences", { start: start.value, end: end.value, reasons: chosenReasons, note: note.value.trim(), courses: payload });
+        flash = "Sent. Your teachers will see your plan in Canvas.";
+        location.hash = "#absence/" + r.id;
+      } catch (err) { done(); result.replaceChildren(status("error", err.message)); }
+    });
+    view.replaceChildren(form);
+  }
+
+  // --- Planned absence: one --------------------------------------------------------------------
+
+  async function showAbsence(id) {
+    view.replaceChildren(status("", "Loading…"));
+    let a;
+    try { a = await api("/api/requests/absences/" + encodeURIComponent(id)); } catch (e) { return view.replaceChildren(status("error", e.message)); }
+    const reload = () => showAbsence(id);
+    const isStudent = a.relation === "student";
+    const head = el("div", { class: "absence-head" }, [
+      el("h2", { class: "student-name", text: isStudent ? "Your planned absence" : a.student_name }),
+      el("p", { class: "lede" }, [el("strong", { text: dates(a.start, a.end) }), " · " + a.reasons.join(", ") + " · back " + day(a.returns_on)]),
+      a.note ? el("blockquote", { class: "note-in-margin" }, [el("p", { text: a.note }), el("cite", { text: isStudent ? "Your note" : a.student_name })]) : null,
+      a.status === "cancelled" ? status("error", "This absence was cancelled.") : null,
+    ]);
+    const cards = a.courses.map((c) => absenceCourse(a, c, reload));
+    const foot = [];
+    if (isStudent && a.status === "active") {
+      const cancel = el("button", { type: "button", class: "control quiet", text: "Cancel this absence" });
+      cancel.addEventListener("click", async () => {
+        if (!confirm("Cancel this planned absence? Your teachers will be told.")) return;
+        const done = busy(cancel, "Cancelling…");
+        try { await api("/api/requests/absences/" + id + "/cancel", {}); reload(); } catch (e) { done(); alert(e.message); }
+      });
+      foot.push(cancel);
+    }
+    view.replaceChildren(...[
+      el("a", { href: isStudent ? "#mine" : "#teaching", class: "back", text: "← All requests" }),
+      flashNode(), head, el("div", { class: "course-list" }, cards), el("div", { class: "form-foot" }, foot),
+    ].filter(Boolean));
+  }
+
+  function absenceCourse(a, c, reload) {
+    const isStudent = a.relation === "student";
+    const editable = isStudent && a.status === "active";
+    const deciding = c.can_decide && a.status === "active";
+    const readers = {};
+    const dueInputs = {};
+    const items = c.items.map((it) => {
+      const bits = [itemLine(it)];
+      if (editable) {
+        const p = planInputs(it, it.plan);
+        readers[it.id] = p.read;
+        bits.push(p.node);
+      } else if (it.plan) {
+        bits.push(el("p", { class: "plan-text" }, [el("strong", { text: "Plan: " }), it.plan.plan || "", it.plan.by ? " (done by " + day(it.plan.by) + ")" : ""]));
+      } else {
+        bits.push(el("p", { class: "plan-text muted", text: "No plan written for this yet." }));
+      }
+      if (it.new_due) {
+        bits.push(el("p", { class: it.new_due.error ? "plan-text error" : "plan-text" },
+          it.new_due.error ? "New due date not set in Canvas: " + it.new_due.error : "New due date " + when(it.new_due.due_at) + (it.new_due.applied ? ", set in Canvas" : "")));
+      }
+      if (deciding) {
+        const due = el("input", { type: "datetime-local", class: "inline-input", "aria-label": "New due date for " + it.name });
+        dueInputs[it.id] = due;
+        bits.push(el("label", { class: "by" }, ["New due date for this student ", due]));
+      }
+      return el("li", { class: it.new ? "is-new" : "" }, bits);
+    });
+    const extras = c.extra.map((x) => el("li", { class: "extra" }, [el("span", { text: x.text }), el("span", { class: "muted", text: " · " + (x.by === "teacher" ? x.by_name : "student") })]));
+    const gone = (c.other_plans || []).map((p) => el("li", { class: "extra muted", text: "Plan for an assignment no longer due in this window: " + (p.plan || "") }));
+
+    const actions = [];
+    const msg = el("div", { "aria-live": "polite" });
+    if (editable && c.status !== "approved" || editable && c.items.some((it) => it.new)) {
+      const extra = el("textarea", { rows: "1", maxlength: "2000", placeholder: "Add something else for this class (optional)" });
+      const save = el("button", { type: "button", class: "control", text: "Save my plan" });
+      save.addEventListener("click", async () => {
+        const plans = {};
+        for (const [aid, read] of Object.entries(readers)) { const p = read(); if (p.plan || p.by) plans[aid] = p; }
+        const done = busy(save, "Saving…");
+        try { await api("/api/requests/absences/" + a.id + "/courses/" + c.course_id + "/plan", { plans, extra: extra.value.trim() }); flash = "Saved. Your teacher has been told."; reload(); }
+        catch (e) { done(); msg.replaceChildren(status("error", e.message)); }
+      });
+      actions.push(extra, save);
+    }
+    if (deciding) {
+      const note = el("textarea", { rows: "2", maxlength: "2000", placeholder: "Note to the student (required if asking for changes)" });
+      const apply = el("input", { type: "checkbox", checked: true });
+      const approve = el("button", { type: "button", class: "control primary", text: c.status === "approved" ? "Approve again" : "Approve" });
+      const changes = el("button", { type: "button", class: "control", text: "Ask for changes" });
+      const add = el("input", { type: "text", maxlength: "2000", placeholder: "Add to the list, e.g. make up the lab Tuesday", class: "grow" });
+      const addBtn = el("button", { type: "button", class: "control quiet", text: "Add" });
+      async function decide(decision, button) {
+        const new_due = {};
+        for (const [aid, input] of Object.entries(dueInputs)) if (input.value) new_due[aid] = input.value + ":00" + offsetFor(input.value);
+        const done = busy(button, "Saving…");
+        try {
+          const r = await api("/api/requests/absences/" + a.id + "/courses/" + c.course_id + "/decision", { decision, note: note.value.trim(), new_due, apply_in_canvas: apply.checked });
+          const failed = Object.values(r.new_due || {}).filter((n) => n.error);
+          flash = (decision === "approve" ? "Approved." : "Sent back to the student.") + (failed.length ? " " + plural(failed.length, "due date") + " couldn't be set in Canvas." : "") + " The student has been told.";
+          reload();
+        } catch (e) { done(); msg.replaceChildren(status("error", e.message)); }
+      }
+      approve.addEventListener("click", () => decide("approve", approve));
+      changes.addEventListener("click", () => decide("changes", changes));
+      addBtn.addEventListener("click", async () => {
+        if (!add.value.trim()) return add.focus();
+        const done = busy(addBtn, "Adding…");
+        try { await api("/api/requests/absences/" + a.id + "/courses/" + c.course_id + "/items", { text: add.value.trim() }); reload(); } catch (e) { done(); msg.replaceChildren(status("error", e.message)); }
+      });
+      actions.push(
+        el("div", { class: "add-row" }, [add, addBtn]),
+        note,
+        el("label", { class: "check" }, [apply, " Set new due dates in Canvas for this student"]),
+        el("div", { class: "decide-row" }, [changes, approve]),
+      );
+    }
+
+    const decided = c.decided_by ? el("p", { class: "muted" }, [COURSE_STATUS[c.status] + " by " + c.decided_by + (c.decided_at ? ", " + when(c.decided_at) : "")]) : null;
+    return el("section", { class: "course-card" + (c.status === "approved" ? " is-approved" : c.status === "changes" ? " flagged" : "") }, [
+      el("div", { class: "course-head static" }, [
+        el("span", { class: "course-name", text: c.name }),
+        el("span", { class: "muted", text: c.teacher_names.join(", ") }),
+        courseBadge(c),
+      ]),
+      el("div", { class: "course-body" }, [
+        decided,
+        c.teacher_note ? el("blockquote", { class: "note-in-margin" }, [el("p", { text: c.teacher_note }), el("cite", { text: c.decided_by })]) : null,
+        c.items_note ? status("error", c.items_note) : null,
+        items.length || extras.length || gone.length ? el("ul", { class: "plain items" }, [...items, ...extras, ...gone]) : el("p", { class: "muted", text: "Nothing due in Canvas while the student is out." }),
+        actions.length ? el("div", { class: "card-actions" }, actions) : null,
+        msg,
+      ]),
+    ]);
+  }
+
+  // "2026-12-04T23:59" in the school's zone -> "-08:00"
+  function offsetFor(local) {
+    const d = new Date(local + ":00Z");
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(d);
+    const off = (parts.find((p) => p.type === "timeZoneName") || {}).value || "GMT";
+    return off === "GMT" ? "Z" : off.replace("GMT", "");
+  }
+
+  // --- Router -----------------------------------------------------------------------------------
+
+  let flash = "";
+  function flashNode() {
+    if (!flash) return null;
+    const n = status("ok", flash);
+    flash = "";
+    return n;
+  }
+
+  function route() {
+    const tabsList = tabs();
+    let h = location.hash || tabsList[0] || "#mine";
+    markTab(h.split("/")[0]);
+    window.scrollTo(0, 0);
+    const f = flashNode();
+    if (h === "#booking/new") return showBookingForm();
+    if (h === "#absence/new") return showAbsenceForm();
+    const m = h.match(/^#absence\/([\w-]+)/);
+    if (m) { if (f) flash = f.textContent; return showAbsence(m[1]); }
+    const scope = h === "#teaching" ? "teaching" : h === "#all" ? "all" : "mine";
+    showList(scope).then(() => { if (f) view.prepend(f); });
+  }
+
+  async function start() {
+    try { me = await api("/api/requests/me"); } catch (e) { $("status").className = "status error"; $("status").textContent = e.message; return; }
+    tz = me.options.timezone;
+    $("loading").hidden = true;
+    view.hidden = false;
+    if (!me.student_courses.length && !me.teacher_courses.length && !me.admin) {
+      view.replaceChildren(status("", "You don't have any current classes in Canvas."));
+      return;
+    }
+    if (!location.hash) history.replaceState(null, "", me.teacher_courses.length ? "#teaching" : me.student_courses.length ? "#mine" : "#all");
+    window.addEventListener("hashchange", route);
+    route();
+  }
+  start();
+})();

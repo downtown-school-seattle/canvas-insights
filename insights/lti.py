@@ -53,6 +53,11 @@ TEACHING_ROLES = (
     "http://purl.imsglobal.org/vocab/lis/v2/system/person#SysAdmin",
 )
 
+ADMIN_ROLES = (
+    "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+    "http://purl.imsglobal.org/vocab/lis/v2/system/person#SysAdmin",
+)
+
 CUSTOM_FIELDS = {
     "canvas_course_id": "$Canvas.course.id",
     "canvas_user_id": "$Canvas.user.id",
@@ -287,7 +292,11 @@ def _start_session(canvas_user_id: str, claims: dict) -> None:
     if session.get("user", {}).get("canvas_user_id") != canvas_user_id:
         session.clear()
     session.permanent = True
-    session["user"] = {"canvas_user_id": canvas_user_id, "name": claims.get("name", "")}
+    session["user"] = {
+        "canvas_user_id": canvas_user_id,
+        "name": claims.get("name", ""),
+        "email": (claims.get("email") or "").lower(),
+    }
 
 
 def _continue(target: str):
@@ -299,11 +308,11 @@ def _continue(target: str):
 
 
 def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
-    """The school-wide student support view, opened from Canvas's left menu.
+    """Canvas's left-hand menu link: Student support for admins, Requests
+    (test accommodations, planned absences) for everyone.
 
-    Canvas decides who gets in: the menu link shows only to admins, and the
-    view reads courses as the signed-in person, so it shows only what their
-    Canvas role can see."""
+    Everything is read as the signed-in person, so each person sees only
+    what their Canvas role can see."""
     account_id = str(custom.get("canvas_root_account_id", "")).strip()
     if not canvas_user_id.isdigit() or not account_id.isdigit():
         return (
@@ -316,10 +325,18 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
             400,
         )
     _start_session(canvas_user_id, claims)
-    session["support"] = {"account_id": account_id}
-    target = url_for("support.page")
+    roles = claims.get(CLAIM + "roles") or []
+    admin = any(r in ADMIN_ROLES for r in roles)
+    session["desk"] = {"account_id": account_id, "admin": admin}
+    session.pop("support", None)
+    if admin:
+        session["support"] = {"account_id": account_id}
+    from .desk import remember_person
+
+    remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""))
+    target = url_for("support.page") if admin else url_for("desk.page")
     if current_token() is None:
-        target = url_for("oauth.start", next="support")
+        target = url_for("oauth.start", next="support" if admin else "desk")
     return _continue(target)
 
 
@@ -341,7 +358,8 @@ def jwks():
     return jsonify({"keys": [current_app.extensions["tool_jwk"]]})
 
 
-def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: bool = False) -> dict:
+def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: bool = False,
+                        menu_label: str = "Support & requests") -> dict:
     """The LTI developer key configuration Canvas needs for this tool."""
     base = tool_base_url.rstrip("/")
     launch_url = f"{base}/lti/launch"
@@ -366,8 +384,8 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
         "placement": "global_navigation",
         "message_type": "LtiResourceLinkRequest",
         "target_link_uri": f"{launch_url}?{SUPPORT_VIEW}",
-        "text": "Student support",
-        "visibility": "admins",
+        "text": menu_label,
+        "visibility": "members",
         "icon_url": f"{base}/static/support-icon.svg",
         # Drawn inline by Canvas in its own menu color and size, like its
         # built-in icons (icon_url alone shows as a fixed-color image).
@@ -376,7 +394,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
     return {
         "title": "Insights",
         "description": "Grading, feedback, missing work and Canvas blind spots for each course. "
-        "Reads Canvas as the signed-in teacher and stores no student data.",
+        "Reads Canvas as the signed-in person. Stores only test accommodation and planned absence requests.",
         "oidc_initiation_url": f"{base}/lti/login",
         "target_link_uri": launch_url,
         "public_jwk_url": f"{base}/lti/jwks",
@@ -397,6 +415,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
 def canvas_config():
     """Paste this URL into a Canvas LTI developer key ("Enter URL")."""
     config = build_canvas_config(
-        _settings().tool_base_url, request.args.get("default", "enabled"), request.args.get("new_tab") == "1"
+        _settings().tool_base_url, request.args.get("default", "enabled"), request.args.get("new_tab") == "1",
+        menu_label=_settings().school.menu_label,
     )
     return Response(json.dumps(config, indent=2), mimetype="application/json")

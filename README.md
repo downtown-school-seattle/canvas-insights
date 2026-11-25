@@ -26,6 +26,13 @@ tags across the school**: see where a student has a tag in some courses but
 not others, and add or remove tags in all of a student's courses at once,
 saved straight to Canvas.
 
+**Requests** (in the same left-hand menu link, for everyone) replaces
+request forms for **test accommodations** and **planned absences**. Students
+book accommodations for an in-class summative, and the student and teacher
+get a Google Calendar invite. Students plan absences against the Canvas work
+actually due while they're out, and each class's teacher approves their
+part, optionally giving the student new due dates in Canvas.
+
 Every course view can be narrowed to a Canvas **grading period** (the current one by
 default), to one section or one Canvas **differentiation
 tag** (tags also show beside each student, sortable and clickable), and to
@@ -38,18 +45,23 @@ built so any school can run its own copy.
 
 ## How it handles student data
 
-- **It reads Canvas as the teacher.** Every request uses the signed-in
-  teacher's own Canvas token, so it can only see what that teacher can already
-  see in Canvas.
-- **It writes nothing down.** There is no database. A course read from Canvas
-  is kept in the server's memory for two minutes, for that teacher only, so
-  changing a filter is instant; then it's discarded, and Refresh always reads
-  Canvas again. The teacher's Canvas token is kept only in their own encrypted
+- **It reads Canvas as the signed-in person.** Every request uses their own
+  Canvas token, so it can only see what they can already see in Canvas.
+- **Analytics are never written down.** A course read from Canvas is kept in
+  the server's memory for two minutes, for that teacher only, so changing a
+  filter is instant; then it's discarded, and Refresh always reads Canvas
+  again. Each person's Canvas token is kept only in their own encrypted
   session cookie.
+- **Requests are the one thing stored.** Test accommodation bookings and
+  planned absences (what was asked for, the plan, and each teacher's
+  decision) are kept in the school's own Firestore database so teachers can
+  approve them, along with each person's name and school email so calendar
+  invites can reach them. Grades, submissions and comments are never stored.
 - **Each school hosts its own copy.** No one, including the authors, ever holds
   another school's data.
-- **Students never see it.** The tab only appears for teachers, TAs, designers
-  and admins, and launches from other roles are refused.
+- **Students never see analytics.** The Insights course tab only appears for
+  teachers, TAs, designers and admins, and launches from other roles are
+  refused. Students see only Requests, and only their own.
 
 ## Setting it up
 
