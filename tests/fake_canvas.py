@@ -274,6 +274,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.calls: list[str] = []
         self.writes: list[tuple] = []
         self.forbid_writes: set[int] = set()
+        self.messages: list[dict] = []
+        self.overrides: dict[tuple, str] = {}
         self.next_id = 5000
         self.throttle_next = 0
         self.forbid_path = ""
@@ -386,6 +388,18 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         if request.method in ("POST", "DELETE"):
             return self._write(request, path)
 
+        if path == "/api/v1/courses":  # the signed-in person's own courses
+            q = parse_qs(urlparse(request.url).query)
+            kind = q.get("enrollment_type", ["student"])[0]
+            teaching = self.token_user == TEACHER_ID
+            out = []
+            for d in self.courses.values():
+                enrolled = any(e["user_id"] == self.token_user for e in d["enrollments"])
+                if (kind == "teacher" and teaching) or (kind == "student" and enrolled):
+                    out.append({**d["course"], "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}],
+                                "term": d.get("term") or {}})
+            return self._paged(request, out)
+
         m = re.match(r"/api/v1/courses/(\d+)", path)
         cid_in_path = int(m.group(1)) if m else COURSE_ID
         if cid_in_path not in self.courses:
@@ -458,6 +472,19 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.writes.append((request.method, path, form))
         denied = self._response(request, 401, {"status": "unauthorized",
                                                "errors": [{"message": "user not authorized to perform that action"}]})
+        if path == "/api/v1/conversations":
+            self.messages.append({"from": self.token_user, **{k: v for k, v in form.items()},
+                                  "recipients": parse_qs(request.body or "").get("recipients[]", [])})
+            return self._response(request, 201, [{"id": len(self.messages)}])
+        if m := re.fullmatch(r"/api/v1/courses/(\d+)/assignments/(\d+)/overrides", path):
+            key = (int(m.group(1)), int(m.group(2)), form.get("assignment_override[student_ids][]"))
+            if self.token_user != TEACHER_ID:
+                return denied
+            if key in self.overrides:
+                return self._response(request, 400, {"errors": {"assignment_override_students": [
+                    {"message": "already belongs to an assignment override"}]}})
+            self.overrides[key] = form.get("assignment_override[due_at]")
+            return self._response(request, 201, {"id": len(self.overrides)})
         if m := re.fullmatch(r"/api/v1/courses/(\d+)/group_categories", path):
             d = self.courses.get(int(m.group(1)))
             if d is None or d["course"]["id"] in self.forbid_writes:

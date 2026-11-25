@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Requests · {{ menu_label }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
+{% block body %}
+<div class="app requests" id="app">
+  <header class="top">
+    <div>
+      <p class="school">{{ school_name }}</p>
+      <h1 id="title">Requests</h1>
+    </div>
+    <div class="top-actions">
+      {% if admin %}<a class="control" href="{{ url_for('support.page') }}">Student support</a>{% endif %}
+    </div>
+  </header>
+
+  <nav class="views" aria-label="Requests" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading your courses from Canvas…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Your courses, teachers and assignments come from Canvas. Requests are kept by Insights so teachers can approve them; grades and submissions are never stored.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='requests.js') }}" defer></script>
+{% endblock %}

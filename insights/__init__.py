@@ -1,7 +1,8 @@
 """Insights for Canvas: an LTI 1.3 tool that shows teachers grading and
 feedback status, missing work and Canvas blind spots for their course.
 
-It reads Canvas as the signed-in teacher and stores no student data.
+It reads Canvas as the signed-in person. The only thing it stores is
+requests (test accommodation bookings and planned absences; see store.py).
 """
 
 from __future__ import annotations
@@ -12,7 +13,9 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, lti, oauth, support, web
+from . import api, desk, lti, oauth, support, web
+from .google import make_calendar
+from .store import make_store
 from .config import Settings
 from .lti import PlatformKeys, tool_public_jwk
 from .security import StateSigner, TokenBox, flask_secret
@@ -54,9 +57,11 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         platform_keys=PlatformKeys(settings.lti_platform_jwks_url, http),
         tool_jwk=tool_public_jwk(settings.tool_private_key_pem),
         source_factory=LiveCanvasSource,
+        request_store=make_store(settings, http),
+        calendar=make_calendar(settings, http),
     )
 
-    for bp in (lti.bp, oauth.bp, api.bp, support.bp, web.bp):
+    for bp in (lti.bp, oauth.bp, api.bp, support.bp, desk.bp, web.bp):
         app.register_blueprint(bp)
 
     @app.after_request
@@ -73,7 +78,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             if name in request.cookies:
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
-        if request.path.startswith(("/api/", "/courses/", "/support", "/lti/launch", "/oauth/")):
+        if request.path.startswith(("/api/", "/courses/", "/support", "/requests", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

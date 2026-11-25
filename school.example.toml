@@ -35,3 +35,32 @@ untracked_submission_types = ["on_paper", "none"]
 # then its name, to label a class block or period. Empty uses the name as is.
 # Example: label_pattern = '(Block ?\d+)'
 label_pattern = ""
+
+[requests]
+# What students can ask for on an in-class summative.
+accommodations = [
+  "Time and a Half",
+  "Double Time",
+  "Lock screen for oral instructions",
+  "Lock screen for laptop-writing",
+  "Cue Tool",
+  "Low distraction setting (nc headphones, dividers, facing away from rest of class, etc.)",
+]
+start_times = [
+  { time = "08:25", label = "8:25 AM (blocks 1 / 4)" },
+  { time = "11:00", label = "11:00 AM (blocks 2 / 5)" },
+  { time = "13:00", label = "1:00 PM (blocks 3 / 6)" },
+]
+test_minutes = 70
+# Accommodations that change the sitting: one number is one longer sitting,
+# two numbers are two sittings on the same day.
+test_blocks = { "Time and a Half" = [110], "Double Time" = [70, 70] }
+min_gap_minutes = 30
+booking_notice_hours = 24
+absence_reasons = ["Family obligation", "Religious / spiritual observance", "Extracurricular (e.g. sports competition)", "College visit", "Planned medical"]
+absence_lookahead_days = 7
+menu_label = "Support & requests"
+
+[requests.accommodation_notes]
+"Cue Tool" = "Cue Tools must be approved by your teacher 24 hours before the test."
+"Double Time" = "Double time is two sittings of 70 minutes on the same day, at least 30 minutes apart."

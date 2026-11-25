@@ -54,6 +54,13 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:POST|/api/v1/group_categories/:group_category_id/groups`
    - `url:POST|/api/v1/groups/:group_id/memberships`
    - `url:DELETE|/api/v1/groups/:group_id/users/:user_id`
+   - `url:GET|/api/v1/courses`
+   - `url:POST|/api/v1/conversations`
+   - `url:POST|/api/v1/courses/:course_id/assignments/:assignment_id/overrides`
+
+   The last three are for Requests (below): listing a person's own courses,
+   sending Canvas inbox notifications, and giving a student new due dates when
+   a teacher approves a planned absence.
 
    The four group scopes read differentiation tags. The account courses scope
    is only for Student support (below), and the last four (the only ones that
@@ -68,7 +75,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
 6. Note the **client ID** (the number in the Details column) and the
    **secret** (Details → Show Key).
 
-### LTI key (puts Insights in course navigation and Student support in the left-hand menu)
+### LTI key (puts Insights in course navigation and "Support & requests" in the left-hand menu)
 
 1. Generate the configuration:
 
@@ -211,6 +218,77 @@ has a tag grid:
   in courses where that person's role can manage differentiation tags; each
   course reports whether it worked. Canvas records who made each change.
 - Nothing is stored outside Canvas.
+
+## Requests: test accommodations and planned absences
+
+Everyone opens **Support & requests** from Canvas's left-hand menu (admins
+land on Student support, with a Requests button; everyone else lands on
+Requests).
+
+- **Students** book accommodations for an in-class summative (from the list
+  in `[requests]` in the school settings) at one of the standard start
+  times, at least 24 hours ahead. Split accommodations (double time) book two
+  sittings. If no standard time works, the request goes to the teacher, who
+  sets a time. Each booking sends a Google Calendar invite to the student
+  and the course's teachers; cancelling cancels the invite.
+- **Students** plan absences: they choose dates and a reason, and see, for
+  each class, the Canvas work due while they're out and in the week after,
+  with space for their plan. The work list is read live from Canvas, so work
+  a teacher adds later appears, marked "New since planned".
+- **Teachers** see requests for their classes under "My classes". They
+  approve their class's part of an absence plan or ask for changes, can add
+  to the list, and can give the student new due dates, which Insights sets
+  in Canvas for that student only.
+- **Admins** also see the whole school.
+- Notifications go to the Canvas inbox, so they follow each person's Canvas
+  notification settings.
+
+### Storage: Firestore
+
+Requests have a status, so unlike the rest of Insights they're stored: in
+Firestore (Native mode) in the same Google Cloud project, read and written
+by the Cloud Run service account. No server to run; Google backs it up.
+
+```
+gcloud services enable firestore.googleapis.com --project PROJECT
+gcloud firestore databases list --project PROJECT   # is there a (default) database?
+gcloud firestore databases create --location=REGION --project PROJECT   # if not
+gcloud projects add-iam-policy-binding PROJECT \
+  --member=serviceAccount:SERVICE_ACCOUNT --role=roles/datastore.user
+```
+
+If the project already has a `(default)` database in **Datastore mode**,
+Insights can't use it; ask before converting it.
+
+### Calendar invites (optional)
+
+A service account can't invite people to calendar events on its own, so
+Insights acts as one Google Workspace account (the *calendar organizer*)
+that can edit the accommodations calendar.
+
+1. Let the service account sign its own sign-ins (no key files):
+   ```
+   gcloud services enable iamcredentials.googleapis.com calendar-json.googleapis.com --project PROJECT
+   gcloud iam service-accounts add-iam-policy-binding SERVICE_ACCOUNT \
+     --member=serviceAccount:SERVICE_ACCOUNT --role=roles/iam.serviceAccountTokenCreator --project PROJECT
+   gcloud iam service-accounts describe SERVICE_ACCOUNT --format='value(uniqueId)'
+   ```
+2. In the Google Admin console (super admin): **Security → Access and data
+   control → API controls → Manage domain-wide delegation → Add new**. Client
+   ID: the `uniqueId` from above. Scope:
+   `https://www.googleapis.com/auth/calendar.events`.
+3. Set `ACCOMMODATIONS_CALENDAR_ID` (Calendar settings → Integrate calendar
+   → Calendar ID) and `CALENDAR_ORGANIZER` (an account with "Make changes to
+   events" on that calendar) in `deploy/env.yaml`.
+
+Without these two settings, requests still work; there are just no invites.
+
+### Teachers' email addresses
+
+Canvas doesn't let students read teachers' email addresses, so Insights
+remembers each person's email when they open it from Canvas. A teacher who
+has never opened Insights isn't on calendar invites yet; they get a Canvas
+inbox message about the booking instead.
 
 ## Troubleshooting
 

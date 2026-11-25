@@ -2,6 +2,7 @@
 
     python scripts/demo.py        # then open http://localhost:8000/demo
                                   # or /demo/support for Student support
+                                  # or /demo/student, /demo/requests for Requests
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -13,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flask import redirect, session  # noqa: E402
+from flask import redirect, request, session  # noqa: E402
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
@@ -35,22 +36,71 @@ app = create_app(
 )
 
 
-@app.route("/demo")
-def demo():
+class DemoCalendar:
+    """Prints invites instead of sending them."""
+
+    enabled = True
+
+    def create(self, event):
+        print("CALENDAR invite:", event["summary"], event["start"]["dateTime"], [a["email"] for a in event["attendees"]])
+        return f"demo-{time.time()}"
+
+    def update(self, event_id, changes):
+        pass
+
+    def cancel(self, event_id):
+        print("CALENDAR cancel:", event_id)
+
+
+app.extensions["calendar"] = DemoCalendar()
+# Teachers' emails, as Insights learns them when they open it from Canvas.
+app.extensions["request_store"].put("people", str(TEACHER_ID), {"name": "Taylor Teacher", "email": "taylor@example.org"})
+
+
+@app.before_request
+def act_as_signed_in_person():
+    # The fake Canvas answers as whoever this browser is signed in as.
+    user = session.get("user")
+    if user and not request.path.startswith("/demo"):
+        fake.token_user = int(user["canvas_user_id"])
+
+
+def sign_in(user_id, name, email=""):
     session.clear()
-    session["user"] = {"canvas_user_id": str(TEACHER_ID), "name": "Taylor Teacher"}
-    session["courses"] = {str(COURSE_ID): {"title": "Algebra 1"}}
+    session["user"] = {"canvas_user_id": str(user_id), "name": name, "email": email}
     session["tok"] = app.extensions["token_box"].seal(
-        {"canvas_user_id": str(TEACHER_ID), "access_token": fake.access_token, "refresh_token": None,
+        {"canvas_user_id": str(user_id), "access_token": fake.access_token, "refresh_token": None,
          "expires_at": time.time() + 3600}
     )
+
+
+@app.route("/demo")
+def demo():
+    sign_in(TEACHER_ID, "Taylor Teacher", "taylor@example.org")
+    session["courses"] = {str(COURSE_ID): {"title": "Algebra 1"}}
     return redirect(f"/courses/{COURSE_ID}")
+
+
+@app.route("/demo/student")
+def demo_student():
+    sign_in(1003, "Devon Dogwood", "devon@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    return redirect("/requests")
+
+
+@app.route("/demo/requests")
+def demo_requests():
+    sign_in(TEACHER_ID, "Taylor Teacher", "taylor@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
+    session["support"] = {"account_id": str(ACCOUNT_ID)}
+    return redirect("/requests")
 
 
 @app.route("/demo/support")
 def demo_support():
     demo()
     session["support"] = {"account_id": str(ACCOUNT_ID)}
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
     return redirect("/support")
 
 
