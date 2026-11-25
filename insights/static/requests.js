@@ -195,7 +195,7 @@
         el("p", { class: "lede" }, scope === "all"
           ? [el("strong", { text: plural(upcoming.length, "accommodated test") }), " coming up and ", el("strong", { text: plural(block.absences.length, "planned absence") }), " across the school."]
           : [waiting.length ? el("strong", { class: "attention", text: plural(waiting.length, "absence plan") + " waiting for you" }) : "No absence plans waiting for you",
-             needsTime.length ? [". ", el("strong", { class: "attention", text: plural(needsTime.length, "test booking") + " need a time" })] : "", "."]),
+             ...(needsTime.length ? [". ", el("strong", { class: "attention", text: plural(needsTime.length, "test booking") + (needsTime.length === 1 ? " needs" : " need") + " a time" })] : []), "."]),
         el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Accommodated tests" }), bookingRows(block.bookings.filter((b) => b.date >= data.today || b.status === "needs_time"), scope, refresh)]),
         el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(block.absences, scope)]),
       );
