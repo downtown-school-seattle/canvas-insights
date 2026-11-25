@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Student support · Insights{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
 {% block body %}
 <div class="app support" id="app">
   <header class="top">
@@ -18,8 +19,14 @@
     <p class="status" role="status" id="status">Reading every current course from Canvas. The first time can take up to a minute.</p>
   </div>
 
+  <nav class="views" aria-label="Student support" id="views" hidden>
+    <a href="#" id="nav-students">Students</a>
+    <a href="#tags" id="nav-tags">Differentiation tags</a>
+  </nav>
+
   <section id="list" hidden></section>
   <section id="detail" hidden></section>
+  <section id="tagsView" hidden></section>
 
   <footer class="foot">
     <p>Read from Canvas with your own account. Insights keeps this in memory for ten minutes so moving between students is quick, and writes nothing down. Refresh reads Canvas again.</p>

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hmac
+import secrets
 import time
 from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, render_template, request, session, url_for
 
-from . import school
+from . import school, tags
 from .analytics import FLAG_LABELS
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
@@ -34,7 +36,20 @@ def page():
             message="Open Student support from the left-hand menu in Canvas.",
         ), 401
     s = current_app.config["SETTINGS"]
-    return render_template("support.html", school_name=s.school.name)
+    return render_template("support.html", school_name=s.school.name, csrf=_csrf_token())
+
+
+def _csrf_token() -> str:
+    # The session cookie has to be SameSite=None to work inside Canvas, so
+    # changes also need this token, which only our own page can read.
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    return session["csrf"]
+
+
+def _csrf_ok() -> bool:
+    sent = request.headers.get("X-CSRF-Token", "")
+    return bool(session.get("csrf")) and hmac.compare_digest(sent, session["csrf"]) and request.is_json
 
 
 def _school(fresh: bool):
@@ -124,4 +139,62 @@ def student(student_id: int):
     if rec is None:
         return _error(404, "missing", "That student isn't in any current course.")
     s = current_app.config["SETTINGS"].school
-    return jsonify({**_meta(data), "student": school.detail(rec), "low_grade": s.low_grade_threshold})
+    return jsonify({**_meta(data), "student": school.detail(rec), "low_grade": s.low_grade_threshold,
+                    "tag_grid": tags.student_grid(data, student_id)})
+
+
+@bp.route("/api/support/tags")
+def tag_catalog():
+    if not _allowed():
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
+    data, err = _school(fresh=False)
+    if err:
+        return err
+    courses = {c["id"]: c["name"] for c in data.courses}
+    return jsonify({**_meta(data), "tags": tags.catalog(data), "course_names": {str(k): v for k, v in courses.items()}})
+
+
+@bp.route("/api/support/students/<int:student_id>/tags", methods=["POST"])
+def change_tags(student_id: int):
+    """Give a student a tag in some of their courses, or take it away."""
+    if not _allowed():
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
+    if not _csrf_ok():
+        return _error(400, "csrf", "Reload Student support and try again.")
+    data, err = _school(fresh=False)
+    if err:
+        return err
+    rec = data.students.get(student_id)
+    if rec is None:
+        return _error(404, "missing", "That student isn't in any current course.")
+    body = request.get_json(silent=True) or {}
+    name = tags.clean_name(body.get("name"))
+    set_name = tags.clean_name(body.get("set"))
+    if not name:
+        return _error(400, "invalid", "Give the tag a name.")
+    theirs = {c["course_id"] for c in rec["courses"]}
+
+    def ids(field):
+        try:
+            return [int(c) for c in body.get(field) or []]
+        except (TypeError, ValueError):
+            return None
+
+    add, remove = ids("add"), ids("remove")
+    if add is None or remove is None or not set(add + remove) <= theirs or set(add) & set(remove):
+        return _error(400, "invalid", "Those courses don't match this student's current courses.")
+
+    s = current_app.config["SETTINGS"]
+    client = CanvasClient(s.canvas_base_url, current_token(), current_app.extensions["http"],
+                          sleep=current_app.extensions.get("sleep") or time.sleep)
+    try:
+        with data.lock:
+            results = tags.change(client, data, student_id, set_name, name, add, remove)
+    except CanvasAuthError:
+        clear_token()
+        return _error(401, "reauth", "Canvas needs you to sign in again.", reauth_url=url_for("oauth.start", next="support"))
+    current_app.logger.info("tags changed for student %s by user %s: %s",
+                            student_id, session["user"]["canvas_user_id"],
+                            [(r["course_id"], r["action"], r["ok"]) for r in results])
+    return jsonify({"results": results, "tag_grid": tags.student_grid(data, student_id),
+                    "tags": sorted(rec["tags"], key=str.lower)})

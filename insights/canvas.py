@@ -96,6 +96,34 @@ class CanvasClient:
             pass
         return resp
 
+    def _write(self, method: str, path: str, data: dict | None = None):
+        """A change in Canvas. Never retried automatically except when
+        Canvas throttles before doing anything."""
+        url = f"{self.base_url}/api/v1{path}"
+        for delay in (*RETRY_DELAYS, None):
+            resp = self.http.request(method, url, data=data, headers=self.headers, timeout=30)
+            self.requests_made += 1
+            if _throttled(resp) and delay is not None:
+                self.sleep(delay)
+                continue
+            break
+        if resp.status_code == 401 and "WWW-Authenticate" in resp.headers:
+            raise CanvasAuthError("Canvas rejected the access token", 401)
+        if resp.status_code in (401, 403, 404):
+            raise CanvasPermissionError(
+                f"Canvas refused {_endpoint(url)} (HTTP {resp.status_code}): {_canvas_message(resp)}",
+                resp.status_code,
+            )
+        if resp.status_code >= 400:
+            raise CanvasError(f"Canvas returned HTTP {resp.status_code}: {_canvas_message(resp)}", resp.status_code)
+        return resp.json() if resp.content else {}
+
+    def post(self, path: str, data: dict | None = None):
+        return self._write("POST", path, data)
+
+    def delete(self, path: str, data: dict | None = None):
+        return self._write("DELETE", path, data)
+
     def get(self, path: str, params: dict | None = None):
         return self._request(f"{self.base_url}/api/v1{path}", params).json()
 

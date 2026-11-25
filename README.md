@@ -21,7 +21,10 @@ that Canvas itself doesn't put in one place:
 Canvas's left-hand menu and shows every student across every current course:
 who has flags and in which courses, lowest grade, recent missing work and
 differentiation tags, with a page per student showing each course's grade,
-flags, missing work and recent comments.
+flags, missing work and recent comments. It also manages **differentiation
+tags across the school**: see where a student has a tag in some courses but
+not others, and add or remove tags in all of a student's courses at once,
+saved straight to Canvas.
 
 Every course view can be narrowed to a Canvas **grading period** (the current one by
 default), to one section or one Canvas **differentiation
