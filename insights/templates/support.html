@@ -3,6 +3,7 @@
 {% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
 {% block body %}
 <div class="app support" id="app">
+  {% set current = "support" %}{% include "_appnav.html" %}
   <header class="top">
     <div>
       <p class="school">{{ school_name }} Insights</p>
@@ -10,9 +11,6 @@
     </div>
     <div class="top-actions">
       <span class="updated" id="updated" aria-live="polite"></span>
-      <a class="control" href="{{ url_for('desk.page') }}">Requests</a>
-      <a class="control" href="{{ url_for('curriculum.page') }}">Curriculum map</a>
-      <a class="control" href="{{ url_for('settings.page') }}">Settings</a>
       <button type="button" id="refresh" class="control">Refresh</button>
     </div>
   </header>

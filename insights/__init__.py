@@ -66,6 +66,23 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     for bp in (lti.bp, oauth.bp, api.bp, support.bp, desk.bp, curriculum.bp, settings_page.bp, web.bp):
         app.register_blueprint(bp)
 
+    @app.context_processor
+    def app_nav():
+        # The links in the bar at the top of every page (templates/_appnav.html).
+        from flask import session
+
+        from . import settings_store
+
+        def can_change_settings():
+            try:
+                return bool(session.get("user") and session.get("desk") and settings_store.my_areas())
+            except Exception:  # noqa: BLE001 - the nav never breaks a page
+                return False
+
+        admin = bool((session.get("desk") or {}).get("admin"))
+        return {"nav": {"admin": admin, "staff": admin or bool(session.get("staff")),
+                        "settings": can_change_settings()}}
+
     @app.after_request
     def security_headers(resp):
         resp.headers.setdefault(

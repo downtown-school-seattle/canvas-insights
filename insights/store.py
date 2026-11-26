@@ -14,7 +14,7 @@ Two interchangeable stores:
   demos only: it's lost on restart.
 
 Both offer the same few calls: create, get, update (read-modify-write, safe
-against two people changing a document at once) and simple queries.
+against two people changing a document at once), delete and simple queries.
 """
 
 from __future__ import annotations
@@ -72,6 +72,10 @@ class MemoryStore:
     def put(self, collection: str, doc_id: str, doc: dict) -> None:
         with self._lock:
             self._data.setdefault(collection, {})[doc_id] = copy.deepcopy(doc)
+
+    def delete(self, collection: str, doc_id: str) -> None:
+        with self._lock:
+            self._data.get(collection, {}).pop(doc_id, None)
 
     def all(self, collection: str) -> list[dict]:
         with self._lock:
@@ -211,6 +215,9 @@ class FirestoreStore:
             except Conflict:
                 time.sleep(0.05 * (attempt + 1))
         raise Conflict("too many people changing this at once")
+
+    def delete(self, collection: str, doc_id: str) -> None:
+        self._call("DELETE", f"{self._base()}/{quote(collection)}/{quote(doc_id)}")
 
     def all(self, collection: str) -> list[dict]:
         docs, token = [], ""

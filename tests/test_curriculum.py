@@ -350,3 +350,24 @@ def test_drafts_and_comments_stay_in_the_department(dept_app, fake):
     admin = Person(dept_app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
     assert admin.get("/api/curriculum/courses/H100").get_json()["comments"][0]["text"] == "Shall we cut this?"
     assert admin.get("/api/curriculum/export/guide").status_code == 200
+
+
+def test_rules_on_real_titles():
+    from insights.analytics import assignment_kind
+    from insights.config import SchoolSettings
+
+    # Titles like these are in DTS's Canvas this year.
+    assert summative_type("Projectiles & Inertia Quest") == "test"  # not a "project"
+    assert summative_type("Proyecto: Altar") == "project"
+    assert summative_type("Examen oral: Mi lugar favorito") == "oral"
+    assert summative_type("Prueba: Ser y estar") == "test"
+    s = SchoolSettings()
+    assert assignment_kind("(R) Upcoming Summative Work", "Recordatorios", s) is None  # a reminder
+    assert assignment_kind("(R) Upcoming work", "Summative Assignments (S)", s) == "S"  # the group still counts
+    courses = [
+        {"key": "E300", "summatives": [{"name": "From Close Reading to Thesis Statement - Complete the Worksheet"}]},
+        {"key": "E400", "summatives": [{"name": "Unit 1, \"From Close Reading to Thesis Statement\" Worksheet"}]},
+        {"key": "M100", "summatives": [{"name": "Chapter 1 Test"}, {"name": "Patriots & Loyalists - Game Portfolio"}]},
+        {"key": "M101", "summatives": [{"name": "Chapter 1 Test"}, {"name": "Norwich - Game Portfolio"}]},
+    ]
+    assert [r["keys"] for r in repeats(courses)] == [["E300", "E400"]]
