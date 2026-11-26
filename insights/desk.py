@@ -1,6 +1,6 @@
 """Requests: test accommodation bookings and planned absences, in Canvas.
 
-Students open "Support & requests" from Canvas's left-hand menu to book
+Students open Insights from Canvas's left-hand menu to book
 accommodations for an in-class summative or to plan an absence. Teachers
 review and approve from the same page. Who someone is, their courses,
 teachers and assignments all come from Canvas as the signed-in person; only
@@ -113,7 +113,7 @@ def _guard(fn):
 
     def wrapper(*args, **kwargs):
         if not _allowed():
-            return _error(403, "forbidden", "Open Support & requests from the left-hand menu in Canvas.")
+            return _error(403, "forbidden", "Open Insights from the left-hand menu in Canvas.")
         if request.method != "GET" and not _csrf_ok():
             return _error(400, "csrf", "Reload the page and try again.")
         try:

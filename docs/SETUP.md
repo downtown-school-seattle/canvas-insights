@@ -75,7 +75,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
 6. Note the **client ID** (the number in the Details column) and the
    **secret** (Details → Show Key).
 
-### LTI key (puts Insights in course navigation and "Support & requests" in the left-hand menu)
+### LTI key (puts Insights in course navigation and "Insights" in the left-hand menu)
 
 1. Generate the configuration:
 
@@ -221,7 +221,7 @@ has a tag grid:
 
 ## Requests: test accommodations and planned absences
 
-Everyone opens **Support & requests** from Canvas's left-hand menu (admins
+Everyone opens **Insights** from Canvas's left-hand menu (admins
 land on Student support, with a Requests button; everyone else lands on
 Requests).
 
@@ -350,6 +350,8 @@ map for anyone allowed to change something):
   Advanced) how summatives, formatives and block labels are recognized.
 * **Curriculum map:** departments from course codes. Its lists live on the
   map itself.
+* **4-year planner:** who keeps the planner, and who the advisors are. The
+  requirements and course list live on the planner's Setup tab.
 
 Canvas admins can change everything, and name other people for each area,
 picked by name from Canvas: for example the student support lead for
@@ -367,6 +369,40 @@ label (which must match the Canvas developer key) and everything in
 deployment settings (Canvas address, keys, calendar, Firestore) stay out of
 the Settings page on purpose. Overrides are kept in the Firestore collection
 `app_settings`.
+
+## 4-year planner
+
+Students see their own path to graduation: every course they've been a
+student in on Canvas (by term: a year-long course is a credit, a semester
+half), what they're taking now, and the years ahead they plan from the
+course list. Advisors approve each year's plan. Course requests still happen
+in your student information system.
+
+* **Who sees what.** Students: only their own plan. **Advisors** (named on
+  the Settings page): every plan; they approve plans and write notes. People
+  named to **change** the planner: also record transfer credit, PE and
+  service hours and waivers, correct how a course counts, and keep the
+  requirements and course list. Canvas admins: everything, plus reading every
+  student's courses from Canvas at once. Other staff see nothing.
+* **Requirements.** Start from the defaults (the 2026-27 handbook: English
+  4, language 2 with one credit at level 3 or higher, math 3, science 3 with
+  two lab credits, history 3, art 1, health ½, PE 1½, interdisciplinary 1,
+  electives 5; 10 service hours a year; 30 PE hours is half a credit), then
+  change them on the planner's **Setup** tab. Credit beyond a requirement
+  counts as electives.
+* **Subjects from course codes.** E, L (the digit is the level), M, S (lab),
+  SHW or W, H, A or AD, ID; anything else is an elective. A course on the
+  Setup course list overrides this, and one course for one student can be
+  corrected on their plan.
+* **Class year** comes from the school email (`name28@` is the class of
+  2028) unless it's set on the student's plan.
+* **What's stored.** Firestore collections `planner_students` (one document
+  per student: course names, codes and terms from Canvas, plans, records,
+  notes and a change history) and `planner_meta`. No grades are read: a
+  course counts once its term is over, unless someone marks it no credit.
+* A student's courses are read from Canvas with their own sign-in when they
+  open the plan (at most every 6 hours). Advisors see what was last read;
+  a Canvas admin can read every student at once from the Students tab.
 
 ## Nightly job: reminders, clean-up and dashboards
 

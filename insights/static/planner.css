@@ -1,0 +1,261 @@
+/* 4-year planner.
+   The page is a wall of courses: four grade columns, each course a block as
+   tall as its credit, coloured by the requirement it counts toward. Below
+   it, every requirement is a row of bricks, one per half credit: solid when
+   earned, striped this year, outlined when planned, dashed when still
+   needed. Everything else stays in the app's graphite-on-paper. */
+
+.planner {
+  --english: #b4543a;
+  --language: #7656a8;
+  --math: #1d6a96;
+  --science: #2e7d4f;
+  --history: #9a6a17;
+  --art: #b2427d;
+  --health: #2f8a8a;
+  --pe: #c0622b;
+  --interdisciplinary: #5a6b2f;
+  --electives: #6b7280;
+  --unit: 34px;          /* the height of half a credit on the wall */
+}
+.planner .s-english { --c: var(--english); }
+.planner .s-language { --c: var(--language); }
+.planner .s-math { --c: var(--math); }
+.planner .s-science { --c: var(--science); }
+.planner .s-history { --c: var(--history); }
+.planner .s-art { --c: var(--art); }
+.planner .s-health { --c: var(--health); }
+.planner .s-pe { --c: var(--pe); }
+.planner .s-interdisciplinary { --c: var(--interdisciplinary); }
+.planner .s-electives, .planner .s-other { --c: var(--electives); }
+
+.planner .back { margin: 14px 0 0; font-size: 14px; }
+.planner .back a::before { content: "‹ "; }
+
+/* --- The headline ------------------------------------------------------- */
+.plan-summary { margin: 18px 0 14px; }
+.plan-lede { margin: 0; font: 400 20px/1.3 var(--serif); }
+.plan-lede .big { font: 600 34px/1 var(--serif); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-right: 2px; }
+.verdict { margin: 6px 0 0; font-size: 14.5px; max-width: 75ch; }
+.verdict.ok { color: #2f6b3a; }
+.verdict.ok::before { content: "✓ "; }
+.verdict.gap { color: var(--amber); }
+.first-time { margin: 0 0 12px; font-size: 14px; }
+.waiting-note { background: var(--ink-wash); color: var(--graphite); border-radius: var(--radius); padding: 8px 12px; margin: 14px 0 0; }
+
+/* --- The wall ------------------------------------------------------------- */
+.wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 20px; }
+.col { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; min-width: 0; }
+.col.when-now { border-color: var(--ink); box-shadow: inset 0 3px 0 var(--ink); }
+.col.when-future { background: transparent; border-style: dashed; border-color: var(--rule-strong); }
+.col.before { background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.025) 8px 16px); }
+.col.other { grid-column: 1 / -1; }
+.col-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; margin-bottom: 10px; }
+.grade { margin: 0; font: 600 19px/1.2 var(--serif); }
+.col-year { margin: 0; grid-row: 2; color: var(--pencil); font-size: 13px; font-variant-numeric: tabular-nums; display: flex; gap: 8px; align-items: center; }
+.col-credits { margin: 0; grid-row: 1 / span 2; grid-column: 2; color: var(--pencil); font-size: 13px; font-variant-numeric: tabular-nums; align-self: center; }
+.col-before { margin: 2px 0 0; grid-column: 1 / -1; font-size: 12.5px; color: var(--pencil); font-style: italic; }
+.now { background: var(--ink); color: var(--sheet); border-radius: 99px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 18px; }
+
+.blks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.blk {
+  position: relative;
+  min-height: calc(var(--unit) * var(--cr, 1) * 2 - 6px);
+  padding: 6px 28px 6px 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 9%, var(--sheet));
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--sheet));
+  border-left: 5px solid var(--c);
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+}
+.blk.st-current {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 7%, var(--sheet)) 0 7px, color-mix(in srgb, var(--c) 16%, var(--sheet)) 7px 14px);
+}
+.blk.st-planned { background: var(--sheet); border-style: dashed; border-left-style: solid; }
+.blk.st-none { opacity: 0.55; }
+.blk.st-none .blk-name { text-decoration: line-through; }
+.blk-name { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.blk-sub, .blk-tag { font-size: 12.5px; color: #4f555c; font-variant-numeric: tabular-nums; }
+.blk-tag { color: color-mix(in srgb, var(--c) 75%, var(--graphite)); }
+.blk-note { font-size: 12.5px; font-style: italic; color: #4f555c; }
+.blk-x {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--pencil); font-size: 17px; line-height: 1;
+}
+.blk-x:hover { background: var(--red-wash); color: var(--red); }
+.blk-empty { color: var(--pencil); font-size: 13.5px; padding: 10px 2px; }
+.blk-edit { margin-top: 4px; font-size: 13px; }
+.blk-edit summary { color: var(--ink); cursor: pointer; width: max-content; }
+.blk-form { display: grid; gap: 6px; padding: 8px 0 2px; }
+.blk-form label { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.blk-form label.check { justify-content: flex-start; }
+.blk-form select, .blk-form input[type="number"], .blk-form input[type="text"] {
+  border: 1px solid var(--rule-strong); border-radius: 6px; padding: 4px 6px; background: var(--sheet); font-size: 13px; min-width: 0;
+}
+.blk-form input[type="number"] { width: 70px; }
+.blk-form .status { margin: 0; }
+
+/* Plan status at the top of a year that has a plan */
+.plan-state { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; margin: -2px 0 10px; }
+.state-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pencil); }
+.plan-state.waiting .state-dot { background: var(--ink); }
+.plan-state.approved .state-dot { background: #2f6b3a; }
+.plan-state.changes .state-dot { background: var(--amber); }
+.plan-state.changes strong { color: var(--amber); }
+.plan-note { flex-basis: 100%; margin: 4px 0 0; padding: 6px 8px; background: var(--amber-wash); border-radius: 6px; font-size: 13.5px; white-space: pre-wrap; }
+.plan-state.approved .plan-note { background: #e9f4ec; }
+
+.col-actions { margin-top: 10px; display: grid; gap: 8px; }
+.col-actions .status { margin: 0; font-size: 13px; }
+.col-actions .send { width: 100%; }
+.add-course > summary { list-style: none; width: 100%; text-align: center; color: var(--ink); border-style: dashed; cursor: pointer; }
+.add-course > summary::-webkit-details-marker { display: none; }
+.add-course > summary::before { content: "+ "; }
+.add-course[open] > summary { border-style: solid; background: var(--ink-wash); }
+.add-course .pick { display: grid; gap: 8px; margin-top: 8px; }
+.add-course input[type="search"], .other-course input, .other-course select, .decide textarea {
+  width: 100%; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 6px 8px; background: var(--sheet); font-size: 14px; min-width: 0;
+}
+.pick-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); }
+.pick-group > ul { list-style: none; margin: 0; padding: 0; }
+.pick-h { margin: 0; padding: 6px 8px 2px; font-size: 12.5px; font-weight: 600; color: color-mix(in srgb, var(--c) 80%, var(--graphite)); position: sticky; top: 0; background: var(--sheet); }
+button.pick { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid var(--c); background: none; padding: 6px 8px; font-size: 13.5px; margin: 0 0 1px; }
+button.pick:hover, button.pick:focus-visible { background: color-mix(in srgb, var(--c) 10%, var(--sheet)); }
+.pick-name { font-weight: 600; }
+.pick-note { display: block; font-size: 12.5px; color: var(--pencil); }
+.pick-list > li.muted { padding: 8px; }
+.other-course summary { font-size: 13px; color: var(--ink); cursor: pointer; }
+.row { display: flex; gap: 6px; align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.other-course .row { margin-top: 6px; }
+.other-course .row > input { flex: 1 1 100%; }
+.other-course .row > select { flex: 1 1 0; }
+.decide { display: grid; gap: 6px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.decide .status { margin: 0; }
+
+/* --- Requirements: bricks --------------------------------------------------- */
+.below { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+.below > .sheet { margin-bottom: 16px; }
+.brick-key { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; font-size: 12.5px; color: var(--pencil); --c: var(--graphite); }
+.brick-key li { display: flex; align-items: center; gap: 5px; }
+.req-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.req { display: grid; grid-template-columns: 9.5em minmax(0, auto) 1fr; gap: 2px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
+.req:first-child { border-top: 0; }
+.req-name { font-weight: 600; font-size: 14.5px; }
+.req-text { color: var(--pencil); font-size: 13px; font-variant-numeric: tabular-nums; }
+.req.short .req-text { color: var(--amber); }
+.req-check { grid-column: 2 / -1; font-size: 13px; color: var(--pencil); }
+.req-check.unmet { color: var(--amber); }
+.req-check.met { color: #2f6b3a; }
+.bricks { display: flex; flex-wrap: wrap; gap: 3px; max-width: 220px; }
+.brick { display: inline-block; width: 18px; height: 14px; border-radius: 3px; border: 1.5px solid var(--c); }
+.brick.earned { background: var(--c); }
+.brick.current { background: repeating-linear-gradient(135deg, var(--c) 0 2.5px, transparent 2.5px 5px); }
+.brick.planned { background: var(--sheet); }
+.brick.missing { border-style: dashed; border-color: color-mix(in srgb, var(--c) 45%, var(--sheet)); background: transparent; }
+
+/* --- Service and PE ----------------------------------------------------------- */
+.side .sheet-h + .muted { margin-top: 0; }
+.svc { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.svc li { display: grid; grid-template-columns: 5.5em 1fr; gap: 0 10px; align-items: center; font-size: 13.5px; }
+.svc li.cur .svc-year { font-weight: 600; }
+.svc-hours { grid-column: 2; color: var(--pencil); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.meter { display: block; height: 8px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+.meter .fill { display: block; height: 100%; background: var(--health); border-radius: 99px; }
+.meter .fill.done { background: #2f6b3a; }
+
+/* --- Records, notes, profile ----------------------------------------------------- */
+.records li { border-top: 1px solid var(--rule); padding: 8px 0; }
+.records li:first-child { border-top: 0; }
+.rec-kind { font-weight: 600; font-size: 13.5px; }
+.record-form { margin-top: 8px; }
+.record-form > summary { width: max-content; list-style: none; cursor: pointer; }
+.record-form > summary::-webkit-details-marker { display: none; }
+.record-form[open] > summary { margin-bottom: 8px; }
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 12px; }
+.rec-grid .field { padding-left: 0; padding-right: 0; }
+.rec-grid input[type="number"], .profile input[type="number"] { width: 100%; }
+.record-form .form-foot, .notes + .field + .form-foot { padding-left: 0; padding-right: 0; align-items: center; }
+.form-foot .status { margin: 0 auto 0 0; }
+.planner .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; color: var(--graphite); font-size: 14.5px; }
+.notes li { padding: 8px 12px; border-radius: 8px; max-width: 70ch; }
+.notes .from-student { background: var(--paper); border: 1px solid var(--rule); }
+.notes .from-advisor { background: var(--ink-wash); }
+.note-by { margin: 0 0 2px; font-size: 13.5px; }
+.note-text { margin: 0; white-space: pre-wrap; }
+.planner .sheet .field { padding-left: 0; padding-right: 0; }
+.planner .sheet .field textarea { width: 100%; }
+.planner .sheet > .form-foot { padding-left: 0; padding-right: 0; }
+.profile > summary { cursor: pointer; }
+.profile .row .field { flex: 0 1 180px; }
+
+/* --- Advisors: every student ---------------------------------------------------- */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 10px; }
+.filters select, .filters input[type="search"] { border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 5px 10px; background: var(--sheet); font-size: 14px; }
+.filters input[type="search"] { margin-left: auto; min-width: 200px; }
+table.plans { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.plans th, table.plans td { text-align: left; padding: 9px 14px; border-top: 1px solid var(--rule); vertical-align: middle; }
+table.plans thead th { border-top: 0; font-size: 13px; color: var(--pencil); font-weight: 600; }
+table.plans tbody th { font-weight: 600; }
+table.plans .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.plans td.empty { color: var(--pencil); padding: 18px 14px; }
+.credits-cell { display: flex; align-items: center; gap: 10px; }
+.mini { display: flex; width: 120px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--rule) 0 9px, var(--sheet) 9px 10px); overflow: hidden; flex: none; }
+.mini .seg { display: block; height: 100%; }
+.mini .seg.earned { background: var(--graphite); }
+.mini .seg.current { background: repeating-linear-gradient(135deg, var(--graphite) 0 2px, transparent 2px 4px); }
+.mini .seg.planned { background: var(--rule-strong); }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.pill.waiting { background: var(--ink-wash); color: var(--ink); }
+.pill.ok { background: #e9f4ec; color: #2f6b3a; }
+.pill.gap { background: var(--amber-wash); color: var(--amber); }
+.pill.bad { background: var(--red-wash); color: var(--red); white-space: normal; }
+.pill.none { background: transparent; color: var(--pencil); border: 1px dashed var(--rule-strong); }
+
+/* --- Setup ---------------------------------------------------------------------- */
+.req-row, .cat-row { display: grid; gap: 6px 8px; align-items: center; padding: 3px 0; }
+.req-row { grid-template-columns: minmax(140px, 1fr) 80px minmax(160px, 2fr) 80px; }
+.cat-row { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 56px 80px; }
+.req-row.head, .cat-row.head { font-size: 12.5px; color: var(--pencil); font-weight: 600; }
+.req-row input, .cat-row input[type="text"], .cat-row input[type="number"], .cat-row select {
+  width: 100%; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 5px 8px; background: var(--sheet); font-size: 14px;
+}
+.cat-row input[type="checkbox"] { justify-self: center; }
+
+/* --- Narrow -------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .below { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .cat-row.head, .req-row.head { display: none; }
+  .cat-row { grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); padding: 8px 0; }
+  .req-row { grid-template-columns: 1fr 80px; border-top: 1px solid var(--rule); padding: 8px 0; }
+  .req-row input[type="text"]:nth-of-type(2) { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .planner { --unit: 28px; }
+  .wall { grid-template-columns: 1fr; }
+  .plan-lede { font-size: 17px; }
+  .plan-lede .big { font-size: 28px; }
+  .req { grid-template-columns: 1fr; }
+  .req-check { grid-column: 1; }
+  .filters input[type="search"] { margin-left: 0; flex: 1 1 100%; }
+  .credits-cell .mini { display: none; }
+  table.plans th, table.plans td { padding: 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .planner * { transition: none !important; } }
+/* On a phone, where you stand comes before the long list of courses. */
+@media (max-width: 560px) {
+  .planner #view { display: flex; flex-direction: column; }
+  .planner #view > .below { order: 2; }
+  .planner #view > .wall { order: 3; }
+  .planner #view > .wall ~ *:not(.below) { order: 4; }
+}
+.planner textarea { font: inherit; }
+.decide textarea { min-height: 62px; }
+/* "How it counts" stays out of the way until you point at or tab to a course. */
+@media (hover: hover) {
+  .blk-edit:not([open]) summary { opacity: 0; }
+  .blk:hover .blk-edit summary, .blk:focus-within .blk-edit summary { opacity: 1; }
+}

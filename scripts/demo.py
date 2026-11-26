@@ -6,6 +6,8 @@
                                   # or /demo/curriculum (a curriculum lead),
                                   #    /demo/curriculum/teacher (a teacher)
                                   # or /demo/settings (a Canvas admin)
+                                  # or /demo/planner (a student), /demo/planner/advisor,
+                                  #    /demo/planner/admin
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -21,7 +23,7 @@ from flask import redirect, request, session  # noqa: E402
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
-from scripts import curriculum_demo  # noqa: E402
+from scripts import curriculum_demo, planner_demo  # noqa: E402
 from insights import curriculum  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
 
@@ -117,6 +119,13 @@ def _seed_curriculum():
     if not _seeded:
         with app.app_context():
             curriculum_demo.seed(app.extensions["request_store"], curriculum.current_year())
+            from datetime import datetime, timezone
+
+            from insights import planner
+
+            now = datetime.now(timezone.utc)
+            planner_demo.seed(app.extensions["request_store"], now.date(), planner.year_of(now.date()),
+                              now.isoformat().replace("+00:00", "Z"), fake)
             from insights import settings_store
 
             settings_store.forget()  # the seed wrote settings behind its back
@@ -149,6 +158,32 @@ def demo_curriculum_teacher():
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
     session["cmap_teaching"] = curriculum_demo.teaching_cache("S200")
     return redirect("/curriculum")
+
+
+@app.route("/demo/planner")
+def demo_planner():
+    _seed_curriculum()
+    sign_in(2001, "Maya Okafor", "mayao28@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    session["student"] = True
+    return redirect("/planner")
+
+
+@app.route("/demo/planner/advisor")
+def demo_planner_advisor():
+    _seed_curriculum()
+    sign_in(planner_demo.ADVISOR["id"], planner_demo.ADVISOR["name"], "riley@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    return redirect("/planner#students")
+
+
+@app.route("/demo/planner/admin")
+def demo_planner_admin():
+    _seed_curriculum()
+    sign_in(TEACHER_ID, "Avery Admin", "head@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
+    session["support"] = {"account_id": str(ACCOUNT_ID)}
+    return redirect("/planner#students")
 
 
 if __name__ == "__main__":

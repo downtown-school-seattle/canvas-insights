@@ -336,6 +336,7 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
     student = any(r.endswith(("#Student", "#Learner")) for r in roles) and not admin \
         and not any(r.endswith(("#Instructor", "#Faculty", "#Staff", "#TeachingAssistant")) for r in roles)
     remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
+    session["student"] = student
     target = url_for("support.page") if admin else url_for("desk.page")
     if current_token() is None:
         target = url_for("oauth.start", next="support" if admin else "desk")
@@ -361,7 +362,7 @@ def jwks():
 
 
 def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: bool = False,
-                        menu_label: str = "Support & requests") -> dict:
+                        menu_label: str = "Insights") -> dict:
     """The LTI developer key configuration Canvas needs for this tool."""
     base = tool_base_url.rstrip("/")
     launch_url = f"{base}/lti/launch"
@@ -396,7 +397,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
     return {
         "title": "Insights",
         "description": "Grading, feedback, missing work and Canvas blind spots for each course. "
-        "Reads Canvas as the signed-in person. Stores only test accommodation and planned absence requests.",
+        "Reads Canvas as the signed-in person. Stores requests, curriculum pages and 4-year plans; never grades.",
         "oidc_initiation_url": f"{base}/lti/login",
         "target_link_uri": launch_url,
         "public_jwk_url": f"{base}/lti/jwks",

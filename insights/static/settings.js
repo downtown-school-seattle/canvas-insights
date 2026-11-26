@@ -279,6 +279,15 @@
     ];
   }
 
+  function plannerArea(area) {
+    return [
+      section("4-year planner", "Graduation requirements, the course list, and the hours for service learning and PE are set on the planner itself, by the people below.", [
+        el("p", {}, el("a", { class: "control", href: "/planner#setup", text: "Open planner setup" })),
+      ]),
+      peopleBlock("advisors", "Advisors", "Advisors see every student's 4-year plan, approve plans and write notes. Students see only their own.", area.advisors || []),
+    ];
+  }
+
   function section(title, hint, children) {
     return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...children]);
   }
@@ -301,17 +310,23 @@
   }
 
   function editorsBlock(area) {
-    const names = { requests: "Requests settings", support: "Student support settings", curriculum: "the curriculum map's shared lists, and every course page" };
-    const parts = [el("h2", { class: "sheet-h", text: "Who can change these" }),
-      el("p", { class: "muted", text: "Canvas admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : "") })];
+    const names = { requests: "Requests settings", support: "Student support settings", curriculum: "the curriculum map's shared lists, and every course page",
+      planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
+    return peopleBlock(area.key, "Who can change these", "Canvas admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
+  }
+
+  function peopleBlock(key, title, hint, current) {
+    const parts = [el("h2", { class: "sheet-h", text: title }), el("p", { class: "muted", text: hint })];
     if (data.admin) {
-      const people = area.editors.map((p) => Object.assign({}, p));
+      const people = current.map((p) => Object.assign({}, p));
       const msg = el("p", { class: "status", role: "status" });
       const btn = el("button", { class: "control", type: "button", text: "Save people", on: { click: async () => {
         btn.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
         try {
-          const out = await api("/api/settings/" + area.key + "/editors", { people });
-          Object.assign(area, out.area); data.history = out.history;
+          const out = await api("/api/settings/" + key + "/editors", { people });
+          const area = data.areas.find((a) => a.key === out.area.key);
+          if (area) Object.assign(area, out.area);
+          data.history = out.history;
           msg.textContent = "Saved."; msg.className = "status ok";
         } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
         btn.disabled = false;
@@ -319,13 +334,13 @@
       parts.push(peoplePicker(people, "Add someone", () => { msg.textContent = "Not saved yet."; msg.className = "status"; }),
         el("div", { class: "form-foot" }, [btn, msg]));
     } else {
-      parts.push(area.editors.length ? el("ul", { class: "plain" }, area.editors.map((e) => el("li", { text: e.name }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
+      parts.push(current.length ? el("ul", { class: "plain" }, current.map((e) => el("li", { text: e.name }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
     }
     return el("section", { class: "sheet pad" }, parts);
   }
 
   function historyBlock(key) {
-    const rows = (data.history || []).filter((h) => h.area === key).slice(0, 15);
+    const rows = (data.history || []).filter((h) => h.area === key || (key === "planner" && h.area === "advisors")).slice(0, 15);
     if (!rows.length) return null;
     return el("details", { class: "sheet pad history" }, [
       el("summary", { text: "Recent changes" }),
@@ -339,7 +354,8 @@
     const area = data.areas.find((a) => a.key === key) || data.areas[0];
     nav.replaceChildren(...data.areas.map((a) => el("a", { href: "#" + a.key, "aria-current": a.key === area.key ? "page" : null, text: a.label })));
     nav.hidden = false;
-    const body = area.key === "requests" ? requestsArea(area) : area.key === "support" ? supportArea(area) : curriculumArea(area);
+    const body = area.key === "requests" ? requestsArea(area) : area.key === "support" ? supportArea(area)
+      : area.key === "planner" ? plannerArea(area) : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;
   }

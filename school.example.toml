@@ -59,7 +59,7 @@ min_gap_minutes = 30
 booking_notice_hours = 24
 absence_reasons = ["Family obligation", "Religious / spiritual observance", "Extracurricular (e.g. sports competition)", "College visit", "Planned medical"]
 absence_lookahead_days = 7
-menu_label = "Support & requests"
+menu_label = "Insights"
 # Delete absences and bookings this many days after they're over (0 keeps
 # them). Needs the nightly job.
 keep_days = 0

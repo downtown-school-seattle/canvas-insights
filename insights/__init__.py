@@ -15,7 +15,7 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, curriculum, desk, lti, oauth, settings_page, support, web
+from . import api, curriculum, desk, lti, oauth, planner, settings_page, support, web
 from .google import make_calendar
 from .store import make_store
 from .config import Settings
@@ -63,7 +63,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         calendar=make_calendar(settings, http),
     )
 
-    for bp in (lti.bp, oauth.bp, api.bp, support.bp, desk.bp, curriculum.bp, settings_page.bp, web.bp):
+    for bp in (lti.bp, oauth.bp, api.bp, support.bp, desk.bp, curriculum.bp, planner.bp, settings_page.bp, web.bp):
         app.register_blueprint(bp)
 
     @app.context_processor
@@ -79,9 +79,21 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001 - the nav never breaks a page
                 return False
 
+        def sees_planner():
+            # Students (their own plan) and the people named for it.
+            try:
+                if not (session.get("user") and session.get("desk")):
+                    return False
+                if session.get("student"):
+                    return True
+                return bool(settings_store.can_edit("planner") or
+                            settings_store.my_id() in settings_store.editor_ids("advisors"))
+            except Exception:  # noqa: BLE001
+                return False
+
         admin = bool((session.get("desk") or {}).get("admin"))
         return {"nav": {"admin": admin, "staff": admin or bool(session.get("staff")),
-                        "settings": can_change_settings()}}
+                        "settings": can_change_settings(), "planner": sees_planner()}}
 
     @app.after_request
     def security_headers(resp):
@@ -97,7 +109,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             if name in request.cookies:
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
-        if request.path.startswith(("/api/", "/courses/", "/support", "/requests", "/curriculum", "/settings", "/lti/launch", "/oauth/")):
+        if request.path.startswith(("/api/", "/courses/", "/support", "/requests", "/curriculum", "/planner", "/settings", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

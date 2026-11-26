@@ -3,7 +3,7 @@
 Use this when you have an accommodation on your student support plan and an
 in-class test or quiz coming up.
 
-1. In Canvas, open **Support & requests** from the left-hand menu.
+1. In Canvas, open **Insights** from the left-hand menu.
 2. Choose **Book test accommodations**.
 3. Pick the class, then the test from the list. (If it isn't listed, type
    its name.)
