@@ -225,3 +225,15 @@
 .run-v { font: 600 14px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
 .run-t { font-size: 11px; color: var(--pencil); }
 .tcard-row { grid-template-columns: auto 1fr; }
+.seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; margin: 4px 0 10px; }
+.seg-b { border: 0; background: var(--sheet); padding: 5px 14px; font-size: 14px; color: var(--graphite); }
+.seg-b + .seg-b { border-left: 1px solid var(--rule-strong); }
+.seg-b[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.heat.grouped tr.group th { font-weight: 650; padding-top: 12px; }
+.heat.grouped tr.group th .tag { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--pencil); }
+.heat.grouped tr.group th .solo { font-weight: 600; margin-left: 6px; }
+.heat.grouped tr.group td:not(.cell) { padding-top: 12px; }
+.heat.grouped tr.sub th { padding-left: 22px; font-weight: 400; }
+.heat.grouped tr.sub .cell { font-weight: 500; opacity: 0.92; }
+.heat.grouped tr.group .cell { font-weight: 700; }
+.heat.grouped tbody tr.group:not(:first-child) th, .heat.grouped tbody tr.group:not(:first-child) td { border-top: 2px solid var(--rule); }

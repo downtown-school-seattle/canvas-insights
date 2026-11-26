@@ -396,6 +396,7 @@
 
   function heat(v) {
     if (v === null || v === undefined) return "h-none";
+    v = Math.round(v * 10) / 10;  // shade what's shown, so equal numbers match
     // Most results sit between Agree and Strongly agree, so the shades are
     // finest there.
     return v < 3.5 ? "h1" : v < 3.8 ? "h2" : v < 4.1 ? "h3" : v < 4.4 ? "h4" : "h5";
@@ -426,6 +427,64 @@
     );
   }
 
+  // Terms (or courses) as groups: a summary row for each, then its courses
+  // (or terms). Averages in a summary row are weighted by responses.
+  let heatGroup = "term";
+
+  function heatTable(d) {
+    const wrap = el("div", { class: "heat-block" });
+    const draw = () => {
+      const groups = new Map();
+      for (const r of d.rows) {
+        const key = heatGroup === "term" ? r.school_year + " " + r.semester : r.course;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      }
+      const weighted = (rs, pick) => {
+        let sum = 0, n = 0;
+        rs.forEach((r) => { const v = pick(r); if (v !== null && v !== undefined && r.n) { sum += v * r.n; n += r.n; } });
+        return n ? sum / n : null;
+      };
+      const cell = (v, extra) => el("td", { class: "num cell " + heat(v) + (extra || ""), text: v !== null && v !== undefined ? v.toFixed(1) : "–" });
+      const body = [];
+      for (const [key, rs] of groups) {
+        const earlier = rs.every((r) => r.source === "earlier");
+        const n = rs.reduce((a, r) => a + r.n, 0);
+        body.push(el("tr", { class: "group" }, [
+          el("th", { scope: "rowgroup", colspan: "1" }, [key, earlier && heatGroup === "term" ? el("span", { class: "tag", text: "earlier form" }) : null]),
+          el("td", { class: "num", text: rs.length > 1 ? n + " in " + rs.length + " " + (heatGroup === "term" ? "courses" : "terms") : String(n) }),
+          ...d.sections.map((s) => cell(weighted(rs, (r) => r.sections[s.key]))),
+          cell(weighted(rs, (r) => r.overall), " overall"),
+        ]));
+        if (rs.length > 1 || heatGroup === "course") {
+          for (const r of rs) {
+            body.push(el("tr", { class: "sub " + r.source }, [
+              el("th", { scope: "row" }, el("a", { href: r.source === "insights" ? "#review/" + r.id : "#earlier/" + r.id,
+                text: heatGroup === "term" ? r.course : r.school_year + " " + r.semester + (r.source === "earlier" ? " (earlier form)" : "") })),
+              el("td", { class: "num", text: r.n + (r.enrolled ? " of " + r.enrolled : "") }),
+              ...d.sections.map((s) => cell(r.sections[s.key])),
+              cell(r.overall, " overall"),
+            ]));
+          }
+        } else {
+          // One course that term: the summary row is that course; link it.
+          const r = rs[0];
+          body[body.length - 1].firstChild.append(" ", el("a", { href: r.source === "insights" ? "#review/" + r.id : "#earlier/" + r.id, class: "solo", text: r.course }));
+        }
+      }
+      const toggle = el("div", { class: "seg", role: "group", "aria-label": "Group by" }, [["term", "By term"], ["course", "By course"]].map(([k, t]) =>
+        el("button", { type: "button", class: "seg-b", "aria-pressed": String(heatGroup === k), text: t, on: { click: () => { heatGroup = k; draw(); } } })));
+      wrap.replaceChildren(toggle, el("div", { class: "table-wrap" }, el("table", { class: "heat grouped" }, [
+        el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: heatGroup === "term" ? "Term and course" : "Course and term" }),
+          el("th", { scope: "col", class: "num", text: "Responses" }),
+          ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
+        el("tbody", {}, body),
+      ])));
+    };
+    draw();
+    return wrap;
+  }
+
   async function drawTeacher(label, mine) {
     view.replaceChildren(status("", "Loading…"));
     let d;
@@ -444,18 +503,8 @@
       el("h2", { class: "sheet-h", text: "Over time" }),
       el("p", { class: "muted", text: "Average across every statement, each term (all courses that term together)." }),
       trendChart(trend, "Average by term"),
-      el("p", { class: "muted", text: "By course and section, out of 5. Shading: amber below 3.8, then lighter to darker blue up to 4.4 and above. Click a course to see its responses." }),
-      el("div", { class: "table-wrap" }, el("table", { class: "heat" }, [
-        el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Term" }), el("th", { scope: "col", text: "Course" }), el("th", { scope: "col", class: "num", text: "Responses" }),
-          ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
-        el("tbody", {}, d.rows.map((r) => el("tr", { class: r.source }, [
-          el("td", { text: r.school_year + " " + r.semester }),
-          el("th", { scope: "row" }, el("a", { href: r.source === "insights" ? "#review/" + r.id : "#earlier/" + r.id, text: r.course })),
-          el("td", { class: "num", text: r.n + (r.enrolled ? " of " + r.enrolled : "") }),
-          ...d.sections.map((s) => el("td", { class: "num cell " + heat(r.sections[s.key]), text: r.sections[s.key] !== undefined ? r.sections[s.key].toFixed(1) : "–" })),
-          el("td", { class: "num cell overall " + heat(r.overall), text: r.overall !== null ? r.overall.toFixed(1) : "–" }),
-        ]))),
-      ])),
+      el("p", { class: "muted", text: "By section, out of 5. Shading: amber below 3.8, then lighter to darker blue up to 4.4 and above. Click a course to see its responses." }),
+      heatTable(d),
     ]));
     if (d.latest) {
       const L = d.latest;
