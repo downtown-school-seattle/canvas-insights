@@ -14,3 +14,6 @@ you. Then **See results** shows the average for each area, a bar for each
 statement (disagreement to the left, agreement to the right), comments, and
 how this term compares with your earlier ones. Comments are shuffled for
 each question, so they can't be lined up to one student.
+
+Results from earlier years, on the form the school used before, appear
+under **Your results** too, once a reviewer shares them.

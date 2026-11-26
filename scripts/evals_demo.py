@@ -87,7 +87,10 @@ def seed(store, teacher_id: int, teacher_name: str, course_ids: dict, now: datet
                 counts[q["key"]] = c
         store.put(evals.HISTORY, f"demo-{yr}-{sem}", {"school_year": yr, "semester": sem,
                                                      "teacher": evals.default_teacher_label(teacher_name),
-                                                     "course": evals.default_course_label(alg_name), "n": 16, "counts": counts})
+                                                     "course": evals.default_course_label(alg_name), "n": 16, "counts": counts,
+                                                     "comments": {"stength_comment": sorted(COMMENTS["stength_comment"]),
+                                                                  "growth_comment": sorted(COMMENTS["growth_comment"]),
+                                                                  "balance_comment": sorted(COMMENTS["balance_comment"])}})
 
     def people(doc):
         eds = dict(doc.get("editors") or {})

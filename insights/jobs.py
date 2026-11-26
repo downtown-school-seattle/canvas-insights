@@ -379,8 +379,11 @@ def export_evals(app, http, auth) -> int:
 
 
 def import_eval_history(app, http, auth) -> int:
-    """Counts per question for each earlier term, teacher and course, from
-    the school's table (not names or comments), for teachers' results."""
+    """For each earlier term, teacher and course in the school's table:
+    counts per question, and the comments without names. Teachers see the
+    counts with their results; reviewers choose whether to share the
+    comments. What reviewers decided (shared with, hidden comments) is kept
+    when this runs again."""
     import hashlib
 
     from .evals import DEFAULT_FORM, HISTORY, META
@@ -402,8 +405,10 @@ def import_eval_history(app, http, auth) -> int:
     keys = [q["key"] for sec in form["sections"] for q in sec["questions"] if q["key"] in have]
     if not keys:
         return 0
+    ckeys = [k for k in ([sec.get("comment_key") for sec in form["sections"]] + [o["key"] for o in form.get("open") or []])
+             if k and k in have]
     where = "WHERE response_id IS NULL" if "response_id" in have else ""
-    cols = ", ".join(f"`{k}`" for k in keys)
+    cols = ", ".join(f"`{k}`" for k in keys + ckeys)
     q = (f"SELECT school_year, semester, teacher, course, {cols} FROM `{project}.{dataset}.{table}` {where}")
     r = http.post(f"{BIGQUERY}/projects/{project}/queries", headers=headers, timeout=90,
                   json={"query": q, "useLegacySql": False, "maxResults": 20000, "timeoutMs": 60000})
@@ -416,15 +421,24 @@ def import_eval_history(app, http, auth) -> int:
     for row in body.get("rows") or []:
         v = [c.get("v") for c in row["f"]]
         key = tuple(v[:4])
-        g = groups.setdefault(key, {"n": 0, "counts": {k: [0] * len(scale) for k in keys}})
+        g = groups.setdefault(key, {"n": 0, "counts": {k: [0] * len(scale) for k in keys},
+                                    "comments": {k: [] for k in ckeys}})
         g["n"] += 1
-        for k, ans in zip(keys, v[4:]):
+        for k, ans in zip(keys, v[4:4 + len(keys)]):
             if ans in scale:
                 g["counts"][k][scale.index(ans)] += 1
+        for k, text in zip(ckeys, v[4 + len(keys):]):
+            if text and str(text).strip():
+                g["comments"][k].append(str(text).strip())
+    kept = ("shared_with", "shared_with_name", "shared_by", "shared_at", "note", "hidden")
     for (year, semester, teacher, course), g in groups.items():
         doc_id = hashlib.sha256(f"{year}|{semester}|{teacher}|{course}".encode()).hexdigest()[:24]
+        old = store.get(HISTORY, doc_id) or {}
+        # Sorted so the order says nothing about who wrote what.
+        comments = {k: sorted(v) for k, v in g["comments"].items()}
         store.put(HISTORY, doc_id, {"school_year": year or "", "semester": semester or "", "teacher": teacher or "",
-                                    "course": course or "", "n": g["n"], "counts": g["counts"]})
+                                    "course": course or "", "n": g["n"], "counts": g["counts"], "comments": comments,
+                                    **{k: old[k] for k in kept if k in old}})
     log.info("course evaluations: summarized %s earlier term-course results", len(groups))
     return len(groups)
 

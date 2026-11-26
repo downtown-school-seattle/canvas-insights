@@ -24,6 +24,13 @@ evaluations**. Only reviewers see responses.
    teacher and question.
 5. When the term is over, **Close this term**.
 
+**Earlier terms** lists results from the form used before Insights, copied
+from BigQuery each night without names. Teachers already see those terms'
+averages next to their new results. To let a teacher read an earlier term in
+full (with comments), open it, choose the teacher in Canvas (BigQuery only
+has a first name), hide any comment you'd rather not pass on, and **Share**.
+Choose a teacher in the list to share all of their earlier terms at once.
+
 **Questions** changes the questions for terms started afterward. Rewording
 a statement keeps its BigQuery column; a new statement gets a new column.
 

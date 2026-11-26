@@ -163,3 +163,5 @@
   .evals-open li { grid-template-columns: 1fr; }
   .q-edit li { flex-wrap: wrap; }
 }
+.filters .bulk { flex: 1 1 auto; font-size: 14px; }
+.filters .bulk .status { margin: 0; }

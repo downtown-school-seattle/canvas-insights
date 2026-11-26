@@ -559,7 +559,12 @@ def overview():
             out["results"].append({"window": w["id"], "course": w.get("course_name", ""),
                                    "term": f"{t.get('school_year', '')} {t.get('semester', '')}".strip(),
                                    "approved_at": (w.get("review") or {}).get("at", "")})
-    out["results"].sort(key=lambda r: r["approved_at"], reverse=True)
+    for h in _store().query(HISTORY, "shared_with", "==", me["id"]):
+        out["results"].append({"history": h["id"], "course": h.get("course", ""),
+                               "term": f"{h.get('school_year', '')} {h.get('semester', '')}".strip(),
+                               "approved_at": h.get("shared_at", ""), "earlier": True})
+    order = {"Fall": "0", "Spring": "1"}
+    out["results"].sort(key=lambda r: (r["term"][:9], order.get(r["term"][10:], "2"), r["course"]), reverse=True)
     return jsonify(out)
 
 
@@ -1022,3 +1027,157 @@ def school_courses():
         out.append({"id": c["id"], "name": c["name"],
                     "teachers": [{"id": e["user_id"], "name": (e.get("user") or {}).get("name", "")} for e in teachers]})
     return jsonify({"courses": out, "suggested_term": suggested_term()})
+
+
+# --- Earlier terms (from BigQuery), shared by reviewers ------------------------------------
+# The nightly job copies each earlier term's counts and comments (no names)
+# into evals_history. Teachers see the counts with their results; a
+# reviewer chooses whether a term's comments go to a teacher, and to which
+# Canvas user (never matched by first name alone), and can hide comments.
+
+
+def _cid(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def history_results(h: dict, form: dict, for_teacher: bool) -> dict:
+    scale = form["scale"]
+    hidden = set(h.get("hidden") or [])
+    counts = h.get("counts") or {}
+    comments = h.get("comments") or {}
+
+    def clist(key):
+        items = [{"id": _cid(t), "text": t, "hidden": _cid(t) in hidden} for t in comments.get(key) or []]
+        if for_teacher:
+            visible = [(c["id"], c["text"]) for c in items if not c["hidden"]]
+            return [{"text": text} for _, text in _shuffled(visible, h.get("id", "") + key)]
+        return items
+
+    sections = []
+    for s in form["sections"]:
+        qs, all_vals = [], []
+        for q in s["questions"]:
+            c = list(counts.get(q["key"]) or [0] * len(scale))[:len(scale)]
+            vals = [i + 1 for i, x in enumerate(c) for _ in range(int(x))]
+            all_vals += vals
+            qs.append({"key": q["key"], "text": q["text"], "counts": c, "n": len(vals),
+                       "mean": round(sum(vals) / len(vals), 2) if vals else None})
+        sections.append({"key": s["key"], "title": s["title"], "questions": qs, "comment_label": s.get("comment_label", ""),
+                         "comment_key": s.get("comment_key", ""), "comments": clist(s.get("comment_key", "")) if s.get("comment_key") else [],
+                         "mean": round(sum(all_vals) / len(all_vals), 2) if all_vals else None})
+    opens = [{"key": o["key"], "label": o["label"], "comments": clist(o["key"])} for o in form.get("open") or []]
+    return {"scale": scale, "n": h.get("n", 0), "sections": sections, "open": opens,
+            "course": h.get("course", ""), "term": f"{h.get('school_year', '')} {h.get('semester', '')}".strip(),
+            "note": h.get("note", "")}
+
+
+def _history_doc(hid: str) -> dict:
+    h = _store().get(HISTORY, hid)
+    if not h:
+        raise Refusal(404, "No such earlier term.")
+    h["id"] = hid
+    return h
+
+
+@bp.route("/api/evals/review/history")
+@_guard
+def review_history():
+    _need_reviewer()
+    rows = []
+    for h in _store().all(HISTORY):
+        n_comments = sum(len(v) for v in (h.get("comments") or {}).values())
+        rows.append({"id": h["id"], "teacher": h.get("teacher", ""), "course": h.get("course", ""),
+                     "school_year": h.get("school_year", ""), "semester": h.get("semester", ""), "n": h.get("n", 0),
+                     "comments": n_comments, "shared_with_name": h.get("shared_with_name", ""),
+                     "shared_at": h.get("shared_at", "")})
+    order = {"Fall": 0, "Spring": 1}
+    rows.sort(key=lambda r: (r["teacher"].lower(), r["school_year"], order.get(r["semester"], 2), r["course"]))
+    return jsonify({"history": rows})
+
+
+def _teacher_choices(label: str) -> list[dict]:
+    """Canvas teachers a reviewer can share with: everyone seen teaching an
+    evaluated course, and staff who've opened Insights. The ones whose name
+    for BigQuery matches come first."""
+    found: dict[int, dict] = {}
+    names = labels()["teachers"]
+    for w in _store().all(WINDOWS):
+        found.setdefault(int(w["teacher_id"]), {"id": int(w["teacher_id"]), "name": w.get("teacher_name", ""),
+                                                "label": w.get("teacher_label", "")})
+    for p in _store().all("people"):
+        if p.get("student") or not str(p.get("id", "")).isdigit():
+            continue
+        pid = int(p["id"])
+        found.setdefault(pid, {"id": pid, "name": p.get("name", ""), "label": names.get(str(pid)) or default_teacher_label(p.get("name", ""))})
+    rows = sorted(found.values(), key=lambda r: (r["label"].lower() != label.lower(), r["name"].lower()))
+    return rows
+
+
+@bp.route("/api/evals/review/history/<hid>")
+@_guard
+def review_history_one(hid):
+    _need_reviewer()
+    h = _history_doc(hid)
+    form = current_form()
+    out = history_results(h, form, for_teacher=False)
+    out.update(id=hid, teacher=h.get("teacher", ""), shared_with=h.get("shared_with"),
+               shared_with_name=h.get("shared_with_name", ""), shared_by=h.get("shared_by", ""),
+               shared_at=h.get("shared_at", ""), choices=_teacher_choices(h.get("teacher", "")))
+    return jsonify(out)
+
+
+@bp.route("/api/evals/review/history/<hid>/hide", methods=["POST"])
+@_guard
+def review_history_hide(hid):
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    h = _history_doc(hid)
+    cid = str(body.get("id") or "")
+    if not any(_cid(t) == cid for v in (h.get("comments") or {}).values() for t in v):
+        raise Refusal(404, "No such comment.")
+
+    def change(d):
+        hidden = set(d.get("hidden") or [])
+        hidden.add(cid) if body.get("hidden", True) else hidden.discard(cid)
+        d["hidden"] = sorted(hidden)
+        return d
+
+    _store().update(HISTORY, hid, change)
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/evals/review/history/<hid>/share", methods=["POST"])
+@_guard
+def review_history_share(hid):
+    """Share an earlier term's results with one Canvas teacher, or stop."""
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    h = _history_doc(hid)
+    me = _me()
+    tid = body.get("teacher_id")
+    if tid in (None, "", 0):
+        _store().update(HISTORY, hid, lambda d: {**d, "shared_with": None, "shared_with_name": "", "shared_at": "", "shared_by": ""})
+        current_app.logger.info("earlier evaluation %s unshared by user %s", hid, me["id"])
+        return jsonify({"ok": True})
+    try:
+        tid = int(tid)
+    except (TypeError, ValueError):
+        raise Refusal(400, "Choose a teacher.")
+    choice = next((c for c in _teacher_choices(h.get("teacher", "")) if c["id"] == tid), None)
+    if not choice:
+        raise Refusal(400, "Choose a teacher from the list.")
+    _store().update(HISTORY, hid, lambda d: {**d, "shared_with": tid, "shared_with_name": choice["name"],
+                                             "shared_by": me["name"], "shared_at": _iso(_now()),
+                                             "note": _text(body.get("note"), 2000)})
+    current_app.logger.info("earlier evaluation %s shared with user %s by user %s", hid, tid, me["id"])
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/evals/results/history/<hid>")
+@_guard
+def teacher_history_results(hid):
+    h = _store().get(HISTORY, hid)
+    if not h or h.get("shared_with") != _me()["id"]:
+        raise Refusal(404, "These results haven't been shared with you.")
+    h["id"] = hid
+    return jsonify(history_results(h, current_form(), for_teacher=True))
