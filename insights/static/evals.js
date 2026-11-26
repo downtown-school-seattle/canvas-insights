@@ -355,17 +355,43 @@
     return n;
   }
 
-  // A small line of term averages on a fixed 1-5 scale, so lines compare.
-  function sparkline(points, w, h, label) {
+  // Overall average by term, labelled: each point shows its value and term,
+  // with the scale's own words (Neutral, Agree, Strongly agree) on the side.
+  function trendChart(points, label) {
     const pts = points.filter((p) => p.avg !== null && p.avg !== undefined);
-    const box = svg("svg", { viewBox: "0 0 " + w + " " + h, width: w, height: h, class: "spark", role: "img", "aria-label": label + ": " + pts.map((p) => p.term + " " + p.avg.toFixed(1)).join(", ") });
-    if (!pts.length) return box;
-    const x = (i) => pts.length === 1 ? w / 2 : 4 + i * (w - 8) / (pts.length - 1);
-    const y = (v) => h - 4 - (v - 1) / 4 * (h - 8);
-    box.append(svg("line", { x1: 0, x2: w, y1: y(4), y2: y(4), class: "spark-ref" }));
-    if (pts.length > 1) box.append(svg("polyline", { points: pts.map((p, i) => x(i) + "," + y(p.avg)).join(" "), class: "spark-line" }));
-    pts.forEach((p, i) => box.append(svg("circle", { cx: x(i), cy: y(p.avg), r: i === pts.length - 1 ? 3.5 : 2.2, class: i === pts.length - 1 ? "spark-dot last" : "spark-dot" })));
-    return box;
+    const W = 720, H = 200, L = 112, R = 56, T = 26, B = 48;
+    const lo = Math.min(3, Math.floor((Math.min(...pts.map((p) => p.avg)) - 0.1) * 2) / 2), hi = 5;
+    const x = (i) => pts.length === 1 ? L + (W - L - R) / 2 : L + i * (W - L - R) / (pts.length - 1);
+    const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+    const chart = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "trend", role: "img",
+      "aria-label": label + ": " + pts.map((p) => p.term + " " + p.avg.toFixed(1)).join(", ") });
+    const words = { 1: "Strongly disagree", 2: "Disagree", 3: "Neutral", 4: "Agree", 5: "Strongly agree" };
+    for (let v = Math.ceil(lo); v <= hi; v++) {
+      chart.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }));
+      const t = svg("text", { x: L - 10, y: y(v) + 4, class: "axis", "text-anchor": "end" }); t.textContent = v + " " + words[v]; chart.append(t);
+    }
+    if (pts.length > 1) chart.append(svg("polyline", { points: pts.map((p, i) => x(i) + "," + y(p.avg)).join(" "), class: "trend-line" }));
+    pts.forEach((p, i) => {
+      const last = i === pts.length - 1;
+      chart.append(svg("circle", { cx: x(i), cy: y(p.avg), r: last ? 5 : 4, class: last ? "trend-dot last" : "trend-dot" }));
+      const v = svg("text", { x: x(i), y: y(p.avg) - 11, class: "val" + (last ? " last" : ""), "text-anchor": "middle" }); v.textContent = p.avg.toFixed(1); chart.append(v);
+      const parts = p.term.split(" ");
+      const t = svg("text", { x: x(i), y: H - 24, class: "axis", "text-anchor": "middle" }); t.textContent = parts[1] || ""; chart.append(t);
+      const t2 = svg("text", { x: x(i), y: H - 7, class: "axis faint", "text-anchor": "middle" }); t2.textContent = parts[0] || ""; chart.append(t2);
+    });
+    return el("div", { class: "trend-wrap" }, chart);
+  }
+
+  // A card's history as words, earliest to latest.
+  function termRun(points) {
+    const pts = points.filter((p) => p.avg !== null && p.avg !== undefined).slice(-4);
+    return el("span", { class: "run", "aria-label": "Averages by term: " + pts.map((p) => p.term + " " + p.avg.toFixed(1)).join(", ") },
+      pts.map((p, i) => el("span", { class: "run-step" + (i === pts.length - 1 ? " last" : ""), title: p.term }, [
+        el("span", { class: "run-v", text: p.avg.toFixed(1) }), el("span", { class: "run-t", text: shortTerm(p.term) })])));
+  }
+  function shortTerm(term) {
+    const [yr, sem] = term.split(" ");
+    return (sem || "").slice(0, 2) + " ’" + (sem === "Fall" ? yr.slice(2, 4) : yr.slice(7, 9));
   }
 
   function heat(v) {
@@ -383,7 +409,7 @@
     if (mine !== routeSeq) return;
     if (!d.teachers.length) { view.replaceChildren(status("", "No evaluations yet.")); return; }
     view.replaceChildren(
-      el("p", { class: "lede-quiet", text: "Each teacher's average across every statement, term by term (the line runs from their first evaluated term to their latest; the faint line is 4, “Agree”). Earlier terms come from BigQuery." }),
+      el("p", { class: "lede-quiet", text: "Each teacher's average across every statement in their latest term, the change from the term before, and their last few terms (earliest first). Earlier terms come from BigQuery." }),
       el("ul", { class: "teacher-cards" }, d.teachers.map((t) => {
         const delta = t.latest_avg !== null && t.previous_avg !== null ? t.latest_avg - t.previous_avg : null;
         return el("li", {}, el("a", { href: "#teacher/" + encodeURIComponent(t.label), class: "tcard" }, [
@@ -392,8 +418,8 @@
           el("span", { class: "tcard-row" }, [
             el("span", { class: "tcard-avg", text: t.latest_avg !== null ? t.latest_avg.toFixed(1) : "–" }),
             delta !== null ? el("span", { class: "delta " + (delta >= 0.05 ? "up" : delta <= -0.05 ? "down" : "same"), text: (delta >= 0.05 ? "▲ " : delta <= -0.05 ? "▼ " : "") + (Math.abs(delta) < 0.05 ? "same as " : Math.abs(delta).toFixed(1) + " from ") + t.previous }) : el("span", { class: "muted", text: "first term" }),
-            sparkline(t.trend, 120, 34, (t.name || t.label) + " by term"),
           ]),
+          t.trend.length > 1 ? termRun(t.trend) : null,
           el("span", { class: "tcard-foot muted", text: plural(t.latest_n, "response") + " in " + t.latest + (t.waiting ? ". " + plural(t.waiting, "course") + " waiting for review" : "") }),
         ]));
       })),
@@ -415,8 +441,10 @@
       return { term, avg: n ? rs.reduce((a, r) => a + (r.overall !== null ? r.overall * r.n : 0), 0) / n : null };
     });
     parts.push(el("section", { class: "sheet pad" }, [
-      el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "Over time" }), sparkline(trend, 220, 48, "Average by term")]),
-      el("p", { class: "muted", text: "Average out of 5 for each section. Shading: amber below 3.8, then lighter to darker blue up to 4.4 and above. Click a course to see its responses." }),
+      el("h2", { class: "sheet-h", text: "Over time" }),
+      el("p", { class: "muted", text: "Average across every statement, each term (all courses that term together)." }),
+      trendChart(trend, "Average by term"),
+      el("p", { class: "muted", text: "By course and section, out of 5. Shading: amber below 3.8, then lighter to darker blue up to 4.4 and above. Click a course to see its responses." }),
       el("div", { class: "table-wrap" }, el("table", { class: "heat" }, [
         el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Term" }), el("th", { scope: "col", text: "Course" }), el("th", { scope: "col", class: "num", text: "Responses" }),
           ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
