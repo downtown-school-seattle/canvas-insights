@@ -345,6 +345,100 @@
       ...resultsView(r, {}));
   }
 
+  // --- Reviewers: one teacher at a time -------------------------------------------------
+
+  const SVG = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, children) {
+    const n = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+    for (const c of children || []) n.append(c);
+    return n;
+  }
+
+  // A small line of term averages on a fixed 1-5 scale, so lines compare.
+  function sparkline(points, w, h, label) {
+    const pts = points.filter((p) => p.avg !== null && p.avg !== undefined);
+    const box = svg("svg", { viewBox: "0 0 " + w + " " + h, width: w, height: h, class: "spark", role: "img", "aria-label": label + ": " + pts.map((p) => p.term + " " + p.avg.toFixed(1)).join(", ") });
+    if (!pts.length) return box;
+    const x = (i) => pts.length === 1 ? w / 2 : 4 + i * (w - 8) / (pts.length - 1);
+    const y = (v) => h - 4 - (v - 1) / 4 * (h - 8);
+    box.append(svg("line", { x1: 0, x2: w, y1: y(4), y2: y(4), class: "spark-ref" }));
+    if (pts.length > 1) box.append(svg("polyline", { points: pts.map((p, i) => x(i) + "," + y(p.avg)).join(" "), class: "spark-line" }));
+    pts.forEach((p, i) => box.append(svg("circle", { cx: x(i), cy: y(p.avg), r: i === pts.length - 1 ? 3.5 : 2.2, class: i === pts.length - 1 ? "spark-dot last" : "spark-dot" })));
+    return box;
+  }
+
+  function heat(v) {
+    if (v === null || v === undefined) return "h-none";
+    // Most results sit between Agree and Strongly agree, so the shades are
+    // finest there.
+    return v < 3.5 ? "h1" : v < 3.8 ? "h2" : v < 4.1 ? "h3" : v < 4.4 ? "h4" : "h5";
+  }
+
+  async function drawTeachers(mine) {
+    setHead("Teachers", "Course evaluations");
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/review/teachers"); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    if (!d.teachers.length) { view.replaceChildren(status("", "No evaluations yet.")); return; }
+    view.replaceChildren(
+      el("p", { class: "lede-quiet", text: "Each teacher's average across every statement, term by term (the line runs from their first evaluated term to their latest; the faint line is 4, “Agree”). Earlier terms come from BigQuery." }),
+      el("ul", { class: "teacher-cards" }, d.teachers.map((t) => {
+        const delta = t.latest_avg !== null && t.previous_avg !== null ? t.latest_avg - t.previous_avg : null;
+        return el("li", {}, el("a", { href: "#teacher/" + encodeURIComponent(t.label), class: "tcard" }, [
+          el("span", { class: "tcard-name", text: t.name || t.label }),
+          el("span", { class: "tcard-sub", text: t.latest + (t.courses.length ? ": " + t.courses.join(", ") : "") }),
+          el("span", { class: "tcard-row" }, [
+            el("span", { class: "tcard-avg", text: t.latest_avg !== null ? t.latest_avg.toFixed(1) : "–" }),
+            delta !== null ? el("span", { class: "delta " + (delta >= 0.05 ? "up" : delta <= -0.05 ? "down" : "same"), text: (delta >= 0.05 ? "▲ " : delta <= -0.05 ? "▼ " : "") + (Math.abs(delta) < 0.05 ? "same as " : Math.abs(delta).toFixed(1) + " from ") + t.previous }) : el("span", { class: "muted", text: "first term" }),
+            sparkline(t.trend, 120, 34, (t.name || t.label) + " by term"),
+          ]),
+          el("span", { class: "tcard-foot muted", text: plural(t.latest_n, "response") + " in " + t.latest + (t.waiting ? ". " + plural(t.waiting, "course") + " waiting for review" : "") }),
+        ]));
+      })),
+    );
+  }
+
+  async function drawTeacher(label, mine) {
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/review/teachers/" + encodeURIComponent(label)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    setHead(d.name || d.label, "Course evaluations, every course and term");
+    const parts = [el("p", { class: "back" }, el("a", { href: "#teachers", text: "All teachers" }))];
+    // Term by term: one row per course, a shaded cell per section.
+    const byTerm = {};
+    d.rows.forEach((r) => { (byTerm[r.school_year + " " + r.semester] = byTerm[r.school_year + " " + r.semester] || []).push(r); });
+    const trend = Object.entries(byTerm).map(([term, rs]) => {
+      const n = rs.reduce((a, r) => a + (r.overall !== null ? r.n : 0), 0);
+      return { term, avg: n ? rs.reduce((a, r) => a + (r.overall !== null ? r.overall * r.n : 0), 0) / n : null };
+    });
+    parts.push(el("section", { class: "sheet pad" }, [
+      el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "Over time" }), sparkline(trend, 220, 48, "Average by term")]),
+      el("p", { class: "muted", text: "Average out of 5 for each section. Shading: amber below 3.8, then lighter to darker blue up to 4.4 and above. Click a course to see its responses." }),
+      el("div", { class: "table-wrap" }, el("table", { class: "heat" }, [
+        el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Term" }), el("th", { scope: "col", text: "Course" }), el("th", { scope: "col", class: "num", text: "Responses" }),
+          ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
+        el("tbody", {}, d.rows.map((r) => el("tr", { class: r.source }, [
+          el("td", { text: r.school_year + " " + r.semester }),
+          el("th", { scope: "row" }, el("a", { href: r.source === "insights" ? "#review/" + r.id : "#earlier/" + r.id, text: r.course })),
+          el("td", { class: "num", text: r.n + (r.enrolled ? " of " + r.enrolled : "") }),
+          ...d.sections.map((s) => el("td", { class: "num cell " + heat(r.sections[s.key]), text: r.sections[s.key] !== undefined ? r.sections[s.key].toFixed(1) : "–" })),
+          el("td", { class: "num cell overall " + heat(r.overall), text: r.overall !== null ? r.overall.toFixed(1) : "–" }),
+        ]))),
+      ])),
+    ]));
+    if (d.latest) {
+      const L = d.latest;
+      parts.push(el("h2", { class: "band-h", text: L.term + ", all courses together" }),
+        el("p", { class: "lede-quiet" }, ["What " + (d.name || d.label) + " would see if every course were shared, combined: ",
+          ...L.courses.flatMap((c, i) => [i ? ", " : "", el("a", { href: "#review/" + c.id, text: c.name }), " (" + c.n + (c.shared ? ", shared" : c.state === "closed" ? ", not shared yet" : ", " + c.state.replace("_", " ")) + ")"]), "."]),
+        ...resultsView(L, {}));
+    }
+    view.replaceChildren(...parts);
+  }
+
   // --- Reviewers: earlier terms -----------------------------------------------------
 
   async function drawEarlier(mine) {
@@ -701,8 +795,8 @@
     const h = location.hash.slice(1);
     const tabs = [];
     if (base.to_answer.length || base.answered.length || base.teaching.length || base.results.length || !base.me.reviewer) tabs.push(["", base.teaching.length ? "My courses" : "Evaluate"]);
-    if (base.me.reviewer) tabs.push(["review", "Review"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
-    const cur = h.startsWith("review") ? "review" : h.startsWith("earlier") ? "earlier" : h.startsWith("answer") || h.startsWith("results") || h.startsWith("past") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
+    if (base.me.reviewer) tabs.push(["review", "Review"], ["teachers", "Teachers"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
+    const cur = h.startsWith("review") ? "review" : h.startsWith("earlier") ? "earlier" : h.startsWith("teacher") ? "teachers" : h.startsWith("answer") || h.startsWith("results") || h.startsWith("past") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
     nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
     nav.hidden = tabs.length < 2;
     $("loading").hidden = true;
@@ -712,6 +806,8 @@
     if (h.startsWith("past/")) return drawPast(h.slice(5), mine);
     if (h.startsWith("earlier/") && base.me.reviewer) return drawEarlierOne(h.slice(8), mine);
     if (cur === "earlier" && base.me.reviewer) return drawEarlier(mine);
+    if (h.startsWith("teacher/") && base.me.reviewer) return drawTeacher(decodeURIComponent(h.slice(8)), mine);
+    if (cur === "teachers" && base.me.reviewer) return drawTeachers(mine);
     if (h.startsWith("review/") && base.me.reviewer) return drawReviewWindow(h.slice(7), mine);
     if (cur === "review" && base.me.reviewer) return drawReview(mine);
     if (cur === "comments" && base.me.reviewer) return drawComments(mine);
