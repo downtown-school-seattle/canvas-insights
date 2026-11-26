@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}4-year plan · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='planner.css') }}">{% endblock %}
+{% block body %}
+<div class="app planner" id="app">
+  {% set current = "planner" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">4-year plan</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="4-year planner" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Courses come from Canvas: names, codes and terms only, never grades. A course counts once its term is over. This is for planning ahead with your advisor: you still request courses the usual way each spring. Nothing here is written or suggested by AI.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='planner.js') }}" defer></script>
+{% endblock %}

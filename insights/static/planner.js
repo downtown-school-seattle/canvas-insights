@@ -1,0 +1,666 @@
+// 4-year planner: what a student has taken, is taking and plans to take,
+// against the graduation requirements. Builds the DOM with textContent only.
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const view = $("view");
+  const nav = $("views");
+  const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  let base = null;     // /api/planner
+  let plan = null;     // the plan on screen
+  let roster = null;   // /api/planner/students, for advisors
+  const SCHOOL = $("kicker").textContent;
+
+  // --- Helpers -------------------------------------------------------------
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else if (k === "value") node.value = v;
+      else if (k === "checked") node.checked = !!v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of [].concat(children || [])) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+  function status(kind, text) { return el("p", { class: "status" + (kind ? " " + kind : ""), role: "status", text }); }
+  function when(iso) { return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""; }
+  const FRAC = { 0.25: "¼", 0.5: "½", 0.75: "¾" };
+  function fmt(n) {
+    n = Math.round((Number(n) || 0) * 4) / 4;
+    const whole = Math.floor(n), part = n - whole;
+    if (!part) return String(whole);
+    return (whole ? String(whole) : "") + FRAC[part];
+  }
+  function credits(n) { return fmt(n) + " " + (n > 0 && n <= 1 ? "credit" : "credits"); }
+  const KNOWN = ["english", "language", "math", "science", "history", "art", "health", "pe", "interdisciplinary", "electives"];
+  function subjClass(id) { return "s-" + (KNOWN.includes(id) ? id : "other"); }
+  function reqName(id) { const r = (base.requirements || []).find((x) => x.id === id); return r ? r.name : "Electives"; }
+  function canvasName(item) { return item.name || item.code || "Course"; }
+
+  async function api(path, body) {
+    const opts = { credentials: "same-origin", headers: {} };
+    if (body !== undefined) {
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      opts.headers["X-CSRF-Token"] = csrf;
+      opts.body = JSON.stringify(body);
+    }
+    let resp, out = {};
+    try { resp = await fetch(path, opts); } catch (e) { throw new Error("Couldn't reach Insights. Check your connection and try again."); }
+    try { out = await resp.json(); } catch (e) { /* not JSON */ }
+    if (resp.status === 401 && out.reauth_url) { location.href = out.reauth_url; throw new Error("Signing you in to Canvas…"); }
+    if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    return out;
+  }
+
+  // Run a change, show its result in `msg`, and redraw with the plan that comes back.
+  async function act(msg, fn) {
+    if (msg) { msg.textContent = "Saving…"; msg.className = "status"; }
+    try {
+      const out = await fn();
+      if (out && out.columns) { plan = out; drawPlan(); }
+      return out;
+    } catch (e) {
+      if (msg) { msg.textContent = e.message; msg.className = "status error"; }
+      else announce(e.message, true);
+      return null;
+    }
+  }
+  const live = el("p", { class: "visually-hidden", role: "status", "aria-live": "polite" });
+  document.body.append(live);
+  function announce(text, bad) {
+    live.textContent = text;
+    if (bad) {
+      const box = $("planError");
+      if (box) { box.textContent = text; box.hidden = false; }
+    }
+  }
+
+  // --- Bricks: one per half credit ------------------------------------------------
+  // Solid = earned, striped = this year, outlined = planned, dashed = still needed.
+
+  function bricks(r, label) {
+    const row = el("span", { class: "bricks " + subjClass(r.id), "aria-hidden": "true" });
+    const add = (n, cls) => { for (let i = 0; i < Math.round(n * 2); i++) row.append(el("span", { class: "brick " + cls })); };
+    add(r.earned, "earned"); add(r.current, "current"); add(r.planned, "planned"); add(r.missing, "missing");
+    if (label) row.setAttribute("title", label);
+    return row;
+  }
+  function reqSentence(r) {
+    if (!r.credits) return r.waived ? "Waived" : "Not required";
+    const parts = [fmt(r.earned) + " of " + fmt(r.credits) + " earned"];
+    if (r.current) parts.push(fmt(r.current) + " this year");
+    if (r.planned) parts.push(fmt(r.planned) + " planned");
+    if (r.missing) parts.push(fmt(r.missing) + " still needed");
+    return parts.join(", ");
+  }
+
+  function legend() {
+    const k = (cls, text) => el("li", {}, [el("span", { class: "brick " + cls, "aria-hidden": "true" }), text]);
+    return el("ul", { class: "brick-key", "aria-label": "Key" }, [
+      k("earned", "Earned"), k("current", "This year"), k("planned", "Planned"), k("missing", "Still needed")]);
+  }
+
+  // --- One student's plan -------------------------------------------------------------
+
+  function summaryLine(p) {
+    const t = p.totals;
+    const need = p.gaps.filter((g) => g.missing).length;
+    const checks = p.gaps.filter((g) => !g.missing).length;
+    const head = el("p", { class: "plan-lede" });
+    head.append(el("strong", { class: "big", text: fmt(t.earned) }), " of " + fmt(t.required) + " credits earned");
+    if (t.current) head.append(", " + fmt(t.current) + " in progress");
+    if (t.planned) head.append(", " + fmt(t.planned) + " planned");
+    head.append(".");
+    const verdict = p.on_track
+      ? el("p", { class: "verdict ok", text: t.planned || t.current ? "Every requirement is covered once this year and the plan are done." : "Every requirement is met." })
+      : el("p", { class: "verdict gap" }, ["Not covered yet: ", p.gaps.map((g) => g.missing ? g.name + " (" + credits(g.missing) + ")" : g.name).join("; "), "."]);
+    if (need + checks === 0 && !t.required) verdict.textContent = "";
+    return el("div", { class: "plan-summary" }, [head, verdict]);
+  }
+
+  function itemBlock(item, col) {
+    const can = plan.can;
+    const blk = el("li", { class: "blk " + subjClass(item.subject) + " st-" + item.status });
+    blk.style.setProperty("--cr", String(Math.max(0.5, Math.min(2, item.credits || 0.5))));
+    const sub = [];
+    if (item.code) sub.push(item.code);
+    sub.push(credits(item.credits));
+    if (item.status === "current") sub.push("this year");
+    if (item.status === "planned") sub.push("planned");
+    if (item.status === "none") sub.push("no credit");
+    blk.append(
+      el("span", { class: "blk-name", text: canvasName(item) }),
+      el("span", { class: "blk-sub", text: sub.join(", ") }),
+    );
+    const tags = [];
+    if (item.counts_as === "electives") tags.push("Counts as an elective");
+    else if (item.subject !== "electives") tags.push(reqName(item.subject));
+    if (item.lab && item.subject === "science") tags.push("Lab");
+    if (item.kind === "transfer") tags.push("Transfer" + (item.school ? ": " + item.school : ""));
+    if (item.source === "record" && item.hours) tags.push(fmt(item.hours) + " hours");
+    if (tags.length) blk.append(el("span", { class: "blk-tag", text: tags.join(". ") }));
+    if (item.note) blk.append(el("span", { class: "blk-note", text: item.note }));
+
+    if (item.source === "plan" && can.plan && col.when !== "past") {
+      blk.append(el("button", { class: "blk-x", type: "button", "aria-label": "Remove " + canvasName(item) + " from the plan", text: "×", on: { click: () => {
+        const label = col.year;
+        const courses = col.items.filter((i) => i.source === "plan" && i.id !== item.id).map(planCourse);
+        act(null, () => api(studentUrl() + "/plan", { year: label, courses })).then((out) => { if (out) announce(canvasName(item) + " removed."); });
+      } } }));
+    }
+    if (item.source === "canvas" && can.record) blk.append(overrideEditor(item));
+    return blk;
+  }
+
+  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits }; }
+  function studentUrl() { return "/api/planner/students/" + plan.student.id; }
+
+  // How one Canvas course counts, for the people named for the planner.
+  function overrideEditor(item) {
+    const d = el("details", { class: "blk-edit" });
+    const subj = el("select", { "aria-label": "Counts toward" }, base.requirements.map((r) => el("option", { value: r.id, text: r.name })));
+    subj.value = item.subject;
+    const cr = el("input", { type: "number", step: "0.25", min: "0", max: "4", value: String(item.credits), "aria-label": "Credits" });
+    const lab = el("input", { type: "checkbox", checked: item.lab });
+    const none = el("input", { type: "checkbox", checked: item.no_credit });
+    const note = el("input", { type: "text", value: item.note || "", maxlength: "300", placeholder: "Why (optional)", "aria-label": "Why" });
+    const msg = el("p", { class: "status", role: "status" });
+    const save = (body) => act(msg, () => api(studentUrl() + "/courses/" + item.course_id, body));
+    d.append(el("summary", { text: "How it counts" }), el("div", { class: "blk-form" }, [
+      el("label", {}, ["Counts toward ", subj]),
+      el("label", {}, ["Credits ", cr]),
+      el("label", { class: "check" }, [lab, " Lab science"]),
+      el("label", { class: "check" }, [none, " No credit"]),
+      note,
+      el("div", { class: "row" }, [
+        el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => save({ subject: subj.value, credits: cr.value, lab: lab.checked, no_credit: none.checked, note: note.value }) } }),
+        el("button", { class: "control quiet", type: "button", text: "Reset", on: { click: () => save({}) } }),
+      ]),
+      msg,
+    ]));
+    return d;
+  }
+
+  function planStatus(col) {
+    const s = col.plan.status;
+    if (col.when === "past") return null;
+    const map = {
+      draft: ["draft", "Draft"], submitted: ["waiting", "Waiting for an advisor"],
+      approved: ["approved", "Approved"], changes: ["changes", "Changes asked for"],
+    };
+    const [cls, text] = map[s] || map.draft;
+    const hasPlan = col.items.some((i) => i.source === "plan");
+    if (s === "draft" && !hasPlan) return null;
+    const box = el("div", { class: "plan-state " + cls }, [el("span", { class: "state-dot", "aria-hidden": "true" }), el("strong", { text })]);
+    if (s === "approved" && col.plan.decided_by) box.append(el("span", { class: "muted", text: " by " + col.plan.decided_by + ", " + when(col.plan.decided_at) }));
+    if (col.plan.note) box.append(el("p", { class: "plan-note", text: col.plan.note }));
+    return box;
+  }
+
+  function columnActions(col) {
+    const can = plan.can;
+    if (col.when === "past") return null;
+    const out = el("div", { class: "col-actions" });
+    const hasPlan = col.items.some((i) => i.source === "plan");
+    if (can.plan) {
+      out.append(addCourse(col));
+      if (hasPlan && col.plan.status !== "submitted" && col.plan.status !== "approved") {
+        const msg = el("p", { class: "status", role: "status" });
+        out.append(el("button", { class: "control primary send", type: "button", text: "Send to my advisor", on: { click: () =>
+          act(msg, () => api(studentUrl() + "/plan/submit", { year: col.year })).then((o) => { if (o) announce("Sent. Your advisor will look at it."); }) } }), msg);
+      }
+    }
+    if (can.approve && col.plan.status === "submitted") out.append(decide(col));
+    return out.childNodes.length ? out : null;
+  }
+
+  function decide(col) {
+    const note = el("textarea", { rows: "3", maxlength: "1000", "aria-label": "Note for the student", placeholder: "Note for the student (needed to ask for changes)" });
+    const msg = el("p", { class: "status", role: "status" });
+    const send = (decision) => act(msg, () => api(studentUrl() + "/plan/decision", { year: col.year, decision, note: note.value }))
+      .then((o) => { if (o) { announce(decision === "approve" ? "Plan approved." : "Changes asked for."); roster = null; } });
+    return el("div", { class: "decide" }, [note, el("div", { class: "row" }, [
+      el("button", { class: "control primary", type: "button", text: "Approve " + col.year, on: { click: () => send("approve") } }),
+      el("button", { class: "control", type: "button", text: "Ask for changes", on: { click: () => send("changes") } }),
+    ]), msg]);
+  }
+
+  // The course picker: the school's course list, searchable, grouped by requirement.
+  function addCourse(col) {
+    const d = el("details", { class: "add-course" });
+    const q = el("input", { type: "search", placeholder: "Search courses", "aria-label": "Search courses for " + col.year, autocomplete: "off" });
+    const list = el("ul", { class: "pick-list" });
+    const msg = el("p", { class: "status", role: "status" });
+    const planned = () => col.items.filter((i) => i.source === "plan").map(planCourse);
+    const add = (c) => act(msg, () => api(studentUrl() + "/plan", { year: col.year, courses: planned().concat([c]) }))
+      .then((o) => { if (o) announce((c.name || c.code) + " added to " + col.year + "."); });
+    const taken = new Set(plan.columns.flatMap((c) => c.items).map((i) => (i.code || "").toLowerCase()).filter(Boolean));
+    const draw = () => {
+      const term = q.value.trim().toLowerCase();
+      const rows = (base.catalog || []).filter((c) => !taken.has(c.code.toLowerCase()) &&
+        (!term || (c.name + " " + c.code + " " + reqName(c.subject)).toLowerCase().includes(term)));
+      const groups = {};
+      rows.forEach((c) => { (groups[c.subject] = groups[c.subject] || []).push(c); });
+      list.replaceChildren(...Object.keys(groups).map((s) => el("li", { class: "pick-group" }, [
+        el("p", { class: "pick-h " + subjClass(s), text: reqName(s) }),
+        el("ul", {}, groups[s].slice(0, 40).map((c) => el("li", {}, el("button", { type: "button", class: "pick " + subjClass(c.subject), on: { click: () => add(c) } }, [
+          el("span", { class: "pick-name", text: c.name }),
+          el("span", { class: "muted", text: " " + c.code + ", " + credits(c.credits) + (c.lab ? ", lab" : "") }),
+          c.note ? el("span", { class: "pick-note", text: c.note }) : null,
+        ])))),
+      ])));
+      if (!rows.length) list.append(el("li", { class: "muted", text: base.catalog.length ? "Nothing matches. Add it below if it's not on the list." : "The course list is empty. Add your course below." }));
+    };
+    q.addEventListener("input", draw);
+    d.addEventListener("toggle", () => { if (d.open) { draw(); q.focus(); } });
+
+    // Something not on the list: Global Online Academy, a summer course.
+    const name = el("input", { type: "text", maxlength: "160", placeholder: "Course name", "aria-label": "Course name" });
+    const subj = el("select", { "aria-label": "Counts toward" }, base.requirements.map((r) => el("option", { value: r.id, text: r.name })));
+    subj.value = "electives";
+    const cr = el("select", { "aria-label": "Credits" }, [["0.5", "½ credit"], ["1", "1 credit"]].map(([v, t]) => el("option", { value: v, text: t })));
+    cr.value = "1";
+    const other = el("details", { class: "other-course" }, [el("summary", { text: "Not on the list?" }), el("div", { class: "row wrap" }, [name, subj, cr,
+      el("button", { class: "control", type: "button", text: "Add", on: { click: () => { if (name.value.trim()) add({ name: name.value.trim(), subject: subj.value, credits: cr.value, code: "" }); } } })])]);
+
+    d.append(el("summary", { class: "control add-btn", text: "Add a course" }), el("div", { class: "pick" }, [q, list, other, msg]));
+    return d;
+  }
+
+  function wall(p) {
+    const cols = p.columns.map((col) => {
+      const head = el("div", { class: "col-head" }, [
+        el("h2", { class: "grade", text: "Grade " + col.grade }),
+        el("p", { class: "col-year" }, [col.year, col.when === "now" ? el("span", { class: "now", text: "Now" }) : null]),
+        el("p", { class: "col-credits", text: credits(col.credits) }),
+        col.before_entry ? el("p", { class: "col-before", text: "Before joining" }) : null,
+      ]);
+      const items = el("ul", { class: "blks", "aria-label": "Grade " + col.grade + " courses" }, col.items.map((i) => itemBlock(i, col)));
+      if (!col.items.length) {
+        items.append(el("li", { class: "blk-empty", text: col.before_entry ? "Before joining. Transfer credit shows here." : col.when === "future" ? (p.can.plan ? "Nothing planned yet." : "Nothing planned yet.") : "No courses in Canvas." }));
+      }
+      return el("section", { class: "col when-" + col.when + (col.before_entry ? " before" : ""), "aria-label": "Grade " + col.grade + ", " + col.year }, [
+        head, planStatus(col), items, columnActions(col)]);
+    });
+    const out = el("div", { class: "wall" }, cols);
+    if (p.other && p.other.length) {
+      out.append(el("section", { class: "col other" }, [el("div", { class: "col-head" }, [el("h2", { class: "grade", text: "Outside these years" })]),
+        el("ul", { class: "blks" }, p.other.map((i) => itemBlock(i, { when: "past", items: [] })))]));
+    }
+    return out;
+  }
+
+  function requirementsPanel(p) {
+    const rows = p.requirements.map((r) => el("li", { class: "req" + (r.missing ? " short" : "") }, [
+      el("span", { class: "req-name", text: r.name }),
+      bricks(r, reqSentence(r)),
+      el("span", { class: "req-text", text: reqSentence(r) }),
+      r.waived ? el("span", { class: "req-check", text: fmt(r.waived) + " waived" }) : null,
+      ...r.checks.map((c) => el("span", { class: "req-check " + (c.met ? "met" : "unmet") }, [el("span", { "aria-hidden": "true", text: c.met ? "✓ " : "○ " }), c.label + (c.met ? (c.state === "earned" ? "" : c.state === "current" ? " (this year)" : " (planned)") : ": not yet")])),
+    ]));
+    return el("section", { class: "sheet pad reqs" }, [
+      el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "Graduation requirements" }), legend()]),
+      el("ul", { class: "req-list" }, rows),
+    ]);
+  }
+
+  function servicePanel(p) {
+    const s = p.service;
+    const years = s.years.map((y) => {
+      const pct = y.needed ? Math.min(100, (y.hours / y.needed) * 100) : 100;
+      const bar = el("span", { class: "meter", "aria-hidden": "true" }, el("span", { class: "fill" + (y.hours >= y.needed ? " done" : "") }));
+      bar.firstChild.style.setProperty("width", pct + "%");
+      return el("li", { class: y.current ? "cur" : "" }, [
+        el("span", { class: "svc-year", text: "Grade " + y.grade }), bar,
+        el("span", { class: "svc-hours", text: fmt(y.hours) + " of " + fmt(y.needed) + " hours" + (y.past && y.hours < y.needed ? ", short" : "") }),
+      ]);
+    });
+    const pe = p.requirements.find((r) => r.id === "pe");
+    return el("section", { class: "sheet pad side" }, [
+      el("h2", { class: "sheet-h", text: "Service learning" }),
+      el("p", { class: "muted", text: fmt(base.rules.service_hours_per_year) + " hours each year you're here. " + fmt(s.done) + " of " + fmt(s.needed) + " so far." }),
+      s.years.length ? el("ul", { class: "svc" }, years) : el("p", { class: "muted", text: "Set the class year to see this." }),
+      el("h2", { class: "sheet-h", text: "PE" }),
+      el("p", { class: "muted", text: fmt(p.pe_hours) + " hours recorded" + (pe ? ", " + fmt(pe.earned) + " of " + fmt(pe.credits) + " credits. " : ". ") + fmt(base.rules.pe_hours_per_half_credit) + " hours of a class or sport is half a credit." }),
+    ]);
+  }
+
+  function recordsPanel(p) {
+    if (!p.can.record && !p.records.length) return null;
+    const kinds = base.record_kinds;
+    const list = el("ul", { class: "plain records" }, p.records.map((r) => el("li", {}, [
+      el("span", { class: "rec-kind", text: kinds[r.kind] || r.kind }),
+      el("span", { text: (r.title || reqName(r.subject)) + (r.hours ? ", " + fmt(r.hours) + " hours" : "") + (r.credits ? ", " + credits(r.credits) + (r.kind === "waiver" ? " waived" : " toward " + reqName(r.subject)) : "") + (r.year ? ", " + r.year + "-" + String(r.year + 1).slice(2) : "") }),
+      r.note ? el("span", { class: "muted", text: r.note }) : null,
+      el("span", { class: "muted", text: (r.by ? r.by + ", " : "") + when(r.at) }),
+      p.can.record ? el("button", { class: "control quiet", type: "button", text: "Remove", "aria-label": "Remove " + (r.title || kinds[r.kind]), on: { click: () => act(null, () => api(studentUrl() + "/records/" + r.id + "/delete", {})) } }) : null,
+    ])));
+    const parts = [el("h2", { class: "sheet-h", text: "Credit and hours from outside Canvas" }),
+      p.records.length ? list : el("p", { class: "muted", text: "Nothing recorded yet." })];
+    if (p.can.record) parts.push(recordForm(p));
+    return el("section", { class: "sheet pad" }, parts);
+  }
+
+  function recordForm(p) {
+    const kinds = base.record_kinds;
+    const years = p.columns.map((c) => c.year);
+    const f = {
+      kind: el("select", { id: "rk" }, Object.entries(kinds).map(([k, v]) => el("option", { value: k, text: v }))),
+      title: el("input", { type: "text", id: "rt", maxlength: "160" }),
+      school: el("input", { type: "text", id: "rs", maxlength: "160", placeholder: "Optional" }),
+      subject: el("select", { id: "rsub" }, base.requirements.map((r) => el("option", { value: r.id, text: r.name }))),
+      credits: el("input", { type: "number", id: "rc", step: "0.25", min: "0.25", max: "10", value: "1" }),
+      hours: el("input", { type: "number", id: "rh", step: "0.25", min: "0.25", value: "" }),
+      year: el("select", { id: "ry" }, [el("option", { value: "", text: "Not a particular year" }), ...years.map((y) => el("option", { value: y, text: y }))]),
+      lab: el("input", { type: "checkbox", id: "rl" }),
+      note: el("input", { type: "text", id: "rn", maxlength: "600" }),
+    };
+    f.year.value = base.this_year;
+    const lab = (id, text, input, cls) => el("div", { class: "field " + (cls || "") }, [el("label", { for: id, text }), input]);
+    const wrap = {
+      title: lab("rt", "Course or activity", f.title), school: lab("rs", "School", f.school),
+      subject: lab("rsub", "Counts toward", f.subject), credits: lab("rc", "Credits", f.credits),
+      hours: lab("rh", "Hours", f.hours), year: lab("ry", "School year", f.year),
+      lab: el("div", { class: "field" }, el("label", { class: "check", for: "rl" }, [f.lab, " Lab science"])),
+      note: lab("rn", "Note", f.note),
+    };
+    const shape = () => {
+      const k = f.kind.value;
+      const show = {
+        transfer: ["title", "school", "subject", "credits", "year", "lab", "note"],
+        credit: ["title", "subject", "credits", "year", "lab", "note"],
+        pe: ["title", "hours", "year", "note"],
+        service: ["title", "hours", "year", "note"],
+        waiver: ["subject", "credits", "note"],
+      }[k];
+      for (const [name, w] of Object.entries(wrap)) w.hidden = !show.includes(name);
+      wrap.note.querySelector("label").textContent = k === "waiver" ? "Why it's waived" : "Note";
+      f.title.placeholder = k === "pe" ? "e.g. Cross-country, fall season" : k === "service" ? "e.g. Food bank" : "";
+      if (k === "transfer") f.year.value = years[0];
+    };
+    f.kind.addEventListener("change", shape);
+    shape();
+    const msg = el("p", { class: "status", role: "status" });
+    const submit = () => {
+      const body = { kind: f.kind.value, title: f.title.value, school: f.school.value, subject: f.subject.value, credits: f.credits.value,
+        hours: f.hours.value, year: f.year.value, lab: f.lab.checked, note: f.note.value };
+      act(msg, () => api(studentUrl() + "/records", body)).then((o) => { if (o) announce("Recorded."); });
+    };
+    return el("details", { class: "record-form" }, [el("summary", { class: "control", text: "Record credit or hours" }),
+      el("div", { class: "rec-grid" }, [lab("rk", "What", f.kind), ...Object.values(wrap)]),
+      el("div", { class: "form-foot" }, [msg, el("button", { class: "control primary", type: "button", text: "Record it", on: { click: submit } })])]);
+  }
+
+  function notesPanel(p) {
+    const can = p.can;
+    const list = el("ol", { class: "notes" }, p.notes.map((n) => el("li", { class: n.from_student ? "from-student" : "from-advisor" }, [
+      el("p", { class: "note-by" }, [el("strong", { text: n.by }), " ", el("span", { class: "muted", text: when(n.at) })]),
+      el("p", { class: "note-text", text: n.text }),
+    ])));
+    const parts = [el("h2", { class: "sheet-h", text: "Notes" }),
+      p.notes.length ? list : el("p", { class: "muted", text: can.approve ? "No notes yet. Notes here are seen by the student and every advisor." : "Questions for your advisor? Write them here. Advisors see your notes." })];
+    if (can.note) {
+      const t = el("textarea", { rows: "2", maxlength: "1500", id: "noteText" });
+      const msg = el("p", { class: "status", role: "status" });
+      parts.push(el("div", { class: "field" }, [el("label", { for: "noteText", text: "Add a note" }), t]),
+        el("div", { class: "form-foot" }, [msg, el("button", { class: "control", type: "button", text: "Add note", on: { click: () => {
+          if (t.value.trim()) act(msg, () => api(studentUrl() + "/notes", { text: t.value })).then((o) => { if (o) { announce("Note added."); const n = $("noteText"); if (n) n.focus(); } });
+        } } })]));
+    }
+    return el("section", { class: "sheet pad" }, parts);
+  }
+
+  function profilePanel(p) {
+    if (!p.can.record) return null;
+    const cls = el("input", { type: "number", id: "classOf", min: "2000", max: "2100", value: String(p.student.class_of || "") });
+    const ent = el("select", { id: "entered" }, [9, 10, 11, 12].map((g) => el("option", { value: String(g), text: "Grade " + g })));
+    ent.value = String(p.student.entered_grade || 9);
+    const msg = el("p", { class: "status", role: "status" });
+    return el("details", { class: "sheet pad profile" }, [el("summary", { class: "sheet-h", text: "Class year and transfers" }),
+      el("p", { class: "muted", text: "The class year comes from the school email address unless it's set here. For a transfer student, choose the grade they joined in, then record their transfer credit above." }),
+      el("div", { class: "row wrap" }, [
+        el("div", { class: "field" }, [el("label", { for: "classOf", text: "Class of" }), cls]),
+        el("div", { class: "field" }, [el("label", { for: "entered", text: "Joined in" }), ent]),
+      ]),
+      el("div", { class: "form-foot" }, [msg, el("button", { class: "control", type: "button", text: "Save", on: { click: () =>
+        act(msg, () => api(studentUrl() + "/profile", { class_of: cls.value, entered_grade: ent.value })) } })])]);
+  }
+
+  function logPanel(p) {
+    if (!p.log || !p.log.length) return null;
+    return el("details", { class: "sheet pad history" }, [el("summary", { text: "History" }),
+      el("ul", { class: "plain" }, p.log.map((h) => el("li", {}, [el("span", { class: "when", text: when(h.at) }), " " + h.by + ": " + h.what])))]);
+  }
+
+  function drawPlan() {
+    const p = plan;
+    const mine = p.can.plan;
+    $("title").textContent = mine ? "Your 4-year plan" : p.student.name;
+    $("kicker").textContent = p.student.class_of ? "Class of " + p.student.class_of : "Class year not known";
+    const actions = $("actions");
+    actions.replaceChildren();
+    if (p.can.refresh) {
+      const msg = el("span", { class: "updated", role: "status", text: p.student.fetched_at ? "From Canvas " + when(p.student.fetched_at) : "" });
+      actions.append(msg, el("button", { class: "control", type: "button", text: "Check Canvas again", on: { click: async (e) => {
+        e.target.disabled = true; msg.textContent = "Reading your courses…";
+        await act(null, () => api(studentUrl() + "/refresh", {}));
+        e.target.disabled = false;
+      } } }));
+    } else if (p.student.fetched_at) {
+      actions.append(el("span", { class: "updated", text: "From Canvas " + when(p.student.fetched_at) }));
+    }
+    const back = !mine && base.me.advisor ? el("p", { class: "back" }, el("a", { href: "#students", text: "All students" })) : null;
+    const err = el("p", { class: "status error", id: "planError", role: "alert", hidden: true });
+    const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
+    const help = mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
+      ? el("p", { class: "hint first-time", text: "Your courses so far come from Canvas. Plan the years ahead with “Add a course”, then send each year to your advisor." }) : null;
+    view.replaceChildren(...[back, err, awaiting, summaryLine(p), help, wall(p),
+      el("div", { class: "below" }, [requirementsPanel(p), servicePanel(p)]),
+      recordsPanel(p), profilePanel(p), notesPanel(p), logPanel(p)].filter(Boolean));
+    view.hidden = false;
+  }
+
+  // --- Advisors: every student --------------------------------------------------------
+
+  const filters = { show: "all", cls: "", q: "" };
+
+  function miniBar(r) {
+    const t = r.totals;
+    const total = Math.max(t.required, t.earned + t.current + t.planned) || 1;
+    const bar = el("span", { class: "mini", "aria-hidden": "true" });
+    [["earned", t.earned], ["current", t.current], ["planned", t.planned]].forEach(([k, v]) => {
+      const seg = el("span", { class: "seg " + k });
+      seg.style.setProperty("width", (v / total * 100) + "%");
+      bar.append(seg);
+    });
+    return bar;
+  }
+
+  // One line on where a student's plan stands, most urgent first.
+  function planPill(r) {
+    if (r.awaiting.length) return el("span", { class: "pill waiting", text: "Waiting for you: " + r.awaiting.join(", ") });
+    if (r.senior && !r.on_track) return el("span", { class: "pill bad", title: r.gap_names.join(", "), text: "Senior, not covered: " + r.gap_names.join(", ") });
+    if (r.next_status === "changes") return el("span", { class: "pill gap", text: "Changes asked for " + r.next_year });
+    if (r.next_status === "none") return el("span", { class: "pill none", text: "No plan for " + r.next_year });
+    if (r.next_status === "approved") return el("span", { class: "pill ok", text: r.on_track ? "Approved, covered" : "Approved" });
+    if (r.next_status === "draft") return el("span", { class: "pill none", text: "Draft for " + r.next_year });
+    return r.on_track ? el("span", { class: "pill ok", text: "Covered" }) : el("span", { class: "pill gap", text: "Not covered: " + r.gap_names.join(", ") });
+  }
+
+  async function drawStudents() {
+    $("title").textContent = "4-year plans";
+    $("kicker").textContent = SCHOOL;
+    const actions = $("actions");
+    actions.replaceChildren();
+    if (base.me.admin) {
+      const msg = el("span", { class: "updated", role: "status" });
+      actions.append(msg, el("button", { class: "control", type: "button", text: "Read every student from Canvas", on: { click: async (e) => {
+        e.target.disabled = true; msg.textContent = "Reading every student's courses. This takes a minute or two…";
+        try {
+          const out = await api("/api/planner/refresh", {});
+          msg.textContent = "Read " + out.students + " students." + (out.skipped.length ? " Couldn't read: " + out.skipped.join(", ") + "." : "");
+          roster = null; drawStudents();
+        } catch (err) { msg.textContent = err.message; }
+        e.target.disabled = false;
+      } } }));
+    }
+    if (!roster) {
+      view.replaceChildren(status("", "Loading students…")); view.hidden = false;
+      const mine = routeSeq;
+      let got;
+      try { got = (await api("/api/planner/students")).students; } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+      if (mine !== routeSeq) return;  // they've moved on to another view
+      roster = got;
+    }
+    const classes = [...new Set(roster.map((r) => r.class_of).filter(Boolean))].sort();
+    const tests = {
+      all: () => true,
+      waiting: (r) => r.awaiting.length,
+      seniors: (r) => r.senior && !r.on_track,
+      noplan: (r) => r.next_status === "none",
+    };
+    const counts = {};
+    for (const k of Object.keys(tests)) counts[k] = roster.filter(tests[k]).length;
+    const chip = (key, text) => el("button", { type: "button", class: "chip", "aria-pressed": String(filters.show === key), on: { click: () => { filters.show = key; drawStudents(); } } },
+      [text + " ", el("span", { class: "count", text: String(counts[key]) })]);
+    const clsSel = el("select", { "aria-label": "Class year", on: { change: (e) => { filters.cls = e.target.value; drawStudents(); } } },
+      [el("option", { value: "", text: "Every class" }), ...classes.map((c) => el("option", { value: String(c), text: "Class of " + c }))]);
+    clsSel.value = filters.cls;
+    const search = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: filters.q, on: { input: (e) => { filters.q = e.target.value; drawRows(); } } });
+    const tbody = el("tbody");
+    const caption = el("p", { class: "muted", role: "status" });
+    function drawRows() {
+      const rows = roster.filter((r) => (tests[filters.show] || tests.all)(r) &&
+        (!filters.cls || String(r.class_of) === filters.cls) && (!filters.q || (r.name || "").toLowerCase().includes(filters.q.toLowerCase())));
+      caption.textContent = rows.length === roster.length ? "" : rows.length + " of " + roster.length + " students";
+      tbody.replaceChildren(...rows.map((r) => el("tr", {}, [
+        el("th", { scope: "row" }, el("a", { href: "#student/" + r.id, text: r.name || "Student " + r.id })),
+        el("td", { class: "num", text: r.class_of || "" }),
+        el("td", {}, el("div", { class: "credits-cell" }, [miniBar(r), el("span", { class: "num", text: fmt(r.totals.earned) + " of " + fmt(r.totals.required) + (r.totals.current ? ", " + fmt(r.totals.current) + " now" : "") })])),
+        el("td", { class: "num", text: fmt(r.service.done) + " of " + fmt(r.service.needed) + " h" }),
+        el("td", {}, planPill(r)),
+      ])));
+      if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: "5", class: "empty", text: roster.length ? "No students match." : (base.me.admin ? "No plans yet. Use “Read every student from Canvas”, or students' plans appear when they open them." : "No plans yet. Students' plans appear here once they open them, or a Canvas admin reads every student from Canvas.") })));
+    }
+    drawRows();
+    view.replaceChildren(
+      el("div", { class: "filters" }, [chip("all", "Everyone"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
+      caption,
+      el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans" }, [
+        el("thead", {}, el("tr", {}, ["Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => el("th", { scope: "col", text: h })))),
+        tbody])),
+    );
+    view.hidden = false;
+  }
+
+  // --- Setup: requirements, rules and the course list -------------------------------
+
+  function drawSetup() {
+    $("title").textContent = "Planner setup";
+    $("kicker").textContent = SCHOOL;
+    $("actions").replaceChildren();
+    const reqs = base.requirements.map((r) => Object.assign({}, r));
+    const rules = Object.assign({}, base.rules);
+    let cat = null;
+    const msg = el("p", { class: "status", role: "status" });
+    const reqBox = el("div", { class: "list-rows" });
+    const drawReqs = () => reqBox.replaceChildren(el("div", { class: "req-row head", "aria-hidden": "true" }, [el("span", { text: "Requirement" }), el("span", { text: "Credits" }), el("span", { text: "Note shown to students" }), el("span")]),
+      ...reqs.map((r, i) => el("div", { class: "req-row" }, [
+        el("input", { type: "text", value: r.name, maxlength: "80", "aria-label": "Requirement", on: { input: (e) => { r.name = e.target.value; } } }),
+        el("input", { type: "number", value: String(r.credits), step: "0.5", min: "0", "aria-label": "Credits for " + r.name, on: { input: (e) => { r.credits = e.target.value; } } }),
+        el("input", { type: "text", value: r.note || "", maxlength: "200", "aria-label": "Note for " + r.name, on: { input: (e) => { r.note = e.target.value; } } }),
+        r.id === "electives" ? el("span") : el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { reqs.splice(i, 1); drawReqs(); } } }),
+      ])));
+    drawReqs();
+    const num = (key, label, hint) => el("div", { class: "field" }, [el("label", { for: "r-" + key, text: label }), el("p", { class: "hint", text: hint }),
+      el("input", { type: "number", id: "r-" + key, value: String(rules[key]), on: { input: (e) => { rules[key] = e.target.value; } } })]);
+
+    const catBox = el("div", { class: "list-rows" });
+    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false }));
+    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head", "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Offered", ""].map((h) => el("span", { text: h }))),
+      ...cat.map((c, i) => el("div", { class: "cat-row" }, [
+        el("input", { type: "text", value: c.code, maxlength: "40", class: "mono", "aria-label": "Code", on: { input: (e) => { c.code = e.target.value; } } }),
+        el("input", { type: "text", value: c.name, maxlength: "160", "aria-label": "Name", on: { input: (e) => { c.name = e.target.value; } } }),
+        (() => { const s = el("select", { "aria-label": "Counts toward", on: { change: (e) => { c.subject = e.target.value; } } }, reqs.map((r) => el("option", { value: r.id || "", text: r.name }))); s.value = c.subject; return s; })(),
+        el("input", { type: "number", value: String(c.credits), step: "0.25", min: "0.25", "aria-label": "Credits", on: { input: (e) => { c.credits = e.target.value; } } }),
+        el("input", { type: "checkbox", checked: c.lab, "aria-label": "Lab science", on: { change: (e) => { c.lab = e.target.checked; } } }),
+        el("input", { type: "number", value: String(c.level || ""), min: "1", max: "6", "aria-label": "Language level", on: { input: (e) => { c.level = e.target.value; } } }),
+        el("input", { type: "checkbox", checked: c.offered, "aria-label": "Offered", on: { change: (e) => { c.offered = e.target.checked; } } }),
+        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { cat.splice(i, 1); drawCat(); } } }),
+      ])));
+    drawCat();
+
+    const save = async () => {
+      msg.textContent = "Saving…"; msg.className = "status";
+      try {
+        await api("/api/planner/config", { requirements: reqs, rules, catalog: cat });
+        base = await api("/api/planner");
+        msg.textContent = "Saved."; msg.className = "status ok";
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    view.replaceChildren(
+      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Graduation requirements" }),
+        el("p", { class: "muted", text: "Credit beyond a requirement counts as electives. Language and science checks (level 3, lab credits) follow the course list's levels and lab marks." }),
+        reqBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a requirement", on: { click: () => { reqs.splice(reqs.length - 1, 0, { name: "", credits: 1, note: "" }); drawReqs(); } } }))]),
+      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Hours and class years" }),
+        el("div", { class: "num-grid" }, [
+          num("service_hours_per_year", "Service hours each year", "Counted for every year a student is enrolled."),
+          num("pe_hours_per_half_credit", "PE hours for half a credit", "Recorded PE hours become credit at this rate."),
+        ]),
+        el("div", { class: "field" }, [el("label", { for: "r-cy", text: "Class year from the school email" }),
+          el("p", { class: "hint", text: "A pattern whose part in brackets is the class year: (\\d{2})@ reads 28 from name28@school.org." }),
+          el("input", { type: "text", id: "r-cy", class: "mono", value: rules.class_year_pattern || "", on: { input: (e) => { rules.class_year_pattern = e.target.value; } } })])]),
+      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Course list" }),
+        el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one." }),
+        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true }); drawCat(); } } }))]),
+      el("div", { class: "save-bar" }, [el("button", { class: "control primary", type: "button", text: "Save changes", on: { click: save } }), msg]),
+    );
+    view.hidden = false;
+  }
+
+  // --- Page --------------------------------------------------------------------------
+
+  let routeSeq = 0;
+  async function route() {
+    const mine = ++routeSeq;
+    const h = location.hash.slice(1);
+    const me = base.me;
+    const tabs = [];
+    if (base.plan) tabs.push(["mine", "My plan"]);
+    if (me.advisor) tabs.push(["students", "Students"]);
+    if (me.editor) tabs.push(["setup", "Setup"]);
+    const current = h.startsWith("student/") ? "students" : (tabs.find((t) => t[0] === h) || tabs[0] || [""])[0];
+    nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === current ? "page" : null, text: t })));
+    nav.hidden = tabs.length < 2;
+    $("loading").hidden = true;
+    if (h.startsWith("student/") && me.advisor) {
+      view.replaceChildren(status("", "Loading the plan…")); view.hidden = false;
+      try {
+        const got = await api("/api/planner/students/" + encodeURIComponent(h.slice(8)));
+        if (mine === routeSeq) { plan = got; drawPlan(); }
+      } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); }
+    } else if (current === "students") drawStudents();
+    else if (current === "setup") drawSetup();
+    else if (base.plan) { plan = base.plan; drawPlan(); }
+    else {
+      view.replaceChildren(status("", me.student
+        ? "There's nothing to show yet. Your plan starts from your courses in Canvas; if you've just joined, check back once you're in your classes."
+        : "4-year plans are for students and their advisors. A Canvas admin can name advisors on the Settings page."));
+      view.hidden = false;
+    }
+  }
+
+  window.addEventListener("hashchange", () => { if (base) route(); });
+  api("/api/planner").then((out) => { base = out; route(); })
+    .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+})();

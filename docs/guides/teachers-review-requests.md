@@ -4,7 +4,7 @@ Students' planned absences and test-accommodation bookings come to you in
 Insights. If Insights is set up to email you, you'll get one email a day while
 something is waiting.
 
-**Open them:** in Canvas, choose **Support & requests** from the left-hand
+**Open them:** in Canvas, choose **Insights** from the left-hand
 menu. Requests for your classes are listed there (under **My classes**, if
 you see tabs).
 

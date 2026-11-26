@@ -1,0 +1,251 @@
+"""4-year planner: credit from Canvas, requirements, plans, approval and records."""
+
+from datetime import date, datetime, timezone
+
+import pytest
+
+from insights import planner
+from insights.planner import classify, config, term_credits
+
+from .fake_canvas import TEACHER_ID
+from .test_curriculum import INSTRUCTOR_ROLE
+from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person
+
+ADVISOR = 9
+OTHER_STUDENT = 1004
+
+
+def this_year():
+    d = date.today()
+    return d.year if d.month >= 7 else d.year - 1
+
+
+def label(y):
+    return f"{y}-{str(y + 1)[-2:]}"
+
+
+def term(y, kind="year"):
+    if kind == "fall":
+        return {"name": f"Fall {y}", "start_at": f"{y}-09-03T08:00:00Z", "end_at": f"{y + 1}-01-20T08:00:00Z"}
+    return {"name": f"{label(y)} School Year", "start_at": f"{y}-09-03T08:00:00Z", "end_at": f"{y + 1}-06-12T08:00:00Z"}
+
+
+def course(cid, code, name, y, kind="year"):
+    done = date.fromisoformat(term(y, kind)["end_at"][:10]) < date.today()
+    return {"id": cid, "course_code": code, "name": name, "term": term(y, kind), "state": "completed" if done else "active"}
+
+
+@pytest.fixture
+def papp(make_app, fake):
+    from insights import desk, school
+
+    desk.forget_courses()
+    school.forget_all()
+    app = make_app()
+    app.extensions["calendar"] = FakeCalendar()
+    y = this_year()
+    # Devon is in eleventh grade (class of this year + 2).
+    fake.histories[DEVON] = [
+        course(1, "E100", "English 9", y - 2), course(2, "L101", "Spanish 1", y - 2), course(3, "M100", "Algebra 1", y - 2),
+        course(4, "S100", "Physics", y - 2), course(5, "A110", "Ceramics", y - 2, "fall"),
+        course(6, "E200", "English 10", y - 1), course(7, "E250", "Poetry Workshop", y - 1, "fall"),
+        course(8, "L201", "Spanish 2", y - 1), course(9, "S200", "Chemistry", y - 1),
+        course(10, "L301", "Spanish 3", y), course(11, "M300", "Algebra 2", y),
+        {"id": 12, "course_code": "SANDBOX", "name": "Sandbox", "term": {"name": "Default Term"}, "state": "active"},
+    ]
+    fake.students[:] = [{"id": DEVON, "name": "Devon Dogwood", "email": f"devon{str(y + 2)[-2:]}@school.test"},
+                        {"id": OTHER_STUDENT, "name": "Ola Other", "email": f"ola{str(y + 3)[-2:]}@school.test"}]
+    fake.histories[OTHER_STUDENT] = [course(20, "E100", "English 9", y)]
+    yield app
+    desk.forget_courses()
+
+
+def devon_email():
+    return f"devon{str(this_year() + 2)[-2:]}@school.test"
+
+
+@pytest.fixture
+def student(papp, fake):
+    return Person(papp, fake, DEVON, STUDENT_ROLE, devon_email(), "Devon Dogwood")
+
+
+@pytest.fixture
+def admin(papp, fake):
+    return Person(papp, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+
+
+@pytest.fixture
+def advisor(papp, fake, admin):
+    r = admin.post("/api/settings/advisors/editors", {"people": [{"id": ADVISOR, "name": "Riley Advisor"}]})
+    assert r.status_code == 200, r.get_json()
+    from insights import settings_store
+
+    with papp.app_context():
+        settings_store.forget()
+    return Person(papp, fake, ADVISOR, INSTRUCTOR_ROLE, "riley@school.test", "Riley Advisor")
+
+
+@pytest.fixture
+def teacher(papp, fake):
+    return Person(papp, fake, 8, INSTRUCTOR_ROLE, "sam@school.test", "Sam Teacher")
+
+
+def req(plan, rid):
+    return next(r for r in plan["requirements"] if r["id"] == rid)
+
+
+# --- Rules -------------------------------------------------------------------------
+
+
+def test_course_codes_and_terms(papp):
+    with papp.test_request_context():
+        cfg = config()
+        assert classify("E300", "", cfg)["subject"] == "english"
+        assert classify("L301", "", cfg) == {"subject": "language", "lab": False, "level": 3, "credits": None}
+        assert classify("S200", "", cfg)["lab"] is True
+        assert classify("SHW", "", cfg)["subject"] == "health"
+        assert classify("W120", "", cfg)["subject"] == "health"
+        assert classify("ID310", "", cfg)["subject"] == "interdisciplinary"
+        assert classify("X210", "", cfg)["subject"] == "electives"
+    assert term_credits("Fall 2025", None, None) == 0.5
+    assert term_credits("2025-26 School Year", date(2025, 9, 3), date(2026, 6, 12)) == 1.0
+    assert term_credits("Block A", date(2025, 9, 3), date(2026, 1, 20)) == 0.5
+
+
+# --- A student's own plan ----------------------------------------------------------
+
+
+def test_student_sees_their_courses_counted(student, fake):
+    assert "4-year plan" in student.get("/requests").get_data(as_text=True)
+    out = student.get("/api/planner").get_json()
+    p = out["plan"]
+    assert p["student"]["class_of"] == this_year() + 2
+    assert [c["grade"] for c in p["columns"]] == [9, 10, 11, 12]
+    assert p["columns"][2]["when"] == "now"
+    names = [i["name"] for c in p["columns"] for i in c["items"]]
+    assert "Sandbox" not in names  # undated default term
+    english = req(p, "english")
+    assert english["earned"] == 2.5  # English 9, English 10 and a semester of poetry
+    poetry = next(i for c in p["columns"] for i in c["items"] if i["name"] == "Poetry Workshop")
+    assert poetry["credits"] == 0.5
+    spanish3 = next(i for c in p["columns"] for i in c["items"] if i["name"] == "Spanish 3")
+    assert spanish3["counts_as"] == "electives"  # language is met; beyond it counts as electives
+    assert req(p, "electives")["current"] == 1.0
+    lang = req(p, "language")
+    assert lang["earned"] == 2.0 and lang["checks"][0]["met"] and lang["checks"][0]["state"] == "current"
+    sci = req(p, "science")
+    assert sci["earned"] == 2.0 and sci["checks"][0]["state"] == "earned"
+    assert req(p, "math")["current"] == 1.0
+    assert p["can"] == {"plan": True, "approve": False, "record": False, "refresh": True, "note": True}
+    assert not p["on_track"]
+    calls = [c for c in fake.calls if "/users/self/courses" in c]
+    student.get("/api/planner")
+    assert [c for c in fake.calls if "/users/self/courses" in c] == calls  # not read again so soon
+
+
+def test_students_and_teachers_cannot_see_others(student, teacher, papp):
+    assert student.get("/api/planner/students").status_code == 403
+    assert student.get(f"/api/planner/students/{OTHER_STUDENT}").status_code == 403
+    student.get("/api/planner")
+    assert teacher.get(f"/api/planner/students/{DEVON}").status_code == 403
+    assert teacher.get("/api/planner").get_json()["plan"] is None
+    assert "4-year plan" not in teacher.get("/requests").get_data(as_text=True)
+    assert student.post(f"/api/planner/students/{DEVON}/records", {"kind": "pe", "hours": 30}).status_code == 403
+
+
+def test_plan_submit_and_approve(student, advisor, admin):
+    student.get("/api/planner")
+    nxt = label(this_year() + 1)
+    r = admin.post("/api/planner/config", {"catalog": [{"code": "E300", "name": "American Literature", "subject": "english", "credits": 1}]})
+    assert r.status_code == 200
+    cat = student.get("/api/planner").get_json()["catalog"]
+    assert any(c["code"] == "E300" for c in cat)
+    # Students can't plan years gone by, or for someone else.
+    assert student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(this_year() - 1), "courses": []}).status_code == 400
+    assert advisor.post(f"/api/planner/students/{DEVON}/plan", {"year": nxt, "courses": []}).status_code == 403
+    r = student.post(f"/api/planner/students/{DEVON}/plan", {"year": nxt, "courses": [
+        {"code": "E300", "name": "ignored", "credits": 4},
+        {"name": "GOA: Game Theory", "subject": "math", "credits": 0.5},
+        {"name": "Sneaky", "subject": "not-a-requirement"}]})
+    assert r.status_code == 200, r.get_json()
+    p = r.get_json()
+    col = next(c for c in p["columns"] if c["year"] == nxt)
+    planned = {i["name"]: i for i in col["items"]}
+    assert planned["American Literature"]["credits"] == 1.0  # from the course list, not the request
+    assert planned["GOA: Game Theory"]["subject"] == "math"
+    assert planned["Sneaky"]["subject"] == "electives"
+    assert req(p, "english")["planned"] == 1.0
+    assert col["plan"]["status"] == "draft"
+
+    assert advisor.post(f"/api/planner/students/{DEVON}/plan/decision", {"year": nxt, "decision": "approve"}).status_code == 200
+    r = student.post(f"/api/planner/students/{DEVON}/plan/submit", {"year": nxt})
+    assert r.status_code == 200
+    rows = advisor.get("/api/planner/students").get_json()["students"]
+    devon = next(s for s in rows if s["id"] == DEVON)
+    assert devon["awaiting"] == [nxt]
+    assert student.post(f"/api/planner/students/{DEVON}/plan/decision", {"year": nxt, "decision": "approve"}).status_code == 403
+    assert advisor.post(f"/api/planner/students/{DEVON}/plan/decision", {"year": nxt, "decision": "changes"}).status_code == 400
+    r = advisor.post(f"/api/planner/students/{DEVON}/plan/decision", {"year": nxt, "decision": "changes", "note": "Add an art course."})
+    col = next(c for c in r.get_json()["columns"] if c["year"] == nxt)
+    assert col["plan"]["status"] == "changes" and col["plan"]["note"] == "Add an art course."
+    r = advisor.post(f"/api/planner/students/{DEVON}/notes", {"text": "Ceramics fits."})
+    assert r.get_json()["notes"][0]["from_student"] is False
+    assert student.get("/api/planner").get_json()["plan"]["log"] == []  # only advisors see the history
+    assert advisor.get(f"/api/planner/students/{DEVON}").get_json()["log"]
+
+
+def test_records_and_overrides(student, admin, advisor):
+    student.get("/api/planner")
+    url = f"/api/planner/students/{DEVON}"
+    # Advisors approve and write notes; only people named for the planner record credit.
+    assert advisor.post(url + "/records", {"kind": "pe", "hours": 30}).status_code == 403
+    r = admin.post(url + "/records", {"kind": "pe", "title": "Soccer", "hours": 45, "year": label(this_year() - 1)})
+    assert r.status_code == 200, r.get_json()
+    assert req(r.get_json(), "pe")["earned"] == 0.75
+    r = admin.post(url + "/records", {"kind": "transfer", "title": "World History", "school": "Old School",
+                                       "subject": "history", "credits": 1, "year": label(this_year() - 2)})
+    assert req(r.get_json(), "history")["earned"] == 1.0
+    assert admin.post(url + "/records", {"kind": "waiver", "subject": "art", "credits": 1}).status_code == 400  # needs a reason
+    r = admin.post(url + "/records", {"kind": "waiver", "subject": "art", "credits": 0.5, "note": "Joined late"})
+    assert req(r.get_json(), "art")["credits"] == 0.5 and req(r.get_json(), "art")["waived"] == 0.5
+    r = admin.post(url + "/records", {"kind": "service", "title": "Food bank", "hours": 12})
+    assert r.get_json()["service"]["done"] == 10  # capped at a year's hours
+    rid = r.get_json()["records"][-1]["id"]
+    r = admin.post(url + f"/records/{rid}/delete")
+    assert r.get_json()["service"]["done"] == 0
+    # Change how a course counts.
+    r = admin.post(url + "/courses/1", {"no_credit": True, "note": "Repeated"})
+    assert req(r.get_json(), "english")["earned"] == 1.5
+    r = admin.post(url + "/courses/1", {})
+    assert req(r.get_json(), "english")["earned"] == 2.5
+    assert admin.post(url + "/courses/999", {"credits": 1}).status_code == 404
+    # A transfer student who joined in tenth grade.
+    r = admin.post(url + "/profile", {"entered_grade": 10})
+    assert r.get_json()["columns"][0]["before_entry"] is True
+    assert len(r.get_json()["service"]["years"]) == 3
+
+
+def test_setup_is_checked(admin, teacher, student):
+    assert teacher.post("/api/planner/config", {"rules": {}}).status_code == 403
+    assert admin.post("/api/planner/config", {"requirements": [{"name": "English", "credits": 4}]}).status_code == 400
+    assert admin.post("/api/planner/config", {"rules": {"class_year_pattern": "(a+)+"}}).status_code == 400
+    r = admin.post("/api/planner/config", {"requirements": [{"id": "english", "name": "English", "credits": 3},
+                                                            {"id": "electives", "name": "Electives", "credits": 2}]})
+    assert r.status_code == 200
+    p = student.get("/api/planner").get_json()["plan"]
+    assert [r["id"] for r in p["requirements"]] == ["english", "electives"]
+    assert req(p, "english")["credits"] == 3
+
+
+def test_admin_reads_every_student(admin, papp):
+    r = admin.post("/api/planner/refresh")
+    assert r.get_json() == {"students": 2, "skipped": []}
+    rows = admin.get("/api/planner/students").get_json()["students"]
+    assert {s["name"] for s in rows} == {"Devon Dogwood", "Ola Other"}
+    assert admin.post(f"/api/planner/students/{OTHER_STUDENT}/refresh").status_code == 200
+
+
+def test_only_admins_name_advisors(advisor, papp, fake):
+    r = advisor.post("/api/settings/advisors/editors", {"people": [{"id": 5, "name": "x"}]})
+    assert r.status_code in (403,)
+    assert advisor.post("/api/planner/refresh").status_code == 403

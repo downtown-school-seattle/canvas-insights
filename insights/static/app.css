@@ -790,7 +790,7 @@ table.mix th[scope="row"] { font-weight: 400; }
 .people-chips { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .people-chips li { display: inline-flex; align-items: center; gap: 4px; background: var(--ink-wash); border: 1px solid #c4d3ea; border-radius: 99px; padding: 1px 4px 1px 10px; font-size: 13.5px; }
 .people-chips li.none { background: none; border: 0; padding: 0; }
-.chip-x { border: 0; background: none; color: var(--pencil); font-size: 16px; line-height: 1; padding: 0 4px; border-radius: 99px; }
+.chip-x { border: 0; background: none; color: var(--graphite); font-size: 16px; line-height: 1; padding: 0 4px; border-radius: 99px; }
 .chip-x:hover { color: var(--graphite); background: #d8e3f3; }
 .people-field input[type="search"] { width: 100%; max-width: 360px; padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); font: inherit; font-size: 14.5px; }
 .people-results { list-style: none; margin: 4px 0 0; padding: 0; max-width: 460px; }

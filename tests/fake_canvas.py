@@ -282,6 +282,10 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.hide_tags = False
         self.marker_field = False
         self.include_users = True
+        # Students' course histories for the 4-year planner: {user id: [course]},
+        # each course {"id", "course_code", "name", "term": {...}, "state": "active"|"completed"}.
+        self.histories: dict[int, list[dict]] = {}
+        self.students: list[dict] = []  # the account's students: {"id", "name", "email"}
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -387,6 +391,21 @@ class FakeCanvas(requests.adapters.BaseAdapter):
 
         if request.method in ("POST", "DELETE"):
             return self._write(request, path)
+
+        if m := re.fullmatch(r"/api/v1/users/(self|\d+)/courses", path):
+            who = self.token_user if m.group(1) == "self" else int(m.group(1))
+            if m.group(1) != "self" and self.token_user != TEACHER_ID:
+                return self._response(request, 403, {"errors": [{"message": "user not authorized to perform that action"}]})
+            state = parse_qs(urlparse(request.url).query).get("enrollment_state", ["active"])[0]
+            out = [{k: v for k, v in c.items() if k != "state"} | {"enrollments": [{"type": c.get("type", "student")}]}
+                   for c in self.histories.get(who, []) if c.get("state", "active") == state]
+            return self._paged(request, out)
+        if m := re.fullmatch(r"/api/v1/users/(\d+)/profile", path):
+            u = next((s for s in self.students if s["id"] == int(m.group(1))), None)
+            return self._response(request, 200 if u else 404, {"id": u["id"], "name": u["name"], "primary_email": u["email"]} if u else {})
+        if path == f"/api/v1/accounts/{ACCOUNT_ID}/users" and \
+                parse_qs(urlparse(request.url).query).get("enrollment_type") == ["student"]:
+            return self._paged(request, self.students)
 
         if path == "/api/v1/courses":  # the signed-in person's own courses
             q = parse_qs(urlparse(request.url).query)

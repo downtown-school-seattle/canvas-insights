@@ -48,7 +48,7 @@ def test_only_admins_and_named_people_see_settings(admin, nance, student):
     assert nance.get("/api/settings").status_code == 403
     assert nance.get("/api/requests/me").get_json()["settings"] is False
     data = admin.get("/api/settings").get_json()
-    assert [a["key"] for a in data["areas"]] == ["requests", "support", "curriculum"]
+    assert [a["key"] for a in data["areas"]] == ["requests", "support", "curriculum", "planner"]
     assert admin.get("/settings").status_code == 200
     # An admin names Nance for Requests only.
     found = admin.get("/api/people?q=nance").get_json()["people"]

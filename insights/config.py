@@ -96,7 +96,7 @@ class SchoolSettings:
     # many days after they return.
     absence_lookahead_days: int = 7
     # Label of the link in Canvas's left-hand menu.
-    menu_label: str = "Support & requests"
+    menu_label: str = "Insights"
     # Delete absences and bookings this many days after they're over
     # (0 keeps them). Run by the nightly job.
     requests_keep_days: int = 0

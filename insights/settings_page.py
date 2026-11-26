@@ -42,7 +42,14 @@ def _area(key: str) -> dict:
     out = {"key": key, "label": ss.AREAS[key], "fields": ss.values(key), "editors": ss.editors(key)}
     if key == "curriculum":
         out["course_codes"] = _course_codes()
+    if key == "planner":
+        out["advisors"] = ss.editors("advisors")
     return out
+
+
+def _history(areas: list[str]) -> list[dict]:
+    # Changes to the advisors list show with the planner's.
+    return ss.history(areas + (["advisors"] if "planner" in areas else []))
 
 
 @bp.route("/settings")
@@ -66,17 +73,17 @@ def read():
     areas = ss.my_areas()
     if not areas:
         return _error(403, "forbidden", "You don't have any settings to change.")
-    return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": ss.history(areas)})
+    return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": _history(areas)})
 
 
-def _checked_post(area: str):
+def _checked_post(area: str, lists: bool = False):
     from .desk import _csrf_ok
 
     if not _launched():
         return _error(403, "forbidden", "Open Insights from Canvas first.")
     if not _csrf_ok():
         return _error(400, "csrf", "Reload the page and try again.")
-    if area not in ss.AREAS:
+    if area not in ss.AREAS and not (lists and area in ss.PEOPLE_LISTS):
         return _error(404, "missing", "No such settings.")
     return None
 
@@ -98,7 +105,7 @@ def save(area: str):
         return _error(503, "store", "Couldn't save just now. Try again in a minute.")
     current_app.logger.info("settings %s changed by user %s: %s", area,
                             (session.get("user") or {}).get("canvas_user_id"), changed)
-    return jsonify({"changed": changed, "area": _area(area), "history": ss.history(ss.my_areas())})
+    return jsonify({"changed": changed, "area": _area(area), "history": _history(ss.my_areas())})
 
 
 @bp.route("/api/people")
@@ -139,7 +146,7 @@ def people():
 
 @bp.route("/api/settings/<area>/editors", methods=["POST"])
 def save_editors(area: str):
-    err = _checked_post(area)
+    err = _checked_post(area, lists=True)
     if err:
         return err
     if not ss.is_admin():
@@ -151,4 +158,4 @@ def save_editors(area: str):
     except StoreError as e:
         current_app.logger.error("settings: %s", e)
         return _error(503, "store", "Couldn't save just now. Try again in a minute.")
-    return jsonify({"area": _area(area), "history": ss.history(ss.my_areas())})
+    return jsonify({"area": _area("planner" if area in ss.PEOPLE_LISTS else area), "history": _history(ss.my_areas())})

@@ -3,7 +3,7 @@
 Use this as soon as you know you'll miss school for something planned: a
 college visit, a competition, a family event, an appointment.
 
-1. In Canvas, open **Support & requests** from the left-hand menu.
+1. In Canvas, open **Insights** from the left-hand menu.
 2. Choose **Plan an absence** and enter your first and last day away.
 3. Insights lists, for each class you'll miss, the work due while you're out
    and in the days after you're back. For each item, say when you'll do it.

@@ -33,7 +33,12 @@ AREAS = {
     "requests": "Requests",
     "support": "Student support and course views",
     "curriculum": "Curriculum map",
+    "planner": "4-year planner",
 }
+# People lists that aren't settings areas: who they are is still chosen on
+# the Settings page, by admins. "advisors" can read every student's 4-year
+# plan and approve plans.
+PEOPLE_LISTS = {"advisors": "Advisors"}
 
 _lock = threading.Lock()
 
@@ -410,8 +415,8 @@ def save(area: str, changes: dict, who: str) -> list[str]:
 
 
 def save_editors(area: str, people, who: str) -> list[dict]:
-    """Set who can change an area: Canvas users, by id."""
-    if area not in AREAS:
+    """Set who can change an area (or who's on a people list): Canvas users, by id."""
+    if area not in AREAS and area not in PEOPLE_LISTS:
         raise Invalid("Unknown area.")
     cleaned, seen = [], set()
     for p in people or []:
