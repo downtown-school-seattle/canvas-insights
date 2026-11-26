@@ -271,3 +271,27 @@ def test_reviewers_see_each_teacher_across_terms(running, student, teacher, revi
     assert [r["source"] for r in d["rows"]] == ["earlier", "insights"]
     assert d["latest"]["n"] == 1 and "Devon" not in json.dumps(d)
     assert reviewer.get("/api/evals/review/teachers/Nobody").status_code == 404
+
+
+def test_teacher_names_are_matched_ahead_of_time(reviewer, teacher, eapp, fake):
+    bq = FakeBigQuery()
+    with eapp.app_context():
+        jobs.import_eval_history(eapp, bq, bq)
+        eapp.extensions["request_store"].put("evals_history", "old-tim", {"school_year": "2024-2025", "semester": "Fall",
+                                                                          "teacher": "Tim", "course": "Calculus", "n": 3, "counts": {}})
+    teacher.get("/requests")  # Taylor has opened Insights
+    d = reviewer.get("/api/evals/review/teacher-names").get_json()
+    names = {n["label"]: n for n in d["names"]}
+    assert names["Taylor"]["suggested"] == [TEACHER_ID] and names["Taylor"]["teacher"] is None
+    # Taylor's BigQuery name is "Tim" (say); matched before any evaluation opens.
+    assert reviewer.post("/api/evals/review/teacher-names", {"label": "Tim", "teacher_id": 999}).status_code == 400
+    assert reviewer.post("/api/evals/review/teacher-names", {"label": "Tim", "teacher_id": TEACHER_ID}).status_code == 200
+    names = {n["label"]: n for n in reviewer.get("/api/evals/review/teacher-names").get_json()["names"]}
+    assert names["Tim"]["teacher"]["id"] == TEACHER_ID
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    w = teacher.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 20}).get_json()
+    assert w["teacher_label"] == "Tim"
+    # A new teacher whose first name is taken gets a last initial.
+    with eapp.test_request_context():
+        assert evals.teacher_label_for(4242, "Tim Other") == "Tim O."
+    assert reviewer.post("/api/evals/review/teacher-names", {"label": "Tim", "teacher_id": None}).status_code == 200

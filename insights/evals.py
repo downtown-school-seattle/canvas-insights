@@ -352,6 +352,21 @@ def labels() -> dict:
     return {"teachers": doc.get("teachers") or {}, "courses": doc.get("courses") or {}}
 
 
+def teacher_label_for(teacher_id: int, name: str, lab: dict | None = None) -> str:
+    """How a Canvas teacher is named in BigQuery: as matched by a reviewer,
+    otherwise their first name, unless that name already belongs to
+    someone else (then first name and last initial, so histories don't mix)."""
+    lab = lab or labels()
+    if lab["teachers"].get(str(teacher_id)):
+        return lab["teachers"][str(teacher_id)]
+    first = default_teacher_label(name)
+    taken = {v.lower() for k, v in lab["teachers"].items() if k != str(teacher_id)}
+    if first.lower() in taken:
+        parts = (name or "").split()
+        return f"{first} {parts[-1][0]}." if len(parts) > 1 else first
+    return first
+
+
 def _remember_labels(teacher_id: int, teacher_label: str, course_key: str, course_label: str):
     store = _store()
     if store.get(META, "labels") is None:
@@ -719,8 +734,7 @@ def open_course(course_id):
     ckey = course_code or course["name"]
     doc = {**(existing or {}), "term": term["id"], "course_id": course_id, "course_name": course["name"],
            "course_code": course_code, "teacher_id": teacher["id"], "teacher_name": teacher["name"],
-           "teacher_label": (existing or {}).get("teacher_label") or lab["teachers"].get(str(teacher["id"]))
-           or default_teacher_label(teacher["name"]),
+           "teacher_label": (existing or {}).get("teacher_label") or teacher_label_for(teacher["id"], teacher["name"], lab),
            "course_label": (existing or {}).get("course_label") or lab["courses"].get(ckey) or default_course_label(course["name"]),
            "opens_at": _iso(start), "closes_at": _iso(end), "opened_by": me["name"], "enrolled": enrolled,
            "review": (existing or {}).get("review") or {"status": "pending"}}
@@ -1096,21 +1110,103 @@ def review_history():
 
 
 def _teacher_choices(label: str) -> list[dict]:
-    """Canvas teachers a reviewer can share with: everyone seen teaching an
-    evaluated course, and staff who've opened Insights. The ones whose name
-    for BigQuery matches come first."""
+    """Canvas teachers a reviewer can match or share with: everyone seen
+    teaching an evaluated course, staff who've opened Insights, and (for
+    Canvas admins) every teacher in the account. Ones already named this
+    way for BigQuery come first."""
     found: dict[int, dict] = {}
     names = labels()["teachers"]
+
+    def add(pid, name):
+        if pid and pid not in found:
+            found[pid] = {"id": pid, "name": name or "", "label": names.get(str(pid)) or ""}
+
     for w in _store().all(WINDOWS):
-        found.setdefault(int(w["teacher_id"]), {"id": int(w["teacher_id"]), "name": w.get("teacher_name", ""),
-                                                "label": w.get("teacher_label", "")})
+        add(int(w["teacher_id"]), w.get("teacher_name", ""))
     for p in _store().all("people"):
-        if p.get("student") or not str(p.get("id", "")).isdigit():
-            continue
-        pid = int(p["id"])
-        found.setdefault(pid, {"id": pid, "name": p.get("name", ""), "label": names.get(str(pid)) or default_teacher_label(p.get("name", ""))})
-    rows = sorted(found.values(), key=lambda r: (r["label"].lower() != label.lower(), r["name"].lower()))
-    return rows
+        if not p.get("student") and str(p.get("id", "")).isdigit():
+            add(int(p["id"]), p.get("name", ""))
+    if settings_store.is_admin() and (session.get("desk") or {}).get("account_id"):
+        try:
+            for u in _client().get_all(f"/accounts/{session['desk']['account_id']}/users",
+                                       {"enrollment_type": "teacher", "per_page": 100}):
+                add(int(u["id"]), u.get("name", ""))
+        except (CanvasError, KeyError, ValueError) as e:
+            current_app.logger.info("teacher list from Canvas: %s", e)
+    for r in found.values():
+        r["label"] = r["label"] or default_teacher_label(r["name"])
+    return sorted(found.values(), key=lambda r: (r["label"].lower() != label.lower(), r["name"].lower()))
+
+
+@bp.route("/api/evals/review/teacher-names")
+@_guard
+def teacher_names():
+    """Every teacher name in BigQuery (earlier terms and this year's), and
+    the Canvas teacher each belongs to."""
+    _need_reviewer()
+    lab = labels()["teachers"]
+    by_label: dict[str, dict] = {}
+    for h in _store().all(HISTORY):
+        if h.get("teacher"):
+            r = by_label.setdefault(h["teacher"], {"label": h["teacher"], "terms": set(), "courses": set(), "shared": 0, "earlier": 0})
+            r["terms"].add(f"{h.get('school_year', '')} {h.get('semester', '')}")
+            r["courses"].add(h.get("course", ""))
+            r["earlier"] += 1
+            r["shared"] += 1 if h.get("shared_with") else 0
+    for w in _store().all(WINDOWS):
+        if w.get("teacher_label"):
+            r = by_label.setdefault(w["teacher_label"], {"label": w["teacher_label"], "terms": set(), "courses": set(), "shared": 0, "earlier": 0})
+            r["courses"].add(w.get("course_label") or w.get("course_name", ""))
+    choices = _teacher_choices("")
+    names = {c["id"]: c["name"] for c in choices}
+    rows = []
+    for label, r in sorted(by_label.items(), key=lambda kv: kv[0].lower()):
+        mapped = [int(k) for k, v in lab.items() if v.lower() == label.lower()]
+        rows.append({"label": label, "terms": sorted(r["terms"]), "courses": sorted(c for c in r["courses"] if c),
+                     "earlier": r["earlier"], "shared": r["shared"],
+                     "teacher": {"id": mapped[0], "name": names.get(mapped[0], f"Canvas user {mapped[0]}")} if mapped else None,
+                     "suggested": [c["id"] for c in choices if default_teacher_label(c["name"]).lower() == label.lower()][:3]})
+    return jsonify({"names": rows, "choices": [{"id": c["id"], "name": c["name"]} for c in choices]})
+
+
+@bp.route("/api/evals/review/teacher-names", methods=["POST"])
+@_guard
+def set_teacher_name():
+    """Match a BigQuery teacher name to a Canvas teacher (or clear it).
+    Their evaluations from now on use this name, so their history lines up."""
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    label = _text(body.get("label"), 80)
+    if not label:
+        raise Refusal(400, "Choose a name.")
+    tid = body.get("teacher_id")
+    store = _store()
+    if store.get(META, "labels") is None:
+        store.put(META, "labels", {"teachers": {}, "courses": {}})
+    if tid in (None, "", 0):
+        store.update(META, "labels", lambda d: {**d, "teachers": {k: v for k, v in (d.get("teachers") or {}).items()
+                                                                if v.lower() != label.lower()}})
+        return jsonify({"ok": True})
+    try:
+        tid = int(tid)
+    except (TypeError, ValueError):
+        raise Refusal(400, "Choose a teacher.")
+    if not any(c["id"] == tid for c in _teacher_choices(label)):
+        raise Refusal(400, "Choose a teacher from the list.")
+
+    def change(d):
+        t = {k: v for k, v in (d.get("teachers") or {}).items() if v.lower() != label.lower() and k != str(tid)}
+        t[str(tid)] = label
+        d["teachers"] = t
+        return d
+
+    store.update(META, "labels", change)
+    # This year's evaluations not yet copied to BigQuery take the name too.
+    for w in store.query(WINDOWS, "teacher_id", "==", tid):
+        if w.get("teacher_label") != label:
+            store.update(WINDOWS, w["id"], lambda d: {**d, "teacher_label": label})
+    current_app.logger.info("BigQuery teacher name %r matched to user %s by user %s", label, tid, _me()["id"])
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/evals/review/history/<hid>")
