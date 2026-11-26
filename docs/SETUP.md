@@ -251,6 +251,14 @@ by the Cloud Run service account. No server to run. Turn on daily backups
 (see "Backups and alerts" below), since Firestore doesn't keep any by
 default.
 
+If the project already has a default database in **Datastore mode** (check
+with `gcloud firestore databases describe --database='(default)'
+--format='value(type)'`), leave it alone and give Insights its own Native
+mode database: `gcloud firestore databases create --database=insights
+--location=us-west1 --type=firestore-native`, then set
+`FIRESTORE_DATABASE: "insights"` in `deploy/env.yaml` and use
+`--database=insights` in the backup command.
+
 ```
 gcloud services enable firestore.googleapis.com --project PROJECT
 gcloud firestore databases list --project PROJECT   # is there a (default) database?

@@ -212,6 +212,9 @@ class Settings:
     # "firestore" in production; "memory" for tests and local demos only
     # (lost on restart).
     requests_store: str = "memory"
+    # Which Firestore database (FIRESTORE_DATABASE): "(default)", or a named
+    # one when the project's default database is in Datastore mode.
+    firestore_database: str = "(default)"
     # Google Cloud project holding the Firestore database. Empty means the
     # project Insights runs in (read from Cloud Run).
     gcp_project: str = ""
@@ -262,6 +265,7 @@ class Settings:
             lti_deployment_ids=listed("LTI_DEPLOYMENT_IDS"),
             api_scopes=listed("API_SCOPES"),
             requests_store=env.get("REQUESTS_STORE", "firestore").strip() or "firestore",
+            firestore_database=env.get("FIRESTORE_DATABASE", "").strip() or "(default)",
             gcp_project=env.get("GCP_PROJECT", env.get("GOOGLE_CLOUD_PROJECT", "")).strip(),
             calendar_id=env.get("ACCOMMODATIONS_CALENDAR_ID", "").strip(),
             calendar_organizer=env.get("CALENDAR_ORGANIZER", "").strip(),
