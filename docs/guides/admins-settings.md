@@ -8,9 +8,12 @@ page.
   for each and their extended-time sittings), test start times and length,
   notice needed, absence reasons, the daily reminder email to teachers, and
   how long requests are kept.
-- **Student support and course views:** when students are flagged, and under
-  Advanced, how summatives and formatives are recognized from titles.
+- **Student support and course views:** when students are flagged, which
+  courses need differentiation tags (only active ones, and any to leave out
+  such as advisory), and under Advanced, how summatives and formatives are
+  recognized from titles.
 - **Curriculum map:** which department each course code belongs to.
+- **4-year planner:** who keeps the planner, and who the advisors are.
 
 At the bottom of each area, **Who can change these** lets you name other
 people: type part of a name and pick them from Canvas. For example the

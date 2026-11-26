@@ -363,6 +363,30 @@
     return body;
   }
 
+  // A change to one tag in every course (rename, merge, delete, create).
+  async function central(path, body) {
+    const resp = await fetch("/api/support/tags/" + path, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify(body),
+    });
+    let out = {};
+    try { out = await resp.json(); } catch (e) { /* not JSON */ }
+    if (resp.status === 401 && out.reauth_url) { location.assign(out.reauth_url); throw new Error("reauth"); }
+    if (!resp.ok) throw new Error(out.message || "Canvas didn't respond as expected (HTTP " + resp.status + ").");
+    state.dirty = true;
+    state.catalog = out;  // the reply carries the updated tag list
+    return out;
+  }
+
+  function centralLines(done, results) {
+    const ok = results.filter((r) => r.ok), bad = results.filter((r) => !r.ok);
+    const lines = [];
+    if (ok.length) lines.push(el("li", { class: "ok-line", text: done(ok) }));
+    for (const r of bad) lines.push(el("li", { class: "error", text: r.course + ": " + r.message }));
+    return lines;
+  }
+
   function outcome(tagLabel, results) {
     const done = results.filter((r) => r.ok), failed = results.filter((r) => !r.ok);
     const lines = [];
@@ -395,7 +419,8 @@
       const table = el("table", { class: "tag-grid" }, [
         el("thead", {}, el("tr", {}, [
           el("th", { scope: "col", text: "Tag" }),
-          ...courses.map((c) => el("th", { scope: "col", class: "course-col", title: c.name }, el("span", { text: c.name }))),
+          ...courses.map((c) => el("th", { scope: "col", class: "course-col" + (c.not_needed ? " off" : ""), title: c.name + (c.not_needed ? " (" + c.not_needed + ": tags not needed)" : "") },
+            [el("span", { text: c.name }), c.not_needed ? el("small", { text: c.not_needed }) : null])),
           el("th", { scope: "col", class: "visually-hidden", text: "All courses" }),
         ])),
         el("tbody", {}, rows.length ? rows.map((r) => {
@@ -409,9 +434,10 @@
               return el("td", { class: "cell" + (r.orig.has(c.course_id) !== r.now.has(c.course_id) ? " diff" : "") }, box);
             }),
             el("td", { class: "row-actions" }, (() => {
-              const all = r.now.size === courses.length;
-              const b = el("button", { type: "button", class: "control quiet", text: all ? "None" : "All courses" });
-              b.addEventListener("click", () => { r.now = all ? new Set() : new Set(courses.map((c) => c.course_id)); draw(); });
+              const needed = courses.filter((c) => !c.not_needed).map((c) => c.course_id);
+              const all = needed.length > 0 && needed.every((c) => r.now.has(c));
+              const b = el("button", { type: "button", class: "control quiet", text: all ? "None" : needed.length === courses.length ? "All courses" : "All active courses" });
+              b.addEventListener("click", () => { r.now = all ? new Set() : new Set([...r.now, ...needed]); draw(); });
               return b;
             })()),
           ]);
@@ -421,7 +447,7 @@
       // Add a tag: pick any tag used at school, or type a new one.
       const input = el("input", { type: "text", list: "tag-options", class: "tag-filter", placeholder: "Choose a tag or type a new one", "aria-label": "Tag to add" });
       const options = el("datalist", { id: "tag-options" }, (state.catalog ? state.catalog.tags : []).map((t) => el("option", { value: t.label })));
-      const addBtn = el("button", { type: "button", class: "control", text: "Add to all courses" });
+      const addBtn = el("button", { type: "button", class: "control", text: grid.courses.some((c) => c.not_needed) ? "Add to active courses" : "Add to all courses" });
       const addRow = () => {
         const text = input.value.trim();
         if (!text) return;
@@ -429,7 +455,7 @@
         const tag = known ? { key: known.key, label: known.label, set: known.set, name: known.name } : { key: "new:" + text.toLowerCase(), label: text, set: "", name: text };
         const existing = rows.find((r) => r.tag.label.toLowerCase() === tag.label.toLowerCase());
         if (existing) existing.now = new Set(courses.map((c) => c.course_id));
-        else rows.push({ tag, orig: new Set(), now: new Set(courses.map((c) => c.course_id)) });
+        else rows.push({ tag, orig: new Set(), now: new Set(courses.filter((c) => !c.not_needed).map((c) => c.course_id)) });
         draw();
       };
       addBtn.addEventListener("click", addRow);
@@ -483,6 +509,112 @@
     reset(grid);
     if (!state.catalog) getCatalog().then(() => draw()).catch(() => {});
     return box;
+  }
+
+  // Rename, merge, rename the set, or delete: in every course that has the tag.
+  function manage(t, status) {
+    const box = el("div", { class: "tag-manage" });
+    const after = (lines) => { renderTags(state.catalog); const again = [...tagsEl.querySelectorAll(".tag-card")].find((d) => d.dataset.key === t.key); if (again) again.querySelector(".results").replaceChildren(...lines); else $("t-results").replaceChildren(...lines); };
+    const fail = (e) => { if (e.message !== "reauth") status.replaceChildren(el("li", { class: "error", text: e.message })); };
+
+    const nameIn = el("input", { type: "text", value: t.name, maxlength: "255", "aria-label": "New name for " + t.label });
+    const renameBtn = el("button", { type: "button", class: "control", text: "Rename" });
+    renameBtn.addEventListener("click", async () => {
+      const name = nameIn.value.trim();
+      if (!name || name === t.name) return;
+      renameBtn.disabled = true; renameBtn.textContent = "Renaming in " + plural(t.course_count, "course") + "…";
+      try {
+        const out = await central("rename", { key: t.key, name });
+        const merged = out.results.filter((r) => r.ok && r.merged).length;
+        const label = t.set && t.set.toLowerCase() !== t.name.toLowerCase() ? t.set + ": " + name : name;
+        const now = out.tags.find((x) => x.label.toLowerCase() === label.toLowerCase());
+        if (now) { state.openTags.delete(t.key); state.openTags.add(now.key); t = Object.assign({}, t, { key: now.key }); }
+        after(centralLines((ok) => "Renamed to " + name + " in " + plural(ok.length, "course") + (merged ? " (merged into the existing tag in " + plural(merged, "course") + ")" : "") + ".", out.results));
+      } catch (e) { fail(e); renameBtn.disabled = false; renameBtn.textContent = "Rename"; }
+    });
+    const parts = [el("div", { class: "manage-row" }, [el("label", { class: "manage-label", text: "Name" }), nameIn, renameBtn])];
+    parts.push(el("p", { class: "hint", text: t.set && t.set !== t.name
+      ? "Renames this tag in every course. If a course already has a tag with that name in " + t.set + ", its students move into it."
+      : "Renames this tag in every course. If a course already has a tag with that name, its students move into it." }));
+
+    if (t.set && t.set.toLowerCase() !== t.name.toLowerCase()) {
+      const setIn = el("input", { type: "text", value: t.set, maxlength: "255", "aria-label": "New name for the tag set " + t.set });
+      const setBtn = el("button", { type: "button", class: "control", text: "Rename set" });
+      setBtn.addEventListener("click", async () => {
+        const v = setIn.value.trim();
+        if (!v || v === t.set) return;
+        setBtn.disabled = true;
+        try {
+          const out = await central("rename-set", { set: t.set, new_set: v });
+          after(centralLines((ok) => "Renamed the set to " + v + " in " + plural(ok.length, "course") + ", for every tag in it.", out.results));
+        } catch (e) { fail(e); setBtn.disabled = false; }
+      });
+      parts.push(el("div", { class: "manage-row" }, [el("label", { class: "manage-label", text: "Tag set" }), setIn, setBtn]));
+    }
+
+    const people = t.students.length;
+    const del = el("button", { type: "button", class: "control danger-quiet", text: "Delete from " + plural(t.course_count, "course") + "…" });
+    const confirmRow = el("div", { class: "confirm-row", hidden: true }, [
+      el("p", { text: "Delete " + t.label + " from " + plural(t.course_count, "course") + (people ? ", taking it away from " + plural(people, "student") : "") + "? Insights can't undo this; it would have to be added again." }),
+    ]);
+    const yes = el("button", { type: "button", class: "control danger", text: "Delete it" });
+    const no = el("button", { type: "button", class: "control quiet", text: "Keep it" });
+    confirmRow.append(el("div", { class: "row" }, [yes, no]));
+    del.addEventListener("click", () => { confirmRow.hidden = false; del.hidden = true; no.focus(); });
+    no.addEventListener("click", () => { confirmRow.hidden = true; del.hidden = false; del.focus(); });
+    yes.addEventListener("click", async () => {
+      yes.disabled = true; yes.textContent = "Deleting…";
+      try {
+        const out = await central("delete", { key: t.key, confirm: t.course_count });
+        state.openTags.delete(t.key);
+        after(centralLines((ok) => "Deleted " + t.label + " from " + plural(ok.length, "course") + ".", out.results));
+      } catch (e) { fail(e); yes.disabled = false; yes.textContent = "Delete it"; }
+    });
+    parts.push(el("div", { class: "manage-row end" }, [del]), confirmRow);
+    box.append(el("details", { class: "manage" }, [el("summary", { text: "Rename or delete this tag" }), ...parts]));
+    return box;
+  }
+
+  // A new tag, made in every course that needs tags.
+  function newTagForm(cat) {
+    const setIn = el("input", { type: "text", id: "nt-set", maxlength: "255", placeholder: "Optional, e.g. Reading support" });
+    const nameIn = el("input", { type: "text", id: "nt-name", maxlength: "255", placeholder: "e.g. Extended time" });
+    const btn = el("button", { type: "button", class: "control primary", text: "Create in " + plural(cat.courses_needing_tags, "course") });
+    const out = { replaceChildren: (...n) => $("t-results").replaceChildren(...n) };
+    btn.addEventListener("click", async () => {
+      const name = nameIn.value.trim();
+      if (!name) { out.replaceChildren(el("li", { class: "error", text: "Give the tag a name." })); nameIn.focus(); return; }
+      btn.disabled = true; btn.textContent = "Creating…";
+      try {
+        const res = await central("create", { set: setIn.value.trim(), name });
+        const lines = centralLines((ok) => "Created " + name + " in " + plural(ok.length, "course") + ". Add students from their page, or here once someone has it.", res.results);
+        renderTags(state.catalog);
+        $("t-results").replaceChildren(...lines);
+      } catch (e) {
+        if (e.message !== "reauth") out.replaceChildren(el("li", { class: "error", text: e.message }));
+        btn.disabled = false; btn.textContent = "Create in " + plural(cat.courses_needing_tags, "course");
+      }
+    });
+    return el("details", { class: "sheet new-tag" }, [
+      el("summary", { class: "sheet-h", text: "New tag" }),
+      el("p", { class: "muted", text: "Made in every course that needs tags, so teachers see the same tag everywhere. Leave the set empty for a tag on its own." }),
+      el("div", { class: "new-tag-grid" }, [
+        el("div", { class: "field" }, [el("label", { for: "nt-set", text: "Tag set" }), setIn]),
+        el("div", { class: "field" }, [el("label", { for: "nt-name", text: "Tag" }), nameIn]),
+        el("div", { class: "field end" }, btn),
+      ]),
+    ]);
+  }
+
+  function notNeededNote(cat) {
+    const off = cat.courses_not_needing || [];
+    const rule = [cat.active_only ? "courses that have ended or haven't started" : "", cat.skip_pattern ? "courses matching " + cat.skip_pattern : ""].filter(Boolean).join(" and ");
+    if (!rule) return el("p", { class: "note", text: "Every current course counts: a student missing a tag in any of their courses shows as a gap. Change this in Settings." });
+    return el("details", { class: "note off-courses" }, [
+      el("summary", { text: "Gaps only count courses that need tags: not " + rule + ". " + (off.length ? plural(off.length, "course") + " left out." : "None are left out right now.") }),
+      off.length ? el("ul", { class: "plain" }, off.map((c) => el("li", {}, [c.name, el("span", { class: "muted", text: c.why })]))) : null,
+      el("p", { class: "muted", text: "Change this on the Settings page (Student support)." }),
+    ]);
   }
 
   async function showTags() {
@@ -567,6 +699,7 @@
             ]);
           })) : el("p", { class: "muted", text: "No students have this tag yet." }),
           fillAll ? el("p", {}, fillAll) : null,
+          manage(t, status),
           status,
         ]),
       );
@@ -579,6 +712,9 @@
         withGaps ? el("strong", { text: plural(withGaps, "tag") + " " + (withGaps === 1 ? "is" : "are") + " missing" }) : "None are missing",
         withGaps ? " for some students in some of their courses." : " for any student in any of their courses.",
       ]),
+      notNeededNote(cat),
+      newTagForm(cat),
+      el("ul", { class: "results central", id: "t-results", "aria-live": "polite" }),
       el("div", { class: "sheet" }, [
         el("div", { class: "tools" }, [
           el("div", { class: "search" }, search),
@@ -586,7 +722,7 @@
         ]),
         tags.length ? list : el("p", { class: "empty", text: "No tags match." }),
       ]),
-      el("p", { class: "note", text: "A tag counts as the same tag in every course when its tag set and name match. A gap isn't always a mistake: some tags only apply in some courses. Changes are made in Canvas as you, and Canvas only allows them where your role can manage differentiation tags." }),
+      el("p", { class: "note", text: "A tag counts as the same tag in every course when its tag set and name match. A gap isn't always a mistake: some tags only apply in some courses. Changes are made in Canvas as you, and Canvas only allows them where your role can manage differentiation tags; Canvas records who made each change." }),
     );
   }
 

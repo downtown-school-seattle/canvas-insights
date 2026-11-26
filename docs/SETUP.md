@@ -214,6 +214,19 @@ has a tag grid:
 - On a student's page, check the courses where they should have each tag, or
   add a tag (an existing one, or a new name), and save. Insights creates the
   tag, and its tag set, in courses that don't have it yet.
+- **Managing a tag everywhere.** On the tags view, **New tag** makes a tag
+  (in a set, or on its own) in every course that needs tags. Each tag's
+  **Rename or delete this tag** renames it in every course (if a course
+  already has a tag with the new name, its students are moved into that one
+  and the old tag is deleted: a merge), renames its tag set, or deletes it
+  from every course after a confirmation.
+- **Which courses need tags.** By default only *active* courses count toward
+  gaps and get new tags: courses whose own Canvas start and end dates (when
+  they have them) cover today, so a fall semester course in a year-long term
+  stops counting when it ends. On the Settings page (Student support) this
+  can be turned off, and courses that never need tags (advisory, study hall)
+  can be left out with a pattern. Courses left out are listed on the tags
+  view, and marked on each student's tag grid.
 - Changes are made in Canvas as the signed-in person. Canvas only allows them
   in courses where that person's role can manage differentiation tags; each
   course reports whether it worked. Canvas records who made each change.

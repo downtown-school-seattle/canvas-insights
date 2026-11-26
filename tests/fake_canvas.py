@@ -389,7 +389,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.throttle_next -= 1
             return self._response(request, 403, "403 Forbidden (Rate Limit Exceeded)", {"Content-Type": "text/plain"})
 
-        if request.method in ("POST", "DELETE"):
+        if request.method in ("POST", "PUT", "DELETE"):
             return self._write(request, path)
 
         if m := re.fullmatch(r"/api/v1/users/(self|\d+)/courses", path):
@@ -540,6 +540,32 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                 return denied
             d["group_users"][gid] = [u for u in d["group_users"].get(gid, []) if u["id"] != uid]
             return self._response(request, 200, {"ok": True})
+        if m := re.fullmatch(r"/api/v1/groups/(\d+)", path):
+            gid = int(m.group(1))
+            d = self._course_of("group", gid)
+            if d is None or d["course"]["id"] in self.forbid_writes:
+                return denied
+            for cid, groups in d["cat_groups"].items():
+                for g in list(groups):
+                    if g["id"] == gid:
+                        if request.method == "PUT":
+                            g["name"] = form["name"]
+                        else:
+                            groups.remove(g)
+            if request.method == "DELETE":
+                d["group_users"].pop(gid, None)
+            return self._response(request, 200, {"id": gid})
+        if m := re.fullmatch(r"/api/v1/group_categories/(\d+)", path):
+            cid = int(m.group(1))
+            d = self._course_of("category", cid)
+            if d is None or d["course"]["id"] in self.forbid_writes:
+                return denied
+            if request.method == "PUT":
+                next(c for c in d["categories"] if c["id"] == cid)["name"] = form["name"]
+            else:
+                d["categories"] = [c for c in d["categories"] if c["id"] != cid]
+                d["cat_groups"].pop(cid, None)
+            return self._response(request, 200, {"id": cid})
         return self._response(request, 404, {"errors": "not found"})
 
     def close(self):

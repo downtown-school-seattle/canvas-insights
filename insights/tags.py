@@ -9,6 +9,8 @@ differentiation tags" permission), and each course reports its own result.
 
 from __future__ import annotations
 
+import re
+
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 
 MAX_NAME = 255
@@ -53,9 +55,36 @@ def refresh_student(school, student_id: int) -> None:
     school.students[student_id]["tags"] = set(student_labels(school, student_id))
 
 
-def catalog(school) -> list[dict]:
+def needs_tags(school, settings) -> set[int]:
+    """The courses where a student's tags are expected: active ones (if the
+    school says so) that aren't on the skip list."""
+    try:
+        skip = re.compile(settings.diff_tags_skip_pattern, re.I) if settings.diff_tags_skip_pattern else None
+    except re.error:
+        skip = None
+    out = set()
+    for c in school.courses:
+        if settings.diff_tags_active_only and not c.get("active", True):
+            continue
+        if skip and (skip.search(c.get("name") or "") or skip.search(c.get("code") or "")):
+            continue
+        out.add(c["id"])
+    return out
+
+
+def why_not_needed(school, settings, course_id: int) -> str:
+    c = next((c for c in school.courses if c["id"] == course_id), None)
+    if not c or course_id in needs_tags(school, settings):
+        return ""
+    if settings.diff_tags_active_only and not c.get("active", True):
+        return c.get("dates_note") or "Not active"
+    return "Doesn't need tags"
+
+
+def catalog(school, need: set[int] | None = None) -> list[dict]:
     """Every tag in the school: which courses have it and, for each student
-    who has it anywhere, which of their courses they have it in."""
+    who has it anywhere, which of their courses they have it in. A student
+    is only "missing" a tag in courses in ``need`` (every course if None)."""
     names = {c["id"]: c["name"] for c in school.courses}
     tags: dict[str, dict] = {}
     for course_id, entries in school.course_tags.items():
@@ -72,7 +101,7 @@ def catalog(school) -> list[dict]:
         students = []
         for sid, have in tag["holders"].items():
             rec = school.students[sid]
-            theirs = [c["course_id"] for c in rec["courses"]]
+            theirs = [c["course_id"] for c in rec["courses"] if need is None or c["course_id"] in need]
             students.append({
                 "student_id": sid,
                 "name": rec["name"],
@@ -91,10 +120,13 @@ def catalog(school) -> list[dict]:
     return out
 
 
-def student_grid(school, student_id: int) -> dict:
-    """One student's tags, course by course."""
+def student_grid(school, student_id: int, settings=None) -> dict:
+    """One student's tags, course by course. Courses that don't need tags
+    (ended, not started, or skipped) say why."""
     rec = school.students[student_id]
-    courses = [{"course_id": c["course_id"], "name": c["name"]} for c in rec["courses"]]
+    courses = [{"course_id": c["course_id"], "name": c["name"],
+                "not_needed": why_not_needed(school, settings, c["course_id"]) if settings else ""}
+               for c in rec["courses"]]
     courses.sort(key=lambda c: c["name"].lower())
     rows: dict[str, dict] = {}
     for c in courses:
@@ -164,6 +196,129 @@ def change(client: CanvasClient, school, student_id: int, set_name: str, name: s
         results.append(result)
     refresh_student(school, student_id)
     return results
+
+
+# --- Changing a tag everywhere ------------------------------------------------
+
+
+def _where(school, key: str) -> list[tuple[int, dict]]:
+    return [(cid, t) for cid, entries in school.course_tags.items() for t in entries if tag_key(t["set"], t["name"]) == key]
+
+
+def _names(school) -> dict[int, str]:
+    return {c["id"]: c["name"] for c in school.courses}
+
+
+def _refused(e: CanvasPermissionError) -> str:
+    return f"Canvas didn't allow this. It needs permission to manage differentiation tags in this course. ({e})"
+
+
+def _run(school, course_ids, fn) -> list[dict]:
+    names = _names(school)
+    results = []
+    for cid in course_ids:
+        result = {"course_id": cid, "course": names.get(cid, str(cid))}
+        try:
+            result.update(ok=True, **(fn(cid) or {}))
+        except CanvasAuthError:
+            raise
+        except CanvasPermissionError as e:
+            result.update(ok=False, message=_refused(e))
+        except CanvasError as e:
+            result.update(ok=False, message=str(e))
+        results.append(result)
+    for sid in school.students:
+        refresh_student(school, sid)
+    return results
+
+
+def _single(t: dict) -> bool:
+    return not t["set"].strip() or _norm(t["set"]) == _norm(t["name"])
+
+
+def _set_has_others(school, course_id: int, t: dict) -> bool:
+    return any(o is not t and o["set_id"] == t["set_id"] for o in _entries(school, course_id))
+
+
+def rename(client: CanvasClient, school, key: str, new_name: str) -> list[dict]:
+    """Rename a tag in every course that has it. A tag that's on its own
+    keeps its set named after it. Where a course already has a tag with the
+    new name, the students move into that one and the old tag is deleted
+    (a merge). Renaming a tag in a set renames only the tag, not the set."""
+    where = _where(school, key)
+
+    def one(cid):
+        t = next(e for c, e in where if c == cid)
+        target_key = tag_key(new_name, new_name) if _single(t) else tag_key(t["set"], new_name)
+        target = _find(school, cid, target_key)
+        if target is not None and target is not t:
+            for sid in sorted(t["members"] - target["members"]):
+                client.post(f"/groups/{target['group_id']}/memberships", {"user_id": sid})
+                target["members"].add(sid)
+            _delete_entry(client, school, cid, t)
+            return {"merged": True, "moved": len(t["members"])}
+        client.put(f"/groups/{t['group_id']}", {"name": new_name})
+        if _single(t) and not _set_has_others(school, cid, t):
+            client.put(f"/group_categories/{t['set_id']}", {"name": new_name})
+            t["set"] = new_name
+        t["name"] = new_name
+        t["label"] = label(t["set"], new_name)
+        return {"merged": False}
+
+    return _run(school, [c for c, _ in where], one)
+
+
+def rename_set(client: CanvasClient, school, set_name: str, new_set: str) -> list[dict]:
+    """Rename a tag set in every course that has it."""
+    norm = _norm(set_name)
+    course_sets: dict[int, int] = {}
+    for cid, entries in school.course_tags.items():
+        for t in entries:
+            if not _single(t) and _norm(t["set"]) == norm:
+                course_sets[cid] = t["set_id"]
+
+    def one(cid):
+        client.put(f"/group_categories/{course_sets[cid]}", {"name": new_set})
+        for t in _entries(school, cid):
+            if t["set_id"] == course_sets[cid]:
+                t["set"] = new_set
+                t["label"] = label(new_set, t["name"])
+
+    return _run(school, sorted(course_sets), one)
+
+
+def _delete_entry(client: CanvasClient, school, cid: int, t: dict) -> None:
+    client.delete(f"/groups/{t['group_id']}")
+    others = _set_has_others(school, cid, t)
+    _entries(school, cid).remove(t)
+    if not others:
+        # A tag on its own has a set of its own; don't leave it empty.
+        try:
+            client.delete(f"/group_categories/{t['set_id']}")
+        except CanvasPermissionError:
+            pass
+
+
+def delete(client: CanvasClient, school, key: str) -> list[dict]:
+    """Delete a tag from every course that has it."""
+    where = _where(school, key)
+
+    def one(cid):
+        t = next(e for c, e in where if c == cid)
+        n = len(t["members"])
+        _delete_entry(client, school, cid, t)
+        return {"removed_from": n}
+
+    return _run(school, [c for c, _ in where], one)
+
+
+def create(client: CanvasClient, school, set_name: str, name: str, course_ids) -> list[dict]:
+    """Make a tag (and its set) in each of these courses that doesn't have it."""
+    def one(cid):
+        _, created = _tag_in_course(client, school, cid, set_name, name)
+        return {"created": created}
+
+    return _run(school, list(course_ids), one)
 
 
 def clean_name(text) -> str:

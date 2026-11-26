@@ -25,6 +25,14 @@ late_threshold = 3
 summative_pattern = '\(S\)|summative'
 formative_pattern = '\(F\)|formative'
 
+[differentiation_tags]
+# Student support only reports a tag as missing in active courses: ones whose
+# own start and end dates (if the course has them) cover today.
+active_courses_only = true
+# Courses that never need tags, e.g. 'Advisory|Study hall'. A regular
+# expression tried on the course name and code. Empty: every course.
+skip_courses = ""
+
 [blind_spots]
 # Canvas never marks these submission types missing on its own, so missing
 # work only shows up if a teacher marks it by hand in the gradebook.

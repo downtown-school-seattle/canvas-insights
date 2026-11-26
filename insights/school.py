@@ -62,12 +62,21 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
 
     # Only terms with dates covering today. Undated terms (Canvas's Default
     # Term, where sandboxes and test courses usually sit) are never included.
-    return [
-        {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
-         "term": ((c.get("term") or {}).get("name") or "No term")}
-        for c in courses
-        if (c.get("total_students") or 0) > 0 and term_state(c) == "current"
-    ]
+    out = []
+    for c in courses:
+        if (c.get("total_students") or 0) <= 0 or term_state(c) != "current":
+            continue
+        # A course can have its own dates inside the term (a fall semester
+        # course in a year-long term): it's "active" while those cover today.
+        start, end = parse_time(c.get("start_at")), parse_time(c.get("end_at"))
+        ended = bool(end and end < now)
+        not_started = bool(start and start > now)
+        out.append({"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
+                    "term": ((c.get("term") or {}).get("name") or "No term"),
+                    "active": not (ended or not_started),
+                    "dates_note": ("Ended " + end.date().isoformat()) if ended else
+                                  ("Starts " + start.date().isoformat()) if not_started else ""})
+    return out
 
 
 def _course_result(make_client, course: dict, settings: SchoolSettings, now: datetime):

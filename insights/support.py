@@ -141,7 +141,7 @@ def student(student_id: int):
         return _error(404, "missing", "That student isn't in any current course.")
     s = school_settings()
     return jsonify({**_meta(data), "student": school.detail(rec), "low_grade": s.low_grade_threshold,
-                    "tag_grid": tags.student_grid(data, student_id)})
+                    "tag_grid": tags.student_grid(data, student_id, school_settings())})
 
 
 @bp.route("/api/support/tags")
@@ -151,8 +151,19 @@ def tag_catalog():
     data, err = _school(fresh=False)
     if err:
         return err
+    return jsonify(_catalog_payload(data))
+
+
+def _catalog_payload(data) -> dict:
+    s = school_settings()
+    need = tags.needs_tags(data, s)
     courses = {c["id"]: c["name"] for c in data.courses}
-    return jsonify({**_meta(data), "tags": tags.catalog(data), "course_names": {str(k): v for k, v in courses.items()}})
+    return {**_meta(data), "tags": tags.catalog(data, need),
+            "course_names": {str(k): v for k, v in courses.items()},
+            "courses_needing_tags": len(need),
+            "courses_not_needing": [{"course_id": c["id"], "name": c["name"], "why": tags.why_not_needed(data, s, c["id"])}
+                                    for c in data.courses if c["id"] not in need],
+            "active_only": s.diff_tags_active_only, "skip_pattern": s.diff_tags_skip_pattern}
 
 
 @bp.route("/api/support/students/<int:student_id>/tags", methods=["POST"])
@@ -197,5 +208,94 @@ def change_tags(student_id: int):
     current_app.logger.info("tags changed for student %s by user %s: %s",
                             student_id, session["user"]["canvas_user_id"],
                             [(r["course_id"], r["action"], r["ok"]) for r in results])
-    return jsonify({"results": results, "tag_grid": tags.student_grid(data, student_id),
+    return jsonify({"results": results, "tag_grid": tags.student_grid(data, student_id, school_settings()),
                     "tags": sorted(rec["tags"], key=str.lower)})
+
+
+# --- Changing a tag in every course ------------------------------------------------
+
+
+def _central(action: str, work):
+    """Run a school-wide tag change as the signed-in person, and log it."""
+    if not _allowed():
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
+    if not _csrf_ok():
+        return _error(400, "csrf", "Reload Student support and try again.")
+    data, err = _school(fresh=False)
+    if err:
+        return err
+    body = request.get_json(silent=True) or {}
+    s = current_app.config["SETTINGS"]
+    client = CanvasClient(s.canvas_base_url, current_token(), current_app.extensions["http"],
+                          sleep=current_app.extensions.get("sleep") or time.sleep)
+    try:
+        with data.lock:
+            out = work(client, data, body)
+    except ValueError as e:
+        return _error(400, "invalid", str(e))
+    except CanvasAuthError:
+        clear_token()
+        return _error(401, "reauth", "Canvas needs you to sign in again.", reauth_url=url_for("oauth.start", next="support"))
+    current_app.logger.info("tag %s by user %s: %s %s", action, session["user"]["canvas_user_id"],
+                            {k: v for k, v in body.items() if k != "confirm"},
+                            [(r["course_id"], r["ok"]) for r in out])
+    return jsonify({"results": out, **_catalog_payload(data)})
+
+
+def _known(data, key) -> list:
+    where = [t for entries in data.course_tags.values() for t in entries if tags.tag_key(t["set"], t["name"]) == key]
+    if not where:
+        raise ValueError("That tag isn't in any current course. Refresh and try again.")
+    return where
+
+
+@bp.route("/api/support/tags/rename", methods=["POST"])
+def rename_tag():
+    def work(client, data, body):
+        _known(data, str(body.get("key") or ""))
+        name = tags.clean_name(body.get("name"))
+        if not name:
+            raise ValueError("Give the tag a name.")
+        return tags.rename(client, data, body["key"], name)
+    return _central("rename", work)
+
+
+@bp.route("/api/support/tags/rename-set", methods=["POST"])
+def rename_set():
+    def work(client, data, body):
+        old, new = tags.clean_name(body.get("set")), tags.clean_name(body.get("new_set"))
+        if not old or not new:
+            raise ValueError("Give the tag set a name.")
+        results = tags.rename_set(client, data, old, new)
+        if not results:
+            raise ValueError("That tag set isn't in any current course.")
+        return results
+    return _central("set renamed", work)
+
+
+@bp.route("/api/support/tags/delete", methods=["POST"])
+def delete_tag():
+    def work(client, data, body):
+        where = _known(data, str(body.get("key") or ""))
+        # The page says how many courses it will delete from; if that's
+        # changed since (someone added it elsewhere), ask again.
+        if body.get("confirm") != len(where):
+            raise ValueError(f"That tag is now in {len(where)} courses. Reload and check before deleting.")
+        return tags.delete(client, data, body["key"])
+    return _central("deleted", work)
+
+
+@bp.route("/api/support/tags/create", methods=["POST"])
+def create_tag():
+    def work(client, data, body):
+        name = tags.clean_name(body.get("name"))
+        set_name = tags.clean_name(body.get("set"))
+        if not name:
+            raise ValueError("Give the tag a name.")
+        need = tags.needs_tags(data, school_settings())
+        missing = [c["id"] for c in data.courses if c["id"] in need
+                   and tags._find(data, c["id"], tags.tag_key(set_name, name)) is None]
+        if not missing:
+            raise ValueError("Every course that needs tags already has that one.")
+        return tags.create(client, data, set_name, name, missing)
+    return _central("created", work)
