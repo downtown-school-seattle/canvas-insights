@@ -57,6 +57,13 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses`
    - `url:POST|/api/v1/conversations`
    - `url:POST|/api/v1/courses/:course_id/assignments/:assignment_id/overrides`
+   - `url:GET|/api/v1/accounts/:account_id/users`
+   - `url:GET|/api/v1/users/:user_id/courses`
+   - `url:GET|/api/v1/users/:user_id/profile`
+   - `url:PUT|/api/v1/groups/:group_id`
+   - `url:DELETE|/api/v1/groups/:group_id`
+   - `url:PUT|/api/v1/group_categories/:group_category_id`
+   - `url:DELETE|/api/v1/group_categories/:group_category_id`
 
    The last three are for Requests (below): listing a person's own courses,
    sending Canvas inbox notifications, and giving a student new due dates when
@@ -67,6 +74,13 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    change anything) are for managing differentiation tags there. Leave them
    off if you don't want tags managed from Insights. Canvas only shows tags to
    people allowed to see them; anyone else gets the page without tags.
+
+   Of the last seven: the account users scope finds people to name on the
+   Settings page and lists students for the 4-year planner; the two user
+   scopes read a student's own course history for the planner; the PUT and
+   DELETE group scopes rename and delete differentiation tags from Student
+   support (leave those four off to keep tag management to adding and
+   removing students).
 
    Also check **Allow Include Parameters**: the tool asks for submission
    comments, rubric assessments and section due dates, which are include
