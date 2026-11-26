@@ -1,0 +1,406 @@
+"""School settings that people can change from inside Insights.
+
+The settings file (school.toml, see config.py) gives the starting values.
+Canvas admins, and people they name for an area, can change the day-to-day
+ones on the Settings page: they're kept as overrides in the same Firestore
+database as requests, with a log of who changed what. Anything about the
+deployment itself (Canvas address, keys, calendar, the menu label Canvas
+shows) stays in the deployment settings.
+
+Every part of Insights reads the school settings through ``school()``, which
+applies the overrides. They're cached for a few seconds per server instance,
+so a change shows up everywhere within half a minute.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+import threading
+import time
+from datetime import datetime, timezone
+
+from flask import current_app, g, session
+
+from .config import SchoolSettings
+from .store import StoreError
+
+COLLECTION = "app_settings"
+DOC = "school"
+CACHE_SECONDS = 20
+HISTORY_KEEP = 200
+
+AREAS = {
+    "requests": "Requests",
+    "support": "Student support and course views",
+    "curriculum": "Curriculum map",
+}
+
+_lock = threading.Lock()
+
+
+def _cache() -> dict:
+    # One per app, so tests (and several apps in one process) don't share it.
+    return current_app.extensions.setdefault("settings_cache", {"at": 0.0, "doc": None})
+
+
+class Invalid(ValueError):
+    pass
+
+
+# --- Reading ---------------------------------------------------------------------
+
+
+def _raw() -> dict:
+    """The stored document (overrides, editors, history), cached briefly."""
+    cache = _cache()
+    with _lock:
+        if cache["doc"] is not None and time.time() - cache["at"] < CACHE_SECONDS:
+            return cache["doc"]
+    try:
+        doc = current_app.extensions["request_store"].get(COLLECTION, DOC) or {}
+    except StoreError as e:
+        current_app.logger.error("couldn't read settings, using the file's: %s", e)
+        doc = {}
+    with _lock:
+        cache.update(at=time.time(), doc=doc)
+    return doc
+
+
+def forget() -> None:
+    with _lock:
+        _cache().update(at=0.0, doc=None)
+
+
+def base() -> SchoolSettings:
+    return current_app.config["SETTINGS"].school
+
+
+def apply(school: SchoolSettings, overrides: dict) -> SchoolSettings:
+    """The settings file's values with the stored overrides on top. An
+    override that no longer parses is skipped (and logged), never fatal."""
+    changes = {}
+    for name, value in (overrides or {}).items():
+        field = FIELDS.get(name)
+        if not field:
+            continue
+        try:
+            changes[name] = field.to_setting(value)
+        except (Invalid, TypeError, ValueError, KeyError, AttributeError) as e:
+            try:
+                current_app.logger.warning("ignoring stored setting %s: %s", name, e)
+            except RuntimeError:
+                pass
+    return dataclasses.replace(school, **changes)
+
+
+def school() -> SchoolSettings:
+    """The school settings in effect, once per request."""
+    try:
+        cached = g.get("_school_settings")
+    except RuntimeError:  # outside a request
+        return apply(base(), _raw().get("overrides") or {})
+    if cached is None:
+        cached = apply(base(), _raw().get("overrides") or {})
+        g._school_settings = cached
+    return cached
+
+
+def editors(area: str) -> list[str]:
+    return list((_raw().get("editors") or {}).get(area) or [])
+
+
+def is_admin() -> bool:
+    return bool((session.get("desk") or {}).get("admin"))
+
+
+def my_email() -> str:
+    return ((session.get("user") or {}).get("email") or "").lower()
+
+
+def can_edit(area: str) -> bool:
+    if not session.get("user"):
+        return False
+    return is_admin() or (bool(my_email()) and my_email() in editors(area))
+
+
+def my_areas() -> list[str]:
+    return [a for a in AREAS if can_edit(a)]
+
+
+# --- What can be changed, and how each is checked ------------------------------
+
+
+def _int(lo, hi):
+    def check(v):
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            raise Invalid("should be a whole number")
+        if not lo <= n <= hi:
+            raise Invalid(f"should be between {lo} and {hi}")
+        return n
+    return check
+
+
+def _num(lo, hi):
+    def check(v):
+        try:
+            n = float(v)
+        except (TypeError, ValueError):
+            raise Invalid("should be a number")
+        if not lo <= n <= hi:
+            raise Invalid(f"should be between {lo:g} and {hi:g}")
+        return n
+    return check
+
+
+def _text(v, limit=200) -> str:
+    return str(v or "").strip()[:limit]
+
+
+def _names(v, limit=40) -> list[str]:
+    if not isinstance(v, list):
+        raise Invalid("should be a list")
+    out = []
+    for item in v or []:
+        t = _text(item)
+        if t and t not in out:
+            out.append(t)
+    if len(out) > limit:
+        raise Invalid(f"can have up to {limit} entries")
+    return out
+
+
+def _pattern(groups: int | None = None, allow_empty: bool = True):
+    def check(v):
+        p = _text(v, 300)
+        if not p:
+            if allow_empty:
+                return ""
+            raise Invalid("can't be empty")
+        try:
+            rx = re.compile(p, re.I)
+        except re.error as e:
+            raise Invalid(f"isn't a valid pattern ({e})")
+        if groups is not None and rx.groups != groups:
+            raise Invalid("needs exactly one part in brackets, the label to show")
+        return p
+    return check
+
+
+def _times(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list of times")
+    out, seen = [], set()
+    for row in v:
+        if not isinstance(row, dict):
+            raise Invalid("should be a list of times")
+        t = _text((row or {}).get("time"), 5)
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
+            raise Invalid(f"“{t}” isn't a time like 08:25")
+        if t in seen:
+            continue
+        seen.add(t)
+        out.append({"time": t, "label": _text((row or {}).get("label"), 80) or t})
+    if not out:
+        raise Invalid("needs at least one start time")
+    return sorted(out, key=lambda r: r["time"])
+
+
+def _blocks(v):
+    if not isinstance(v, dict):
+        raise Invalid("should list sittings for each accommodation")
+    out = {}
+    for name, mins in (v or {}).items():
+        name = _text(name)
+        if not name:
+            continue
+        mins = [_int(10, 300)(m) for m in (mins or [])]
+        if len(mins) not in (1, 2):
+            raise Invalid(f"“{name}” should be one longer sitting or two sittings")
+        out[name] = mins
+    return out
+
+
+def _notes(v):
+    if not isinstance(v, dict):
+        raise Invalid("should be a note for each accommodation")
+    return {_text(k): _text(t, 600) for k, t in (v or {}).items() if _text(k) and _text(t, 600)}
+
+
+def _departments(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list of departments")
+    out, seen = [], set()
+    for row in v:
+        if not isinstance(row, dict):
+            raise Invalid("should be a list of departments")
+        name = _text((row or {}).get("name"), 80)
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        out.append({"name": name, "pattern": _pattern(allow_empty=False)((row or {}).get("pattern"))})
+    return out
+
+
+@dataclasses.dataclass(frozen=True)
+class Field:
+    area: str
+    label: str
+    check: object                    # stored value -> cleaned stored value (raises Invalid)
+    to_setting: object = None        # cleaned stored value -> SchoolSettings value
+    from_setting: object = None      # SchoolSettings value -> stored shape, for the page
+
+    def __post_init__(self):
+        if self.to_setting is None:
+            object.__setattr__(self, "to_setting", lambda v: self.check(v))
+        if self.from_setting is None:
+            object.__setattr__(self, "from_setting", lambda v: v)
+
+
+FIELDS: dict[str, Field] = {
+    # Requests
+    "accommodations": Field("requests", "Accommodations", lambda v: _names(v),
+                            lambda v: tuple(_names(v)), list),
+    "accommodation_notes": Field("requests", "Notes shown to students", _notes,
+                                 lambda v: tuple(_notes(v).items()), dict),
+    "test_blocks": Field("requests", "Extended-time sittings", _blocks,
+                         lambda v: tuple((k, tuple(m)) for k, m in _blocks(v).items()),
+                         lambda v: {k: list(m) for k, m in v}),
+    "test_start_times": Field("requests", "Test start times", _times,
+                              lambda v: tuple((r["time"], r["label"]) for r in _times(v)),
+                              lambda v: [{"time": t, "label": label} for t, label in v]),
+    "test_minutes": Field("requests", "Standard test length", _int(10, 300)),
+    "min_gap_minutes": Field("requests", "Gap between two sittings", _int(0, 240)),
+    "booking_notice_hours": Field("requests", "Notice needed to book", _int(0, 336)),
+    "absence_reasons": Field("requests", "Absence reasons", lambda v: _names(v, 30),
+                             lambda v: tuple(_names(v, 30)), list),
+    "absence_lookahead_days": Field("requests", "Days of work shown after an absence", _int(0, 30)),
+    # Student support and course views
+    "low_grade_threshold": Field("support", "Low grade", _num(0, 100)),
+    "low_summative_threshold": Field("support", "Low summative average", _num(0, 100)),
+    "missing_flag_threshold": Field("support", "Missing work", _int(1, 50)),
+    "recent_window_days": Field("support", "Recent window", _int(3, 90)),
+    "late_threshold": Field("support", "Late work", _int(1, 50)),
+    "decline_points": Field("support", "Drop in recent scores", _num(1, 100)),
+    "decline_window": Field("support", "Recent scores compared", _int(2, 20)),
+    "summative_pattern": Field("support", "How summatives are marked", _pattern()),
+    "formative_pattern": Field("support", "How formatives are marked", _pattern()),
+    "section_label_pattern": Field("support", "Block labels from sections", _pattern(groups=1)),
+    # Curriculum map
+    "departments": Field("curriculum", "Departments from course codes", _departments,
+                         lambda v: tuple((r["name"], r["pattern"]) for r in _departments(v)),
+                         lambda v: [{"name": n, "pattern": p} for n, p in v]),
+}
+
+
+def values(area: str) -> dict:
+    """The current value of every field in an area, in the shape the page edits."""
+    current = school()
+    defaults = base()
+    overridden = set((_raw().get("overrides") or {}))
+    out = {}
+    for name, f in FIELDS.items():
+        if f.area != area:
+            continue
+        out[name] = {"label": f.label, "value": f.from_setting(getattr(current, name)),
+                     "default": f.from_setting(getattr(defaults, name)), "changed": name in overridden}
+    return out
+
+
+def _check_requests(new: dict, current: SchoolSettings) -> None:
+    accs = new.get("accommodations", list(current.accommodations))
+    if not accs:
+        raise Invalid("Accommodations: keep at least one.")
+    # Notes and sittings only for accommodations still on the list.
+    if "accommodation_notes" in new:
+        new["accommodation_notes"] = {k: v for k, v in new["accommodation_notes"].items() if k in accs}
+    if "test_blocks" in new:
+        new["test_blocks"] = {k: v for k, v in new["test_blocks"].items() if k in accs}
+    if "absence_reasons" in new and not new["absence_reasons"]:
+        raise Invalid("Absence reasons: keep at least one.")
+
+
+def save(area: str, changes: dict, who: str) -> list[str]:
+    """Check and store changes to one area. A value equal to the settings
+    file's goes back to following the file. Returns the changed labels."""
+    if area not in AREAS:
+        raise Invalid("Unknown area.")
+    cleaned, errors = {}, []
+    for name, value in (changes or {}).items():
+        f = FIELDS.get(name)
+        if not f or f.area != area:
+            continue
+        try:
+            cleaned[name] = f.check(value)
+        except Invalid as e:
+            errors.append(f"{f.label}: {e}")
+    if errors:
+        raise Invalid(" ".join(errors))
+    if area == "requests":
+        _check_requests(cleaned, school())
+    defaults = base()
+    store = current_app.extensions["request_store"]
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    labels = []
+
+    def change(doc):
+        labels.clear()  # the store may run this again if someone else saved first
+        overrides = dict(doc.get("overrides") or {})
+        for name, value in cleaned.items():
+            f = FIELDS[name]
+            before = overrides.get(name, f.from_setting(getattr(defaults, name)))
+            if f.from_setting(f.to_setting(value)) == f.from_setting(getattr(defaults, name)):
+                overrides.pop(name, None)
+            else:
+                overrides[name] = value
+            if before != value:
+                labels.append(f.label)
+        doc["overrides"] = overrides
+        if labels:
+            history = list(doc.get("history") or [])
+            history.append({"at": now, "by": who, "area": area, "what": ", ".join(labels)})
+            doc["history"] = history[-HISTORY_KEEP:]
+        return doc
+
+    if store.get(COLLECTION, DOC) is None:
+        store.put(COLLECTION, DOC, {})
+    store.update(COLLECTION, DOC, change)
+    forget()
+    return labels
+
+
+def save_editors(area: str, emails, who: str) -> list[str]:
+    if area not in AREAS:
+        raise Invalid("Unknown area.")
+    cleaned = []
+    for e in emails or []:
+        e = _text(e).lower()
+        if not e:
+            continue
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e):
+            raise Invalid(f"“{e}” isn't an email address.")
+        if e not in cleaned:
+            cleaned.append(e)
+    store = current_app.extensions["request_store"]
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+    def change(doc):
+        eds = dict(doc.get("editors") or {})
+        eds[area] = cleaned
+        doc["editors"] = eds
+        history = list(doc.get("history") or [])
+        history.append({"at": now, "by": who, "area": area, "what": "Who can edit"})
+        doc["history"] = history[-HISTORY_KEEP:]
+        return doc
+
+    if store.get(COLLECTION, DOC) is None:
+        store.put(COLLECTION, DOC, {})
+    store.update(COLLECTION, DOC, change)
+    forget()
+    return cleaned
+
+
+def history(areas) -> list[dict]:
+    return [h for h in reversed(_raw().get("history") or []) if h.get("area") in areas][:60]

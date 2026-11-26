@@ -299,38 +299,63 @@ course); admins also see it in Student support.
 
 * **Teachers** write a page for each course they teach: a description and
   units, each with a description, about how many class sessions, essential
-  questions (or enduring understandings), skills with a sentence on how each
-  shows up, example summatives, materials and texts, themes, and links to
-  other courses.
+  questions (or enduring understandings), example summatives, materials and
+  texts, links to other courses, and checks against the shared lists (skills,
+  themes, or any list the team adds), each with a sentence on how it shows up.
 * **Summatives come from Canvas** (assignments marked "(S)" or in a summative
   group): title, due date and a type from keyword rules on the title, which
   teachers can correct. Never grades or anything about students. Canvas only
   lets teachers read their own courses, so a copy of each course's summatives
   is kept with the map and refreshed when its teacher or an admin opens it.
-* **Who sees what.** Every teacher can read the map, alignment and themes.
-  A page that's still a draft, and the comments on a course, are visible only
-  to that department's teachers and curriculum leads until the page is marked
-  ready. Completion figures and the self-study documents are for curriculum
-  leads. Students can't open it. Earlier school years are kept read-only.
-* **Curriculum leads** (and Canvas admins) keep the shared lists: school-wide
-  skills, each department's skills, themes, departments, and courses that
-  aren't in Canvas (intensives, PE, service). A Canvas admin adds the first
-  leads under **Shared lists → Leads and labels**, by school email.
-* **Departments** come from course codes. Set them once in the school
-  settings, then fix any course by hand in Shared lists:
-
-  ```toml
-  [curriculum.departments]
-  English = '^E\d'
-  Mathematics = '^M\d'
-  Science = '^S\d'
-  History = '^H\d'
-  "World Languages" = '^L\d'
-  ```
+* **Who sees what.** Every teacher can read the map, alignment and the
+  across-departments view. A page that's still a draft, and the comments on a
+  course, are visible only to that department's teachers and curriculum leads
+  until the page is marked ready. Completion figures and the self-study
+  documents are for curriculum leads. Students can't open it. Earlier school
+  years are kept read-only.
+* **Curriculum leads** (and Canvas admins) keep the shared lists under
+  **Shared lists**: the lists themselves (Skills and Themes to start; add
+  Outcomes or anything else), their items, departments, and courses that
+  aren't in Canvas (intensives, PE, service). Items can be renamed (units
+  stay connected), retired (kept on the units that use them) or merged (every
+  unit moves to the one kept, sentences combined). Each school year keeps its
+  own copy of the lists, so later changes never rewrite an earlier year.
+  A Canvas admin names the leads on the **Settings** page.
+* **Departments** come from course codes, set on the Settings page (or in the
+  school settings file as the starting point). A lead can move any single
+  course in Shared lists.
 
 It uses the same Firestore database as Requests (collections `cmap_meta`,
 `cmap_pages`, `cmap_evidence`) and no extra Canvas scopes. Nothing in it
 uses AI.
+
+## Settings
+
+Day-to-day settings can be changed inside Insights, with no redeploy, on the
+**Settings** page (linked from Requests, Student support and the curriculum
+map for anyone allowed to change something):
+
+* **Requests:** accommodations, the note shown for each, extended-time
+  sittings, test start times and length, notice needed, absence reasons and
+  how many days of work after an absence are listed.
+* **Student support and course views:** the flag thresholds, and (under
+  Advanced) how summatives, formatives and block labels are recognized.
+* **Curriculum map:** departments from course codes. Its lists live on the
+  map itself.
+
+Canvas admins can change everything, and name other people (by school email)
+for each area: for example the student support lead for Requests, and the
+curriculum leads for the curriculum map. Changes are checked before they're
+saved, logged with who made them, and apply within about half a minute.
+Bookings and absences already made keep what was chosen at the time. A value
+set back to the settings file's goes back to following the file.
+
+The settings file (`SCHOOL_SETTINGS` or `SCHOOL_SETTINGS_PATH`) still gives
+the starting values. The school's name and time zone, the left-hand menu
+label (which must match the Canvas developer key) and everything in
+deployment settings (Canvas address, keys, calendar, Firestore) stay out of
+the Settings page on purpose. Overrides are kept in the Firestore collection
+`app_settings`.
 
 ## Troubleshooting
 

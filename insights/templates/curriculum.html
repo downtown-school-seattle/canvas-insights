@@ -12,6 +12,7 @@
       <label class="year-pick" id="yearPick" hidden><span class="visually-hidden">School year</span><select id="year"></select></label>
       <a class="control" href="{{ url_for('desk.page') }}">Requests</a>
       {% if admin %}<a class="control" href="{{ url_for('support.page') }}">Student support</a>{% endif %}
+      <a class="control" id="settingsLink" href="{{ url_for('settings.page') }}" hidden>Settings</a>
     </div>
   </header>
 

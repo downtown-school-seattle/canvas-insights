@@ -117,8 +117,8 @@ def test_admin_reads_every_course(admin):
 
 def unit(**kw):
     return {"title": "Unit 1: Linear equations", "sessions": 18, "description": "Solving and graphing.",
-            "big_ideas": "How do we model change?", "skills": [{"id": "s1", "note": "Students reason <carefully>."}],
-            "examples": [7], "materials": "Textbook ch. 1", "themes": [], "links": ["SCI-CHEM"], **kw}
+            "big_ideas": "How do we model change?", "checks": {"skills": [{"id": "s1", "note": "Students reason <carefully>."}]},
+            "examples": [7], "materials": "Textbook ch. 1", "links": ["SCI-CHEM"], **kw}
 
 
 def test_teacher_writes_their_course_page(teacher):
@@ -130,7 +130,7 @@ def test_teacher_writes_their_course_page(teacher):
     assert page["status"] == "ready" and page["units"][0]["sessions"] == 18
     data = teacher.get("/api/curriculum").get_json()
     alg = next(c for c in data["courses"] if c["key"] == "MATH-ALG1")
-    assert alg["page"]["units"][0]["skills"] == [{"id": "s1", "note": "Students reason <carefully>."}]
+    assert alg["page"]["units"][0]["checks"] == {"skills": [{"id": "s1", "note": "Students reason <carefully>."}]}
     assert next(s for s in alg["summatives"] if s["id"] == 7)["type"] == "project"  # the teacher's correction
     detail = teacher.get("/api/curriculum/courses/MATH-ALG1").get_json()
     assert detail["can_edit"] and detail["history"][0]["what"] == "Marked ready for department review"
@@ -181,32 +181,89 @@ def test_earlier_years_are_read_only(teacher, cmap_app):
 # --- Shared lists ---------------------------------------------------------------------------
 
 
+def make_lead(admin, email="taylor@school.test"):
+    resp = admin.post("/api/settings/curriculum/editors", {"emails": [email]})
+    assert resp.status_code == 200, resp.data
+
+
 def test_only_leads_change_the_shared_lists(teacher, admin):
-    resp = teacher.post("/api/curriculum/lists", {"school_skills": [{"name": "Argument"}]})
+    resp = teacher.post("/api/curriculum/lists", {"items": [{"kind": "skills", "name": "Argument"}]})
     assert resp.status_code == 403
     resp = admin.post("/api/curriculum/lists", {
-        "school_skills": [{"name": "Writing an argument", "description": "Claim, evidence, reasoning"}, {"name": " "}],
-        "themes": [{"name": "Community and Belonging"}],
-        "leads": ["Taylor@School.test", "not an email"],
+        "items": [{"kind": "skills", "name": "Writing an argument", "description": "Claim, evidence, reasoning"},
+                  {"kind": "skills", "name": " "}, {"kind": "nope", "name": "Lost"},
+                  {"kind": "themes", "name": "Community and Belonging"}],
         "big_idea_label": "Enduring understandings",
         "courses": {"SCI-CHEM": {"department": "Science", "grades": "10", "order": 2}},
         "manual": [{"name": "9th grade intensive", "department": "Intensives", "editors": ["taylor@school.test"]}],
     })
     assert resp.status_code == 200, resp.data
     data = admin.get("/api/curriculum").get_json()
-    assert [s["name"] for s in data["lists"]["school_skills"]] == ["Writing an argument"]
-    assert data["lists"]["leads"] == ["taylor@school.test"]
+    assert [i["name"] for i in data["lists"]["items"]] == ["Writing an argument", "Community and Belonging"]
     assert data["lists"]["big_idea_label"] == "Enduring understandings"
     chem = next(c for c in data["courses"] if c["key"] == "SCI-CHEM")
     assert (chem["department"], chem["grades"]) == ("Science", "10")
     intensive = next(c for c in data["courses"] if c["source"] == "manual")
     assert intensive["department"] == "Intensives" and "Intensives" in data["departments"]
-    # Taylor is a lead now (by email), so they can change the lists too.
-    lead = teacher.get("/api/curriculum").get_json()
-    assert lead["me"]["lead"] is True
-    assert teacher.post("/api/curriculum/lists", {"themes": [{"name": "City as Campus"}]}).status_code == 200
-    # Leads can't lock themselves out.
-    assert teacher.post("/api/curriculum/lists", {"leads": []}).status_code == 400
+    # Leads are named on the Settings page; then they can change the lists too.
+    assert teacher.get("/api/curriculum").get_json()["me"]["lead"] is False
+    make_lead(admin)
+    assert teacher.get("/api/curriculum").get_json()["me"]["lead"] is True
+    assert teacher.post("/api/curriculum/lists", {"kinds": [
+        {"id": "skills", "name": "Skills", "per_department": True}, {"id": "themes", "name": "Themes"},
+        {"name": "Outcomes", "per_department": True}]}).status_code == 200
+    kinds = teacher.get("/api/curriculum").get_json()["lists"]["kinds"]
+    assert [k["name"] for k in kinds] == ["Skills", "Themes", "Outcomes"] and kinds[2]["id"].startswith("k-")
+    # A list with items can't be dropped.
+    resp = teacher.post("/api/curriculum/lists", {"kinds": [{"id": "skills", "name": "Skills"}]})
+    assert resp.status_code == 400 and "still has items" in resp.get_json()["message"]
+
+
+def _lists(person):
+    return person.get("/api/curriculum").get_json()["lists"]
+
+
+def test_items_in_use_are_retired_or_merged_not_removed(admin):
+    admin.get("/api/curriculum")
+    admin.post("/api/curriculum/lists", {"items": [
+        {"id": "s1", "kind": "skills", "name": "Close reading", "department": "English"},
+        {"id": "s2", "kind": "skills", "name": "Close reading of texts", "department": "History"},
+        {"id": "s3", "kind": "skills", "name": "Close reading", "department": ""}]})
+    admin.post("/api/curriculum/courses/MATH-ALG1", {"units": [
+        unit(checks={"skills": [{"id": "s1", "note": "Annotating."}, {"id": "s2", "note": "Sourcing documents."}]}),
+        unit(id="u2", title="Unit 2", checks={"skills": [{"id": "s2", "note": "Annotating."}]})]})
+    items = _lists(admin)["items"]
+    # Renaming keeps units connected (same id).
+    items[0]["name"] = "Close reading (English)"
+    assert admin.post("/api/curriculum/lists", {"items": items}).status_code == 200
+    # Removing an item a unit uses is refused.
+    resp = admin.post("/api/curriculum/lists", {"items": [i for i in items if i["id"] != "s1"]})
+    assert resp.status_code == 400 and "Retire it, or merge it" in resp.get_json()["message"]
+    # Retiring is fine; the unit keeps it.
+    items[0]["retired"] = True
+    assert admin.post("/api/curriculum/lists", {"items": items}).status_code == 200
+    assert next(i for i in _lists(admin)["items"] if i["id"] == "s1")["retired"] is True
+    # Merge both into the school-wide one: checks move, sentences combine without repeats.
+    resp = admin.post("/api/curriculum/lists/merge", {"keep": "s3", "merge": ["s1", "s2"]})
+    assert resp.status_code == 200 and resp.get_json()["units"] == 2
+    units = next(c for c in admin.get("/api/curriculum").get_json()["courses"] if c["key"] == "MATH-ALG1")["page"]["units"]
+    assert units[0]["checks"]["skills"] == [{"id": "s3", "note": "Annotating. Sourcing documents."}]
+    assert units[1]["checks"]["skills"] == [{"id": "s3", "note": "Annotating."}]
+    assert [i["id"] for i in _lists(admin)["items"]] == ["s3"]
+    assert admin.post("/api/curriculum/lists/merge", {"keep": "s3", "merge": ["s3"]}).status_code == 400
+
+
+def test_each_year_keeps_its_own_lists(admin, cmap_app):
+    store = cmap_app.extensions["request_store"]
+    last = curriculum._last_year(year())
+    store.put(curriculum.META, f"lists-{last}", {"items": [{"id": "s1", "kind": "skills", "name": "Argument", "department": ""}]})
+    # This year starts from last year's lists...
+    assert [i["name"] for i in _lists(admin)["items"]] == ["Argument"]
+    # ...and changing them leaves last year's record alone.
+    admin.post("/api/curriculum/lists", {"items": [{"id": "s1", "kind": "skills", "name": "Writing an argument"}]})
+    assert [i["name"] for i in _lists(admin)["items"]] == ["Writing an argument"]
+    old = admin.get(f"/api/curriculum?year={last}").get_json()["lists"]
+    assert [i["name"] for i in old["items"]] == ["Argument"]
 
 
 def test_hidden_courses_only_show_to_leads(admin, teacher):
@@ -232,10 +289,10 @@ def test_departments_come_from_course_codes(make_app, fake):
 
 def test_exports_are_plain_documents(admin):
     admin.get("/api/curriculum")
-    admin.post("/api/curriculum/lists", {"school_skills": [{"id": "s1", "name": "Reasoning"}],
-                                         "themes": [{"id": "t1", "name": "Community and Belonging"}]})
-    admin.post("/api/curriculum/courses/MATH-ALG1", {"description": "Algebra <b>one</b>.",
-                                                     "units": [unit(themes=[{"id": "t1", "note": "Group work norms"}])]})
+    admin.post("/api/curriculum/lists", {"items": [{"id": "s1", "kind": "skills", "name": "Reasoning"},
+                                                   {"id": "t1", "kind": "themes", "name": "Community and Belonging"}]})
+    admin.post("/api/curriculum/courses/MATH-ALG1", {"description": "Algebra <b>one</b>.", "units": [unit(checks={
+        "skills": [{"id": "s1", "note": "Students reason."}], "themes": [{"id": "t1", "note": "Group work norms"}]})]})
     resp = admin.get("/api/curriculum/export/sequence")
     assert resp.status_code == 200 and "attachment" in resp.headers["Content-Disposition"]
     body = resp.get_data(as_text=True)

@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, current_app, jsonify, render_template, request, session, url_for
 
 from . import school, tags
+from .settings_store import school as school_settings
 from .analytics import FLAG_LABELS
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
@@ -36,7 +37,7 @@ def page():
             message="Open Student support from the left-hand menu in Canvas.",
         ), 401
     s = current_app.config["SETTINGS"]
-    return render_template("support.html", school_name=s.school.name, csrf=_csrf_token())
+    return render_template("support.html", school_name=school_settings().name, csrf=_csrf_token())
 
 
 def _csrf_token() -> str:
@@ -66,7 +67,7 @@ def _school(fresh: bool):
         return CanvasClient(s.canvas_base_url, token, http, sleep=sleep)
 
     def build():
-        return school.build_school(make_client, account_id, s.school, datetime.now(timezone.utc))
+        return school.build_school(make_client, account_id, school_settings(), datetime.now(timezone.utc))
 
     key = (session["user"]["canvas_user_id"], account_id)
     try:
@@ -91,7 +92,7 @@ def _meta(data: school.SchoolData) -> dict:
         "terms": school.terms(data),
         "skipped": data.skipped,
         "canvas_url": s.canvas_base_url,
-        "school": {"name": s.school.name, "timezone": s.school.timezone},
+        "school": {"name": school_settings().name, "timezone": school_settings().timezone},
     }
 
 
@@ -106,7 +107,7 @@ def students():
     picked = (school.in_term(rec, term) for rec in data.students.values())
     rows = [school.summary(rec) for rec in picked if rec]
     rows.sort(key=school.concern_order)
-    s = current_app.config["SETTINGS"].school
+    s = school_settings()
     return jsonify(
         {
             **_meta(data),
@@ -138,7 +139,7 @@ def student(student_id: int):
     rec = data.students.get(student_id)
     if rec is None:
         return _error(404, "missing", "That student isn't in any current course.")
-    s = current_app.config["SETTINGS"].school
+    s = school_settings()
     return jsonify({**_meta(data), "student": school.detail(rec), "low_grade": s.low_grade_threshold,
                     "tag_grid": tags.student_grid(data, student_id)})
 

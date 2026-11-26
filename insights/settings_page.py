@@ -1,0 +1,117 @@
+"""The Settings page: change day-to-day school settings without a redeploy.
+
+Canvas admins can change every area and choose who else can change each
+one. People named for an area (by school email) can change that area only.
+Everyone else gets a 403. See settings_store.py for what's stored.
+"""
+
+from __future__ import annotations
+
+from flask import Blueprint, current_app, jsonify, render_template, request, session
+
+from . import settings_store as ss
+from .store import StoreError
+
+bp = Blueprint("settings", __name__)
+
+
+def _error(status: int, code: str, message: str):
+    return jsonify({"error": code, "message": message}), status
+
+
+def _launched() -> bool:
+    return bool(session.get("user") and session.get("desk"))
+
+
+def _who() -> str:
+    return (session.get("user") or {}).get("name") or "Someone"
+
+
+def _course_codes() -> list[str]:
+    from .curriculum import EVIDENCE, current_year
+
+    try:
+        rows = current_app.extensions["request_store"].query(EVIDENCE, "year", "==", current_year())
+    except StoreError:
+        return []
+    return sorted({r.get("code") for r in rows if r.get("code")})
+
+
+def _area(key: str) -> dict:
+    out = {"key": key, "label": ss.AREAS[key], "fields": ss.values(key), "editors": ss.editors(key)}
+    if key == "curriculum":
+        out["course_codes"] = _course_codes()
+    return out
+
+
+@bp.route("/settings")
+def page():
+    if not _launched():
+        return render_template("message.html", title="Open Settings from Canvas",
+                               message="Open Insights from the left-hand menu in Canvas, then choose Settings."), 401
+    if not ss.my_areas():
+        return render_template("message.html", title="Settings",
+                               message="You don't have any settings to change. A Canvas admin can add you."), 403
+    from .desk import csrf_token
+
+    return render_template("settings.html", school_name=current_app.config["SETTINGS"].school.name,
+                           csrf=csrf_token(), admin=ss.is_admin())
+
+
+@bp.route("/api/settings")
+def read():
+    if not _launched():
+        return _error(403, "forbidden", "Open Insights from Canvas first.")
+    areas = ss.my_areas()
+    if not areas:
+        return _error(403, "forbidden", "You don't have any settings to change.")
+    return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": ss.history(areas)})
+
+
+def _checked_post(area: str):
+    from .desk import _csrf_ok
+
+    if not _launched():
+        return _error(403, "forbidden", "Open Insights from Canvas first.")
+    if not _csrf_ok():
+        return _error(400, "csrf", "Reload the page and try again.")
+    if area not in ss.AREAS:
+        return _error(404, "missing", "No such settings.")
+    return None
+
+
+@bp.route("/api/settings/<area>", methods=["POST"])
+def save(area: str):
+    err = _checked_post(area)
+    if err:
+        return err
+    if not ss.can_edit(area):
+        return _error(403, "forbidden", "You can't change these settings.")
+    body = request.get_json(silent=True) or {}
+    try:
+        changed = ss.save(area, body.get("values") or {}, _who())
+    except ss.Invalid as e:
+        return _error(400, "invalid", str(e))
+    except StoreError as e:
+        current_app.logger.error("settings: %s", e)
+        return _error(503, "store", "Couldn't save just now. Try again in a minute.")
+    current_app.logger.info("settings %s changed by user %s: %s", area,
+                            (session.get("user") or {}).get("canvas_user_id"), changed)
+    return jsonify({"changed": changed, "area": _area(area), "history": ss.history(ss.my_areas())})
+
+
+@bp.route("/api/settings/<area>/editors", methods=["POST"])
+def save_editors(area: str):
+    err = _checked_post(area)
+    if err:
+        return err
+    if not ss.is_admin():
+        return _error(403, "forbidden", "Only Canvas admins choose who can change settings.")
+    try:
+        ss.save_editors(area, (request.get_json(silent=True) or {}).get("emails"), _who())
+    except ss.Invalid as e:
+        return _error(400, "invalid", str(e))
+    except StoreError as e:
+        current_app.logger.error("settings: %s", e)
+        return _error(503, "store", "Couldn't save just now. Try again in a minute.")
+    return jsonify({"area": _area(area), "history": ss.history(ss.my_areas())})

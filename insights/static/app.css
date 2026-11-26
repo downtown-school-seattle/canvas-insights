@@ -736,3 +736,45 @@ table.mix th[scope="row"] { font-weight: 400; }
 .ready-box { padding: 12px 16px; } .ready-box .check { font-weight: 600; }
 .sheet.pad { padding-bottom: 12px; margin-bottom: 16px; }
 .cmap .views { overflow-x: auto; scrollbar-width: none; } .cmap .views a { white-space: nowrap; }
+
+/* --- Settings ------------------------------------------------------------------ */
+.settings #view, .cmap #view { padding-top: 18px; }
+.settings .sheet.pad > h2.sheet-h { font-size: 17px; }
+.settings .field { padding-left: 0; padding-right: 0; }
+.settings .field .hint { margin: 0 0 6px; }
+.settings input[type="text"], .settings input[type="number"], .settings input[type="time"], .settings textarea, .kind-row input[type="text"] {
+  width: 100%; padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); font: inherit; font-size: 14.5px;
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; font-size: 13.5px !important; }
+.num-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 22px; }
+.num-field .with-unit { display: flex; align-items: center; gap: 8px; }
+.num-field input[type="number"] { max-width: 110px; }
+.acc-row { display: grid; grid-template-columns: minmax(180px, 1.3fr) minmax(200px, 2fr) 150px auto; gap: 8px; align-items: center; }
+.acc-row.head, .dept-row.head { font-size: 12.5px; color: var(--pencil); }
+.time-row { display: grid; grid-template-columns: 140px minmax(200px, 1fr) auto; gap: 8px; align-items: center; }
+.simple-row { display: grid; grid-template-columns: minmax(200px, 1fr) auto; gap: 8px; align-items: center; max-width: 640px; }
+.dept-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(140px, 1fr) minmax(160px, 1.6fr) auto; gap: 8px; align-items: center; }
+.matches { font-size: 13px; color: #45494f; }
+.matches.bad { color: var(--red); }
+.settings .save-bar { position: sticky; bottom: 0; background: var(--paper); padding: 12px 0; border-top: 1px solid var(--rule); align-items: center; gap: 10px; z-index: 1; margin-bottom: 16px; }
+.settings .save-bar .status, .settings .form-foot .status { margin: 0; }
+.settings .form-foot { justify-content: flex-start; padding: 8px 0 0; }
+.advanced > summary { cursor: pointer; }
+.kind-row { display: grid; grid-template-columns: minmax(160px, 1fr) auto auto; gap: 12px; align-items: center; }
+.list-row.retired input { color: var(--pencil); background: #f4f4f1; }
+.merge > summary { cursor: pointer; }
+.merge .field { padding-left: 0; }
+@media (max-width: 760px) {
+  .acc-row, .time-row, .dept-row, .kind-row, .simple-row { grid-template-columns: 1fr; }
+  .acc-row.head, .dept-row.head { display: none; }
+}
+.list-row { grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) 76px 84px; }
+.list-row > button { justify-self: end; }
+.merge select { max-width: 460px; }
+.cmap .sheet.pad > .field { padding-left: 0; padding-right: 0; }
+@media (max-width: 760px) {
+  .list-row { grid-template-columns: 1fr; }
+  .list-row > button { justify-self: start; }
+  .cmap .chips, .settings .chips { flex-wrap: wrap; }
+}
+.table-wrap { position: relative; }

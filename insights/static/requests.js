@@ -582,6 +582,7 @@
   async function start() {
     try { me = await api("/api/requests/me"); } catch (e) { $("status").className = "status error"; $("status").textContent = e.message; return; }
     if ($("cmapLink")) $("cmapLink").hidden = !(me.teacher_courses.length || me.admin);
+    if ($("settingsLink")) $("settingsLink").hidden = !me.settings;
     tz = me.options.timezone;
     $("loading").hidden = true;
     view.hidden = false;

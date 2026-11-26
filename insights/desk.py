@@ -25,6 +25,8 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, jsonify, render_template, request, session, url_for
 
+from . import settings_store
+from .settings_store import school as school_settings
 from .analytics import assignment_kind
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
@@ -68,7 +70,7 @@ def _calendar():
 
 
 def _tz() -> ZoneInfo:
-    return ZoneInfo(_settings().school.timezone)
+    return ZoneInfo(school_settings().timezone)
 
 
 def _now() -> datetime:
@@ -219,7 +221,7 @@ def forget_courses() -> None:
 def _course_work(client: CanvasClient, course_id: int, start: datetime, end: datetime) -> list[dict]:
     """Assignments in a course due in [start, end], as the signed-in person
     sees them (a student sees their own due dates)."""
-    s = _settings().school
+    s = school_settings()
     groups = {g["id"]: g.get("name", "") for g in client.get_all(f"/courses/{course_id}/assignment_groups")}
     items = []
     for a in client.get_all(f"/courses/{course_id}/assignments", {"order_by": "due_at"}):
@@ -255,7 +257,7 @@ def _message(client: CanvasClient, recipients, subject: str, body: str, course_i
 
 
 def _menu() -> str:
-    return _settings().school.menu_label
+    return school_settings().menu_label
 
 
 # --- Pages ----------------------------------------------------------------------
@@ -270,7 +272,7 @@ def page():
             message=f"Open {_menu()} from the left-hand menu in Canvas.",
         ), 401
     s = _settings()
-    return render_template("requests.html", school_name=s.school.name, csrf=csrf_token(),
+    return render_template("requests.html", school_name=school_settings().name, csrf=csrf_token(),
                            admin=_is_admin(), menu_label=_menu())
 
 
@@ -278,10 +280,11 @@ def page():
 @_guard
 def me():
     client = _client()
-    s = _settings().school
+    s = school_settings()
     return jsonify({
         "me": _me(),
         "admin": _is_admin(),
+        "settings": bool(settings_store.my_areas()),
         "student_courses": my_courses(client, "student"),
         "teacher_courses": my_courses(client, "teacher"),
         "canvas_url": _settings().canvas_base_url,
@@ -306,7 +309,7 @@ def me():
 
 def _window(start: date, end: date) -> tuple[datetime, datetime]:
     tz = _tz()
-    lookahead = _settings().school.absence_lookahead_days
+    lookahead = school_settings().absence_lookahead_days
     first = datetime.combine(start, datetime.min.time(), tz)
     last = datetime.combine(end + timedelta(days=lookahead), datetime.max.time(), tz)
     return first, last
@@ -332,7 +335,7 @@ def absence_preview():
     for c in my_courses(client, "student"):
         courses.append({**c, "items": _course_work(client, c["id"], first, last)})
     return jsonify({"courses": courses, "returns_on": str(end + timedelta(days=1)),
-                    "window_end": str(end + timedelta(days=_settings().school.absence_lookahead_days))})
+                    "window_end": str(end + timedelta(days=school_settings().absence_lookahead_days))})
 
 
 def _clean_plans(raw) -> dict:
@@ -354,7 +357,7 @@ def create_absence():
     body = request.get_json(silent=True) or {}
     start, end = _date(body.get("start")), _date(body.get("end"))
     _check_dates(start, end)
-    s = _settings().school
+    s = school_settings()
     reasons = [r for r in body.get("reasons") or [] if r in s.absence_reasons]
     if not reasons:
         raise Refusal(400, "Choose at least one reason.")
@@ -629,9 +632,9 @@ def _event(doc: dict, start: datetime, minutes: int, part: str) -> dict:
         "summary": f"Test accommodations: {doc['student_name']} ({doc['course_name']}){part}",
         "description": f"{doc['student_name']} is taking {what} in {doc['course_name']} with: {accs}."
                        + (f"\n\nNote: {doc['note']}" if doc.get("note") else "")
-                       + f"\n\nBooked in {s.school.menu_label} in Canvas.",
-        "start": {"dateTime": start.isoformat(), "timeZone": s.school.timezone},
-        "end": {"dateTime": (start + timedelta(minutes=minutes)).isoformat(), "timeZone": s.school.timezone},
+                       + f"\n\nBooked in {school_settings().menu_label} in Canvas.",
+        "start": {"dateTime": start.isoformat(), "timeZone": school_settings().timezone},
+        "end": {"dateTime": (start + timedelta(minutes=minutes)).isoformat(), "timeZone": school_settings().timezone},
         "attendees": attendees,
         "visibility": "private",
         "transparency": "transparent",
@@ -642,8 +645,8 @@ def _event(doc: dict, start: datetime, minutes: int, part: str) -> dict:
 
 
 def _sittings(doc: dict, day: date, first: str, second: str) -> list[tuple[datetime, int]]:
-    s = _settings().school
-    blocks = s.blocks_for(doc["accommodations"])
+    s = school_settings()
+    blocks = tuple(doc.get("blocks") or s.blocks_for(doc["accommodations"]))
     start = _at(day, first)
     if start < _now() + timedelta(hours=s.booking_notice_hours):
         raise Refusal(400, f"Book at least {s.booking_notice_hours} hours before the test.")
@@ -674,7 +677,7 @@ def _schedule(doc: dict, sittings) -> list[str]:
 @_guard
 def create_booking():
     body = request.get_json(silent=True) or {}
-    s = _settings().school
+    s = school_settings()
     client = _client()
     mine = {c["id"]: c for c in my_courses(client, "student")}
     course = mine.get(int(body["course_id"])) if str(body.get("course_id", "")).isdigit() else None
@@ -705,6 +708,8 @@ def create_booking():
                        "name": _text(body.get("assessment_name"), 255)},
         "date": str(day), "start": first, "second_start": second if first else "",
         "custom_request": custom, "accommodations": accs, "note": _text(body.get("note")),
+        # Kept with the booking, so a later settings change doesn't alter it.
+        "blocks": list(s.blocks_for(accs)),
         "blocks": list(s.blocks_for(accs)), "status": "needs_time" if not first else "scheduled",
         "event_ids": [], "created_at": _iso(_now()), "updated_at": _iso(_now()),
     }
@@ -753,11 +758,11 @@ def schedule_booking(doc_id: str):
     body = request.get_json(silent=True) or {}
     day = _date(body.get("date") or doc["date"])
     first, second = _text(body.get("start"), 5), _text(body.get("second_start"), 5)
-    blocks = _settings().school.blocks_for(doc["accommodations"])
+    blocks = tuple(doc.get("blocks") or school_settings().blocks_for(doc["accommodations"]))
     start = _at(day, first)
     sittings = [(start, blocks[0])]
     if len(blocks) > 1:
-        later = _at(day, second) if second else start + timedelta(minutes=blocks[0] + _settings().school.min_gap_minutes)
+        later = _at(day, second) if second else start + timedelta(minutes=blocks[0] + school_settings().min_gap_minutes)
         sittings.append((later, blocks[1]))
     if start < _now():
         raise Refusal(400, "Choose a time that hasn't passed.")

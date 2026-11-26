@@ -72,23 +72,26 @@ def seed(store, year):
             "canvas_id": cid, "key": code, "code": code, "name": name, "term": "Year long", "teachers": teachers,
             "year": year, "summatives": summatives, "fetched_at": NOW.isoformat().replace("+00:00", "Z"), "fetched_by": "Demo"})
 
-    store.put(curriculum.META, "lists", {
-        "leads": ["lead@example.org"],
+    def item(iid, kind, name, department="", description=""):
+        return {"id": iid, "kind": kind, "name": name, "description": description, "department": department, "retired": False}
+
+    store.put(curriculum.META, f"lists-{year}", {
         "big_idea_label": "Essential questions",
-        "school_skills": [
-            {"id": "argue", "name": "Writing an argument", "description": "Claim, evidence and reasoning in extended writing"},
-            {"id": "research", "name": "Research and evaluating sources", "description": ""},
-            {"id": "speak", "name": "Speaking and presenting", "description": ""},
-            {"id": "data", "name": "Interpreting data", "description": ""},
+        "kinds": [{"id": "skills", "name": "Skills", "per_department": True},
+                  {"id": "themes", "name": "Themes", "per_department": False}],
+        "items": [
+            item("argue", "skills", "Writing an argument", description="Claim, evidence and reasoning in extended writing"),
+            item("research", "skills", "Research and evaluating sources"),
+            item("speak", "skills", "Speaking and presenting"),
+            item("data", "skills", "Interpreting data"),
+            item("close", "skills", "Close reading", "English"),
+            item("narr", "skills", "Narrative and creative writing", "English"),
+            item("hclose", "skills", "Close reading of sources", "History"),
+            item("invest", "skills", "Designing an investigation", "Science"),
+            item("quant", "skills", "Quantitative reasoning", "Science"),
+            item("cb", "themes", "Community and Belonging", description="How students see themselves and others in what they study."),
+            item("city", "themes", "City as Campus", description="Learning that uses Seattle as a classroom."),
         ],
-        "department_skills": {
-            "English": [{"id": "close", "name": "Close reading", "description": ""},
-                        {"id": "narr", "name": "Narrative and creative writing", "description": ""}],
-            "Science": [{"id": "invest", "name": "Designing an investigation", "description": ""},
-                        {"id": "quant", "name": "Quantitative reasoning", "description": ""}],
-        },
-        "themes": [{"id": "cb", "name": "Community and Belonging", "description": "How students see themselves and others in what they study."},
-                   {"id": "city", "name": "City as Campus", "description": "Learning that uses Seattle as a classroom."}],
         "courses": {"E100": {"grades": "9"}, "E200": {"grades": "10"}, "E300": {"grades": "11"}, "E400": {"grades": "12"},
                     "S100": {"grades": "9"}, "S200": {"grades": "10"}, "S300": {"grades": "11"}, "M101": {"grades": "9", "order": 1},
                     "M100": {"grades": "9–10", "order": 2}, "H100": {"grades": "9"}, "H200": {"grades": "10"}},
@@ -96,6 +99,7 @@ def seed(store, year):
                    {"key": "m-pe", "name": "PE", "department": "Arts, PE and Service", "grades": "9–12", "teachers": [], "editors": []}],
         "departments": ["Intensives", "Arts, PE and Service"],
     })
+    store.put("app_settings", "school", {"editors": {"curriculum": ["lead@example.org"]}, "overrides": {}, "history": []})
 
     def page(key, name, units, status="draft", description=""):
         store.put(curriculum.PAGES, f"{year}_{key}", {
@@ -105,8 +109,8 @@ def seed(store, year):
 
     def u(uid, title, sessions, desc, eq, skills, examples=(), materials="", themes=(), links=()):
         return {"id": uid, "title": title, "sessions": sessions, "description": desc, "big_ideas": eq,
-                "skills": [{"id": s, "note": n} for s, n in skills], "examples": list(examples), "materials": materials,
-                "themes": [{"id": t, "note": n} for t, n in themes], "links": list(links)}
+                "checks": {"skills": [{"id": s, "note": n} for s, n in skills], "themes": [{"id": t, "note": n} for t, n in themes]},
+                "examples": list(examples), "materials": materials, "links": list(links)}
 
     chem = 2000 + [c[0] for c in COURSES].index("S200")
     page("S200", "Chemistry", [

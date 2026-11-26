@@ -67,19 +67,24 @@
     return out;
   }
 
-  function skillLists(dept) {
-    const lists = data.lists;
+  // --- Shared lists: list types (Skills, Themes, ...) and their items ------------
+
+  function kinds() { return data.lists.kinds || []; }
+  function itemById(id) { return (data.lists.items || []).find((i) => i.id === id); }
+  function itemName(id) { const i = itemById(id); return i ? i.name + (i.retired ? " (retired)" : "") : null; }
+  function checksOf(u, kindId) { return ((u.checks || {})[kindId]) || []; }
+  function anyChecks(u) { return kinds().some((k) => checksOf(u, k.id).length); }
+  function checkCount(u) { return kinds().reduce((n, k) => n + checksOf(u, k.id).length, 0); }
+  // The items a course in this department picks from, grouped for display.
+  function groupsFor(kind, dept, keep) {
+    const live = (i) => i.kind === kind.id && (!i.retired || (keep && keep.has(i.id)));
+    const all = (data.lists.items || []).filter(live);
+    if (!kind.per_department) return [{ label: kind.name, items: all }];
     return [
-      { label: "School-wide skills", items: lists.school_skills || [] },
-      { label: dept + " skills", items: (lists.department_skills || {})[dept] || [] },
+      { label: "School-wide " + kind.name.toLowerCase(), items: all.filter((i) => !i.department) },
+      { label: dept + " " + kind.name.toLowerCase(), items: all.filter((i) => i.department === dept) },
     ];
   }
-  function skillName(id) {
-    for (const s of data.lists.school_skills || []) if (s.id === id) return s.name;
-    for (const list of Object.values(data.lists.department_skills || {})) for (const s of list) if (s.id === id) return s.name;
-    return null;
-  }
-  function themeName(id) { const t = (data.lists.themes || []).find((x) => x.id === id); return t ? t.name : null; }
 
   function gradeLabel(g) { return g ? (/^\d+$/.test(g.trim()) ? "Grade " : "Grades ") + g : ""; }
 
@@ -91,7 +96,7 @@
     const written = p.units.filter(unitWritten).length;
     return { key: "draft", label: "Draft: " + written + " of " + plural(p.units.length, "unit") + " written" };
   }
-  function unitWritten(u) { return !!(u.title && u.description && (u.skills || []).length); }
+  function unitWritten(u) { return !!(u.title && u.description && anyChecks(u)); }
   function pill(state) { return el("span", { class: "pill pill-" + state.key, text: state.label }); }
 
   const TYPE_ORDER = ["test", "writing", "project", "lab", "oral", "other"];
@@ -120,7 +125,7 @@
 
   // --- Navigation ------------------------------------------------------------
 
-  const VIEWS = [["map", "Map"], ["align", "Vertical alignment"], ["themes", "Themes"]];
+  const VIEWS = [["map", "Map"], ["align", "Vertical alignment"], ["across", "Across departments"]];
 
   function renderNav(active) {
     const items = VIEWS.slice();
@@ -140,7 +145,7 @@
     window.scrollTo(0, 0);
     if (name === "course" && arg) return renderCourse(arg);
     if (name === "align") return renderAlign(arg);
-    if (name === "themes") return renderThemes(arg);
+    if (name === "across" || name === "themes") return renderAcross(arg);
     if (name === "progress" && data.me.lead) return renderProgress();
     if (name === "lists" && data.me.lead) return renderLists(arg);
     return renderMap();
@@ -158,6 +163,7 @@
       return false;
     }
     year = data.year;
+    if ($("settingsLink")) $("settingsLink").hidden = !data.me.settings;
     data.allCourses = data.courses;  // leads also get hidden courses, to unhide them
     data.courses = data.courses.filter((c) => !c.hidden);
     const pick = $("year");
@@ -293,7 +299,7 @@
     const unitsSection = el("section", { class: "units" }, [el("h3", { class: "section-h", text: "Units" })]);
     if (!c.page.units.length) {
       unitsSection.append(el("div", { class: "sheet pad empty-state" }, [
-        el("p", { text: detail.can_edit ? "No units yet. Write the page to add them: each unit gets a description, about how many class sessions, " + data.lists.big_idea_label.toLowerCase() + ", skills, example summatives, materials and themes." : "No units written yet." }),
+        el("p", { text: detail.can_edit ? "No units yet. Write the page to add them: each unit gets a description, about how many class sessions, " + data.lists.big_idea_label.toLowerCase() + ", example summatives, materials, and checks against the shared lists." : "No units written yet." }),
       ]));
     }
     c.page.units.forEach((u, i) => unitsSection.append(unitCard(c, u, i)));
@@ -311,7 +317,7 @@
   }
 
   function unitCard(c, u, i) {
-    const blank = !u.description && !u.big_ideas && !(u.skills || []).length && !(u.examples || []).length && !u.materials;
+    const blank = !u.description && !u.big_ideas && !anyChecks(u) && !(u.examples || []).length && !u.materials;
     if (blank) {
       return el("article", { class: "sheet unit" }, el("div", { class: "unit-head blank" }, [
         el("h4", { text: u.title || "Unit " + (i + 1) }), el("span", { class: "muted", text: "Not written yet" })]));
@@ -321,18 +327,18 @@
     const missing = (text) => el("span", { class: "muted", text });
     row("Description", u.description ? el("p", { class: "prose", text: u.description }) : missing("Not written"));
     row(data.lists.big_idea_label, u.big_ideas ? el("p", { class: "prose", text: u.big_ideas }) : missing("Not written"));
-    row("Skills", (u.skills || []).length ? el("ul", { class: "noted" }, u.skills.filter((s) => skillName(s.id)).map((s) =>
-      el("li", {}, [el("span", { class: "skill-chip", text: skillName(s.id) }), s.note ? " " + s.note : el("span", { class: "muted", text: " No sentence yet" })]))) : missing("None checked"));
+    kinds().forEach((k, ki) => {
+      const checked = checksOf(u, k.id).filter((s) => itemName(s.id));
+      if (!checked.length && !k.per_department) return;
+      row(k.name, checked.length ? el("ul", { class: "noted" }, checked.map((s) =>
+        el("li", {}, [el("span", { class: ki === 0 ? "skill-chip" : "theme-chip", text: itemName(s.id) }), s.note ? " " + s.note : el("span", { class: "muted", text: " No sentence yet" })]))) : missing("None checked"));
+    });
     const examples = (u.examples || []).map((id) => c.summatives.find((s) => s.id === id)).filter(Boolean);
     row("Example summatives", examples.length ? el("ul", { class: "plain" }, examples.map((s) => el("li", {}, [link(s.name, s.url), el("span", { class: "muted", text: " · " + data.types[s.type] + ", " + shortDate(s.due_at) })]))) : missing("None chosen"));
     row("Materials and texts", u.materials ? el("p", { class: "prose", text: u.materials }) : missing("Not listed"));
-    const themes = (u.themes || []).filter((t) => themeName(t.id));
     const links = (u.links || []).map(byKey).filter(Boolean);
-    if (themes.length || links.length) {
-      row("Themes and connections", el("div", {}, [
-        themes.length ? el("ul", { class: "noted" }, themes.map((t) => el("li", {}, [el("span", { class: "theme-chip", text: themeName(t.id) }), t.note ? " " + t.note : ""]))) : null,
-        links.length ? el("p", {}, ["Connects to ", ...links.flatMap((l, j) => [j ? ", " : "", el("a", { href: "#course/" + encodeURIComponent(l.key), text: l.name })])]) : null,
-      ]));
+    if (links.length) {
+      row("Connects to", el("p", {}, links.flatMap((l, j) => [j ? ", " : "", el("a", { href: "#course/" + encodeURIComponent(l.key), text: l.name })])));
     }
     return el("article", { class: "sheet unit" }, [
       el("div", { class: "unit-head" }, [
@@ -421,12 +427,12 @@
       status: c.page.status || "draft",
       types: Object.assign({}, detail.types || {}),
       units: JSON.parse(JSON.stringify(c.page.units || [])).map((u, i, all) => Object.assign(
-        { skills: [], themes: [], examples: [], links: [] }, u, { _open: all.length === 1 || !unitWritten(u) })),
+        { checks: {}, examples: [], links: [] }, u, { _open: all.length === 1 || !unitWritten(u) })),
     };
   }
 
   function blankUnit() {
-    return { id: uid(), title: "", sessions: "", description: "", big_ideas: "", skills: [], examples: [], materials: "", themes: [], links: [] };
+    return { id: uid(), title: "", sessions: "", description: "", big_ideas: "", checks: {}, examples: [], materials: "", links: [] };
   }
 
   function renderEditor(c, detail) {
@@ -461,7 +467,7 @@
     const bar = el("div", { class: "save-bar" }, [save, cancel, msg]);
     view.replaceChildren(
       courseHead(c, detail, []),
-      el("p", { class: "lede", text: "Describe the course as it is taught now. Open a unit to write it; check skills from the shared lists and add a sentence on how each shows up." }),
+      el("p", { class: "lede", text: "Describe the course as it is taught now. Open a unit to write it; check items from the shared lists and add a sentence on how each shows up." }),
       el("section", { class: "sheet" }, [el("div", { class: "field desc-field" }, [
         el("label", { for: "desc", text: "Course description" }),
         el("p", { class: "hint", text: "Two or three sentences on what students study and why. The course guide uses this text." }),
@@ -491,7 +497,7 @@
 
     const move = (d) => { const j = i + d; if (j < 0 || j >= draft.units.length) return; [draft.units[i], draft.units[j]] = [draft.units[j], draft.units[i]]; redraw(); };
     const summaryLine = () => [
-      plural((u.skills || []).length, "skill"), plural((u.examples || []).length, "example"),
+      plural(checkCount(u), "item") + " checked", plural((u.examples || []).length, "example"),
       u.sessions ? plural(Number(u.sessions), "session") : "",
     ].filter(Boolean).join(" · ");
     const actions = el("div", { class: "row-actions" }, [
@@ -503,17 +509,22 @@
       } } }),
     ]);
 
-    // Skills: checkboxes from the shared lists, each with a sentence.
-    const skillBox = el("fieldset", { class: "field picks" }, [el("legend", { text: "Skills" }),
-      el("p", { class: "hint", text: "Check the skills this unit develops, and say in one sentence how each shows up." })]);
-    let anySkills = false;
-    for (const group of skillLists(c.department)) {
-      if (!group.items.length) continue;
-      anySkills = true;
-      skillBox.append(el("p", { class: "pick-group", text: group.label }));
-      for (const s of group.items) skillBox.append(noteCheck(u.skills, s, "skill"));
-    }
-    if (!anySkills) skillBox.append(el("p", { class: "muted", text: "The shared skill lists are empty. Curriculum leads add them under Shared lists." }));
+    // One box per shared list: checkboxes, each with a sentence.
+    const listBoxes = kinds().map((k) => {
+      u.checks[k.id] = checksOf(u, k.id).slice();
+      const list = u.checks[k.id];
+      const box = el("fieldset", { class: "field picks" }, [el("legend", { text: k.name }),
+        el("p", { class: "hint", text: "Check what this unit really develops, and say in one sentence how it shows up." })]);
+      let any = false;
+      for (const group of groupsFor(k, c.department, new Set(list.map((x) => x.id)))) {
+        if (!group.items.length) continue;
+        any = true;
+        if (k.per_department) box.append(el("p", { class: "pick-group", text: group.label }));
+        for (const item of group.items) box.append(noteCheck(list, item, k.id));
+      }
+      if (!any) box.append(el("p", { class: "muted", text: "This list is empty. Curriculum leads add to it under Shared lists." }));
+      return box;
+    });
 
     // Example summatives, from this course's Canvas summatives.
     const exBox = el("fieldset", { class: "field picks" }, [el("legend", { text: "Example summatives" })]);
@@ -531,12 +542,6 @@
         ]));
       }
     } else exBox.append(el("p", { class: "muted", text: c.source === "manual" ? "This course isn't in Canvas; describe its assessments in the unit description." : "No summatives in Canvas yet." }));
-
-    // Themes.
-    const themes = data.lists.themes || [];
-    const themeBox = themes.length ? el("fieldset", { class: "field picks" }, [el("legend", { text: "Cross-cutting themes" }),
-      el("p", { class: "hint", text: "Only if the theme is a real part of the unit. Say how it shows up." }),
-      ...themes.map((t) => noteCheck(u.themes, t, "theme"))]) : null;
 
     // Connections to other courses.
     const others = data.courses.filter((o) => o.key !== c.key);
@@ -562,9 +567,9 @@
         ]),
         input("description", "Description", { rows: "3" }, "A few sentences: what students learn in this unit."),
         input("big_ideas", data.lists.big_idea_label, { rows: "2" }, "One per line."),
-        skillBox, exBox,
+        ...listBoxes.filter((b, j) => kinds()[j].per_department), exBox,
         input("materials", "Materials and texts", { rows: "2" }),
-        themeBox, linkBox,
+        ...listBoxes.filter((b, j) => !kinds()[j].per_department), linkBox,
         actions,
       ]),
     ]);
@@ -588,40 +593,47 @@
       else { const j = list.findIndex((x) => x.id === item.id); if (j >= 0) list.splice(j, 1); note.hidden = true; }
     } } });
     return el("div", { class: "pick" }, [
-      el("label", { class: "check", for: cid, title: item.description || null }, [box, " " + item.name]),
+      el("label", { class: "check", for: cid, title: item.description || null }, [box, " " + item.name + (item.retired ? " (retired)" : "")]),
       note,
     ]);
   }
 
   // --- Vertical alignment ----------------------------------------------------------
 
-  function deptPicker(active, base) {
-    const sel = el("select", { id: "dept", on: { change: (e) => { location.hash = base + "/" + encodeURIComponent(e.target.value); } } },
+  function deptPicker(active, base, suffix) {
+    const sel = el("select", { id: "dept", on: { change: (e) => { location.hash = base + "/" + encodeURIComponent(e.target.value) + (suffix ? "/" + encodeURIComponent(suffix) : ""); } } },
       data.departments.map((d) => el("option", { value: d, text: d, selected: d === active })));
     return el("label", { class: "inline-pick", for: "dept" }, ["Department ", sel]);
   }
 
-  function renderAlign(dept) {
+  function renderAlign(arg) {
     renderNav("align");
     if (!data.departments.length) { view.replaceChildren(status("", "No courses on the map yet.")); return; }
+    let [dept, kindId] = (arg || "").split("/");
     dept = data.departments.includes(dept) ? dept : data.departments[0];
+    const kind = kinds().find((k) => k.id === kindId) || kinds()[0];
+    if (!kind) { view.replaceChildren(status("", "There are no shared lists yet.")); return; }
     const courses = deptCourses(dept);
-    const groups = skillLists(dept);
+    const used = new Set(courses.flatMap((c) => c.page.units.flatMap((u) => checksOf(u, kind.id).map((x) => x.id))));
+    const groups = groupsFor(kind, dept, used);
     const hidden = courses.filter((c) => c.page.private).length;
+    const kindSel = el("select", { id: "kind", on: { change: (e) => { location.hash = "#align/" + encodeURIComponent(dept) + "/" + encodeURIComponent(e.target.value); } } },
+      kinds().map((k) => el("option", { value: k.id, text: k.name, selected: k.id === kind.id })));
+    const noun = kind.name.toLowerCase();
     const parts = [
-      el("div", { class: "view-head" }, [deptPicker(dept, "#align")]),
-      el("p", { class: "lede", text: "Where each skill is taught across " + dept + ". A cell fills in when a teacher checks the skill on a unit." }),
+      el("div", { class: "view-head" }, [deptPicker(dept, "#align", kind.id), el("label", { class: "inline-pick", for: "kind" }, ["List ", kindSel])]),
+      el("p", { class: "lede", text: "Where each of the " + noun + " shows up across " + dept + ". A cell fills in when a teacher checks it on a unit." }),
       hidden ? el("p", { class: "note-bar", text: plural(hidden, "course page") + " in " + dept + (hidden === 1 ? " is" : " are") + " still a draft, so " + (hidden === 1 ? "it isn't" : "they aren't") + " shown here until " + (hidden === 1 ? "it's" : "they're") + " marked ready." }) : null,
     ];
-    const hasSkills = groups.some((g) => g.items.length);
-    if (!hasSkills) {
+    const hasItems = groups.some((g) => g.items.length);
+    if (!hasItems) {
       parts.push(el("div", { class: "sheet pad empty-state" }, [
-        el("p", { text: "There are no skills to align yet. Once curriculum leads add the school-wide and " + dept + " skill lists, and teachers check them on their units, this grid shows where each skill is taught." }),
-        data.me.lead ? el("p", {}, el("a", { href: "#lists/skills", text: "Add skills" })) : null,
+        el("p", { text: "There's nothing on the " + noun + " list" + (kind.per_department ? " for " + dept + " or the whole school" : "") + " yet. Once curriculum leads add to it, and teachers check items on their units, this grid shows where each one is taught." }),
+        data.me.lead ? el("p", {}, el("a", { href: "#lists/" + encodeURIComponent(kind.id), text: "Add to the list" })) : null,
       ]));
     } else {
       const table = el("table", { class: "align" });
-      table.append(el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Skill" }),
+      table.append(el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: kind.name }),
         ...courses.map((c) => el("th", { scope: "col" }, [el("span", { class: "muted", text: c.code }), el("a", { href: "#course/" + encodeURIComponent(c.key), text: c.name })]))])));
       const body = el("tbody");
       for (const g of groups) {
@@ -630,13 +642,13 @@
         for (const s of g.items) {
           let n = 0;
           const cells = courses.map((c) => {
-            const hits = c.page.units.map((u) => ({ u, s: (u.skills || []).find((x) => x.id === s.id) })).filter((h) => h.s);
+            const hits = c.page.units.map((u) => ({ u, s: checksOf(u, kind.id).find((x) => x.id === s.id) })).filter((h) => h.s);
             if (hits.length) n += 1;
             return el("td", { class: hits.length ? "hit" : "miss" }, hits.length ? hits.map((h) =>
               el("div", { class: "hit-item" }, [el("span", { class: "hit-unit", text: "✓ " + (h.u.title || "Untitled unit") }), h.s.note ? el("span", { class: "hit-note", text: h.s.note }) : null]))
               : el("span", { class: "visually-hidden", text: "Not checked" }));
           });
-          body.append(el("tr", {}, [el("th", { scope: "row" }, [s.name, el("span", { class: "muted block", text: n ? "In " + n + " of " + courses.length : "Not checked in any course" })]), ...cells]));
+          body.append(el("tr", {}, [el("th", { scope: "row" }, [s.name + (s.retired ? " (retired)" : ""), el("span", { class: "muted block", text: n ? "In " + n + " of " + courses.length : "Not checked in any course" })]), ...cells]));
         }
       }
       table.append(body);
@@ -665,7 +677,7 @@
       }
       parts.push(el("section", { class: "sheet" }, [
         el("h3", { class: "sheet-h", text: "How " + dept + " assesses, from Canvas" }),
-        el("p", { class: "pad muted", text: "Counts of this year's summatives by type. Useful for spotting gaps before skills are checked." }),
+        el("p", { class: "pad muted", text: "Counts of this year's summatives by type. Useful for spotting gaps before units are checked against the lists." }),
         notes.length ? el("ul", { class: "findings" }, notes.map((n) => el("li", { text: n }))) : null,
         el("div", { class: "table-wrap" }, t),
       ]));
@@ -673,35 +685,39 @@
     view.replaceChildren(...parts);
   }
 
-  // --- Themes ---------------------------------------------------------------------
+  // --- Across departments: where one list item shows up school-wide ---------------
 
-  function renderThemes(id) {
-    renderNav("themes");
-    const themes = data.lists.themes || [];
-    if (!themes.length) {
-      view.replaceChildren(el("div", { class: "sheet pad empty-state" }, [
-        el("h2", { text: "No themes yet" }),
-        el("p", { text: "Themes are the threads that run across departments, like Community and Belonging. Once curriculum leads add them, teachers tag units with them and this page gathers the evidence." }),
-        data.me.lead ? el("p", {}, el("a", { href: "#lists/themes", text: "Add themes" })) : null,
+  function renderAcross(arg) {
+    renderNav("across");
+    let [kindId, itemId] = (arg || "").split("/");
+    const kind = kinds().find((k) => k.id === kindId) || kinds().find((k) => !k.per_department) || kinds()[0];
+    if (!kind) { view.replaceChildren(status("", "There are no shared lists yet.")); return; }
+    const kindChips = el("div", { class: "chips" }, kinds().map((k) =>
+      el("a", { class: "chip", href: "#across/" + encodeURIComponent(k.id), "aria-current": k.id === kind.id ? "true" : null, text: k.name })));
+    const items = (data.lists.items || []).filter((i) => i.kind === kind.id && !i.retired);
+    const lede = el("p", { class: "lede", text: "Where one item shows up in everything we teach, across departments. Teachers check it on a unit and say how it shows up." });
+    if (!items.length) {
+      view.replaceChildren(lede, kindChips, el("div", { class: "sheet pad empty-state" }, [
+        el("p", { text: "The " + kind.name.toLowerCase() + " list is empty. Once curriculum leads add to it and teachers check items on their units, this page gathers where each one shows up." }),
+        data.me.lead ? el("p", {}, el("a", { href: "#lists/" + encodeURIComponent(kind.id), text: "Add to the list" })) : null,
       ]));
       return;
     }
-    const theme = themes.find((t) => t.id === id) || themes[0];
-    const chips = el("div", { class: "chips", role: "list" }, themes.map((t) =>
-      el("a", { class: "chip", role: "listitem", href: "#themes/" + encodeURIComponent(t.id), "aria-current": t.id === theme.id ? "true" : null, text: t.name })));
-    const byDept = [];
-    for (const dept of data.departments) {
+    const item = items.find((i) => i.id === itemId) || items[0];
+    const pick = el("select", { id: "item", on: { change: (e) => { location.hash = "#across/" + encodeURIComponent(kind.id) + "/" + encodeURIComponent(e.target.value); } } },
+      items.map((i) => el("option", { value: i.id, text: i.name + (i.department ? " (" + i.department + ")" : ""), selected: i.id === item.id })));
+    const byDept = data.departments.map((dept) => {
       const rows = [];
       for (const c of deptCourses(dept)) for (const u of c.page.units) {
-        const t = (u.themes || []).find((x) => x.id === theme.id);
-        if (t) rows.push({ c, u, note: t.note });
+        const hit = checksOf(u, kind.id).find((x) => x.id === item.id);
+        if (hit) rows.push({ c, u, note: hit.note });
       }
-      byDept.push({ dept, rows });
-    }
+      return { dept, rows };
+    });
     const total = byDept.reduce((a, d) => a + d.rows.length, 0);
     const drafts = data.courses.filter((c) => c.page.private).length;
     const list = el("section", { class: "sheet" }, [
-      el("div", { class: "pad" }, [el("h2", { class: "theme-title", text: theme.name }), theme.description ? el("p", { class: "muted", text: theme.description }) : null]),
+      el("div", { class: "pad" }, [el("h2", { class: "theme-title", text: item.name }), item.description ? el("p", { class: "muted", text: item.description }) : null]),
       ...byDept.filter((d) => d.rows.length).map((d) => el("div", { class: "theme-dept" }, [
         el("h3", { text: d.dept }),
         el("ul", { class: "plain" }, d.rows.map((r) => el("li", {}, [
@@ -709,7 +725,7 @@
           r.note ? el("span", { class: "block", text: r.note }) : el("span", { class: "block muted", text: "No sentence yet" }),
         ]))),
       ])),
-      total ? null : el("p", { class: "pad muted", text: "No units are tagged with this theme yet." }),
+      total ? null : el("p", { class: "pad muted", text: "No units check this yet." }),
     ]);
     const counts = el("section", { class: "sheet pad" }, [
       el("h3", { class: "sheet-h", text: "Units by department" }),
@@ -717,16 +733,14 @@
       el("p", { class: "fine", text: "A gap is a question for the department, not a judgment." }),
       drafts ? el("p", { class: "fine", text: plural(drafts, "draft page") + " from other departments " + (drafts === 1 ? "isn't" : "aren't") + " counted until marked ready." }) : null,
     ]);
-    view.replaceChildren(
-      el("p", { class: "lede", text: "Where each cross-cutting theme shows up in what we teach. Teachers tag a unit with a theme and say how it shows up." }),
-      chips, el("div", { class: "split" }, [list, counts]));
+    view.replaceChildren(lede, kindChips, el("label", { class: "inline-pick", for: "item" }, [kind.name.replace(/s$/, "") + " ", pick]), el("div", { class: "split" }, [list, counts]));
   }
 
   // --- Progress and documents ----------------------------------------------------------
 
   function renderProgress() {
     renderNav("progress");
-    const t = el("table", { class: "progress" }, [el("thead", {}, el("tr", {}, ["Department", "Courses", "Started", "Units written", "Ready for review", "Department skills"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h }))))]);
+    const t = el("table", { class: "progress" }, [el("thead", {}, el("tr", {}, ["Department", "Courses", "Started", "Units written", "Ready for review", "On department lists"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h }))))]);
     const tb = el("tbody");
     for (const dept of data.departments) {
       const dc = deptCourses(dept);
@@ -737,14 +751,14 @@
         el("td", { class: "num", text: dc.filter((c) => pageState(c).key !== "none").length }),
         el("td", { class: "num", text: units.length ? units.filter(unitWritten).length + " of " + units.length : "–" }),
         el("td", { class: "num", text: dc.filter((c) => pageState(c).key === "ready").length }),
-        el("td", { class: "num", text: ((data.lists.department_skills || {})[dept] || []).length }),
+        el("td", { class: "num", text: (data.lists.items || []).filter((i) => i.department === dept && !i.retired).length }),
       ]));
     }
     t.append(tb);
     const docs = [
       ["guide", "Course guide and pathways", "Every course with its description, in order for each department."],
       ["sequence", "Scope and sequence", "Each course's units: what we cover, when and why."],
-      ["themes", "Cross-cutting themes", "Where each theme shows up, course by course."],
+      ["themes", "Skills and themes across courses", "Every item on the shared lists, and the units that check it."],
     ];
     const refresh = el("button", { class: "control", type: "button", text: data.me.admin ? "Read every course from Canvas again" : "Read my courses from Canvas again" });
     const rmsg = el("p", { class: "status", role: "status" });
@@ -760,7 +774,7 @@
     const lastRead = data.courses.map((c) => c.fetched_at).filter(Boolean).sort().pop();
     view.replaceChildren(
       el("section", { class: "sheet" }, [el("h3", { class: "sheet-h", text: "Scope and sequence, " + data.year }), el("div", { class: "table-wrap" }, t),
-        el("p", { class: "pad fine", text: "A unit counts as written when it has a title, a description and at least one skill." })]),
+        el("p", { class: "pad fine", text: "A unit counts as written when it has a title, a description and at least one item checked." })]),
       el("div", { class: "split" }, [
         el("section", { class: "sheet pad" }, [
           el("h3", { class: "sheet-h", text: "Documents for the self-study" }),
@@ -791,73 +805,121 @@
     } catch (e) { msg.textContent = e.message; msg.className = "status error"; return false; }
   }
 
-  function usage(kind, id) {
+  function usage(id) {
     let n = 0;
-    for (const c of data.courses) for (const u of c.page.units) if ((u[kind] || []).some((x) => x.id === id)) n += 1;
+    for (const c of data.allCourses) for (const u of c.page.units) for (const k of kinds()) if (checksOf(u, k.id).some((x) => x.id === id)) n += 1;
     return n;
   }
 
-  function listEditor(title, hint, items, kind, onSave) {
-    const rows = items.map((x) => Object.assign({}, x));
+  // One list (a kind, and for per-department kinds one department): rename,
+  // describe, add, retire or restore, remove when unused.
+  function itemsEditor(kind, dept) {
+    const mine = (i) => i.kind === kind.id && (!kind.per_department || (i.department || "") === dept);
+    const rows = (data.lists.items || []).filter(mine).map((x) => Object.assign({}, x));
     const box = el("div", { class: "list-rows" });
     const msg = el("p", { class: "status", role: "status" });
     const draw = () => {
-      box.replaceChildren(...rows.map((r, i) => {
-        const used = kind ? usage(kind, r.id) : 0;
-        return el("div", { class: "list-row" }, [
-          el("input", { type: "text", value: r.name, "aria-label": "Name", placeholder: "Name", maxlength: "120", on: { input: (e) => { r.name = e.target.value; } } }),
-          el("input", { type: "text", value: r.description || "", "aria-label": "What it means", placeholder: "What it means (optional)", maxlength: "600", on: { input: (e) => { r.description = e.target.value; } } }),
+      const live = rows.filter((r) => !r.retired), retired = rows.filter((r) => r.retired);
+      const rowEl = (r) => {
+        const used = r.id && itemById(r.id) ? usage(r.id) : 0;
+        return el("div", { class: "list-row" + (r.retired ? " retired" : "") }, [
+          el("input", { type: "text", value: r.name, "aria-label": "Name", placeholder: "Name", maxlength: "120", disabled: r.retired, on: { input: (e) => { r.name = e.target.value; } } }),
+          el("input", { type: "text", value: r.description || "", "aria-label": "What it means", placeholder: "What it means (optional)", maxlength: "600", disabled: r.retired, on: { input: (e) => { r.description = e.target.value; } } }),
           el("span", { class: "muted nowrap", text: used ? "In " + plural(used, "unit") : "" }),
-          el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => {
-            if (used && !confirm(r.name + " is checked on " + plural(used, "unit") + ". Remove it from the list anyway?")) return;
-            rows.splice(i, 1); draw();
-          } } }),
+          r.retired
+            ? el("button", { class: "control quiet", type: "button", text: "Restore", on: { click: () => { r.retired = false; draw(); } } })
+            : used
+              ? el("button", { class: "control quiet", type: "button", text: "Retire", title: "Keeps it on the units that use it; it can't be newly checked", on: { click: () => { r.retired = true; draw(); } } })
+              : el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { rows.splice(rows.indexOf(r), 1); draw(); } } }),
         ]);
-      }));
-      if (!rows.length) box.append(el("p", { class: "muted", text: "None yet." }));
+      };
+      box.replaceChildren(...live.map(rowEl));
+      if (!live.length) box.append(el("p", { class: "muted", text: "Nothing on this list yet." }));
+      if (retired.length) box.append(el("p", { class: "pick-group", text: "Retired: still shown on units that checked them, but can't be newly checked" }), ...retired.map(rowEl));
     };
     draw();
+    const label = kind.per_department ? (dept ? dept + " " : "School-wide ") + kind.name.toLowerCase() : kind.name;
     return el("section", { class: "sheet pad" }, [
-      el("h3", { class: "sheet-h", text: title }),
-      hint ? el("p", { class: "muted", text: hint }) : null,
+      el("h3", { class: "sheet-h", text: label }),
+      el("p", { class: "muted", text: "Renaming keeps every unit that checked an item connected. Items in use can't be removed; retire them or merge them instead." }),
       box,
       el("div", { class: "form-foot" }, [
-        el("button", { class: "control", type: "button", text: "Add", on: { click: () => { rows.push({ id: uid(), name: "", description: "" }); draw(); box.querySelectorAll("input")[rows.length * 2 - 2].focus(); } } }),
-        el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => onSave(rows.filter((r) => r.name.trim()), msg) } }),
+        el("button", { class: "control", type: "button", text: "Add", on: { click: () => {
+          rows.push({ id: "", kind: kind.id, department: kind.per_department ? dept : "", name: "", description: "", retired: false }); draw();
+          const inputs = box.querySelectorAll(".list-row:not(.retired) input[type=text]"); if (inputs.length) inputs[inputs.length - 2].focus();
+        } } }),
+        el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => {
+          const others = (data.lists.items || []).filter((i) => !mine(i));
+          saveLists({ items: others.concat(rows.filter((r) => r.name.trim())) }, msg).then((ok) => { if (ok) renderLists(kind.id, dept); });
+        } } }),
         msg,
       ]),
     ]);
   }
 
-  function renderLists(section) {
+  // Merge: fold several items into one, across every unit this year.
+  function mergePanel(kind) {
+    const items = (data.lists.items || []).filter((i) => i.kind === kind.id);
+    if (items.length < 2) return null;
+    const label = (i) => i.name + (i.department ? " (" + i.department + ")" : kind.per_department ? " (school-wide)" : "") + (i.retired ? " (retired)" : "");
+    const keep = el("select", { id: "keep" }, items.map((i) => el("option", { value: i.id, text: label(i) })));
+    const picks = el("div", { class: "link-grid" });
+    const chosen = new Set();
+    const draw = () => picks.replaceChildren(...items.filter((i) => i.id !== keep.value).map((i) => {
+      const cid = "mg-" + i.id;
+      return el("label", { class: "check", for: cid }, [el("input", { type: "checkbox", id: cid, checked: chosen.has(i.id), on: { change: (e) => { e.target.checked ? chosen.add(i.id) : chosen.delete(i.id); } } }), " " + label(i) + (usage(i.id) ? " · " + plural(usage(i.id), "unit") : "")]);
+    }));
+    keep.addEventListener("change", () => { chosen.delete(keep.value); draw(); });
+    draw();
+    const msg = el("p", { class: "status", role: "status" });
+    const btn = el("button", { class: "control primary", type: "button", text: "Merge", on: { click: async () => {
+      const merge = [...chosen].filter((id) => id !== keep.value);
+      if (!merge.length) { msg.textContent = "Check at least one item to merge in."; msg.className = "status error"; return; }
+      const names = merge.map((id) => itemById(id).name).join(", ");
+      if (!confirm("Merge " + names + " into " + itemById(keep.value).name + "? Every unit this year that checked them will check " + itemById(keep.value).name + " instead, with their sentences combined. Earlier years aren't changed.")) return;
+      btn.disabled = true; msg.textContent = "Merging…"; msg.className = "status";
+      try {
+        const out = await api("/api/curriculum/lists/merge", { keep: keep.value, merge });
+        await load(year);
+        renderLists(kind.id);
+        view.prepend(status("ok", out.message + " " + plural(out.units, "unit") + " updated."));
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
+    } } });
+    return el("details", { class: "sheet pad merge" }, [
+      el("summary", { class: "sheet-h", text: "Merge items" }),
+      el("p", { class: "muted", text: "For when two items mean the same thing, like a department skill that's become a school-wide one. Units keep their sentences." }),
+      el("div", { class: "field" }, [el("label", { for: "keep", text: "Keep" }), keep]),
+      el("p", { class: "pick-group", text: "Merge into it" }), picks,
+      el("div", { class: "form-foot" }, [btn, msg]),
+    ]);
+  }
+
+  function renderLists(section, dept) {
     renderNav("lists");
     const lists = data.lists;
-    const sub = [["skills", "Skills"], ["themes", "Themes"], ["courses", "Courses"], ["people", "Leads and labels"]];
-    section = sub.some(([k]) => k === section) ? section : "skills";
-    const tabs = el("div", { class: "chips" }, sub.map(([k, label]) => el("a", { class: "chip", href: "#lists/" + k, "aria-current": k === section ? "true" : null, text: label })));
-    const parts = [el("p", { class: "lede", text: "The lists everyone picks from. Only curriculum leads and Canvas admins can change them." }), tabs];
+    const sub = kinds().map((k) => [k.id, k.name]).concat([["courses", "Courses"], ["setup", "Lists and labels"]]);
+    let [sec, d] = (section || "").split("/");
+    if (dept !== undefined) d = dept;
+    sec = sub.some(([k]) => k === sec) ? sec : sub[0][0];
+    const tabs = el("div", { class: "chips" }, sub.map(([k, label]) => el("a", { class: "chip", href: "#lists/" + encodeURIComponent(k), "aria-current": k === sec ? "true" : null, text: label })));
+    const parts = [
+      el("p", { class: "lede", text: "The lists everyone picks from, for " + data.year + ". Earlier years keep the lists they had." }),
+      tabs,
+    ];
+    const kind = kinds().find((k) => k.id === sec);
 
-    if (section === "skills") {
-      parts.push(listEditor("School-wide skills", "Skills every department may develop, in shared language (ALT's January list).", lists.school_skills || [], "skills",
-        (rows, msg) => saveLists({ school_skills: rows }, msg)));
-      const depts = data.departments.filter((d) => d !== "Other");
-      const pick = el("select", { id: "skilldept" }, depts.map((d) => el("option", { value: d, text: d })));
-      const holder = el("div");
-      const draw = () => {
-        const d = pick.value;
-        holder.replaceChildren(listEditor(d + " skills", "Skills specific to " + d + " (the department's December list).", (lists.department_skills || {})[d] || [], "skills",
-          (rows, msg) => saveLists({ department_skills: Object.assign({}, lists.department_skills || {}, { [d]: rows }) }, msg).then((ok) => { if (ok) renderLists("skills"); })));
-      };
-      pick.addEventListener("change", draw);
-      if (depts.length) { parts.push(el("label", { class: "inline-pick", for: "skilldept" }, ["Department ", pick]), holder); draw(); }
+    if (kind) {
+      if (kind.per_department) {
+        const depts = [""].concat(data.departments.filter((x) => x !== "Other"));
+        d = depts.includes(d || "") ? (d || "") : "";
+        const pick = el("select", { id: "listdept", on: { change: (e) => renderLists(kind.id, e.target.value) } },
+          depts.map((x) => el("option", { value: x, text: x || "School-wide", selected: x === d })));
+        parts.push(el("label", { class: "inline-pick", for: "listdept" }, ["Whose list ", pick]));
+      }
+      parts.push(itemsEditor(kind, kind.per_department ? d : ""), mergePanel(kind));
     }
 
-    if (section === "themes") {
-      parts.push(listEditor("Cross-cutting themes", "Threads that run across departments, such as Community and Belonging or City as Campus.", lists.themes || [], "themes",
-        (rows, msg) => saveLists({ themes: rows }, msg)));
-    }
-
-    if (section === "courses") {
+    if (sec === "courses") {
       const msg = el("p", { class: "status", role: "status" });
       const meta = {};
       const deptOptions = data.departments.filter((d) => d !== "Other");
@@ -914,26 +976,49 @@
       ]));
     }
 
-    if (section === "people") {
-      const lmsg = el("p", { class: "status", role: "status" });
-      const leads = el("textarea", { id: "leads", rows: "5", value: (lists.leads || []).join("\n") });
-      const label = el("select", { id: "biglabel" }, data.big_idea_labels.map((l) => el("option", { value: l, text: l, selected: l === lists.big_idea_label })));
-      const deptsBox = el("textarea", { id: "xdepts", rows: "3", value: data.departments.filter((d) => d !== "Other").join("\n") });
+
+    if (sec === "setup") {
+      const kmsg = el("p", { class: "status", role: "status" });
+      const krows = kinds().map((k) => Object.assign({}, k));
+      const kbox = el("div", { class: "list-rows" });
+      const drawKinds = () => {
+        kbox.replaceChildren(...krows.map((k, i) => el("div", { class: "kind-row" }, [
+          el("input", { type: "text", value: k.name, "aria-label": "List name", placeholder: "e.g. Outcomes", maxlength: "60", on: { input: (e) => { k.name = e.target.value; } } }),
+          el("label", { class: "check" }, [el("input", { type: "checkbox", checked: k.per_department, on: { change: (e) => { k.per_department = e.target.checked; } } }), " Departments add their own items too"]),
+          el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => {
+            if ((lists.items || []).some((x) => x.kind === k.id)) { kmsg.textContent = "“" + k.name + "” still has items. Remove or merge them first."; kmsg.className = "status error"; return; }
+            krows.splice(i, 1); drawKinds();
+          } } }),
+        ])));
+      };
+      drawKinds();
       parts.push(el("section", { class: "sheet pad" }, [
-        el("h3", { class: "sheet-h", text: "Curriculum leads" }),
-        el("div", { class: "field" }, [el("label", { for: "leads", text: "School email addresses, one per line" }),
-          el("p", { class: "hint", text: "Leads can change these lists and every course page. Canvas admins always can." }), leads]),
+        el("h3", { class: "sheet-h", text: "Shared lists" }),
+        el("p", { class: "muted", text: "Each list gets checkboxes on every unit, a vertical alignment grid and an across-departments view. Rename one at any time; units stay connected." }),
+        kbox,
+        el("div", { class: "form-foot" }, [
+          el("button", { class: "control", type: "button", text: "Add a list", on: { click: () => { krows.push({ id: "", name: "", per_department: false }); drawKinds(); } } }),
+          el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => saveLists({ kinds: krows.filter((k) => k.name.trim()) }, kmsg).then((ok) => { if (ok) renderLists("setup"); }) } }),
+          kmsg,
+        ]),
+      ]));
+
+      const lmsg = el("p", { class: "status", role: "status" });
+      const label = el("select", { id: "biglabel" }, data.big_idea_labels.map((l) => el("option", { value: l, text: l, selected: l === lists.big_idea_label })));
+      const deptsBox = el("textarea", { id: "xdepts", rows: "3", value: (lists.extra_departments || []).join("\n") });
+      parts.push(el("section", { class: "sheet pad" }, [
+        el("h3", { class: "sheet-h", text: "Labels and departments" }),
         el("div", { class: "field" }, [el("label", { for: "biglabel", text: "What units list" }),
-          el("p", { class: "hint", text: "ALT is choosing between essential questions and enduring understandings. This renames the field everywhere." }), label]),
-        el("div", { class: "field" }, [el("label", { for: "xdepts", text: "Departments, one per line" }),
-          el("p", { class: "hint", text: "Departments set in the school settings always appear. Add others here, such as Arts or Intensives." }), deptsBox]),
+          el("p", { class: "hint", text: "Essential questions or enduring understandings. This renames the field everywhere and keeps what teachers wrote." }), label]),
+        el("div", { class: "field" }, [el("label", { for: "xdepts", text: "More departments, one per line" }),
+          el("p", { class: "hint", text: "For courses outside the usual departments, such as Intensives or Arts. Departments that come from course codes are set on the Settings page." }), deptsBox]),
         el("div", { class: "form-foot" }, [el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => saveLists({
-          leads: leads.value.split(/\s+/).filter(Boolean), big_idea_label: label.value,
-          departments: deptsBox.value.split("\n").map((s) => s.trim()).filter(Boolean),
+          big_idea_label: label.value, departments: deptsBox.value.split("\n").map((s) => s.trim()).filter(Boolean),
         }, lmsg) } }), lmsg]),
       ]));
+      parts.push(el("p", { class: "fine" }, ["Who counts as a curriculum lead is set on the ", el("a", { href: "/settings#curriculum", text: "Settings page" }), "."]));
     }
-    view.replaceChildren(...parts);
+    view.replaceChildren(...parts.filter(Boolean));
   }
 
   // --- Start ------------------------------------------------------------------------
