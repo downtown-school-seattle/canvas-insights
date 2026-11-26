@@ -203,9 +203,11 @@ class FakeBigQuery(FakeGoogle):
 
     def post(self, url, json=None, data=None, headers=None, timeout=None):
         if url.endswith("/queries"):
+            nq = sum(len(s["questions"]) for s in DEFAULT_FORM["sections"])
+            nc = len(DEFAULT_FORM["sections"]) + len(DEFAULT_FORM["open"])
             return Resp(200, {"jobComplete": True, "rows": [
                 {"f": [{"v": "2025-2026"}, {"v": "Fall"}, {"v": "Taylor"}, {"v": "Chemistry"}]
-                 + [{"v": "Agree"}] * (len(self.fields) - 7 - 10)}]})
+                 + [{"v": "Agree"}] * nq + [{"v": None}] * (nc - 3) + [{"v": "Kind and clear."}, {"v": "Slow down."}, {"v": ""}]}]})
         return super().post(url, json, data, headers, timeout)
 
 
@@ -225,3 +227,32 @@ def test_responses_go_to_the_schools_table(running, student, teacher, eapp):
         assert jobs.import_eval_history(eapp, bq, bq) == 1
         hist = eapp.extensions["request_store"].all(evals.HISTORY)
         assert hist[0]["teacher"] == "Taylor" and hist[0]["counts"]["balance_1"][3] == 1
+
+
+def test_reviewers_share_earlier_terms_with_one_teacher(running, student, teacher, reviewer, eapp, fake):
+    bq = FakeBigQuery()
+    with eapp.app_context():
+        jobs.import_eval_history(eapp, bq, bq)
+    h = reviewer.get("/api/evals/review/history").get_json()["history"][0]
+    assert h["teacher"] == "Taylor" and h["comments"] == 2 and not h["shared_with_name"]
+    assert teacher.get(f"/api/evals/results/history/{h['id']}").status_code == 404
+    assert teacher.get(f"/api/evals/review/history/{h['id']}").status_code == 403
+    one = reviewer.get(f"/api/evals/review/history/{h['id']}").get_json()
+    assert one["choices"][0]["id"] == TEACHER_ID  # their BigQuery name matches
+    slow = next(c for o in one["open"] for c in o["comments"] if c["text"] == "Slow down.")
+    reviewer.post(f"/api/evals/review/history/{h['id']}/hide", {"id": slow["id"]})
+    assert reviewer.post(f"/api/evals/review/history/{h['id']}/share", {"teacher_id": 999}).status_code == 400
+    assert reviewer.post(f"/api/evals/review/history/{h['id']}/share", {"teacher_id": TEACHER_ID, "note": "From last year."}).status_code == 200
+    r = teacher.get(f"/api/evals/results/history/{h['id']}").get_json()
+    text = json.dumps(r)
+    assert "Kind and clear." in text and "Slow down." not in text and r["note"] == "From last year."
+    assert r["sections"][0]["questions"][0]["counts"] == [0, 0, 0, 1, 0]
+    assert any(x.get("history") == h["id"] for x in teacher.get("/api/evals").get_json()["results"])
+    other = Person(eapp, fake, 8, INSTRUCTOR_ROLE, "sam@school.test", "Sam Teacher")
+    assert other.get(f"/api/evals/results/history/{h['id']}").status_code == 404
+    # The nightly copy keeps what reviewers decided.
+    with eapp.app_context():
+        jobs.import_eval_history(eapp, bq, bq)
+    assert teacher.get(f"/api/evals/results/history/{h['id']}").status_code == 200
+    reviewer.post(f"/api/evals/review/history/{h['id']}/share", {"teacher_id": None})
+    assert teacher.get(f"/api/evals/results/history/{h['id']}").status_code == 404

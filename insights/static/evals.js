@@ -143,10 +143,14 @@
         const btn = el("button", { type: "button", class: "control quiet", text: c.hidden ? "Show to the teacher" : "Hide from the teacher" });
         btn.addEventListener("click", async () => {
           btn.disabled = true;
-          try { await api("/api/evals/review/windows/" + opts.window + "/hide", { response: c.response, key, hidden: !c.hidden }); route(); }
+          try {
+            if (opts.history) await api("/api/evals/review/history/" + opts.history + "/hide", { id: c.id, hidden: !c.hidden });
+            else await api("/api/evals/review/windows/" + opts.window + "/hide", { response: c.response, key, hidden: !c.hidden });
+            const y = window.scrollY; await route(); window.scrollTo(0, y);
+          }
           catch (e) { btn.disabled = false; btn.textContent = e.message; }
         });
-        li.append(el("p", { class: "q-meta" }, [el("a", { href: "#resp-" + c.response, text: "Response " + c.response.slice(1, 5) }), c.hidden ? el("span", { class: "pill gap", text: "Hidden from the teacher" }) : null, btn]));
+        li.append(el("p", { class: "q-meta" }, [c.response ? el("a", { href: "#resp-" + c.response, text: "Response " + c.response.slice(1, 5) }) : null, c.hidden ? el("span", { class: "pill gap", text: "Hidden from the teacher" }) : null, btn]));
       }
       return li;
     })));
@@ -325,7 +329,103 @@
   function drawMyResults(container) {
     if (!base.results.length) return;
     container.append(el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Your results" }),
-      el("ul", { class: "plain" }, base.results.map((r) => el("li", {}, [el("a", { href: "#results/" + r.window, text: r.course }), el("span", { class: "muted", text: r.term })])))]));
+      el("ul", { class: "plain" }, base.results.map((r) => el("li", {}, [
+        el("a", { href: r.history ? "#past/" + r.history : "#results/" + r.window, text: r.course }), el("span", { class: "muted", text: r.term }),
+        r.earlier ? el("span", { class: "muted", text: "(earlier form)" }) : null])))]));
+  }
+
+  async function drawPast(hid, mine) {
+    view.replaceChildren(status("", "Loading your results…"));
+    let r;
+    try { r = await api("/api/evals/results/history/" + encodeURIComponent(hid)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    setHead(r.course, r.term + ", your results");
+    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#", text: "All your courses" })),
+      el("p", { class: "lede-quiet", text: "From the course evaluation form the school used before Insights. Without names; comments are in no particular order." }),
+      ...resultsView(r, {}));
+  }
+
+  // --- Reviewers: earlier terms -----------------------------------------------------
+
+  async function drawEarlier(mine) {
+    setHead("Earlier terms", "Course evaluations");
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/review/history"); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    if (!d.history.length) {
+      view.replaceChildren(status("", "Nothing here yet. The nightly job copies earlier terms from BigQuery once it can read the evaluations table (see the setup guide)."));
+      return;
+    }
+    const teachers = [...new Set(d.history.map((h) => h.teacher))];
+    const sel = el("select", { "aria-label": "Teacher" }, [el("option", { value: "", text: "Every teacher" }), ...teachers.map((t) => el("option", { value: t, text: t }))]);
+    const tbody = el("tbody");
+    const draw = () => tbody.replaceChildren(...d.history.filter((h) => !sel.value || h.teacher === sel.value).map((h) => el("tr", {}, [
+      el("td", { text: h.teacher }),
+      el("th", { scope: "row" }, el("a", { href: "#earlier/" + h.id, text: h.course })),
+      el("td", { text: h.school_year + " " + h.semester }),
+      el("td", { class: "num", text: h.n }),
+      el("td", { class: "num", text: h.comments }),
+      el("td", {}, h.shared_with_name ? el("span", { class: "pill ok", text: "Shared with " + h.shared_with_name }) : el("span", { class: "muted", text: "Not shared" })),
+    ])));
+    // Share every term for one teacher at once.
+    const bulk = el("div", { class: "row wrap bulk", hidden: true });
+    const showBulk = async () => {
+      bulk.hidden = !sel.value;
+      if (!sel.value) return;
+      const theirs = d.history.filter((h) => h.teacher === sel.value);
+      bulk.replaceChildren(status("", "Loading teachers…"));
+      let one;
+      try { one = await api("/api/evals/review/history/" + theirs[0].id); } catch (e) { bulk.replaceChildren(status("error", e.message)); return; }
+      const who = el("select", { "aria-label": "Canvas teacher" }, one.choices.map((c) => el("option", { value: String(c.id), text: c.name + (c.label ? " (" + c.label + ")" : "") })));
+      const msg = el("span", { class: "status", role: "status" });
+      const btn = el("button", { type: "button", class: "control primary", text: "Share all " + theirs.length + " terms", on: { click: async () => {
+        btn.disabled = true;
+        let done = 0;
+        for (const h of theirs) {
+          try { await api("/api/evals/review/history/" + h.id + "/share", { teacher_id: Number(who.value) }); done++; msg.textContent = "Shared " + done + " of " + theirs.length + "…"; }
+          catch (e) { msg.textContent = e.message; break; }
+        }
+        route();
+      } } });
+      bulk.replaceChildren(el("span", { text: "Share every " + sel.value + " term with" }), who, btn, msg);
+    };
+    sel.addEventListener("change", () => { draw(); showBulk(); });
+    draw();
+    view.replaceChildren(
+      el("p", { class: "lede-quiet", text: "Results from the form used before Insights, copied each night from BigQuery without names. Teachers already see these terms' averages next to their new results. Share a term to let its teacher read the full results and comments too." }),
+      el("div", { class: "filters" }, [sel, bulk]),
+      el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
+        el("thead", {}, el("tr", {}, ["Teacher", "Course", "Term", "Responses", "Comments", "Teacher sees it"].map((h) => el("th", { scope: "col", text: h })))),
+        tbody])));
+  }
+
+  async function drawEarlierOne(hid, mine) {
+    view.replaceChildren(status("", "Loading…"));
+    let r;
+    try { r = await api("/api/evals/review/history/" + encodeURIComponent(hid)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    setHead(r.course, r.teacher + ", " + r.term + " (earlier form)");
+    const who = el("select", { id: "h-who" }, r.choices.map((c) => el("option", { value: String(c.id), text: c.name + (c.label ? " (" + c.label + ")" : "") })));
+    if (r.shared_with) who.value = String(r.shared_with);
+    const note = el("textarea", { rows: "2", maxlength: "2000", id: "h-note", value: r.note || "", placeholder: "Optional: a note the teacher sees with the results" });
+    const msg = el("p", { class: "status", role: "status" });
+    const share = el("button", { type: "button", class: "control primary", text: r.shared_with ? "Update" : "Share", on: { click: async () => {
+      try { await api("/api/evals/review/history/" + hid + "/share", { teacher_id: Number(who.value), note: note.value }); route(); }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    const stop = r.shared_with ? el("button", { type: "button", class: "control quiet", text: "Stop sharing", on: { click: async () => {
+      await api("/api/evals/review/history/" + hid + "/share", { teacher_id: null }); route();
+    } } }) : null;
+    const box = el("section", { class: "sheet pad decision" + (r.shared_with ? " shared" : "") }, [
+      el("h2", { class: "sheet-h", text: r.shared_with ? "Shared with " + r.shared_with_name + " by " + r.shared_by + ", " + when(r.shared_at) : "Not shared with the teacher" }),
+      el("p", { class: "muted", text: "Choose the teacher in Canvas these results belong to: BigQuery only has a first name (" + r.teacher + "). They'll see the numbers and the comments you don't hide, without names." }),
+      el("div", { class: "row wrap" }, [el("div", { class: "field" }, [el("label", { for: "h-who", text: "Teacher" }), who])]),
+      el("div", { class: "field" }, [el("label", { for: "h-note", text: "Note to the teacher" }), note]),
+      el("div", { class: "row wrap" }, [share, stop, msg].filter(Boolean)),
+    ]);
+    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#earlier", text: "Earlier terms" })), box,
+      ...resultsView(r, { reviewer: true, history: hid }));
   }
 
   async function drawResults(wid, mine) {
@@ -601,14 +701,17 @@
     const h = location.hash.slice(1);
     const tabs = [];
     if (base.to_answer.length || base.answered.length || base.teaching.length || base.results.length || !base.me.reviewer) tabs.push(["", base.teaching.length ? "My courses" : "Evaluate"]);
-    if (base.me.reviewer) tabs.push(["review", "Review"], ["comments", "Comments"], ["questions", "Questions"]);
-    const cur = h.startsWith("review") ? "review" : h.startsWith("answer") || h.startsWith("results") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
+    if (base.me.reviewer) tabs.push(["review", "Review"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
+    const cur = h.startsWith("review") ? "review" : h.startsWith("earlier") ? "earlier" : h.startsWith("answer") || h.startsWith("results") || h.startsWith("past") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
     nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
     nav.hidden = tabs.length < 2;
     $("loading").hidden = true;
     view.hidden = false;
     if (h.startsWith("answer/")) return drawAnswer(h.slice(7), mine);
     if (h.startsWith("results/")) return drawResults(h.slice(8), mine);
+    if (h.startsWith("past/")) return drawPast(h.slice(5), mine);
+    if (h.startsWith("earlier/") && base.me.reviewer) return drawEarlierOne(h.slice(8), mine);
+    if (cur === "earlier" && base.me.reviewer) return drawEarlier(mine);
     if (h.startsWith("review/") && base.me.reviewer) return drawReviewWindow(h.slice(7), mine);
     if (cur === "review" && base.me.reviewer) return drawReview(mine);
     if (cur === "comments" && base.me.reviewer) return drawComments(mine);
