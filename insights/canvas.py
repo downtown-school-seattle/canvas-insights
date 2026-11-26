@@ -121,6 +121,9 @@ class CanvasClient:
     def post(self, path: str, data: dict | None = None):
         return self._write("POST", path, data)
 
+    def put(self, path: str, data: dict | None = None):
+        return self._write("PUT", path, data)
+
     def delete(self, path: str, data: dict | None = None):
         return self._write("DELETE", path, data)
 

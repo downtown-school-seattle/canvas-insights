@@ -225,6 +225,15 @@
           numberField(f.decline_window, draft, "decline_window", "scores", "How many scores count as recent."),
         ]),
       ]),
+      section("Differentiation tags", "Student support shows a tag as missing when a student has it in some of their courses but not others. These say which courses count.", [
+        el("div", { class: "field" }, [el("label", { class: "check", for: "tagsActive" }, [
+          el("input", { type: "checkbox", id: "tagsActive", checked: draft.diff_tags_active_only, on: { change: (e) => { draft.diff_tags_active_only = e.target.checked; } } }),
+          " Tags are only needed in active courses"]),
+          el("p", { class: "hint", text: "Leaves out courses whose own dates in Canvas say they've ended or haven't started, like a fall semester course in a year-long term once it's over. New tags made from Student support go only to courses that need them." })]),
+        (() => { const id = fid("skip"); return el("div", { class: "field" }, [el("label", { for: id, text: f.diff_tags_skip_pattern.label }),
+          el("p", { class: "hint", text: "Optional. A pattern tried on the course name and code, e.g. Advisory|Study hall. Empty: every course counts." }),
+          el("input", { type: "text", id, value: draft.diff_tags_skip_pattern, class: "mono", on: { input: (e) => { draft.diff_tags_skip_pattern = e.target.value; } } })]); })(),
+      ]),
       el("details", { class: "sheet pad advanced" }, [
         el("summary", { class: "sheet-h", text: "Advanced: how Insights reads assignment titles" }),
         el("p", { class: "muted", text: "Patterns are regular expressions, matched without regard to capitals. The title is checked first, then its assignment group's name." }),

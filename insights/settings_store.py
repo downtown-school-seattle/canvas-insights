@@ -331,6 +331,8 @@ FIELDS: dict[str, Field] = {
     "summative_pattern": Field("support", "How summatives are marked", _pattern()),
     "formative_pattern": Field("support", "How formatives are marked", _pattern()),
     "section_label_pattern": Field("support", "Block labels from sections", _pattern(groups=1)),
+    "diff_tags_active_only": Field("support", "Tags only needed in active courses", _bool),
+    "diff_tags_skip_pattern": Field("support", "Courses that never need tags", _pattern()),
     # Curriculum map
     "departments": Field("curriculum", "Departments from course codes", _departments,
                          lambda v: tuple((r["name"], r["pattern"]) for r in _departments(v)),

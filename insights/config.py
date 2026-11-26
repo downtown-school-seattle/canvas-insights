@@ -103,6 +103,14 @@ class SchoolSettings:
     # A daily email to teachers with requests waiting on them (needs the
     # nightly job and an email sender; see docs/SETUP.md).
     teacher_reminders: bool = True
+    # --- Differentiation tags (Student support) ----------------------------
+    # Tags are only expected in active courses: ones whose own start and end
+    # dates (when a course has them) cover today. A semester course that has
+    # ended is then never reported as missing a tag.
+    diff_tags_active_only: bool = True
+    # Courses that never need tags (advisory, study hall...): a
+    # case-insensitive regex tried on the course name and code. Empty: none.
+    diff_tags_skip_pattern: str = ""
     # --- Curriculum map ----------------------------------------------------
     # Departments, in the order they're shown, each with a case-insensitive
     # regex tried on the course code (e.g. ("English", r"^E\d")). Courses
@@ -142,6 +150,7 @@ class SchoolSettings:
         tags = data.get("tags", {})
         req = data.get("requests", {})
         cmap = data.get("curriculum", {})
+        dtags = data.get("differentiation_tags", {})
         d = cls()
         return cls(
             name=school.get("name", d.name),
@@ -179,6 +188,8 @@ class SchoolSettings:
             departments=tuple((str(k), str(v)) for k, v in cmap["departments"].items())
             if "departments" in cmap else d.departments,
             year_start_month=int(cmap.get("year_start_month", d.year_start_month)),
+            diff_tags_active_only=bool(dtags.get("active_courses_only", d.diff_tags_active_only)),
+            diff_tags_skip_pattern=str(dtags.get("skip_courses", d.diff_tags_skip_pattern)),
         )
 
 
