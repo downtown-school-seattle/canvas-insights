@@ -145,3 +145,20 @@ def test_settings_page_has_csrf(admin):
     assert re.search(r'name="csrf-token" content="[^"]+"', page)
     resp = admin.flow.client.post("/api/settings/support", json={"values": {}})
     assert resp.status_code == 400
+
+
+def test_pages_still_work_if_the_settings_store_fails(admin, desk_app):
+    class Broken:
+        def get(self, *a, **k):
+            raise ConnectionError("no network")
+
+    real = desk_app.extensions["request_store"]
+    desk_app.extensions["request_store"] = Broken()
+    desk_app.extensions.pop("settings_cache", None)
+    try:
+        with desk_app.test_request_context():
+            from insights import settings_store
+
+            assert settings_store.school() == desk_app.config["SETTINGS"].school
+    finally:
+        desk_app.extensions["request_store"] = real

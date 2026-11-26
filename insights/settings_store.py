@@ -23,7 +23,6 @@ from datetime import datetime, timezone
 from flask import current_app, g, session
 
 from .config import SchoolSettings
-from .store import StoreError
 
 COLLECTION = "app_settings"
 DOC = "school"
@@ -59,7 +58,7 @@ def _raw() -> dict:
             return cache["doc"]
     try:
         doc = current_app.extensions["request_store"].get(COLLECTION, DOC) or {}
-    except StoreError as e:
+    except Exception as e:  # noqa: BLE001 - settings must never take a page down
         current_app.logger.error("couldn't read settings, using the file's: %s", e)
         doc = {}
     with _lock:
