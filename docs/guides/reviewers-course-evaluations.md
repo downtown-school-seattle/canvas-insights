@@ -1,0 +1,30 @@
+# Reviewers: course evaluations
+
+Reviewers are named by a Canvas admin under **Settings → Course
+evaluations**. Only reviewers see responses.
+
+**Each term**
+
+1. **Course evaluations → Review → Start a term** (for example 2026-2027,
+   Fall). This fixes the term's questions and lets teachers open their
+   courses.
+2. Watch **Review**: each course, whether it's open, and how many students
+   answered. You can open a course for a teacher under **Open a course for a
+   teacher**.
+3. When a course closes it shows **Ready to review**. Open it to see the
+   results, every comment, and each response without names.
+   * **Hide from the teacher** keeps one comment from the teacher (it stays
+     in BigQuery).
+   * **Reveal name** shows who wrote a response, when you need to follow up.
+     You give a reason; it's kept with the course's record.
+   * **In BigQuery as** sets the teacher and course names used in BigQuery,
+     to match earlier years. They're remembered.
+   * Add a note if you like, then **Share results**.
+4. **Comments** lists every comment in the term, to search or filter by
+   teacher and question.
+5. When the term is over, **Close this term**.
+
+**Questions** changes the questions for terms started afterward. Rewording
+a statement keeps its BigQuery column; a new statement gets a new column.
+
+Responses are copied to BigQuery each night, in the same columns as before.

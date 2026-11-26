@@ -34,6 +34,7 @@ AREAS = {
     "support": "Student support and course views",
     "curriculum": "Curriculum map",
     "planner": "4-year planner",
+    "evals": "Course evaluations",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year
@@ -138,6 +139,12 @@ def can_edit(area: str) -> bool:
     if not session.get("user"):
         return False
     return is_admin() or (my_id() > 0 and my_id() in editor_ids(area))
+
+
+def is_reviewer() -> bool:
+    """Course evaluation reviewers: only the people named, never Canvas
+    admins just for being admins (responses are confidential)."""
+    return bool(session.get("user")) and my_id() > 0 and my_id() in editor_ids("evals")
 
 
 def my_areas() -> list[str]:

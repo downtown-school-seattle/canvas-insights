@@ -297,6 +297,12 @@
     ];
   }
 
+  function evalsArea() {
+    return [section("Course evaluations", "Questions, terms and results are on the Course evaluations page. Reviewers are the only people who see responses: being a Canvas admin isn't enough, so add yourself below if you review.", [
+      el("p", {}, el("a", { class: "control", href: "/evals#review", text: "Open course evaluations" })),
+    ])];
+  }
+
   function section(title, hint, children) {
     return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...children]);
   }
@@ -320,7 +326,9 @@
 
   function editorsBlock(area) {
     const names = { requests: "Requests settings", support: "Student support settings", curriculum: "the curriculum map's shared lists, and every course page",
+      evals: "nothing here on their own: only the people below see course evaluation responses",
       planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
+    if (area.key === "evals") return peopleBlock("evals", "Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here.", area.editors);
     return peopleBlock(area.key, "Who can change these", "Canvas admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
   }
 
@@ -364,7 +372,7 @@
     nav.replaceChildren(...data.areas.map((a) => el("a", { href: "#" + a.key, "aria-current": a.key === area.key ? "page" : null, text: a.label })));
     nav.hidden = false;
     const body = area.key === "requests" ? requestsArea(area) : area.key === "support" ? supportArea(area)
-      : area.key === "planner" ? plannerArea(area) : curriculumArea(area);
+      : area.key === "planner" ? plannerArea(area) : area.key === "evals" ? evalsArea() : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;
   }
