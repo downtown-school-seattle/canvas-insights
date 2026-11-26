@@ -1,0 +1,227 @@
+"""Course evaluations: who sees what, opening a course, answering,
+review before teachers see anything, and the copy to BigQuery."""
+
+import json
+
+import pytest
+
+from insights import evals, jobs
+from insights.evals import DEFAULT_FORM, clean_form
+
+from .fake_canvas import COURSE_ID, SECOND_COURSE_ID, TEACHER_ID
+from .test_curriculum import INSTRUCTOR_ROLE
+from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person
+from .test_jobs import FakeGoogle, Resp
+
+REVIEWER = 11
+
+
+@pytest.fixture
+def eapp(make_app):
+    from insights import desk, school
+
+    desk.forget_courses()
+    school.forget_all()
+    app = make_app(bigquery_dataset="insights", evals_bigquery_table="CourseEvals24_25.Student_Responses")
+    app.extensions["calendar"] = FakeCalendar()
+    yield app
+    desk.forget_courses()
+
+
+@pytest.fixture
+def admin(eapp, fake):
+    return Person(eapp, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+
+
+@pytest.fixture
+def reviewer(eapp, fake, admin):
+    r = admin.post("/api/settings/evals/editors", {"people": [{"id": REVIEWER, "name": "Sue Head"}]})
+    assert r.status_code == 200, r.get_json()
+    from insights import settings_store
+
+    with eapp.app_context():
+        settings_store.forget()
+    return Person(eapp, fake, REVIEWER, INSTRUCTOR_ROLE, "sue@school.test", "Sue Head")
+
+
+@pytest.fixture
+def teacher(eapp, fake):
+    return Person(eapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "taylor@school.test", "Taylor Teacher")
+
+
+@pytest.fixture
+def student(eapp, fake):
+    return Person(eapp, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
+
+
+def full_answers(form=DEFAULT_FORM, value="Agree"):
+    answers = {q["key"]: value for s in form["sections"] for q in s["questions"]}
+    comments = {"stength_comment": "Explains things clearly.", "growth_comment": "Post the slides after class."}
+    return {"answers": answers, "comments": comments}
+
+
+@pytest.fixture
+def running(reviewer, teacher):
+    r = reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    assert r.status_code == 200, r.get_json()
+    r = teacher.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 20})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["id"]
+
+
+# --- Who sees what -----------------------------------------------------------------
+
+
+def test_admins_dont_see_responses_unless_named(admin, reviewer, student):
+    assert admin.get("/api/evals/review").status_code == 403
+    assert student.get("/api/evals/review").status_code == 403
+    assert reviewer.get("/api/evals/review").status_code == 200
+    assert "Course evaluations" in reviewer.get("/requests").get_data(as_text=True)
+
+
+def test_questions_are_fixed_when_a_term_starts(reviewer):
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    form = reviewer.get("/api/evals/form").get_json()["form"]
+    form["sections"][0]["questions"][0]["text"] = "Homework is the right amount."
+    form["sections"][0]["questions"].append({"key": "", "text": "A brand new statement."})
+    r = reviewer.post("/api/evals/form", {"form": form})
+    assert r.status_code == 200, r.get_json()
+    saved = r.get_json()["form"]["sections"][0]["questions"]
+    assert saved[0]["key"] == "balance_1" and saved[-1]["key"] == "balance_5"
+    assert reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"}).status_code == 400
+
+
+def test_clean_form_keeps_and_retires_keys():
+    form = json.loads(json.dumps(DEFAULT_FORM))
+    form["sections"][0]["questions"].pop(1)  # balance_2 removed
+    out = clean_form(form, DEFAULT_FORM)
+    assert "balance_2" in out["retired"]
+    form = json.loads(json.dumps(out))
+    form["sections"][0]["questions"].append({"key": "", "text": "New"})
+    again = clean_form(form, out)
+    assert again["sections"][0]["questions"][-1]["key"] == "balance_5"  # not balance_2 again
+    with pytest.raises(evals.Refusal):
+        clean_form({**DEFAULT_FORM, "sections": [{"title": "X", "questions": [{"key": "email", "text": "?"}]}]}, DEFAULT_FORM)
+
+
+# --- Opening and answering ---------------------------------------------------------------
+
+
+def test_teachers_open_only_their_courses(reviewer, teacher, student):
+    assert teacher.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 20}).status_code == 400  # no term yet
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    assert student.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 20}).status_code == 403
+    assert teacher.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 2}).status_code == 400
+    r = teacher.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 20})
+    assert r.get_json()["state"] == "open"
+    assert r.get_json()["teacher_label"] == "Taylor" and r.get_json()["course_label"] == "Chemistry"
+
+
+def test_students_answer_once(running, student, teacher):
+    home = student.get("/api/evals").get_json()
+    assert [w["window"] for w in home["to_answer"]] == [running]
+    form = student.get(f"/api/evals/windows/{running}/form").get_json()["form"]
+    body = full_answers(form)
+    body["answers"].pop("balance_1")
+    assert student.post(f"/api/evals/windows/{running}/responses", body).status_code == 400
+    body = full_answers(form)
+    body["answers"]["balance_2"] = "Disagree"
+    r = student.post(f"/api/evals/windows/{running}/responses", body)
+    assert r.status_code == 400 and "Balance" in r.get_json()["message"]  # a comment is needed
+    body["comments"]["balance_comment"] = "Too much homework some weeks."
+    assert student.post(f"/api/evals/windows/{running}/responses", body).status_code == 200
+    assert student.post(f"/api/evals/windows/{running}/responses", body).status_code == 409
+    home = student.get("/api/evals").get_json()
+    assert home["to_answer"] == [] and len(home["answered"]) == 1
+    row = next(c for c in teacher.get("/api/evals").get_json()["teaching"] if c["course_id"] == SECOND_COURSE_ID)
+    assert row["window"]["responses"] == 1
+
+
+def test_closed_evaluations_take_no_answers(running, student, teacher):
+    assert teacher.post(f"/api/evals/windows/{running}/close").status_code == 200
+    assert student.post(f"/api/evals/windows/{running}/responses", full_answers()).status_code == 400
+
+
+# --- Review, then the teacher -----------------------------------------------------------------
+
+
+def test_teachers_see_results_only_after_review_and_never_names(running, student, teacher, reviewer):
+    body = full_answers()
+    body["comments"]["anything_else_comment"] = "Something only my friends know about."
+    student.post(f"/api/evals/windows/{running}/responses", body)
+    assert teacher.get(f"/api/evals/results/{running}").status_code == 404
+    assert reviewer.post(f"/api/evals/review/windows/{running}/decision", {"approve": True}).status_code == 400  # still open
+    teacher.post(f"/api/evals/windows/{running}/close")
+    r = reviewer.get(f"/api/evals/review/windows/{running}").get_json()
+    assert "Devon" not in json.dumps(r)
+    alias = r["responses"][0]["response"]
+    assert reviewer.post(f"/api/evals/review/windows/{running}/reveal", {"response": alias}).status_code == 400  # needs a reason
+    out = reviewer.post(f"/api/evals/review/windows/{running}/reveal", {"response": alias, "reason": "Follow up on a concern"}).get_json()
+    assert out["name"] == "Devon Dogwood"
+    assert reviewer.get(f"/api/evals/review/windows/{running}").get_json()["reveals"][0]["reason"] == "Follow up on a concern"
+    reviewer.post(f"/api/evals/review/windows/{running}/hide", {"response": alias, "key": "anything_else_comment"})
+    assert reviewer.post(f"/api/evals/review/windows/{running}/decision", {"approve": True, "note": "Nice work."}).status_code == 200
+    res = teacher.get(f"/api/evals/results/{running}")
+    assert res.status_code == 200
+    text = json.dumps(res.get_json())
+    assert "Devon" not in text and "devon@" not in text and "only my friends" not in text
+    assert "Explains things clearly." in text and res.get_json()["note"] == "Nice work."
+    assert res.get_json()["sections"][0]["mean"] == 4.0
+    assert teacher.get("/api/evals").get_json()["results"][0]["window"] == running
+
+
+def test_other_teachers_and_students_cant_read_results(running, student, reviewer, teacher, eapp, fake):
+    teacher.post(f"/api/evals/windows/{running}/close")
+    reviewer.post(f"/api/evals/review/windows/{running}/decision", {"approve": True})
+    other = Person(eapp, fake, 8, INSTRUCTOR_ROLE, "sam@school.test", "Sam Teacher")
+    assert other.get(f"/api/evals/results/{running}").status_code == 404
+    assert student.get(f"/api/evals/results/{running}").status_code == 404
+    assert student.get(f"/api/evals/review/windows/{running}").status_code == 403
+
+
+# --- BigQuery ---------------------------------------------------------------------------------
+
+
+class FakeBigQuery(FakeGoogle):
+    def __init__(self):
+        super().__init__()
+        self.fields = [{"name": n, "type": "STRING"} for n in
+                       ["name", "email", "teacher", "course", "date_submitted", "school_year", "semester"]
+                       + [q["key"] for s in DEFAULT_FORM["sections"] for q in s["questions"]]
+                       + [s["comment_key"] for s in DEFAULT_FORM["sections"]] + [o["key"] for o in DEFAULT_FORM["open"]]]
+        self.patched = []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        if "/tables/" in url:
+            return Resp(200, {"schema": {"fields": self.fields}})
+        return super().get(url, params, headers, timeout)
+
+    def patch(self, url, json=None, headers=None, timeout=None):
+        self.patched.append([f["name"] for f in json["schema"]["fields"]][len(self.fields):])
+        self.fields = json["schema"]["fields"]
+        return Resp(200, {})
+
+    def post(self, url, json=None, data=None, headers=None, timeout=None):
+        if url.endswith("/queries"):
+            return Resp(200, {"jobComplete": True, "rows": [
+                {"f": [{"v": "2025-2026"}, {"v": "Fall"}, {"v": "Taylor"}, {"v": "Chemistry"}]
+                 + [{"v": "Agree"}] * (len(self.fields) - 7 - 10)}]})
+        return super().post(url, json, data, headers, timeout)
+
+
+def test_responses_go_to_the_schools_table(running, student, teacher, eapp):
+    student.post(f"/api/evals/windows/{running}/responses", full_answers())
+    bq = FakeBigQuery()
+    with eapp.app_context():
+        assert jobs.export_evals(eapp, bq, bq) == 1
+        row = bq.loads["Student_Responses"][0]
+        assert row["teacher"] == "Taylor" and row["course"] == "Chemistry" and row["school_year"] == "2026-2027"
+        assert row["semester"] == "Fall" and row["email"] == "devon@school.test" and row["balance_1"] == "Agree"
+        assert bq.patched == [["response_id"]]  # new columns are added, never renamed
+        long = bq.loads["course_eval_answers"]
+        assert {r["question_key"] for r in long} >= {"balance_1", "stength_comment"}
+        assert next(r for r in long if r["question_key"] == "balance_1")["answer_value"] == 4
+        assert jobs.export_evals(eapp, bq, bq) == 0  # not sent twice
+        assert jobs.import_eval_history(eapp, bq, bq) == 1
+        hist = eapp.extensions["request_store"].all(evals.HISTORY)
+        assert hist[0]["teacher"] == "Taylor" and hist[0]["counts"]["balance_1"][3] == 1

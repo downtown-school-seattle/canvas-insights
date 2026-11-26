@@ -431,6 +431,50 @@ in your student information system.
   open the plan (at most every 6 hours). Advisors see what was last read;
   a Canvas admin can read every student at once from the Students tab.
 
+## Course evaluations
+
+Students evaluate their courses inside Canvas, from **Course evaluations**
+in Insights.
+
+* **Reviewers** (Settings → Course evaluations) are the only people who
+  see responses. Being a Canvas admin isn't enough: admins choose the
+  reviewers, and add themselves if they review. Reviewers start each term
+  (which fixes that term's questions), see every response without names,
+  can reveal a name when they need to follow up (logged with a reason), can
+  hide a comment from the teacher, and share each course's results with its
+  teacher. They can also change the questions for future terms.
+* **Teachers** open the evaluation for one of their courses now (for so many
+  minutes, in class) or at a set time, see how many students have answered,
+  and see their results once a reviewer shares them: averages, a bar for
+  each statement, comments (shuffled per question, never names), and their
+  earlier terms.
+* **Students** see open evaluations for their own courses and answer once.
+  As on the old form, a section's comment is required when they disagree
+  with something in it.
+
+**BigQuery.** Set `EVALS_BIGQUERY_TABLE` (for DTS,
+`CourseEvals24_25.Student_Responses`) and the nightly job appends new
+responses to it in the same columns as before (teacher and course as named
+on each course's review page, `school_year` like `2026-2027`, the rating
+labels as text). A new question gets a new column; a reworded one keeps its
+column. A `response_id` column is added so rows can be traced. With
+`BIGQUERY_DATASET` set, one row per answer also goes to
+`course_eval_answers` there, with a 1–5 `answer_value`. The job also reads
+older results from the table (counts only, no names or comments) so
+teachers see their earlier terms.
+
+The job's service account needs to write to that dataset:
+
+```
+bq show --format=prettyjson $PROJECT:CourseEvals24_25 > /tmp/ds.json
+jq --arg sa "$JOB_SA" '.access += [{"role":"WRITER","userByEmail":$sa}]' /tmp/ds.json > /tmp/ds2.json
+bq update --source /tmp/ds2.json $PROJECT:CourseEvals24_25
+```
+
+Stored in Firestore: `evals_meta`, `evals_terms`, `evals_windows`,
+`evals_responses`, `evals_history`. Responses keep the student's name and
+email (the form always has: "confidential, not anonymous").
+
 ## Nightly job: reminders, clean-up and dashboards
 
 One Cloud Run job, run once a day from the same code, does three things.

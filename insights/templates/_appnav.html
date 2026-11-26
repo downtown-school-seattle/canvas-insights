@@ -6,5 +6,6 @@
   {% if nav.admin %}<a href="{{ url_for('support.page') }}"{% if current == 'support' %} aria-current="page"{% endif %}>Student support</a>{% endif %}
   <a id="cmapLink" href="{{ url_for('curriculum.page') }}"{% if current == 'curriculum' %} aria-current="page"{% endif %}{% if not (nav.staff or current == 'curriculum') %} hidden{% endif %}>Curriculum map</a>
   {% if nav.planner or current == 'planner' %}<a href="{{ url_for('planner.page') }}"{% if current == 'planner' %} aria-current="page"{% endif %}>4-year plan</a>{% endif %}
+  {% if nav.evals or current == 'evals' %}<a href="{{ url_for('evals.page') }}"{% if current == 'evals' %} aria-current="page"{% endif %}>Course evaluations</a>{% endif %}
   <a id="settingsLink" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
 </nav>

@@ -17,6 +17,12 @@ so Cloud Run and the alert in SETUP.md notice):
 3. **Dashboards.** If BIGQUERY_DATASET is set, the requests are copied into
    three BigQuery tables, replaced each night, so dashboards built on the
    old forms keep working. Students' email addresses aren't copied.
+4. **Course evaluations.** If EVALS_BIGQUERY_TABLE is set, new responses
+   are appended to that table in the school's columns (new questions get
+   new columns), and one row per answer goes to `course_eval_answers` in
+   BIGQUERY_DATASET. Older results already in that table are summarized
+   (counts only, no names or comments) so teachers' results can show their
+   earlier terms.
 """
 
 from __future__ import annotations
@@ -219,6 +225,36 @@ def rows(store) -> dict[str, list[dict]]:
     return out
 
 
+def _load(http, headers, project: str, dataset: str, table: str, data: list[dict], schema=None,
+          disposition: str = "WRITE_TRUNCATE") -> None:
+    """A BigQuery load job from rows, waiting for it to finish."""
+    load = {"destinationTable": {"projectId": project, "datasetId": dataset, "tableId": table},
+            "sourceFormat": "NEWLINE_DELIMITED_JSON", "writeDisposition": disposition,
+            "createDisposition": "CREATE_IF_NEEDED"}
+    if schema:
+        load["schema"] = {"fields": [{"name": n, "type": t} for n, t in schema]}
+    config = {"configuration": {"load": load}}
+    body = "\n".join(json.dumps(r) for r in data)
+    boundary = "insights-export"
+    payload = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(config)}\r\n"
+               f"--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n{body}\r\n--{boundary}--")
+    resp = http.post(f"{BIGQUERY_UPLOAD}/projects/{project}/jobs?uploadType=multipart", data=payload.encode(),
+                     headers={**headers, "Content-Type": f"multipart/related; boundary={boundary}"}, timeout=60)
+    if resp.status_code >= 300:
+        raise GoogleError(f"BigQuery refused the {table} load (HTTP {resp.status_code}: {resp.text[:300]})")
+    job = resp.json()["jobReference"]
+    for _ in range(60):
+        status = http.get(f"{BIGQUERY}/projects/{project}/jobs/{job['jobId']}",
+                          params={"location": job.get("location", "")}, headers=headers, timeout=20).json()
+        if status.get("status", {}).get("state") == "DONE":
+            err = status["status"].get("errorResult")
+            if err:
+                raise GoogleError(f"BigQuery couldn't load {table}: {err.get('message')}")
+            return
+        time.sleep(2)
+    raise GoogleError(f"BigQuery took too long to load {table}")
+
+
 def export_bigquery(app, http, auth) -> int:
     s = app.config["SETTINGS"]
     if not s.bigquery_dataset:
@@ -229,34 +265,168 @@ def export_bigquery(app, http, auth) -> int:
     headers = {"Authorization": f"Bearer {auth.token()}"}
     total = 0
     for table, data in rows(app.extensions["request_store"]).items():
-        config = {"configuration": {"load": {
-            "destinationTable": {"projectId": project, "datasetId": dataset, "tableId": f"requests_{table}"},
-            "schema": {"fields": [{"name": n, "type": t} for n, t in TABLES[table]]},
-            "sourceFormat": "NEWLINE_DELIMITED_JSON", "writeDisposition": "WRITE_TRUNCATE",
-            "createDisposition": "CREATE_IF_NEEDED"}}}
-        body = "\n".join(json.dumps(r) for r in data)
-        boundary = "insights-export"
-        payload = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(config)}\r\n"
-                   f"--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n{body}\r\n--{boundary}--")
-        resp = http.post(f"{BIGQUERY_UPLOAD}/projects/{project}/jobs?uploadType=multipart", data=payload.encode(),
-                         headers={**headers, "Content-Type": f"multipart/related; boundary={boundary}"}, timeout=60)
-        if resp.status_code >= 300:
-            raise GoogleError(f"BigQuery refused the {table} load (HTTP {resp.status_code}: {resp.text[:300]})")
-        job = resp.json()["jobReference"]
-        for _ in range(60):
-            status = http.get(f"{BIGQUERY}/projects/{project}/jobs/{job['jobId']}",
-                              params={"location": job.get("location", "")}, headers=headers, timeout=20).json()
-            if status.get("status", {}).get("state") == "DONE":
-                err = status["status"].get("errorResult")
-                if err:
-                    raise GoogleError(f"BigQuery couldn't load {table}: {err.get('message')}")
-                break
-            time.sleep(2)
-        else:
-            raise GoogleError(f"BigQuery took too long to load {table}")
+        _load(http, headers, project, dataset, f"requests_{table}", data, TABLES[table])
         total += len(data)
         log.info("dashboards: %s rows in %s.requests_%s", len(data), dataset, table)
     return total
+
+
+# --- Course evaluations -----------------------------------------------------------------------
+
+ANSWERS_TABLE = "course_eval_answers"
+ANSWERS_SCHEMA = [
+    ("response_id", "STRING"), ("school_year", "STRING"), ("semester", "STRING"), ("teacher", "STRING"),
+    ("course", "STRING"), ("canvas_course_id", "INT64"), ("canvas_teacher_id", "INT64"), ("section", "STRING"),
+    ("question_key", "STRING"), ("question", "STRING"), ("answer", "STRING"), ("answer_value", "INT64"),
+    ("student_name", "STRING"), ("student_email", "STRING"), ("submitted_at", "TIMESTAMP")]
+
+
+def _table_ref(value: str) -> tuple[str, str]:
+    dataset, _, table = value.partition(".")
+    if not dataset or not table:
+        raise GoogleError("EVALS_BIGQUERY_TABLE should look like dataset.table")
+    return dataset, table
+
+
+def eval_rows(store) -> tuple[list[dict], list[dict], list[str], dict[str, str]]:
+    """New responses as (wide rows in the school's columns, one row per
+    answer, their ids, and each column's question text)."""
+    from .evals import RESPONSES, TERMS, WINDOWS
+
+    wide, long, ids, described = [], [], [], {}
+    windows, terms = {}, {}
+    for r in store.all(RESPONSES):
+        if r.get("exported_at"):
+            continue
+        w = windows.setdefault(r["window_id"], store.get(WINDOWS, r["window_id"]) or {})
+        t = terms.setdefault(r["term"], store.get(TERMS, r["term"]) or {})
+        form = t.get("form") or {}
+        scale = form.get("scale") or []
+        base = {"school_year": t.get("school_year", ""), "semester": t.get("semester", ""),
+                "teacher": w.get("teacher_label") or w.get("teacher_name", ""),
+                "course": w.get("course_label") or w.get("course_name", "")}
+        row = {"name": r.get("student_name", ""), "email": r.get("student_email", ""), **base,
+               "date_submitted": r.get("submitted_at", ""), "response_id": r["id"]}
+        row.update(r.get("answers") or {})
+        row.update(r.get("comments") or {})
+        wide.append(row)
+        ids.append(r["id"])
+
+        def add(section, key, question, answer, value=None):
+            long.append({"response_id": r["id"], **base, "canvas_course_id": r.get("course_id"),
+                         "canvas_teacher_id": r.get("teacher_id"), "section": section, "question_key": key,
+                         "question": question, "answer": answer, "answer_value": value,
+                         "student_name": r.get("student_name", ""), "student_email": r.get("student_email", ""),
+                         "submitted_at": r.get("submitted_at") or None})
+
+        for sec in form.get("sections") or []:
+            for q in sec["questions"]:
+                described.setdefault(q["key"], q["text"])
+                a = (r.get("answers") or {}).get(q["key"])
+                if a is not None:
+                    add(sec["title"], q["key"], q["text"], a, scale.index(a) + 1 if a in scale else None)
+            if sec.get("comment_key"):
+                described.setdefault(sec["comment_key"], sec.get("comment_label", ""))
+                c = (r.get("comments") or {}).get(sec["comment_key"])
+                if c:
+                    add(sec["title"], sec["comment_key"], sec.get("comment_label", ""), c)
+        for o in form.get("open") or []:
+            described.setdefault(o["key"], o["label"])
+            c = (r.get("comments") or {}).get(o["key"])
+            if c:
+                add("Additional feedback", o["key"], o["label"], c)
+    return wide, long, ids, described
+
+
+def export_evals(app, http, auth) -> int:
+    from .evals import RESPONSES
+
+    s = app.config["SETTINGS"]
+    if not s.evals_bigquery_table:
+        log.info("course evaluations: no EVALS_BIGQUERY_TABLE; skipped")
+        return 0
+    store = app.extensions["request_store"]
+    wide, long, ids, described = eval_rows(store)
+    if not ids:
+        log.info("course evaluations: nothing new")
+        return 0
+    project = s.gcp_project or auth.project_id()
+    dataset, table = _table_ref(s.evals_bigquery_table)
+    headers = {"Authorization": f"Bearer {auth.token()}"}
+    url = f"{BIGQUERY}/projects/{project}/datasets/{dataset}/tables/{table}"
+    resp = http.get(url, headers=headers, timeout=20)
+    if resp.status_code >= 300:
+        raise GoogleError(f"Couldn't read {dataset}.{table} (HTTP {resp.status_code}: {resp.text[:300]})")
+    fields = resp.json().get("schema", {}).get("fields", [])
+    have = {f["name"] for f in fields}
+    new = sorted({k for row in wide for k in row} - have)
+    if new:
+        # New questions get columns of their own, described by their text.
+        patch = {"schema": {"fields": fields + [{"name": k, "type": "STRING", "mode": "NULLABLE",
+                                                  "description": described.get(k, "")[:1000]} for k in new]}}
+        r = http.patch(url, json=patch, headers=headers, timeout=30)
+        if r.status_code >= 300:
+            raise GoogleError(f"Couldn't add columns {new} to {dataset}.{table} (HTTP {r.status_code}: {r.text[:300]})")
+        log.info("course evaluations: added columns %s", new)
+    _load(http, headers, project, dataset, table, wide, disposition="WRITE_APPEND")
+    if s.bigquery_dataset:
+        _load(http, headers, project, s.bigquery_dataset, ANSWERS_TABLE, long, ANSWERS_SCHEMA, "WRITE_APPEND")
+    stamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    for rid in ids:
+        store.update(RESPONSES, rid, lambda d: {**d, "exported_at": stamp})
+    log.info("course evaluations: %s responses appended to %s.%s", len(ids), dataset, table)
+    return len(ids)
+
+
+def import_eval_history(app, http, auth) -> int:
+    """Counts per question for each earlier term, teacher and course, from
+    the school's table (not names or comments), for teachers' results."""
+    import hashlib
+
+    from .evals import DEFAULT_FORM, HISTORY, META
+
+    s = app.config["SETTINGS"]
+    if not s.evals_bigquery_table:
+        return 0
+    store = app.extensions["request_store"]
+    project = s.gcp_project or auth.project_id()
+    dataset, table = _table_ref(s.evals_bigquery_table)
+    headers = {"Authorization": f"Bearer {auth.token()}"}
+    meta = store.get(META, "form") or {}
+    form = meta.get("form") or DEFAULT_FORM
+    scale = form["scale"]
+    resp = http.get(f"{BIGQUERY}/projects/{project}/datasets/{dataset}/tables/{table}", headers=headers, timeout=20)
+    if resp.status_code >= 300:
+        raise GoogleError(f"Couldn't read {dataset}.{table} (HTTP {resp.status_code})")
+    have = {f["name"] for f in resp.json().get("schema", {}).get("fields", [])}
+    keys = [q["key"] for sec in form["sections"] for q in sec["questions"] if q["key"] in have]
+    if not keys:
+        return 0
+    where = "WHERE response_id IS NULL" if "response_id" in have else ""
+    cols = ", ".join(f"`{k}`" for k in keys)
+    q = (f"SELECT school_year, semester, teacher, course, {cols} FROM `{project}.{dataset}.{table}` {where}")
+    r = http.post(f"{BIGQUERY}/projects/{project}/queries", headers=headers, timeout=90,
+                  json={"query": q, "useLegacySql": False, "maxResults": 20000, "timeoutMs": 60000})
+    if r.status_code >= 300:
+        raise GoogleError(f"BigQuery refused the history query (HTTP {r.status_code}: {r.text[:300]})")
+    body = r.json()
+    if not body.get("jobComplete", True):
+        raise GoogleError("BigQuery took too long to summarize earlier results")
+    groups: dict[tuple, dict] = {}
+    for row in body.get("rows") or []:
+        v = [c.get("v") for c in row["f"]]
+        key = tuple(v[:4])
+        g = groups.setdefault(key, {"n": 0, "counts": {k: [0] * len(scale) for k in keys}})
+        g["n"] += 1
+        for k, ans in zip(keys, v[4:]):
+            if ans in scale:
+                g["counts"][k][scale.index(ans)] += 1
+    for (year, semester, teacher, course), g in groups.items():
+        doc_id = hashlib.sha256(f"{year}|{semester}|{teacher}|{course}".encode()).hexdigest()[:24]
+        store.put(HISTORY, doc_id, {"school_year": year or "", "semester": semester or "", "teacher": teacher or "",
+                                    "course": course or "", "n": g["n"], "counts": g["counts"]})
+    log.info("course evaluations: summarized %s earlier term-course results", len(groups))
+    return len(groups)
 
 
 # --- Running it -------------------------------------------------------------------------------
@@ -269,7 +439,9 @@ def run(app, http=None, auth=None) -> bool:
     with app.app_context():
         for name, step in (("reminders", lambda: send_reminders(app, http, auth)),
                            ("clean-up", lambda: purge(app)),
-                           ("dashboards", lambda: export_bigquery(app, http, auth))):
+                           ("dashboards", lambda: export_bigquery(app, http, auth)),
+                           ("course evaluations", lambda: export_evals(app, http, auth)),
+                           ("evaluation history", lambda: import_eval_history(app, http, auth))):
             try:
                 step()
             except Exception as e:  # noqa: BLE001 - one failing step shouldn't stop the rest

@@ -1,0 +1,1024 @@
+"""Course evaluations: students evaluate their courses inside Canvas.
+
+How it works:
+
+* Reviewers (named on the Settings page; being a Canvas admin isn't
+  enough) start a term ("2026-2027 Fall"), which fixes that term's
+  questions. They can change the questions for future terms.
+* Teachers open the evaluation for one of their courses when they choose:
+  now, for the next so many minutes (in class), or at a set time. Students
+  in that course see it in Insights while it's open, and answer once.
+* Responses are confidential, not anonymous: each keeps the student's name
+  and email (as the school's form always has), for reviewers and for
+  BigQuery. In Insights, reviewers see responses without names and can
+  reveal one when they need to follow up; each reveal is logged.
+* Teachers see nothing until a reviewer approves that course's results.
+  Then they see their numbers and comments, never names, compared with
+  their own earlier terms. Reviewers can hide a comment first. Comments are
+  shuffled per question, so a teacher can't line up one student's answers.
+* The nightly job appends responses to the school's BigQuery table in the
+  same columns as before (EVALS_BIGQUERY_TABLE), plus one row per answer to
+  `course_eval_answers` in the Insights dataset.
+
+Firestore: evals_meta (the question set, and how teachers and courses are
+named in BigQuery), evals_terms, evals_windows (one per course and teacher
+in a term: when it's open, and its review), evals_responses.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import re
+import time
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from flask import Blueprint, current_app, jsonify, render_template, request, session, url_for
+
+from . import settings_store
+from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
+from .oauth import clear_token, current_token
+from .settings_store import school as school_settings
+from .sources import parse_time
+from .store import StoreError
+
+bp = Blueprint("evals", __name__)
+
+META = "evals_meta"
+TERMS = "evals_terms"
+WINDOWS = "evals_windows"
+RESPONSES = "evals_responses"
+HISTORY = "evals_history"
+MAX_COMMENT = 4000
+MAX_MINUTES = 60 * 24 * 14
+SMALL_CLASS = 5
+
+DEFAULT_SCALE = ["Strongly Disagree", "Disagree", "Neutral", "Agree", "Strongly Agree"]
+
+# The school's form as of 2025-26. Keys are the BigQuery column names.
+DEFAULT_FORM = {
+    "intro": ("The Downtown School has a feedback oriented culture. Your time and effort in filling out this "
+              "survey honestly demonstrates a commitment to care for our community. Please know that your answers "
+              "are confidential, but not anonymous. Your teachers will not see names associated with answers, but "
+              "will be able to aggregate data from surveys to compare answers by various identity groupings like "
+              "gender, race, grade level, students with learning support plans, etc. Collecting email addresses "
+              "allows us to do this. Gathering this data will ensure that we are serving all students equitably to "
+              "the best of our ability. Feel free to connect with me directly if you have any questions. Thanks! Sue"),
+    "scale": DEFAULT_SCALE,
+    "sections": [
+        {"key": "balance", "title": "Balance", "comment_key": "balance_comment",
+         "comment_label": "Comments on balance?", "questions": [
+             {"key": "balance_1", "text": "The amount of homework aligns with the learning goals of this course."},
+             {"key": "balance_2", "text": "The difficulty of the class challenges me in a way that supports learning."},
+             {"key": "balance_3", "text": "The pace of the class allows me to learn and apply new concepts effectively."},
+             {"key": "balance_4", "text": "The teacher's explanations and discussions are balanced with student input and participation."}]},
+        {"key": "classroom", "title": "Classroom Environment", "comment_key": "classroom_comment",
+         "comment_label": "Comments on classroom environment?", "questions": [
+             {"key": "classroom_1", "text": "Students in this class stay focused and actively participate during lessons."},
+             {"key": "classroom_2", "text": "Students consistently demonstrate respect for one another in class."},
+             {"key": "classroom_3", "text": "The teacher ensures that classroom expectations for respect and behavior are upheld."},
+             {"key": "classroom_4", "text": "The teacher encourages participation by responding thoughtfully to student contributions."}]},
+        {"key": "methods_content", "title": "Instructional Methods & Content", "comment_key": "methods_content_comment",
+         "comment_label": "Comments on instructional methods and content?", "questions": [
+             {"key": "methods_content_1", "text": "The homework assignments clearly connect to what we learn in class."},
+             {"key": "methods_content_2", "text": "The activities in class are designed to help us understand and apply the material."},
+             {"key": "methods_content_3", "text": "The teacher uses class time effectively to cover important concepts and skills."},
+             {"key": "methods_content_4", "text": "The teacher provides instruction that builds the skills and knowledge needed for success in this class."},
+             {"key": "methods_content_5", "text": "The teacher presents ideas and concepts in a clear and structured way."},
+             {"key": "methods_content_6", "text": "The resources provided (e.g., Canvas materials, handouts) are well-organized and support learning."}]},
+        {"key": "expertise", "title": "Teacher Expertise & Preparation", "comment_key": "expertise_comment",
+         "comment_label": "Comments on teacher expertise & preparation?", "questions": [
+             {"key": "expertise_1", "text": "The teacher demonstrates deep knowledge of the subject through clear explanations and examples."},
+             {"key": "expertise_2", "text": "The teacher designs lessons that build on previous concepts and prepare us for upcoming material."},
+             {"key": "expertise_3", "text": "The teacher arrives prepared with all necessary materials and plans for class."}]},
+        {"key": "support", "title": "Supportive Relationships", "comment_key": "support_comment",
+         "comment_label": "Comments on supportive relationships?", "questions": [
+             {"key": "support_1", "text": "The teacher creates an environment where students are encouraged to ask questions and seek help."},
+             {"key": "support_2", "text": "The teacher provides individual support when I need clarification or assistance."},
+             {"key": "support_3", "text": "The teacher applies classroom policies consistently and fairly."},
+             {"key": "support_4", "text": "The teacher recognizes when students need additional explanation or practice and adjusts accordingly."}]},
+        {"key": "competencies", "title": "Core Competencies", "comment_key": "competencies_comment",
+         "comment_label": "Comments on core competencies?", "questions": [
+             {"key": "competencies_1", "text": "The class activities help me practice and improve my independent learning skills."},
+             {"key": "competencies_2", "text": "The class challenges me to think critically and apply what I’ve learned to new situations."},
+             {"key": "competencies_3", "text": "The class provides opportunities for me to generate creative solutions or ideas."},
+             {"key": "competencies_4", "text": "The class includes structured opportunities for me to share and refine my communication skills."},
+             {"key": "competencies_5", "text": "The class activities involve working with others in ways that help develop my collaboration skills."}]},
+        {"key": "grading_feedback", "title": "Grading & Feedback", "comment_key": "grading_feedback_comment",
+         "comment_label": "Comments on grading and feedback?", "questions": [
+             {"key": "grading_feedback_1", "text": "The teacher provides feedback on my work that is specific and helps me understand how to improve."},
+             {"key": "grading_feedback_2", "text": "The grading criteria for assignments are clear and explained before we start."},
+             {"key": "grading_feedback_3", "text": "Large projects are broken into smaller, manageable steps with clear instructions."},
+             {"key": "grading_feedback_4", "text": "The teacher’s feedback focuses on specific areas for improvement and supports my growth."},
+             {"key": "grading_feedback_5", "text": "Grading in this class follows clear and consistently applied standards."}]},
+    ],
+    # A section's comment is required when any answer in it is one of the
+    # two lowest on the scale (as on the old form).
+    "comment_required_at_or_below": 2,
+    "open": [
+        {"key": "stength_comment", "label": "In your opinion, what are your teacher's strengths?", "required": True},
+        {"key": "growth_comment", "label": "If you were to have a candid conversation with your teacher about their "
+         "areas for growth, what would you share? Please keep in mind that direct, actionable feedback is the most helpful.",
+         "required": True},
+        {"key": "anything_else_comment", "label": "Is there anything else you would like us to know?", "required": False},
+    ],
+}
+KEY = re.compile(r"^[a-z][a-z0-9_]{0,59}$")
+RESERVED = {"name", "email", "teacher", "course", "date_submitted", "school_year", "semester", "response_id"}
+
+
+class Refusal(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+# --- Plumbing -----------------------------------------------------------------------
+
+
+def _store():
+    return current_app.extensions["request_store"]
+
+
+def _now() -> datetime:
+    clock = current_app.extensions.get("clock")
+    return clock() if clock else datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _tz() -> ZoneInfo:
+    return ZoneInfo(school_settings().timezone)
+
+
+def _me() -> dict:
+    user = session.get("user") or {}
+    uid = str(user.get("canvas_user_id") or "")
+    return {"id": int(uid) if uid.isdigit() else 0, "name": user.get("name", ""),
+            "email": (user.get("email") or "").lower()}
+
+
+def _client() -> CanvasClient:
+    token = current_token()
+    if token is None:
+        raise CanvasAuthError("no token", 401)
+    s = current_app.config["SETTINGS"]
+    return CanvasClient(s.canvas_base_url, token, current_app.extensions["http"],
+                        sleep=current_app.extensions.get("sleep") or time.sleep)
+
+
+def _text(value, limit: int) -> str:
+    return str(value or "").replace("\r\n", "\n").strip()[:limit]
+
+
+def _error(status: int, code: str, message: str, **extra):
+    return jsonify({"error": code, "message": message, **extra}), status
+
+
+def reviewer() -> bool:
+    return settings_store.is_reviewer()
+
+
+def _guard(fn):
+    def wrapper(*args, **kwargs):
+        if not (session.get("user") and session.get("desk")):
+            return _error(403, "forbidden", "Open Insights from Canvas first.")
+        if request.method != "GET":
+            from .desk import _csrf_ok
+
+            if not _csrf_ok():
+                return _error(400, "csrf", "Reload the page and try again.")
+        try:
+            return fn(*args, **kwargs)
+        except Refusal as e:
+            return _error(e.status, "refused", e.message)
+        except CanvasAuthError:
+            clear_token()
+            return _error(401, "reauth", "Canvas needs you to sign in again.",
+                          reauth_url=url_for("oauth.start", next="evals"))
+        except CanvasPermissionError as e:
+            current_app.logger.warning("evals: %s", e)
+            return _error(403, "forbidden", "Canvas didn't allow that. " + str(e))
+        except CanvasError as e:
+            current_app.logger.warning("evals: %s", e)
+            return _error(502, "canvas", "Canvas didn't respond as expected. Try again in a minute.")
+        except StoreError as e:
+            current_app.logger.error("evals store: %s", e)
+            return _error(503, "store", "Couldn't save or read evaluations just now. Try again in a minute.")
+
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
+def _need_reviewer():
+    if not reviewer():
+        raise Refusal(403, "Only course evaluation reviewers can see this.")
+
+
+# --- The questions ------------------------------------------------------------------------
+
+
+def current_form() -> dict:
+    doc = _store().get(META, "form")
+    form = copy.deepcopy(doc["form"]) if doc and doc.get("form") else copy.deepcopy(DEFAULT_FORM)
+    return form
+
+
+def question_keys(form: dict) -> list[str]:
+    keys = []
+    for s in form["sections"]:
+        keys += [q["key"] for q in s["questions"]]
+        if s.get("comment_key"):
+            keys.append(s["comment_key"])
+    keys += [o["key"] for o in form.get("open") or []]
+    return keys
+
+
+def clean_form(raw: dict, previous: dict) -> dict:
+    """Check an edited question set. Keys are BigQuery column names: an
+    edited question keeps its key (a wording fix keeps its history); a new
+    question gets a new one; a removed question's key isn't reused."""
+    if not isinstance(raw, dict):
+        raise Refusal(400, "Send the questions.")
+    used = set(question_keys(previous)) | set(previous.get("retired") or [])
+    seen: set[str] = set()
+
+    def new_key(base: str) -> str:
+        base = re.sub(r"[^a-z0-9]+", "_", base.lower()).strip("_")[:40] or "q"
+        if not base[0].isalpha():
+            base = "q_" + base
+        n = 1
+        while f"{base}_{n}" in used or f"{base}_{n}" in seen:
+            n += 1
+        return f"{base}_{n}"
+
+    def key_for(value, base):
+        k = str(value or "").strip()
+        if k and (not KEY.fullmatch(k) or k in RESERVED):
+            raise Refusal(400, f"“{k}” can't be used as a column name.")
+        k = k or new_key(base)
+        if k in seen:
+            raise Refusal(400, f"Two questions share the column “{k}”.")
+        seen.add(k)
+        return k
+
+    scale = [_text(x, 40) for x in (raw.get("scale") or previous["scale"])]
+    if len(scale) < 2 or len(scale) > 7 or not all(scale) or len(set(scale)) != len(scale):
+        raise Refusal(400, "The scale needs 2 to 7 different labels, lowest first.")
+    sections = []
+    skeys: set[str] = set()
+    for s in raw.get("sections") or []:
+        title = _text(s.get("title"), 120)
+        if not title:
+            continue
+        skey = re.sub(r"[^a-z0-9]+", "_", str(s.get("key") or title).lower()).strip("_")[:40] or "section"
+        if skey in skeys:
+            raise Refusal(400, f"Two sections share the name “{title}”.")
+        skeys.add(skey)
+        qs = []
+        for q in s.get("questions") or []:
+            text = _text(q.get("text"), 400)
+            if text:
+                qs.append({"key": key_for(q.get("key"), skey), "text": text})
+        if not qs:
+            raise Refusal(400, f"“{title}” needs at least one statement.")
+        sec = {"key": skey, "title": title, "questions": qs}
+        if s.get("comment_label") is not None and _text(s.get("comment_label"), 300):
+            sec["comment_key"] = key_for(s.get("comment_key"), skey + "_comment")
+            sec["comment_label"] = _text(s.get("comment_label"), 300)
+        sections.append(sec)
+    if not sections:
+        raise Refusal(400, "Keep at least one section.")
+    opens = []
+    for o in raw.get("open") or []:
+        label = _text(o.get("label"), 400)
+        if label:
+            opens.append({"key": key_for(o.get("key"), "open_comment"), "label": label, "required": bool(o.get("required"))})
+    try:
+        floor = int(raw.get("comment_required_at_or_below", previous.get("comment_required_at_or_below", 2)))
+    except (TypeError, ValueError):
+        floor = 2
+    form = {"intro": _text(raw.get("intro"), 3000), "scale": scale, "sections": sections, "open": opens,
+            "comment_required_at_or_below": max(0, min(len(scale), floor))}
+    form["retired"] = sorted((used - set(question_keys(form))) | set(previous.get("retired") or []))
+    return form
+
+
+# --- Terms, windows, labels ---------------------------------------------------------------
+
+
+def term_id(school_year: str, semester: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", f"{school_year} {semester}".lower()).strip("-")
+
+
+def open_terms() -> list[dict]:
+    return [t for t in _store().all(TERMS) if t.get("status") == "open"]
+
+
+def any_open_term() -> bool:
+    """For the nav bar: cached briefly so pages don't each read Firestore."""
+    cache = current_app.extensions.setdefault("evals_nav", {"at": 0.0, "open": False})
+    if time.time() - cache["at"] > 60:
+        try:
+            cache.update(at=time.time(), open=bool(open_terms()))
+        except StoreError:
+            cache.update(at=time.time(), open=False)
+    return cache["open"]
+
+
+def _forget_nav():
+    current_app.extensions.setdefault("evals_nav", {}).update(at=0.0)
+
+
+def default_teacher_label(name: str) -> str:
+    return (name or "").split()[0] if (name or "").split() else ""
+
+
+def default_course_label(name: str) -> str:
+    """"Calculus (Block 3) 2026-27" -> "Calculus"."""
+    n = re.sub(r"\([^)]*\)", " ", name or "")
+    n = re.sub(r"\b(20\d\d)(\s*[-/–]\s*(20)?\d\d)?\b", " ", n)
+    n = re.sub(r"\b(fall|spring|semester|s[12]|block\s*\w+|section\s*\w+)\b", " ", n, flags=re.I)
+    n = re.sub(r"\s*[-–:|]\s*$", "", " ".join(n.split()))
+    return n or (name or "").strip()
+
+
+def labels() -> dict:
+    doc = _store().get(META, "labels") or {}
+    return {"teachers": doc.get("teachers") or {}, "courses": doc.get("courses") or {}}
+
+
+def _remember_labels(teacher_id: int, teacher_label: str, course_key: str, course_label: str):
+    store = _store()
+    if store.get(META, "labels") is None:
+        store.put(META, "labels", {"teachers": {}, "courses": {}})
+
+    def change(d):
+        d.setdefault("teachers", {})[str(teacher_id)] = teacher_label
+        d.setdefault("courses", {})[course_key] = course_label
+        return d
+
+    store.update(META, "labels", change)
+
+
+def window_id(term: str, course_id: int, teacher_id: int) -> str:
+    return f"{term}_{course_id}_{teacher_id}"
+
+
+def window_state(w: dict, now: datetime) -> str:
+    opens, closes = parse_time(w.get("opens_at")), parse_time(w.get("closes_at"))
+    if not opens:
+        return "not_opened"
+    if now < opens:
+        return "scheduled"
+    if closes and now >= closes:
+        return "closed"
+    return "open"
+
+
+def _responses(wid: str) -> list[dict]:
+    return _store().query(RESPONSES, "window_id", "==", wid)
+
+
+def _window_summary(w: dict, now: datetime, with_counts: bool = True) -> dict:
+    review = w.get("review") or {}
+    out = {"id": w["id"], "term": w["term"], "course_id": w["course_id"], "course_name": w.get("course_name", ""),
+           "teacher_id": w["teacher_id"], "teacher_name": w.get("teacher_name", ""),
+           "teacher_label": w.get("teacher_label", ""), "course_label": w.get("course_label", ""),
+           "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""), "state": window_state(w, now),
+           "enrolled": w.get("enrolled"), "approved": review.get("status") == "approved",
+           "approved_by": review.get("by", ""), "approved_at": review.get("at", "")}
+    if with_counts:
+        out["responses"] = len(_responses(w["id"]))
+    return out
+
+
+# --- Results ------------------------------------------------------------------------------
+
+
+def _shuffled(items: list, salt: str) -> list:
+    """A fixed order that doesn't follow who answered."""
+    return sorted(items, key=lambda x: hashlib.sha256((salt + str(x[0])).encode()).hexdigest())
+
+
+def results(w: dict, form: dict, rows: list[dict], for_teacher: bool) -> dict:
+    """Numbers per question and section, and comments. For a teacher,
+    comments leave out the hidden ones and each list is shuffled on its own,
+    so a student's answers can't be lined up across questions."""
+    scale = form["scale"]
+    hidden = set((w.get("review") or {}).get("hidden") or [])
+    sections = []
+    for s in form["sections"]:
+        qs, all_vals = [], []
+        for q in s["questions"]:
+            counts = [0] * len(scale)
+            for r in rows:
+                v = (r.get("answers") or {}).get(q["key"])
+                if v in scale:
+                    counts[scale.index(v)] += 1
+            n = sum(counts)
+            vals = [i + 1 for i, c in enumerate(counts) for _ in range(c)]
+            all_vals += vals
+            qs.append({"key": q["key"], "text": q["text"], "counts": counts, "n": n,
+                       "mean": round(sum(vals) / n, 2) if n else None})
+        comments = []
+        if s.get("comment_key"):
+            comments = _comment_list(rows, s["comment_key"], hidden, for_teacher, w["id"])
+        sections.append({"key": s["key"], "title": s["title"], "questions": qs, "comment_label": s.get("comment_label", ""),
+                         "comment_key": s.get("comment_key", ""), "comments": comments,
+                         "mean": round(sum(all_vals) / len(all_vals), 2) if all_vals else None})
+    opens = [{"key": o["key"], "label": o["label"],
+              "comments": _comment_list(rows, o["key"], hidden, for_teacher, w["id"])} for o in form.get("open") or []]
+    return {"scale": scale, "n": len(rows), "sections": sections, "open": opens}
+
+
+def _comment_list(rows, key, hidden, for_teacher, salt):
+    out = []
+    for r in rows:
+        text = ((r.get("comments") or {}).get(key) or "").strip()
+        if not text:
+            continue
+        hid = f"{r['id']}:{key}" in hidden
+        if for_teacher and hid:
+            continue
+        out.append((r["id"], text, hid))
+    if for_teacher:
+        return [{"text": t} for _, t, _ in _shuffled(out, salt + key)]
+    return [{"response": _alias(r_id), "text": t, "hidden": hid} for r_id, t, hid in out]
+
+
+def _alias(response_id: str) -> str:
+    """What reviewers see instead of a name, stable per response."""
+    return "r" + hashlib.sha256(response_id.encode()).hexdigest()[:8]
+
+
+def section_means(form: dict, rows: list[dict]) -> dict:
+    scale = form["scale"]
+    out = {}
+    for s in form["sections"]:
+        vals = [scale.index(v) + 1 for r in rows for q in s["questions"]
+                if (v := (r.get("answers") or {}).get(q["key"])) in scale]
+        if vals:
+            out[s["key"]] = round(sum(vals) / len(vals), 2)
+    return out
+
+
+def teacher_history(w: dict, form: dict) -> list[dict]:
+    """This teacher's earlier terms: approved results here, and the school's
+    older results from BigQuery (copied in by the nightly job)."""
+    out = []
+    for other in _store().query(WINDOWS, "teacher_id", "==", w["teacher_id"]):
+        if other["id"] == w["id"] or (other.get("review") or {}).get("status") != "approved":
+            continue
+        term = _store().get(TERMS, other["term"]) or {}
+        rows = _responses(other["id"])
+        out.append({"school_year": term.get("school_year", ""), "semester": term.get("semester", ""),
+                    "course": other.get("course_label") or other.get("course_name", ""), "n": len(rows),
+                    "sections": section_means(term.get("form") or form, rows)})
+    label = w.get("teacher_label") or ""
+    if label:
+        for h in _store().query(HISTORY, "teacher", "==", label):
+            if any(o["school_year"] == h.get("school_year") and o["semester"] == h.get("semester")
+                   and o["course"] == h.get("course") for o in out):
+                continue
+            means = {}
+            for s in form["sections"]:
+                vals = []
+                for q in s["questions"]:
+                    for i, c in enumerate((h.get("counts") or {}).get(q["key"]) or []):
+                        vals += [i + 1] * int(c)
+                if vals:
+                    means[s["key"]] = round(sum(vals) / len(vals), 2)
+            out.append({"school_year": h.get("school_year", ""), "semester": h.get("semester", ""),
+                        "course": h.get("course", ""), "n": h.get("n", 0), "sections": means})
+    order = {"Fall": 0, "Spring": 1}
+    out.sort(key=lambda x: (x["school_year"], order.get(x["semester"], 2), x["course"]))
+    return out
+
+
+# --- Pages --------------------------------------------------------------------------------
+
+
+@bp.route("/evals")
+def page():
+    if not (session.get("user") and session.get("desk")):
+        return render_template("message.html", title="Open Insights from Canvas",
+                               message="Open Insights from the left-hand menu in Canvas, then choose Course evaluations."), 401
+    from .desk import csrf_token
+
+    return render_template("evals.html", school_name=school_settings().name, csrf=csrf_token())
+
+
+@bp.route("/api/evals")
+@_guard
+def overview():
+    """What this person can do: answer (students), open their courses and
+    read approved results (teachers), review (reviewers)."""
+    from .desk import my_courses
+
+    now = _now()
+    client = _client()
+    me = _me()
+    terms = sorted(_store().all(TERMS), key=lambda t: t.get("created_at", ""), reverse=True)
+    live = [t for t in terms if t.get("status") == "open"]
+    out = {"me": {"id": me["id"], "name": me["name"], "reviewer": reviewer()}, "timezone": school_settings().timezone,
+           "terms": [{"id": t["id"], "label": f"{t['school_year']} {t['semester']}", "status": t.get("status")} for t in terms],
+           "to_answer": [], "answered": [], "teaching": [], "results": []}
+
+    student_courses = {c["id"]: c for c in my_courses(client, "student")}
+    if student_courses and live:
+        live_ids = {t["id"] for t in live}
+        for cid, c in student_courses.items():
+            for w in _store().query(WINDOWS, "course_id", "==", cid):
+                if w["term"] not in live_ids or window_state(w, now) != "open":
+                    continue
+                done = _store().get(RESPONSES, f"{w['id']}_{me['id']}") is not None
+                row = {"window": w["id"], "course": c["name"], "teacher": w.get("teacher_name", ""),
+                       "closes_at": w.get("closes_at", "")}
+                (out["answered"] if done else out["to_answer"]).append(row)
+
+    teaching = my_courses(client, "teacher")
+    if teaching:
+        session["staff"] = True
+        term = live[0] if live else None
+        for c in teaching:
+            row = {"course_id": c["id"], "course": c["name"], "window": None}
+            if term:
+                w = _store().get(WINDOWS, window_id(term["id"], c["id"], me["id"]))
+                if w:
+                    row["window"] = _window_summary({**w, "id": window_id(term["id"], c["id"], me["id"])}, now)
+            out["teaching"].append(row)
+        out["term"] = {"id": term["id"], "label": f"{term['school_year']} {term['semester']}"} if term else None
+    for w in _store().query(WINDOWS, "teacher_id", "==", me["id"]):
+        if (w.get("review") or {}).get("status") == "approved":
+            t = _store().get(TERMS, w["term"]) or {}
+            out["results"].append({"window": w["id"], "course": w.get("course_name", ""),
+                                   "term": f"{t.get('school_year', '')} {t.get('semester', '')}".strip(),
+                                   "approved_at": (w.get("review") or {}).get("at", "")})
+    out["results"].sort(key=lambda r: r["approved_at"], reverse=True)
+    return jsonify(out)
+
+
+# --- Students -----------------------------------------------------------------------------
+
+
+def _open_window_for_student(wid: str) -> tuple[dict, dict]:
+    from .desk import my_courses
+
+    w = _store().get(WINDOWS, wid)
+    if not w:
+        raise Refusal(404, "That evaluation isn't open.")
+    term = _store().get(TERMS, w["term"]) or {}
+    if term.get("status") != "open" or window_state(w, _now()) != "open":
+        raise Refusal(400, "That evaluation isn't open right now.")
+    if w["course_id"] not in {c["id"] for c in my_courses(_client(), "student")}:
+        raise Refusal(403, "That evaluation is for a course you're not in.")
+    return w, term
+
+
+@bp.route("/api/evals/windows/<wid>/form")
+@_guard
+def student_form(wid):
+    w, term = _open_window_for_student(wid)
+    form = term["form"]
+    if _store().get(RESPONSES, f"{wid}_{_me()['id']}"):
+        raise Refusal(409, "You've already evaluated this course. Thank you!")
+    return jsonify({"window": wid, "course": w.get("course_name", ""), "teacher": w.get("teacher_name", ""),
+                    "closes_at": w.get("closes_at", ""), "form": {k: form[k] for k in ("intro", "scale", "sections", "open",
+                                                                                       "comment_required_at_or_below")}})
+
+
+def check_answers(form: dict, body: dict) -> tuple[dict, dict]:
+    scale = form["scale"]
+    floor = int(form.get("comment_required_at_or_below") or 0)
+    answers, comments, missing = {}, {}, []
+    raw_a = body.get("answers") or {}
+    raw_c = body.get("comments") or {}
+    if not isinstance(raw_a, dict) or not isinstance(raw_c, dict):
+        raise Refusal(400, "Send your answers.")
+    for s in form["sections"]:
+        low = False
+        for q in s["questions"]:
+            v = raw_a.get(q["key"])
+            if v not in scale:
+                missing.append(s["title"])
+                break
+            answers[q["key"]] = v
+            low = low or scale.index(v) + 1 <= floor
+        if s.get("comment_key"):
+            text = _text(raw_c.get(s["comment_key"]), MAX_COMMENT)
+            if low and not text:
+                raise Refusal(400, f"{s['title']}: you disagreed with something here, so say a little about why.")
+            if text:
+                comments[s["comment_key"]] = text
+    if missing:
+        raise Refusal(400, "Answer every statement in: " + ", ".join(dict.fromkeys(missing)) + ".")
+    for o in form.get("open") or []:
+        text = _text(raw_c.get(o["key"]), MAX_COMMENT)
+        if o.get("required") and not text:
+            raise Refusal(400, f"Answer “{o['label'][:80]}”.")
+        if text:
+            comments[o["key"]] = text
+    return answers, comments
+
+
+@bp.route("/api/evals/windows/<wid>/responses", methods=["POST"])
+@_guard
+def submit(wid):
+    w, term = _open_window_for_student(wid)
+    me = _me()
+    rid = f"{wid}_{me['id']}"
+    if _store().get(RESPONSES, rid):
+        raise Refusal(409, "You've already evaluated this course. Thank you!")
+    answers, comments = check_answers(term["form"], request.get_json(silent=True) or {})
+    _store().put(RESPONSES, rid, {
+        "window_id": wid, "term": w["term"], "course_id": w["course_id"], "teacher_id": w["teacher_id"],
+        "student_id": me["id"], "student_name": me["name"], "student_email": me["email"],
+        "answers": answers, "comments": comments, "submitted_at": _iso(_now()), "exported_at": ""})
+    current_app.logger.info("course evaluation submitted for window %s", wid)
+    return jsonify({"ok": True})
+
+
+# --- Teachers: opening a course ---------------------------------------------------------------
+
+
+def _teacher_course(course_id: int) -> dict:
+    from .desk import my_courses
+
+    c = next((c for c in my_courses(_client(), "teacher") if c["id"] == course_id), None)
+    if not c:
+        raise Refusal(403, "You can only open evaluations for courses you teach.")
+    return c
+
+
+def _live_term() -> dict:
+    live = sorted(open_terms(), key=lambda t: t.get("created_at", ""), reverse=True)
+    if not live:
+        raise Refusal(400, "Course evaluations haven't started for this term yet.")
+    return live[0]
+
+
+def _when(body: dict) -> tuple[datetime, datetime]:
+    now = _now()
+    try:
+        minutes = int(body.get("minutes") or 0)
+    except (TypeError, ValueError):
+        raise Refusal(400, "Choose how long it stays open.")
+    if not 5 <= minutes <= MAX_MINUTES:
+        raise Refusal(400, "Keep it open between 5 minutes and two weeks.")
+    if body.get("start"):
+        try:
+            start = datetime.fromisoformat(str(body["start"])).replace(tzinfo=_tz())
+        except ValueError:
+            raise Refusal(400, "Choose a date and time to open it.")
+        if start < now - timedelta(minutes=5):
+            raise Refusal(400, "Choose a time that hasn't passed.")
+    else:
+        start = now
+    return start, start + timedelta(minutes=minutes)
+
+
+@bp.route("/api/evals/courses/<int:course_id>/open", methods=["POST"])
+@_guard
+def open_course(course_id):
+    """Open (or schedule) a course's evaluation. Teachers open their own;
+    reviewers can open any course for any of its teachers."""
+    body = request.get_json(silent=True) or {}
+    term = _live_term()
+    me = _me()
+    if body.get("teacher_id") and int(body["teacher_id"]) != me["id"]:
+        _need_reviewer()
+        teacher = {"id": int(body["teacher_id"]), "name": _text(body.get("teacher_name"), 120)}
+        course = {"id": course_id, "name": _text(body.get("course_name"), 200)}
+    else:
+        course = _teacher_course(course_id)
+        teacher = {"id": me["id"], "name": me["name"]}
+    start, end = _when(body)
+    wid = window_id(term["id"], course_id, teacher["id"])
+    store = _store()
+    existing = store.get(WINDOWS, wid)
+    if existing and (existing.get("review") or {}).get("status") == "approved":
+        raise Refusal(400, "These results are already approved. Ask a reviewer to reopen it.")
+    enrolled = None
+    try:
+        info = _client().get(f"/courses/{course_id}", {"include[]": ["total_students"]}) or {}
+        enrolled = info.get("total_students")
+        course_code = info.get("course_code") or ""
+    except CanvasError:
+        course_code = ""
+    lab = labels()
+    ckey = course_code or course["name"]
+    doc = {**(existing or {}), "term": term["id"], "course_id": course_id, "course_name": course["name"],
+           "course_code": course_code, "teacher_id": teacher["id"], "teacher_name": teacher["name"],
+           "teacher_label": (existing or {}).get("teacher_label") or lab["teachers"].get(str(teacher["id"]))
+           or default_teacher_label(teacher["name"]),
+           "course_label": (existing or {}).get("course_label") or lab["courses"].get(ckey) or default_course_label(course["name"]),
+           "opens_at": _iso(start), "closes_at": _iso(end), "opened_by": me["name"], "enrolled": enrolled,
+           "review": (existing or {}).get("review") or {"status": "pending"}}
+    doc.pop("id", None)
+    store.put(WINDOWS, wid, doc)
+    current_app.logger.info("evaluation %s opened by user %s until %s", wid, me["id"], doc["closes_at"])
+    return jsonify(_window_summary({**doc, "id": wid}, _now()))
+
+
+@bp.route("/api/evals/windows/<wid>/close", methods=["POST"])
+@_guard
+def close_window(wid):
+    w = _store().get(WINDOWS, wid)
+    if not w:
+        raise Refusal(404, "No such evaluation.")
+    if w["teacher_id"] != _me()["id"]:
+        _need_reviewer()
+    now = _now()
+    if window_state(w, now) in ("open", "scheduled"):
+        def change(d):
+            if window_state(d, now) == "scheduled":
+                d["opens_at"] = ""
+                d["closes_at"] = ""
+            else:
+                d["closes_at"] = _iso(now)
+            return d
+        w = _store().update(WINDOWS, wid, change)
+    return jsonify(_window_summary({**w, "id": wid}, now))
+
+
+@bp.route("/api/evals/results/<wid>")
+@_guard
+def teacher_results(wid):
+    w = _store().get(WINDOWS, wid)
+    if not w or w["teacher_id"] != _me()["id"] or (w.get("review") or {}).get("status") != "approved":
+        raise Refusal(404, "These results haven't been shared with you yet.")
+    w["id"] = wid
+    term = _store().get(TERMS, w["term"]) or {}
+    form = term.get("form") or current_form()
+    out = results(w, form, _responses(wid), for_teacher=True)
+    out.update(course=w.get("course_name", ""), term=f"{term.get('school_year', '')} {term.get('semester', '')}",
+               note=(w.get("review") or {}).get("note", ""), enrolled=w.get("enrolled"),
+               history=teacher_history(w, form))
+    return jsonify(out)
+
+
+# --- Reviewers ------------------------------------------------------------------------------
+
+
+@bp.route("/api/evals/review")
+@_guard
+def review_overview():
+    _need_reviewer()
+    terms = sorted(_store().all(TERMS), key=lambda t: t.get("created_at", ""), reverse=True)
+    tid = request.args.get("term") or (terms[0]["id"] if terms else "")
+    now = _now()
+    windows = [w for w in _store().query(WINDOWS, "term", "==", tid)] if tid else []
+    counts: dict[str, int] = {}
+    for r in (_store().query(RESPONSES, "term", "==", tid) if tid else []):
+        counts[r["window_id"]] = counts.get(r["window_id"], 0) + 1
+    rows = []
+    for w in windows:
+        s = _window_summary(w, now, with_counts=False)
+        s["responses"] = counts.get(w["id"], 0)
+        rows.append(s)
+    rows.sort(key=lambda r: (r["teacher_name"].lower(), r["course_name"].lower()))
+    term = next((t for t in terms if t["id"] == tid), None)
+    return jsonify({"terms": [{"id": t["id"], "label": f"{t['school_year']} {t['semester']}", "status": t.get("status"),
+                               "created_by": t.get("created_by", ""), "created_at": t.get("created_at", "")} for t in terms],
+                    "term": tid, "term_status": (term or {}).get("status"), "windows": rows,
+                    "small_class": SMALL_CLASS})
+
+
+@bp.route("/api/evals/review/windows/<wid>")
+@_guard
+def review_window(wid):
+    _need_reviewer()
+    w = _store().get(WINDOWS, wid)
+    if not w:
+        raise Refusal(404, "No such evaluation.")
+    w["id"] = wid
+    term = _store().get(TERMS, w["term"]) or {}
+    form = term.get("form") or current_form()
+    rows = sorted(_responses(wid), key=lambda r: r.get("submitted_at", ""))
+    out = results(w, form, rows, for_teacher=False)
+    hidden = set((w.get("review") or {}).get("hidden") or [])
+    out["responses"] = [{"response": _alias(r["id"]), "submitted_at": r.get("submitted_at", ""),
+                         "answers": r.get("answers") or {},
+                         "comments": {k: {"text": v, "hidden": f"{r['id']}:{k}" in hidden} for k, v in (r.get("comments") or {}).items()}}
+                        for r in rows]
+    out["window"] = _window_summary(w, _now(), with_counts=False)
+    out["window"]["responses"] = len(rows)
+    out["review"] = {k: v for k, v in (w.get("review") or {}).items() if k != "hidden"}
+    out["term"] = f"{term.get('school_year', '')} {term.get('semester', '')}"
+    out["form"] = {"sections": form["sections"], "open": form.get("open") or [], "scale": form["scale"]}
+    out["history"] = teacher_history(w, form)
+    out["reveals"] = list(reversed(w.get("reveals") or []))[:20]
+    return jsonify(out)
+
+
+def _response_by_alias(wid: str, alias: str) -> dict:
+    r = next((r for r in _responses(wid) if _alias(r["id"]) == alias), None)
+    if not r:
+        raise Refusal(404, "No such response.")
+    return r
+
+
+@bp.route("/api/evals/review/windows/<wid>/reveal", methods=["POST"])
+@_guard
+def reveal(wid):
+    """A student's name, for following up. Logged on the course's record."""
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    reason = _text(body.get("reason"), 300)
+    if not reason:
+        raise Refusal(400, "Say why you need the name; it's kept with the record.")
+    r = _response_by_alias(wid, str(body.get("response") or ""))
+    me = _me()
+
+    def change(d):
+        log = list(d.get("reveals") or [])
+        log.append({"at": _iso(_now()), "by": me["name"], "response": _alias(r["id"]), "reason": reason})
+        d["reveals"] = log[-200:]
+        return d
+
+    _store().update(WINDOWS, wid, change)
+    current_app.logger.warning("evaluation response %s in %s revealed by user %s: %s", _alias(r["id"]), wid, me["id"], reason)
+    return jsonify({"name": r.get("student_name", ""), "email": r.get("student_email", "")})
+
+
+@bp.route("/api/evals/review/windows/<wid>/hide", methods=["POST"])
+@_guard
+def hide(wid):
+    """Keep one comment from the teacher (it stays in BigQuery)."""
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    r = _response_by_alias(wid, str(body.get("response") or ""))
+    key = str(body.get("key") or "")
+    if key not in (r.get("comments") or {}):
+        raise Refusal(404, "No such comment.")
+    tag = f"{r['id']}:{key}"
+
+    def change(d):
+        review = dict(d.get("review") or {"status": "pending"})
+        hidden = set(review.get("hidden") or [])
+        hidden.add(tag) if body.get("hidden", True) else hidden.discard(tag)
+        review["hidden"] = sorted(hidden)
+        d["review"] = review
+        return d
+
+    _store().update(WINDOWS, wid, change)
+    return jsonify({"ok": True, "hidden": bool(body.get("hidden", True))})
+
+
+@bp.route("/api/evals/review/windows/<wid>/decision", methods=["POST"])
+@_guard
+def decide(wid):
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    w = _store().get(WINDOWS, wid)
+    if not w:
+        raise Refusal(404, "No such evaluation.")
+    approve = bool(body.get("approve"))
+    if approve and window_state(w, _now()) in ("open", "scheduled"):
+        raise Refusal(400, "Close the evaluation before sharing results.")
+    me = _me()
+
+    def change(d):
+        review = dict(d.get("review") or {})
+        review.update(status="approved" if approve else "pending", by=me["name"] if approve else "",
+                      at=_iso(_now()) if approve else "", note=_text(body.get("note"), 2000) if approve else review.get("note", ""))
+        d["review"] = review
+        return d
+
+    _store().update(WINDOWS, wid, change)
+    current_app.logger.info("evaluation %s %s by user %s", wid, "approved" if approve else "unapproved", me["id"])
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/evals/review/windows/<wid>/labels", methods=["POST"])
+@_guard
+def set_labels(wid):
+    """How this teacher and course are named in BigQuery (as in past years),
+    remembered for next time."""
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    tl, cl = _text(body.get("teacher_label"), 80), _text(body.get("course_label"), 120)
+    if not tl or not cl:
+        raise Refusal(400, "Give both a teacher and a course name.")
+    w = _store().get(WINDOWS, wid)
+    if not w:
+        raise Refusal(404, "No such evaluation.")
+    _store().update(WINDOWS, wid, lambda d: {**d, "teacher_label": tl, "course_label": cl})
+    _remember_labels(w["teacher_id"], tl, w.get("course_code") or w.get("course_name", ""), cl)
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/evals/review/comments")
+@_guard
+def all_comments():
+    """Every comment in a term, newest first, without names."""
+    _need_reviewer()
+    tid = request.args.get("term", "")
+    term = _store().get(TERMS, tid)
+    if not term:
+        raise Refusal(404, "No such term.")
+    form = term["form"]
+    labels_by_key = {s["comment_key"]: s["title"] for s in form["sections"] if s.get("comment_key")}
+    labels_by_key.update({o["key"]: o["label"] for o in form.get("open") or []})
+    windows = {w["id"]: w for w in _store().query(WINDOWS, "term", "==", tid)}
+    out = []
+    for r in _store().query(RESPONSES, "term", "==", tid):
+        w = windows.get(r["window_id"]) or {}
+        hidden = set((w.get("review") or {}).get("hidden") or [])
+        for k, text in (r.get("comments") or {}).items():
+            out.append({"window": r["window_id"], "teacher": w.get("teacher_name", ""), "course": w.get("course_name", ""),
+                        "question": labels_by_key.get(k, k), "key": k, "text": text, "response": _alias(r["id"]),
+                        "hidden": f"{r['id']}:{k}" in hidden, "submitted_at": r.get("submitted_at", "")})
+    out.sort(key=lambda c: c["submitted_at"], reverse=True)
+    return jsonify({"comments": out, "questions": labels_by_key})
+
+
+@bp.route("/api/evals/form")
+@_guard
+def get_form():
+    _need_reviewer()
+    return jsonify({"form": current_form(), "default": DEFAULT_FORM})
+
+
+@bp.route("/api/evals/form", methods=["POST"])
+@_guard
+def save_form():
+    """The questions for terms started from now on. Terms already started
+    keep the questions they started with."""
+    _need_reviewer()
+    form = clean_form((request.get_json(silent=True) or {}).get("form"), current_form())
+    me = _me()
+    store = _store()
+    store.put(META, "form", {"form": form, "updated_by": me["name"], "updated_at": _iso(_now())})
+    current_app.logger.info("evaluation questions changed by user %s", me["id"])
+    return jsonify({"form": form})
+
+
+@bp.route("/api/evals/terms", methods=["POST"])
+@_guard
+def start_term():
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    year = _text(body.get("school_year"), 9)
+    semester = _text(body.get("semester"), 20)
+    if not re.fullmatch(r"\d{4}-\d{4}", year) or int(year[5:]) != int(year[:4]) + 1:
+        raise Refusal(400, "Write the school year like 2026-2027.")
+    if not semester:
+        raise Refusal(400, "Choose the semester.")
+    tid = term_id(year, semester)
+    if _store().get(TERMS, tid):
+        raise Refusal(400, f"{year} {semester} has already started.")
+    me = _me()
+    _store().put(TERMS, tid, {"school_year": year, "semester": semester, "form": current_form(), "status": "open",
+                              "created_by": me["name"], "created_at": _iso(_now())})
+    _forget_nav()
+    return jsonify({"id": tid})
+
+
+@bp.route("/api/evals/terms/<tid>/status", methods=["POST"])
+@_guard
+def term_status(tid):
+    """Close a term (no more opening or answering), or reopen it."""
+    _need_reviewer()
+    status = (request.get_json(silent=True) or {}).get("status")
+    if status not in ("open", "closed"):
+        raise Refusal(400, "Open or close the term.")
+    if not _store().get(TERMS, tid):
+        raise Refusal(404, "No such term.")
+    _store().update(TERMS, tid, lambda d: {**d, "status": status})
+    _forget_nav()
+    return jsonify({"ok": True})
+
+
+def suggested_term(today: date | None = None) -> dict:
+    today = today or date.today()
+    first = today.year if today.month >= 7 else today.year - 1
+    return {"school_year": f"{first}-{first + 1}", "semester": "Fall" if today.month >= 7 else "Spring"}
+
+
+@bp.route("/api/evals/review/courses")
+@_guard
+def school_courses():
+    """Every current course and its teachers, for a reviewer to open one
+    on a teacher's behalf."""
+    _need_reviewer()
+    from . import school
+
+    account = (session.get("desk") or {}).get("account_id")
+    if not account:
+        raise Refusal(400, "Open Insights from the left-hand menu in Canvas.")
+    client = _client()
+    out = []
+    for c in school.current_courses(client, account, _now()):
+        try:
+            teachers = client.get_all(f"/courses/{c['id']}/enrollments", {"type[]": ["TeacherEnrollment"], "per_page": 50})
+        except CanvasPermissionError:
+            continue
+        out.append({"id": c["id"], "name": c["name"],
+                    "teachers": [{"id": e["user_id"], "name": (e.get("user") or {}).get("name", "")} for e in teachers]})
+    return jsonify({"courses": out, "suggested_term": suggested_term()})

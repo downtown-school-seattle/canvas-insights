@@ -239,6 +239,9 @@ class Settings:
     # reminder emails come from (empty uses the calendar organizer).
     bigquery_dataset: str = ""
     reminder_sender: str = ""
+    # Course evaluation responses are appended nightly to this table
+    # ("dataset.table"), in the columns the school has always used.
+    evals_bigquery_table: str = ""
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None, secrets: bool = True) -> "Settings":
@@ -282,6 +285,7 @@ class Settings:
             calendar_organizer=env.get("CALENDAR_ORGANIZER", "").strip(),
             bigquery_dataset=env.get("BIGQUERY_DATASET", "").strip(),
             reminder_sender=env.get("REMINDER_SENDER", "").strip(),
+            evals_bigquery_table=env.get("EVALS_BIGQUERY_TABLE", "").strip(),
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
             school=(

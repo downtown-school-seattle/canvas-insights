@@ -1,0 +1,632 @@
+// Course evaluations: students answer, teachers open their courses and read
+// shared results, reviewers see everything first. textContent only.
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const view = $("view");
+  const nav = $("views");
+  const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  const SCHOOL = $("kicker").textContent;
+  let base = null;  // /api/evals
+  let poll = null;
+  let routeSeq = 0;
+
+  // --- Helpers ---------------------------------------------------------------
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else if (k === "value") node.value = v;
+      else if (k === "checked") node.checked = !!v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of [].concat(children || [])) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+  function status(kind, text) { return el("p", { class: "status" + (kind ? " " + kind : ""), role: "status", text }); }
+  function tz() { return (base && base.timezone) || undefined; }
+  function time(iso) { return iso ? new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz() }) : ""; }
+  function day(iso) { return iso ? new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: tz() }) : ""; }
+  function when(iso) {
+    if (!iso) return "";
+    const d = new Date(iso), now = new Date();
+    return d.toDateString() === now.toDateString() ? time(iso) : day(iso) + ", " + time(iso);
+  }
+  function mean(n) { return n === null || n === undefined ? "–" : n.toFixed(1); }
+
+  async function api(path, body) {
+    const opts = { credentials: "same-origin", headers: {} };
+    if (body !== undefined) {
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      opts.headers["X-CSRF-Token"] = csrf;
+      opts.body = JSON.stringify(body);
+    }
+    let resp, out = {};
+    try { resp = await fetch(path, opts); } catch (e) { throw new Error("Couldn't reach Insights. Check your connection and try again."); }
+    try { out = await resp.json(); } catch (e) { /* not JSON */ }
+    if (resp.status === 401 && out.reauth_url) { location.href = out.reauth_url; throw new Error("Signing you in to Canvas…"); }
+    if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    return out;
+  }
+
+  function setHead(title, kicker, actions) {
+    $("title").textContent = title;
+    $("kicker").textContent = kicker || SCHOOL;
+    $("actions").replaceChildren(...(actions || []));
+  }
+
+  // --- The scale, drawn as a diverging bar ----------------------------------------
+  // Disagree to the left of the middle, agree to the right; neutral sits
+  // across the middle. Colours run from red to the app's ink blue.
+
+  function tone(i, n) {
+    const mid = (n - 1) / 2;
+    if (i === mid) return "neutral";
+    return (i < mid ? "neg" : "pos") + Math.min(2, Math.ceil(Math.abs(i - mid)));
+  }
+
+  function bar(counts, scale, label) {
+    const n = counts.reduce((a, b) => a + b, 0);
+    const box = el("span", { class: "dbar", role: "img", "aria-label": label + ": " + scale.map((s, i) => s + " " + counts[i]).join(", ") });
+    if (!n) { box.append(el("span", { class: "dbar-empty", text: "No answers" })); return box; }
+    const mid = (scale.length - 1) / 2;
+    // Width of the left half: everything below the middle plus half of neutral.
+    let left = 0;
+    counts.forEach((c, i) => { if (i < mid) left += c; else if (i === mid) left += c / 2; });
+    const track = el("span", { class: "dbar-track" });
+    // Each half of the bar is half the width, so neither side is cut off.
+    track.style.setProperty("left", (50 - left / n * 50) + "%");
+    counts.forEach((c, i) => {
+      if (!c) return;
+      const seg = el("span", { class: "seg " + tone(i, scale.length), title: scale[i] + ": " + c });
+      seg.style.setProperty("width", (c / n * 50) + "%");
+      track.append(seg);
+    });
+    box.append(el("span", { class: "dbar-mid", "aria-hidden": "true" }), track);
+    return box;
+  }
+
+  function scaleKey(scale) {
+    return el("ul", { class: "scale-key", "aria-hidden": "true" }, scale.map((s, i) => el("li", {}, [el("span", { class: "sw " + tone(i, scale.length) }), s])));
+  }
+
+  // --- Results (a teacher's, or a reviewer's view of them) ------------------------------
+
+  function resultsView(r, opts) {
+    const reviewer = !!opts.reviewer;
+    const parts = [];
+    if (r.note && !reviewer) parts.push(el("section", { class: "note-from" }, [el("h2", { text: "A note from your reviewer" }), el("p", { text: r.note })]));
+    // Overview: one line per section.
+    parts.push(el("section", { class: "sheet pad overview" }, [
+      el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "At a glance" }), scaleKey(r.scale)]),
+      el("p", { class: "muted", text: plural(r.n, "response") + (r.enrolled ? " from " + plural(r.enrolled, "student") : "") + ". Averages are out of " + r.scale.length + "." }),
+      el("ol", { class: "glance" }, r.sections.map((s) => {
+        const counts = r.scale.map((_, i) => s.questions.reduce((a, q) => a + q.counts[i], 0));
+        return el("li", {}, [el("a", { href: "#sec-" + s.key, class: "glance-name", text: s.title, on: { click: (e) => { e.preventDefault(); const t = document.getElementById("sec-" + s.key); if (t) t.scrollIntoView({ behavior: "smooth" }); } } }),
+          bar(counts, r.scale, s.title), el("span", { class: "glance-mean", text: mean(s.mean) })]);
+      })),
+    ]));
+    if (r.history && r.history.length) parts.push(historyBlock(r, reviewer));
+    for (const s of r.sections) {
+      parts.push(el("section", { class: "sheet pad sec", id: "sec-" + s.key }, [
+        el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: s.title }), el("span", { class: "sec-mean", text: "Average " + mean(s.mean) })]),
+        el("ul", { class: "qs" }, s.questions.map((q) => el("li", {}, [
+          el("span", { class: "q-text", text: q.text }), bar(q.counts, r.scale, q.text),
+          el("span", { class: "q-mean", text: mean(q.mean) }),
+        ]))),
+        s.comment_key ? commentsBlock(s.comment_label, s.comments, s.comment_key, opts) : null,
+      ]));
+    }
+    if (r.open && r.open.length) {
+      parts.push(el("section", { class: "sheet pad sec" }, [el("h2", { class: "sheet-h", text: "In their words" }),
+        ...r.open.map((o) => commentsBlock(o.label, o.comments, o.key, opts))]));
+    }
+    return parts;
+  }
+
+  function commentsBlock(label, comments, key, opts) {
+    const box = el("div", { class: "comments-block" }, [el("h3", { text: label })]);
+    if (!comments.length) { box.append(el("p", { class: "muted", text: "No comments." })); return box; }
+    box.append(el("ul", { class: "quotes" }, comments.map((c) => {
+      const li = el("li", { class: c.hidden ? "hidden-c" : "" }, [el("p", { text: c.text })]);
+      if (opts.reviewer) {
+        const btn = el("button", { type: "button", class: "control quiet", text: c.hidden ? "Show to the teacher" : "Hide from the teacher" });
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try { await api("/api/evals/review/windows/" + opts.window + "/hide", { response: c.response, key, hidden: !c.hidden }); route(); }
+          catch (e) { btn.disabled = false; btn.textContent = e.message; }
+        });
+        li.append(el("p", { class: "q-meta" }, [el("a", { href: "#resp-" + c.response, text: "Response " + c.response.slice(1, 5) }), c.hidden ? el("span", { class: "pill gap", text: "Hidden from the teacher" }) : null, btn]));
+      }
+      return li;
+    })));
+    return box;
+  }
+
+  function historyBlock(r, reviewer) {
+    const secs = r.sections.map((s) => s);
+    const rows = r.history;
+    return el("section", { class: "sheet pad history-t" }, [
+      el("h2", { class: "sheet-h", text: reviewer ? "Compared with this teacher's earlier terms" : "Compared with your earlier terms" }),
+      el("p", { class: "muted", text: "Averages out of " + r.scale.length + " for each term, in every course" + (reviewer ? " they" : " you") + " taught." }),
+      el("div", { class: "table-wrap" }, el("table", { class: "hist" }, [
+        el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Term" }), el("th", { scope: "col", text: "Course" }), el("th", { scope: "col", class: "num", text: "Responses" }),
+          ...secs.map((s) => el("th", { scope: "col", class: "num", text: s.title }))])),
+        el("tbody", {}, [
+          ...rows.map((h) => el("tr", {}, [el("td", { text: h.school_year + " " + h.semester }), el("td", { text: h.course }), el("td", { class: "num", text: h.n }),
+            ...secs.map((s) => el("td", { class: "num", text: mean(h.sections[s.key]) }))])),
+          el("tr", { class: "this" }, [el("td", { text: "This term" }), el("td", { text: r.course || "" }), el("td", { class: "num", text: r.n }),
+            ...secs.map((s) => el("td", { class: "num", text: mean(s.mean) }))]),
+        ]),
+      ])),
+    ]);
+  }
+
+  // --- Students ------------------------------------------------------------------------
+
+  function drawStudentHome(container) {
+    if (base.to_answer.length) {
+      container.append(el("section", { class: "sheet pad" }, [
+        el("h2", { class: "sheet-h", text: "Open for you now" }),
+        el("ul", { class: "evals-open" }, base.to_answer.map((w) => el("li", {}, [
+          el("div", {}, [el("strong", { text: w.course }), el("span", { class: "muted", text: " " + w.teacher })]),
+          el("span", { class: "muted", text: "Open until " + when(w.closes_at) }),
+          el("a", { class: "control primary", href: "#answer/" + w.window, text: "Evaluate" }),
+        ]))),
+      ]));
+    }
+    if (base.answered.length) {
+      container.append(el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Done" }),
+        el("ul", { class: "plain" }, base.answered.map((w) => el("li", { text: "✓ " + w.course + ", " + w.teacher })))]));
+    }
+    if (!base.to_answer.length && !base.answered.length && !base.teaching.length && !base.me.reviewer) {
+      container.append(status("", "No course evaluations are open for you right now. Your teacher will tell you when to open one."));
+    }
+  }
+
+  async function drawAnswer(wid, mine) {
+    setHead("Course evaluation", SCHOOL);
+    view.replaceChildren(status("", "Loading…"));
+    let f;
+    try { f = await api("/api/evals/windows/" + encodeURIComponent(wid) + "/form"); }
+    catch (e) { if (mine === routeSeq) view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#", text: "Back" })), status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    setHead(f.course, "Course evaluation, " + f.teacher);
+    const form = f.form, scale = form.scale, floor = form.comment_required_at_or_below || 0;
+    const answers = {}, comments = {};
+    const err = el("p", { class: "status error", role: "alert", hidden: true });
+    const sections = form.sections.map((s, si) => {
+      const note = el("p", { class: "hint need", hidden: true, text: "You disagreed with something here, so please say a little about why." });
+      const box = el("textarea", { rows: "3", maxlength: "4000", id: "c-" + s.key, on: { input: (e) => { comments[s.comment_key] = e.target.value; } } });
+      const check = () => {
+        const low = s.questions.some((q) => answers[q.key] && scale.indexOf(answers[q.key]) + 1 <= floor);
+        note.hidden = !low;
+        box.required = low;
+      };
+      return el("fieldset", { class: "sheet pad esec", id: "s-" + s.key }, [
+        el("legend", { class: "sheet-h" }, [el("span", { class: "step", text: (si + 1) + " of " + form.sections.length }), s.title]),
+        el("div", { class: "likert" }, [
+          el("div", { class: "likert-head", "aria-hidden": "true" }, [el("span"), ...scale.map((x) => el("span", { text: x }))]),
+          ...s.questions.map((q) => el("div", { class: "likert-row", role: "radiogroup", "aria-label": q.text }, [
+            el("span", { class: "likert-q", text: q.text }),
+            ...scale.map((x, i) => {
+              const id = q.key + "-" + i;
+              return el("label", { class: "likert-opt", for: id }, [
+                el("input", { type: "radio", name: q.key, id, value: x, on: { change: () => { answers[q.key] = x; check(); } } }),
+                el("span", { class: "likert-l", text: x }),
+              ]);
+            }),
+          ])),
+        ]),
+        s.comment_key ? el("div", { class: "field" }, [el("label", { for: "c-" + s.key, text: s.comment_label }), note, box]) : null,
+      ]);
+    });
+    const opens = (form.open || []).map((o) => el("div", { class: "field" }, [
+      el("label", { for: "o-" + o.key, text: o.label + (o.required ? "" : " (optional)") }),
+      el("textarea", { rows: "4", maxlength: "4000", id: "o-" + o.key, on: { input: (e) => { comments[o.key] = e.target.value; } } }),
+    ]));
+    const submit = el("button", { type: "button", class: "control primary big", text: "Send my evaluation" });
+    submit.addEventListener("click", async () => {
+      // Point at the first thing left to do.
+      for (const s of form.sections) {
+        const miss = s.questions.find((q) => !answers[q.key]);
+        if (miss) { err.textContent = "Answer every statement in " + s.title + "."; err.hidden = false; $("s-" + s.key).scrollIntoView({ behavior: "smooth" }); return; }
+        const low = s.questions.some((q) => scale.indexOf(answers[q.key]) + 1 <= floor);
+        if (s.comment_key && low && !(comments[s.comment_key] || "").trim()) { err.textContent = s.title + ": you disagreed with something here, so say a little about why."; err.hidden = false; $("c-" + s.key).focus(); return; }
+      }
+      for (const o of form.open || []) if (o.required && !(comments[o.key] || "").trim()) { err.textContent = "Answer “" + o.label.slice(0, 80) + "”."; err.hidden = false; $("o-" + o.key).focus(); return; }
+      submit.disabled = true; submit.textContent = "Sending…";
+      try {
+        await api("/api/evals/windows/" + encodeURIComponent(wid) + "/responses", { answers, comments });
+        base = await api("/api/evals");
+        view.replaceChildren(el("section", { class: "sheet pad thanks" }, [
+          el("h2", { text: "Thank you" }),
+          el("p", { text: "Your evaluation of " + f.course + " is in. Your teacher won't see your name." }),
+          base.to_answer.length ? el("p", {}, el("a", { class: "control primary", href: "#", text: plural(base.to_answer.length, "more course") + " to evaluate" })) : el("p", {}, el("a", { href: "#", text: "Done" })),
+        ]));
+        window.scrollTo(0, 0);
+      } catch (e) { err.textContent = e.message; err.hidden = false; submit.disabled = false; submit.textContent = "Send my evaluation"; }
+    });
+    view.replaceChildren(...[
+      el("p", { class: "back" }, el("a", { href: "#", text: "Back" })),
+      el("section", { class: "intro" }, [el("p", { text: form.intro }), el("p", { class: "muted", text: "Open until " + when(f.closes_at) + "." })]),
+      ...sections,
+      opens.length ? el("fieldset", { class: "sheet pad esec" }, [el("legend", { class: "sheet-h", text: "In your own words" }), ...opens]) : null,
+      err,
+      el("div", { class: "send" }, submit),
+    ].filter(Boolean));
+  }
+
+  // --- Teachers ------------------------------------------------------------------------
+
+  function drawTeaching(container) {
+    if (!base.teaching.length) return;
+    const t = base.term;
+    const rows = base.teaching.map((c) => courseRow(c));
+    container.append(el("section", { class: "sheet pad" }, [
+      el("h2", { class: "sheet-h", text: t ? "Your courses, " + t.label : "Your courses" }),
+      el("p", { class: "muted", text: t ? "Open an evaluation in class: students answer in Insights while it's open, once each. You'll see how many have answered, never who or what. Results come to you after a reviewer reads them." : "Course evaluations haven't started this term. They'll appear here when they do." }),
+      t ? el("ul", { class: "course-evals" }, rows) : null,
+    ]));
+  }
+
+  function courseRow(c) {
+    const w = c.window;
+    const msg = el("p", { class: "status", role: "status" });
+    const minutes = el("select", { "aria-label": "How long it stays open" }, [10, 15, 20, 30, 45, 60, 90].map((m) => el("option", { value: String(m), text: m + " minutes" })));
+    minutes.value = "20";
+    const go = async (body) => {
+      msg.textContent = "Saving…"; msg.className = "status";
+      try { await api("/api/evals/courses/" + c.course_id + "/open", body); base = await api("/api/evals"); route(); }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    const openNow = el("button", { type: "button", class: "control primary", text: "Open now", on: { click: () => go({ minutes: minutes.value }) } });
+    const schedule = el("details", { class: "schedule" }, [el("summary", { text: "Schedule" }), (() => {
+      const at = el("input", { type: "datetime-local", "aria-label": "When it opens" });
+      const mins = el("select", { "aria-label": "How long it stays open" }, [20, 45, 70, 90, 120].map((m) => el("option", { value: String(m), text: m + " minutes" })));
+      mins.value = "70";
+      return el("div", { class: "row wrap" }, [at, mins, el("button", { type: "button", class: "control", text: "Schedule it", on: { click: () => { if (at.value) go({ start: at.value, minutes: mins.value }); } } })]);
+    })()]);
+    const close = el("button", { type: "button", class: "control", text: "Close now", on: { click: async () => {
+      try { await api("/api/evals/windows/" + w.id + "/close", {}); base = await api("/api/evals"); route(); } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    let state, actions;
+    if (!w || w.state === "not_opened") {
+      state = el("span", { class: "muted", text: "Not opened yet" });
+      actions = [minutes, openNow, schedule];
+    } else if (w.state === "scheduled") {
+      state = el("span", {}, ["Opens ", el("strong", { text: when(w.opens_at) }), " until " + time(w.closes_at)]);
+      close.textContent = "Cancel";
+      actions = [close];
+    } else if (w.state === "open") {
+      state = el("span", { class: "live" }, [el("span", { class: "dot", "aria-hidden": "true" }), "Open until " + time(w.closes_at) + ". ", el("strong", { text: w.responses + (w.enrolled ? " of " + w.enrolled : "") }), " answered"]);
+      actions = [close];
+    } else {
+      state = el("span", {}, ["Closed. " + plural(w.responses, "response") + (w.enrolled ? " from " + w.enrolled + " students" : "") + ". ",
+        w.approved ? el("strong", { text: "Results shared" }) : el("span", { class: "muted", text: "Waiting for a reviewer" })]);
+      actions = w.approved ? [el("a", { class: "control primary", href: "#results/" + w.id, text: "See results" })] : [minutes, el("button", { type: "button", class: "control", text: "Open again", on: { click: () => go({ minutes: minutes.value }) } })];
+    }
+    return el("li", { class: w && w.state === "open" ? "is-open" : "" }, [
+      el("div", { class: "ce-name" }, [el("strong", { text: c.course }), state]),
+      el("div", { class: "ce-actions" }, actions), msg,
+    ]);
+  }
+
+  function drawMyResults(container) {
+    if (!base.results.length) return;
+    container.append(el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Your results" }),
+      el("ul", { class: "plain" }, base.results.map((r) => el("li", {}, [el("a", { href: "#results/" + r.window, text: r.course }), el("span", { class: "muted", text: r.term })])))]));
+  }
+
+  async function drawResults(wid, mine) {
+    view.replaceChildren(status("", "Loading your results…"));
+    let r;
+    try { r = await api("/api/evals/results/" + encodeURIComponent(wid)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    setHead(r.course, r.term + ", your results");
+    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#", text: "All your courses" })),
+      el("p", { class: "lede-quiet", text: "What your students said, without names. Comments are in no particular order, and each question's are shuffled separately." }),
+      ...resultsView(r, {}));
+  }
+
+  // --- Reviewers ------------------------------------------------------------------------
+
+  let reviewTerm = "";
+
+  async function drawReview(mine) {
+    setHead("Course evaluations", "Review");
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/review" + (reviewTerm ? "?term=" + encodeURIComponent(reviewTerm) : "")); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    reviewTerm = d.term;
+    const parts = [];
+    const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, d.terms.map((t) => el("option", { value: t.id, text: t.label + (t.status === "open" ? "" : " (closed)") })));
+    termSel.value = d.term;
+    const term = d.terms.find((t) => t.id === d.term);
+    if (term) {
+      const toggle = el("button", { type: "button", class: "control", text: term.status === "open" ? "Close this term" : "Reopen this term", on: { click: async () => {
+        await api("/api/evals/terms/" + term.id + "/status", { status: term.status === "open" ? "closed" : "open" }); base = await api("/api/evals"); route();
+      } } });
+      $("actions").replaceChildren(termSel, toggle);
+    }
+    if (!d.terms.length) { view.replaceChildren(startTermForm(d)); return; }
+    const total = d.windows.reduce((a, w) => a + w.responses, 0);
+    const waiting = d.windows.filter((w) => w.state === "closed" && !w.approved).length;
+    parts.push(el("p", { class: "lede-quiet" }, [plural(d.windows.length, "course") + " opened, " + plural(total, "response") + ". ",
+      waiting ? el("strong", { text: plural(waiting, "course") + " waiting for review." }) : "None waiting for review."]));
+    parts.push(el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
+      el("thead", {}, el("tr", {}, ["Teacher", "Course", "Status", "Responses", "Results"].map((h) => el("th", { scope: "col", text: h })))),
+      el("tbody", {}, d.windows.length ? d.windows.map((w) => el("tr", {}, [
+        el("td", { text: w.teacher_name }),
+        el("th", { scope: "row" }, el("a", { href: "#review/" + w.id, text: w.course_name })),
+        el("td", {}, stateText(w)),
+        el("td", { class: "num" }, [w.responses + (w.enrolled ? " of " + w.enrolled : ""), w.responses && w.responses < d.small_class ? el("span", { class: "pill gap", title: "Comments from very few students are easier to trace back", text: "few" }) : null]),
+        el("td", {}, w.approved ? el("span", { class: "pill ok", text: "Shared" }) : w.state === "closed" ? el("span", { class: "pill waiting", text: "Ready to review" }) : el("span", { class: "muted", text: "Not yet" })),
+      ])) : el("tr", {}, el("td", { colspan: "5", class: "empty", text: "No course has been opened yet. Teachers open their own from this page; you can open one for a teacher below." }))),
+    ])));
+    parts.push(openForTeacher(), startTermForm(d));
+    view.replaceChildren(...parts);
+  }
+
+  function stateText(w) {
+    if (w.state === "open") return el("span", { class: "live" }, [el("span", { class: "dot", "aria-hidden": "true" }), "Open until " + time(w.closes_at)]);
+    if (w.state === "scheduled") return el("span", { text: "Opens " + when(w.opens_at) });
+    if (w.state === "closed") return el("span", { class: "muted", text: "Closed " + when(w.closes_at) });
+    return el("span", { class: "muted", text: "Not opened" });
+  }
+
+  function startTermForm(d) {
+    const now = new Date();
+    const first = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+    const year = el("input", { type: "text", id: "t-year", value: first + "-" + (first + 1), maxlength: "9" });
+    const sem = el("select", { id: "t-sem" }, ["Fall", "Spring"].map((s) => el("option", { value: s, text: s })));
+    sem.value = now.getMonth() >= 6 ? "Fall" : "Spring";
+    const msg = el("p", { class: "status", role: "status" });
+    const btn = el("button", { type: "button", class: "control primary", text: "Start", on: { click: async () => {
+      try { const out = await api("/api/evals/terms", { school_year: year.value, semester: sem.value }); reviewTerm = out.id; base = await api("/api/evals"); route(); }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    const box = el("details", { class: "sheet pad start-term" }, [el("summary", { class: "sheet-h", text: "Start a term" }),
+      el("p", { class: "muted", text: "Starting a term lets teachers open evaluations for their courses. It uses the questions as they are now (see Questions); later changes apply to the next term." }),
+      el("div", { class: "row wrap" }, [el("div", { class: "field" }, [el("label", { for: "t-year", text: "School year" }), year]),
+        el("div", { class: "field" }, [el("label", { for: "t-sem", text: "Semester" }), sem]), btn]), msg]);
+    if (!d.terms.length) box.open = true;
+    return box;
+  }
+
+  function openForTeacher() {
+    const box = el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: "Open a course for a teacher" })]);
+    let loaded = false;
+    box.addEventListener("toggle", async () => {
+      if (!box.open || loaded) return;
+      loaded = true;
+      const holder = el("div", {}, status("", "Reading courses from Canvas…"));
+      box.append(holder);
+      try {
+        const d = await api("/api/evals/review/courses");
+        const course = el("select", { "aria-label": "Course" }, d.courses.flatMap((c) => c.teachers.map((t) => el("option", { value: c.id + ":" + t.id, text: c.name + ", " + t.name }))));
+        const mins = el("select", { "aria-label": "How long" }, [20, 45, 70, 90].map((m) => el("option", { value: String(m), text: m + " minutes" })));
+        const at = el("input", { type: "datetime-local", "aria-label": "When (empty: now)" });
+        const msg = el("p", { class: "status", role: "status" });
+        holder.replaceChildren(el("p", { class: "muted", text: "For a teacher who's away or asked you to. Leave the time empty to open it now." }),
+          el("div", { class: "row wrap" }, [course, at, mins, el("button", { type: "button", class: "control", text: "Open", on: { click: async () => {
+            const [cid, tid] = course.value.split(":").map(Number);
+            const c = d.courses.find((x) => x.id === cid), t = c.teachers.find((x) => x.id === tid);
+            try { await api("/api/evals/courses/" + cid + "/open", { teacher_id: tid, teacher_name: t.name, course_name: c.name, minutes: mins.value, start: at.value || undefined }); route(); }
+            catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+          } } })]), msg);
+      } catch (e) { holder.replaceChildren(status("error", e.message + " Reading every course needs a Canvas admin role; teachers can always open their own.")); }
+    });
+    return box;
+  }
+
+  async function drawReviewWindow(wid, mine) {
+    view.replaceChildren(status("", "Loading…"));
+    let r;
+    try { r = await api("/api/evals/review/windows/" + encodeURIComponent(wid)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    const w = r.window;
+    r.enrolled = w.enrolled;
+    r.course = w.course_label;
+    setHead(w.course_name, w.teacher_name + ", " + r.term);
+    const opts = { reviewer: true, window: wid };
+
+    // Share with the teacher, or take it back.
+    const note = el("textarea", { rows: "2", maxlength: "2000", id: "r-note", value: r.review.note || "", placeholder: "Optional: a note the teacher sees with the results" });
+    const msg = el("p", { class: "status", role: "status" });
+    const share = el("button", { type: "button", class: "control primary", text: w.approved ? "Update note" : "Share results with " + w.teacher_name, on: { click: async () => {
+      try { await api("/api/evals/review/windows/" + wid + "/decision", { approve: true, note: note.value }); route(); } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    const unshare = w.approved ? el("button", { type: "button", class: "control quiet", text: "Stop sharing", on: { click: async () => {
+      await api("/api/evals/review/windows/" + wid + "/decision", { approve: false }); route();
+    } } }) : null;
+    const decision = el("section", { class: "sheet pad decision" + (w.approved ? " shared" : "") }, [
+      el("h2", { class: "sheet-h", text: w.approved ? "Shared with " + w.teacher_name + " by " + w.approved_by + ", " + when(w.approved_at) : "Not shared with the teacher yet" }),
+      el("p", { class: "muted", text: w.state === "open" || w.state === "scheduled" ? "It's still open; close it before sharing." : "The teacher sees the numbers and the comments you don't hide, without names, shuffled per question." + (w.responses < 5 ? " With so few responses, comments may be easy to trace to a student." : "") }),
+      el("div", { class: "field" }, [el("label", { for: "r-note", text: "Note to the teacher" }), note]),
+      el("div", { class: "row wrap" }, [share, unshare, msg]),
+    ]);
+
+    // How it's named in BigQuery.
+    const tl = el("input", { type: "text", value: w.teacher_label, "aria-label": "Teacher, as named in BigQuery" });
+    const cl = el("input", { type: "text", value: w.course_label, "aria-label": "Course, as named in BigQuery" });
+    const lmsg = el("span", { class: "status", role: "status" });
+    const labels = el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: "In BigQuery as: " + w.teacher_label + ", " + w.course_label }),
+      el("p", { class: "muted", text: "The teacher and course columns, so these responses line up with earlier years. Remembered for this teacher and course next time." }),
+      el("div", { class: "row wrap" }, [tl, cl, el("button", { type: "button", class: "control", text: "Save", on: { click: async () => {
+        try { await api("/api/evals/review/windows/" + wid + "/labels", { teacher_label: tl.value, course_label: cl.value }); lmsg.textContent = "Saved."; } catch (e) { lmsg.textContent = e.message; }
+      } } }), lmsg])]);
+
+    view.replaceChildren(...[el("p", { class: "back" }, el("a", { href: "#review", text: "All courses" })), decision, labels,
+      ...resultsView(r, opts), responsesBlock(r, wid), revealLog(r)].filter(Boolean));
+  }
+
+  function responsesBlock(r, wid) {
+    const scale = r.form.scale;
+    const qtext = {};
+    r.form.sections.forEach((s) => s.questions.forEach((q) => { qtext[q.key] = { q: q.text, s: s.title }; }));
+    const ctext = {};
+    r.form.sections.forEach((s) => { if (s.comment_key) ctext[s.comment_key] = s.comment_label; });
+    (r.form.open || []).forEach((o) => { ctext[o.key] = o.label; });
+    return el("section", { class: "sheet pad" }, [
+      el("h2", { class: "sheet-h", text: "Each response" }),
+      el("p", { class: "muted", text: "Without names. Reveal one only when you need to follow up with a student; it's logged with your reason." }),
+      el("ol", { class: "resp-list" }, r.responses.map((x) => {
+        const who = el("span", { class: "who" });
+        const reason = el("input", { type: "text", maxlength: "300", placeholder: "Why you need the name", "aria-label": "Why you need the name" });
+        const rev = el("details", { class: "reveal" }, [el("summary", { text: "Reveal name" }), el("div", { class: "row wrap" }, [reason,
+          el("button", { type: "button", class: "control", text: "Reveal", on: { click: async () => {
+            try { const out = await api("/api/evals/review/windows/" + wid + "/reveal", { response: x.response, reason: reason.value }); who.textContent = out.name + " (" + out.email + ")"; rev.open = false; }
+            catch (e) { who.textContent = e.message; }
+          } } })])]);
+        return el("li", { id: "resp-" + x.response }, [
+          el("div", { class: "resp-h" }, [el("strong", { text: "Response " + x.response.slice(1, 5) }), el("span", { class: "muted", text: when(x.submitted_at) }), who, rev]),
+          el("div", { class: "dots", "aria-label": "Answers" }, Object.entries(x.answers).map(([k, v]) => el("span", { class: "sw " + tone(scale.indexOf(v), scale.length), title: (qtext[k] ? qtext[k].s + ": " + qtext[k].q : k) + " — " + v }))),
+          ...Object.entries(x.comments).map(([k, c]) => el("p", { class: "resp-c" + (c.hidden ? " hidden-c" : "") }, [el("span", { class: "muted", text: (ctext[k] || k) + " " }), c.text])),
+        ]);
+      })),
+    ]);
+  }
+
+  function revealLog(r) {
+    if (!r.reveals.length) return null;
+    return el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: "Names revealed (" + r.reveals.length + ")" }),
+      el("ul", { class: "plain" }, r.reveals.map((x) => el("li", { text: when(x.at) + ": " + x.by + " revealed response " + x.response.slice(1, 5) + ". " + x.reason })))]);
+  }
+
+  async function drawComments(mine) {
+    setHead("Every comment", "Course evaluations");
+    if (!reviewTerm && base.terms.length) reviewTerm = base.terms[0].id;
+    if (!reviewTerm) { view.replaceChildren(status("", "No term has started yet.")); return; }
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/review/comments?term=" + encodeURIComponent(reviewTerm)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, base.terms.map((t) => el("option", { value: t.id, text: t.label })));
+    termSel.value = reviewTerm;
+    $("actions").replaceChildren(termSel);
+    const teachers = [...new Set(d.comments.map((c) => c.teacher))].sort();
+    const qs = Object.entries(d.questions);
+    const f = { teacher: "", key: "", q: "" };
+    const tSel = el("select", { "aria-label": "Teacher" }, [el("option", { value: "", text: "Every teacher" }), ...teachers.map((t) => el("option", { value: t, text: t }))]);
+    const qSel = el("select", { "aria-label": "Question" }, [el("option", { value: "", text: "Every question" }), ...qs.map(([k, l]) => el("option", { value: k, text: l.length > 60 ? l.slice(0, 57) + "…" : l }))]);
+    const search = el("input", { type: "search", placeholder: "Search comments", "aria-label": "Search comments" });
+    const list = el("ul", { class: "feed" });
+    const count = el("p", { class: "muted", role: "status" });
+    const draw = () => {
+      const rows = d.comments.filter((c) => (!f.teacher || c.teacher === f.teacher) && (!f.key || c.key === f.key) && (!f.q || c.text.toLowerCase().includes(f.q.toLowerCase())));
+      count.textContent = plural(rows.length, "comment");
+      list.replaceChildren(...rows.slice(0, 400).map((c) => el("li", { class: c.hidden ? "hidden-c" : "" }, [
+        el("p", { class: "feed-meta" }, [el("a", { href: "#review/" + c.window, text: c.teacher + ", " + c.course }), el("span", { class: "muted", text: " " + (d.questions[c.key] || c.question) })]),
+        el("p", { text: c.text }),
+      ])));
+    };
+    tSel.addEventListener("change", () => { f.teacher = tSel.value; draw(); });
+    qSel.addEventListener("change", () => { f.key = qSel.value; draw(); });
+    search.addEventListener("input", () => { f.q = search.value; draw(); });
+    draw();
+    view.replaceChildren(el("div", { class: "filters" }, [tSel, qSel, search]), count, el("div", { class: "sheet pad" }, list));
+  }
+
+  async function drawQuestions(mine) {
+    setHead("Questions", "Course evaluations");
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/form"); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    const form = JSON.parse(JSON.stringify(d.form));
+    const msg = el("p", { class: "status", role: "status" });
+    const holder = el("div");
+    const draw = () => {
+      holder.replaceChildren(
+        el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Introduction" }),
+          el("textarea", { rows: "5", maxlength: "3000", "aria-label": "Introduction", value: form.intro, on: { input: (e) => { form.intro = e.target.value; } } })]),
+        el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Scale" }),
+          el("p", { class: "muted", text: "Lowest first. Changing the scale makes new answers hard to compare with earlier years." }),
+          el("div", { class: "row wrap" }, form.scale.map((s, i) => el("input", { type: "text", value: s, "aria-label": "Scale point " + (i + 1), class: "scale-in", on: { input: (e) => { form.scale[i] = e.target.value; } } }))),
+          el("p", { class: "muted" }, ["A section's comment is required when any answer is in the lowest ",
+            (() => { const s = el("select", { "aria-label": "How many of the lowest answers require a comment", on: { change: (e) => { form.comment_required_at_or_below = Number(e.target.value); } } }, [0, 1, 2, 3].map((n) => el("option", { value: String(n), text: String(n) }))); s.value = String(form.comment_required_at_or_below || 0); return s; })(),
+            " points of the scale."])]),
+        ...form.sections.map((s, si) => el("section", { class: "sheet pad qsec" }, [
+          el("div", { class: "row" }, [el("input", { type: "text", class: "sec-title", value: s.title, "aria-label": "Section title", on: { input: (e) => { s.title = e.target.value; } } }),
+            el("button", { type: "button", class: "control quiet", text: "Up", disabled: si === 0, on: { click: () => { form.sections.splice(si - 1, 0, form.sections.splice(si, 1)[0]); draw(); } } }),
+            el("button", { type: "button", class: "control quiet danger-t", text: "Remove section", on: { click: () => { form.sections.splice(si, 1); draw(); } } })]),
+          el("ol", { class: "q-edit" }, s.questions.map((q, qi) => el("li", {}, [
+            el("input", { type: "text", value: q.text, "aria-label": "Statement", on: { input: (e) => { q.text = e.target.value; } } }),
+            el("span", { class: "key", title: "BigQuery column", text: q.key || "new" }),
+            el("button", { type: "button", class: "control quiet", text: "Remove", on: { click: () => { s.questions.splice(qi, 1); draw(); } } }),
+          ]))),
+          el("p", {}, el("button", { type: "button", class: "control", text: "Add a statement", on: { click: () => { s.questions.push({ key: "", text: "" }); draw(); } } })),
+          el("div", { class: "field" }, [el("label", { text: "Comment question (empty: none)" }),
+            el("input", { type: "text", value: s.comment_label || "", "aria-label": "Comment question for " + (s.title || "this section"), on: { input: (e) => { s.comment_label = e.target.value; } } })]),
+        ])),
+        el("p", {}, el("button", { type: "button", class: "control", text: "Add a section", on: { click: () => { form.sections.push({ title: "", questions: [{ key: "", text: "" }], comment_label: "" }); draw(); } } })),
+        el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Open questions" }),
+          el("ol", { class: "q-edit" }, (form.open || []).map((o, oi) => el("li", {}, [
+            el("input", { type: "text", value: o.label, "aria-label": "Question", on: { input: (e) => { o.label = e.target.value; } } }),
+            el("label", { class: "check" }, [el("input", { type: "checkbox", checked: o.required, on: { change: (e) => { o.required = e.target.checked; } } }), " Required"]),
+            el("span", { class: "key", text: o.key || "new" }),
+            el("button", { type: "button", class: "control quiet", text: "Remove", on: { click: () => { form.open.splice(oi, 1); draw(); } } }),
+          ]))),
+          el("p", {}, el("button", { type: "button", class: "control", text: "Add a question", on: { click: () => { form.open = form.open || []; form.open.push({ key: "", label: "", required: false }); draw(); } } }))]),
+      );
+    };
+    draw();
+    const save = el("button", { type: "button", class: "control primary", text: "Save questions", on: { click: async () => {
+      msg.textContent = "Saving…"; msg.className = "status";
+      try { const out = await api("/api/evals/form", { form }); Object.assign(form, out.form); draw(); msg.textContent = "Saved. Terms you start from now on use these."; msg.className = "status ok"; }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    view.replaceChildren(
+      el("p", { class: "lede-quiet", text: "These are the questions for the next term you start. A term that has started keeps its own questions, so results stay comparable. Rewording a statement keeps its BigQuery column (and its history); a new statement gets a new column." }),
+      holder, el("div", { class: "save-bar" }, [save, msg]));
+  }
+
+  // --- Page --------------------------------------------------------------------------
+
+  async function route() {
+    const mine = ++routeSeq;
+    clearInterval(poll);
+    const h = location.hash.slice(1);
+    const tabs = [];
+    if (base.to_answer.length || base.answered.length || base.teaching.length || base.results.length || !base.me.reviewer) tabs.push(["", base.teaching.length ? "My courses" : "Evaluate"]);
+    if (base.me.reviewer) tabs.push(["review", "Review"], ["comments", "Comments"], ["questions", "Questions"]);
+    const cur = h.startsWith("review") ? "review" : h.startsWith("answer") || h.startsWith("results") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
+    nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
+    nav.hidden = tabs.length < 2;
+    $("loading").hidden = true;
+    view.hidden = false;
+    if (h.startsWith("answer/")) return drawAnswer(h.slice(7), mine);
+    if (h.startsWith("results/")) return drawResults(h.slice(8), mine);
+    if (h.startsWith("review/") && base.me.reviewer) return drawReviewWindow(h.slice(7), mine);
+    if (cur === "review" && base.me.reviewer) return drawReview(mine);
+    if (cur === "comments" && base.me.reviewer) return drawComments(mine);
+    if (cur === "questions" && base.me.reviewer) return drawQuestions(mine);
+    setHead("Course evaluations", SCHOOL);
+    const box = el("div");
+    drawStudentHome(box);
+    drawTeaching(box);
+    drawMyResults(box);
+    if (!box.childNodes.length) box.append(status("", base.me.reviewer ? "Nothing of your own here. See Review." : "Nothing here right now."));
+    view.replaceChildren(box);
+    // Keep the "answered" counts fresh while one of your courses is open.
+    if (base.teaching.some((c) => c.window && c.window.state === "open")) {
+      poll = setInterval(async () => { try { base = await api("/api/evals"); if (location.hash.slice(1) === "") route(); } catch (e) { /* try again next time */ } }, 20000);
+    }
+  }
+
+  window.addEventListener("hashchange", () => { if (base) route(); });
+  api("/api/evals").then((out) => { base = out; route(); })
+    .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+})();
