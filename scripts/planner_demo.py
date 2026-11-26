@@ -13,6 +13,7 @@ STUDENTS = [
     {"id": 2003, "name": "Jordan Ellis", "email": "jordane28@example.org"},
     {"id": 2004, "name": "Priya Raman", "email": "priyar29@example.org"},
     {"id": 2005, "name": "Sam Whitaker", "email": "samw30@example.org"},
+    {"id": 2006, "name": "Ava Graduate", "email": "avag26@example.org"},  # graduated: not listed
 ]
 ADVISOR = {"id": 9, "name": "Riley Advisor"}
 REGISTRAR = {"id": 10, "name": "Morgan Registrar"}
@@ -99,6 +100,8 @@ PATHS = {
     2004: [["E100", "L101", "M100", "S100", "H100", "W120", "ID110", "A110"],
            ["E200", "L201", "M200", "S200", "H200", "A120"]],
     2005: [["E100", "L101", "M200", "S100", "H100", "W120", "ID110"]],
+    2006: [["E100", "L101", "M100", "S100", "H100", "W120", "ID110"], ["E200", "L201", "M200", "S200", "H200", "A110"],
+           ["E300", "L301", "M300", "S300", "ID310", "A120"], ["E410", "M400", "H300", "ID410"]],
 }
 
 

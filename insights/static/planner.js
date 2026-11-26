@@ -10,6 +10,7 @@
   let base = null;     // /api/planner
   let plan = null;     // the plan on screen
   let roster = null;   // /api/planner/students, for advisors
+  let hiddenCount = 0; // stored plans of students not in an active course
   const SCHOOL = $("kicker").textContent;
 
   // --- Helpers -------------------------------------------------------------
@@ -40,6 +41,7 @@
     if (!part) return String(whole);
     return (whole ? String(whole) : "") + FRAC[part];
   }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   function credits(n) { return fmt(n) + " " + (n > 0 && n <= 1 ? "credit" : "credits"); }
   const KNOWN = ["english", "language", "math", "science", "history", "art", "health", "pe", "interdisciplinary", "electives"];
   function subjClass(id) { return "s-" + (KNOWN.includes(id) ? id : "other"); }
@@ -508,7 +510,7 @@
         e.target.disabled = true; msg.textContent = "Reading every student's courses. This takes a minute or two…";
         try {
           const out = await api("/api/planner/refresh", {});
-          msg.textContent = "Read " + out.students + " students." + (out.skipped.length ? " Couldn't read: " + out.skipped.join(", ") + "." : "");
+          msg.textContent = "Read " + out.students + " current students" + (out.not_current ? " (left out " + out.not_current + " not in an active course)" : "") + "." + (out.skipped.length ? " Couldn't read: " + out.skipped.join(", ") + "." : "");
           roster = null; drawStudents();
         } catch (err) { msg.textContent = err.message; }
         e.target.disabled = false;
@@ -518,7 +520,7 @@
       view.replaceChildren(status("", "Loading students…")); view.hidden = false;
       const mine = routeSeq;
       let got;
-      try { got = (await api("/api/planner/students")).students; } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+      try { const out = await api("/api/planner/students"); got = out.students; hiddenCount = out.not_current || 0; } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
       if (mine !== routeSeq) return;  // they've moved on to another view
       roster = got;
     }
@@ -542,7 +544,8 @@
     function drawRows() {
       const rows = roster.filter((r) => (tests[filters.show] || tests.all)(r) &&
         (!filters.cls || String(r.class_of) === filters.cls) && (!filters.q || (r.name || "").toLowerCase().includes(filters.q.toLowerCase())));
-      caption.textContent = rows.length === roster.length ? "" : rows.length + " of " + roster.length + " students";
+      caption.textContent = (rows.length === roster.length ? plural(roster.length, "current student") : rows.length + " of " + plural(roster.length, "current student")) +
+        " (in at least one active course)." + (hiddenCount ? " Not listed: " + plural(hiddenCount, "student") + " who " + (hiddenCount === 1 ? "isn't" : "aren't") + " in an active course (graduated or left)." : "");
       tbody.replaceChildren(...rows.map((r) => el("tr", {}, [
         el("th", { scope: "row" }, el("a", { href: "#student/" + r.id, text: r.name || "Student " + r.id })),
         el("td", { class: "num", text: r.class_of || "" }),
@@ -554,7 +557,7 @@
     }
     drawRows();
     view.replaceChildren(
-      el("div", { class: "filters" }, [chip("all", "Everyone"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
+      el("div", { class: "filters" }, [chip("all", "All current"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
       caption,
       el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans" }, [
         el("thead", {}, el("tr", {}, ["Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => el("th", { scope: "col", text: h })))),
