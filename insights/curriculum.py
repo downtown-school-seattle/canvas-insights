@@ -234,7 +234,7 @@ def _access(lists: dict | None = None) -> dict:
     lists = lists if lists is not None else lists_doc()
     me = _me()
     admin = _admin()
-    lead = admin or (bool(me["email"]) and me["email"] in settings_store.editors("curriculum"))
+    lead = admin or (me["id"] > 0 and me["id"] in settings_store.editor_ids("curriculum"))
     teaching = _teaching()
     keys = sorted({c["key"] for c in teaching["courses"]})
     if admin or lead or keys:
@@ -278,11 +278,17 @@ def _guard(fn):
     return wrapper
 
 
+def _editor_ids(course_or_manual: dict) -> set[int]:
+    """Canvas user ids of the people named to edit a course that isn't in Canvas."""
+    return {int(e["id"]) for e in (course_or_manual or {}).get("editors") or []
+            if isinstance(e, dict) and str(e.get("id", "")).isdigit()}
+
+
 def _my_departments(access: dict, courses: list[dict]) -> set[str]:
     """The departments of the courses this person teaches or edits."""
-    me = _me()["email"]
+    me = _me()["id"]
     return {c["department"] for c in courses
-            if c["key"] in access["keys"] or me in [e.lower() for e in c.get("editors") or []]}
+            if c["key"] in access["keys"] or me in _editor_ids(c)}
 
 
 def _in_department(access: dict, key: str, year: str, lists: dict) -> bool:
@@ -300,8 +306,7 @@ def _can_edit(access: dict, key: str, year: str, page: dict | None, manual: dict
         return True
     if key in access["keys"]:
         return True
-    editors = [e.lower() for e in ((manual or {}).get("editors") or [])]
-    return bool(manual) and _me()["email"] in editors
+    return bool(manual) and _me()["id"] in _editor_ids(manual)
 
 
 # --- Canvas evidence: each course's summatives -------------------------------------
@@ -582,7 +587,7 @@ def overview(access):
     for c in built["courses"]:
         manual = next((m for m in lists["manual"] if m["key"] == c["key"]), None)
         c["can_edit"] = _can_edit(access, c["key"], year, None, manual)
-        c["mine"] = c["key"] in access["keys"] or me["email"] in [e.lower() for e in c.get("editors") or []]
+        c["mine"] = c["key"] in access["keys"] or me["id"] in _editor_ids(c)
         c["in_department"] = access["lead"] or c["mine"] or c["department"] in mine
         if not c["in_department"] and c["page"]["status"] != "ready":
             # A draft is the department's until its teacher marks it ready.
@@ -902,7 +907,8 @@ def save_lists(access):
                 "department": _text(m.get("department"), 80),
                 "grades": _text(m.get("grades"), 40),
                 "teachers": [_text(t, 80) for t in m.get("teachers") or [] if _text(t, 80)][:10],
-                "editors": [_text(e, 200).lower() for e in m.get("editors") or [] if "@" in str(e)][:10],
+                "editors": [{"id": int(e["id"]), "name": _text(e.get("name"), 120)} for e in m.get("editors") or []
+                            if isinstance(e, dict) and str(e.get("id", "")).isdigit()][:10],
             })
         changes["manual"] = manual
     _save_lists(year, changes)

@@ -13,8 +13,9 @@ page.
 - **Curriculum map:** which department each course code belongs to.
 
 At the bottom of each area, **Who can change these** lets you name other
-people by school email: for example the student support lead for Requests,
-and ALT members for the curriculum map (they become curriculum leads).
+people: type part of a name and pick them from Canvas. For example the
+student support lead for Requests, and ALT members for the curriculum map
+(they become curriculum leads). Press **Save people** when you're done.
 
 Every change is checked before it's saved and logged with your name under
 **Recent changes**. Changes reach everyone within about half a minute.

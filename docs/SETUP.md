@@ -322,7 +322,8 @@ course); admins also see it in Student support.
   stay connected), retired (kept on the units that use them) or merged (every
   unit moves to the one kept, sentences combined). Each school year keeps its
   own copy of the lists, so later changes never rewrite an earlier year.
-  A Canvas admin names the leads on the **Settings** page.
+  A Canvas admin names the leads on the **Settings** page, by picking them
+  from Canvas.
 * **Departments** come from course codes, set on the Settings page (or in the
   school settings file as the starting point). A lead can move any single
   course in Shared lists.
@@ -345,9 +346,12 @@ map for anyone allowed to change something):
 * **Curriculum map:** departments from course codes. Its lists live on the
   map itself.
 
-Canvas admins can change everything, and name other people (by school email)
-for each area: for example the student support lead for Requests, and the
-curriculum leads for the curriculum map. Changes are checked before they're
+Canvas admins can change everything, and name other people for each area,
+picked by name from Canvas: for example the student support lead for
+Requests, and the curriculum leads for the curriculum map. People are matched
+on their Canvas user id, which they can't change themselves, never on an
+email address. Patterns that could make matching take forever (a repeated
+group that repeats, like `(a+)+`) are refused when saved. Changes are checked before they're
 saved, logged with who made them, and apply within about half a minute.
 Bookings and absences already made keep what was chosen at the time. A value
 set back to the settings file's goes back to following the file.
@@ -366,12 +370,8 @@ Each is skipped until it's set up, and one failing doesn't stop the others.
 
 * **Reminders:** one email to each teacher with requests waiting on them
   (absences to approve, accommodated tests that need a time), only on days
-  something is waiting. It's sent from `REMINDER_SENDER` (or the calendar
-  organizer) through Gmail, so add the Gmail scope to the same domain-wide
-  delegation entry as the calendar (Admin console → Security → API controls
-  → Manage domain-wide delegation → edit), making the scopes
-  `https://www.googleapis.com/auth/calendar.events,https://www.googleapis.com/auth/gmail.send`.
-  It can be turned off on the Settings page.
+  something is waiting, sent from `REMINDER_SENDER` (or the calendar
+  organizer) through Gmail. It can be turned off on the Settings page.
 * **Clean-up:** absences and bookings are deleted the number of days after
   they're over set on the Settings page ("How long requests are kept").
   0, the default, keeps them.
@@ -381,36 +381,58 @@ Each is skipped until it's set up, and one failing doesn't stop the others.
   like the ones built on the old forms. Students' email addresses aren't
   copied.
 
+**It runs as its own service account, and only it can send email.**
+Domain-wide delegation for Gmail lets the account that holds it send mail
+as *anyone* in the school's Google Workspace, so it goes on a separate
+account that nothing on the internet runs as, and the web app keeps only
+the calendar scope. The job also runs without the app's secrets (it never
+signs anyone in).
+
 ```
-# Once: the dataset, and the service account's permission to load it
-bq --project_id PROJECT mk --dataset --location=US PROJECT:insights
-gcloud projects add-iam-policy-binding PROJECT \
-  --member=serviceAccount:SERVICE_ACCOUNT --role=roles/bigquery.jobUser
-bq add-iam-policy-binding --member=serviceAccount:SERVICE_ACCOUNT \
-  --role=roles/bigquery.dataEditor PROJECT:insights
+# The job's own service account
+gcloud iam service-accounts create insights-nightly --display-name "Insights nightly job" --project PROJECT
+JOB_SA=insights-nightly@PROJECT.iam.gserviceaccount.com
+gcloud projects add-iam-policy-binding PROJECT --member=serviceAccount:$JOB_SA --role=roles/datastore.user
+gcloud iam service-accounts add-iam-policy-binding $JOB_SA \
+  --member=serviceAccount:$JOB_SA --role=roles/iam.serviceAccountTokenCreator --project PROJECT
+gcloud iam service-accounts describe $JOB_SA --format='value(uniqueId)'   # for the Admin console
 gcloud services enable gmail.googleapis.com cloudscheduler.googleapis.com --project PROJECT
+
+# Dashboards (optional): the dataset, and permission to load it
+bq --project_id PROJECT mk --dataset --location=US PROJECT:insights
+gcloud projects add-iam-policy-binding PROJECT --member=serviceAccount:$JOB_SA --role=roles/bigquery.jobUser
+bq add-iam-policy-binding --member=serviceAccount:$JOB_SA --role=roles/bigquery.dataEditor PROJECT:insights
 
 # Add to deploy/env.yaml (both optional):
 #   BIGQUERY_DATASET: "insights"
 #   REMINDER_SENDER: "forms@school.org"
 
-# The job (run this again after each update, like the service)
+# The job (run this again after each update, like the service). No secrets.
 gcloud run jobs deploy insights-nightly --source . --region us-west1 --project PROJECT \
-  --service-account SERVICE_ACCOUNT --env-vars-file deploy/env.yaml \
-  --set-secrets SESSION_SECRET=insights-session-secret:latest,TOOL_PRIVATE_KEY=insights-tool-key:latest,API_CLIENT_SECRET=insights-api-secret:latest \
+  --service-account $JOB_SA --env-vars-file deploy/env.yaml \
   --command python --args=-m,insights.jobs --max-retries 1 --task-timeout 15m
 
-# Run it every morning at 6:40 (Pacific)
+# Run it every school-day morning at 6:40 (Pacific)
 gcloud run jobs add-iam-policy-binding insights-nightly --region us-west1 --project PROJECT \
-  --member=serviceAccount:SERVICE_ACCOUNT --role=roles/run.invoker
+  --member=serviceAccount:$JOB_SA --role=roles/run.invoker
 gcloud scheduler jobs create http insights-nightly --location us-west1 --project PROJECT \
   --schedule "40 6 * * 1-5" --time-zone "America/Los_Angeles" --http-method POST \
   --uri "https://run.googleapis.com/v2/projects/PROJECT/locations/us-west1/jobs/insights-nightly:run" \
-  --oauth-service-account-email SERVICE_ACCOUNT
+  --oauth-service-account-email $JOB_SA
 
 # Try it now
 gcloud run jobs execute insights-nightly --region us-west1 --project PROJECT --wait
 ```
+
+Then in the Google Admin console (super admin): **Security → Access and data
+control → API controls → Manage domain-wide delegation → Add new**, with the
+job account's `uniqueId` and only the scope
+`https://www.googleapis.com/auth/gmail.send`. Keep the web app's entry to
+`https://www.googleapis.com/auth/calendar.events` alone.
+
+Keep the list of people with roles on the Google Cloud project short: anyone
+who can deploy code or act as these service accounts could use the
+delegation.
 
 ## Backups and alerts
 

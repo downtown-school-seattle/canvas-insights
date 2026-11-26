@@ -105,22 +105,34 @@ def school() -> SchoolSettings:
     return cached
 
 
-def editors(area: str) -> list[str]:
-    return list((_raw().get("editors") or {}).get(area) or [])
+def editors(area: str) -> list[dict]:
+    """The people (Canvas user id and name) who can change an area. Matched
+    on the Canvas user id from the launch, which people can't change
+    themselves, never on an email address."""
+    out = []
+    for p in (_raw().get("editors") or {}).get(area) or []:
+        if isinstance(p, dict) and str(p.get("id", "")).isdigit():
+            out.append({"id": int(p["id"]), "name": str(p.get("name") or "")})
+    return out
+
+
+def editor_ids(area: str) -> set[int]:
+    return {p["id"] for p in editors(area)}
 
 
 def is_admin() -> bool:
     return bool((session.get("desk") or {}).get("admin"))
 
 
-def my_email() -> str:
-    return ((session.get("user") or {}).get("email") or "").lower()
+def my_id() -> int:
+    uid = str((session.get("user") or {}).get("canvas_user_id") or "")
+    return int(uid) if uid.isdigit() else 0
 
 
 def can_edit(area: str) -> bool:
     if not session.get("user"):
         return False
-    return is_admin() or (bool(my_email()) and my_email() in editors(area))
+    return is_admin() or (my_id() > 0 and my_id() in editor_ids(area))
 
 
 def my_areas() -> list[str]:
@@ -179,6 +191,26 @@ def _names(v, limit=40) -> list[str]:
     return out
 
 
+# A repeated group that itself repeats or has alternatives, like (a+)+,
+# (\w*)* or (a|ab)+, can take exponentially long on some text; so can a
+# backreference. Such patterns
+# are refused rather than allowed to freeze pages that read titles.
+_NESTED = re.compile(r"\((?:[^()\\]|\\.)*[+*}|](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d)")
+_BACKREF = re.compile(r"\\[1-9]|\(\?P=")
+MAX_PATTERN = 200
+
+
+def safe_regex(p: str):
+    if len(p) > MAX_PATTERN:
+        raise Invalid(f"is too long (keep it under {MAX_PATTERN} characters)")
+    if _NESTED.search(p) or _BACKREF.search(p):
+        raise Invalid("repeats a group that already repeats, which can freeze Insights; simplify it")
+    try:
+        return re.compile(p, re.I)
+    except re.error as e:
+        raise Invalid(f"isn't a valid pattern ({e})")
+
+
 def _pattern(groups: int | None = None, allow_empty: bool = True):
     def check(v):
         p = _text(v, 300)
@@ -186,10 +218,7 @@ def _pattern(groups: int | None = None, allow_empty: bool = True):
             if allow_empty:
                 return ""
             raise Invalid("can't be empty")
-        try:
-            rx = re.compile(p, re.I)
-        except re.error as e:
-            raise Invalid(f"isn't a valid pattern ({e})")
+        rx = safe_regex(p)
         if groups is not None and rx.groups != groups:
             raise Invalid("needs exactly one part in brackets, the label to show")
         return p
@@ -380,18 +409,20 @@ def save(area: str, changes: dict, who: str) -> list[str]:
     return labels
 
 
-def save_editors(area: str, emails, who: str) -> list[str]:
+def save_editors(area: str, people, who: str) -> list[dict]:
+    """Set who can change an area: Canvas users, by id."""
     if area not in AREAS:
         raise Invalid("Unknown area.")
-    cleaned = []
-    for e in emails or []:
-        e = _text(e).lower()
-        if not e:
-            continue
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e):
-            raise Invalid(f"“{e}” isn't an email address.")
-        if e not in cleaned:
-            cleaned.append(e)
+    cleaned, seen = [], set()
+    for p in people or []:
+        if not isinstance(p, dict) or not str(p.get("id", "")).isdigit():
+            raise Invalid("Choose people from the search, so they're matched to their Canvas account.")
+        pid = int(p["id"])
+        if pid not in seen:
+            seen.add(pid)
+            cleaned.append({"id": pid, "name": _text(p.get("name"), 120)})
+    if len(cleaned) > 40:
+        raise Invalid("Name up to 40 people.")
     store = current_app.extensions["request_store"]
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 

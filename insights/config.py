@@ -227,12 +227,17 @@ class Settings:
     reminder_sender: str = ""
 
     @classmethod
-    def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
+    def from_env(cls, env: dict[str, str] | None = None, secrets: bool = True) -> "Settings":
+        """Settings from the environment. ``secrets=False`` is for the nightly
+        job, which never signs anyone in: it runs without the session
+        secret, the tool's private key or the Canvas API secret."""
         env = dict(os.environ if env is None else env)
+        optional = () if secrets else ("SESSION_SECRET", "TOOL_PRIVATE_KEY", "API_CLIENT_SECRET",
+                                       "TOOL_BASE_URL", "LTI_CLIENT_ID", "API_CLIENT_ID")
 
         def need(name: str) -> str:
             value = env.get(name, "").strip()
-            if not value:
+            if not value and name not in optional:
                 raise ConfigError(f"Missing required setting {name}")
             return value
 
@@ -240,7 +245,7 @@ class Settings:
             return tuple(s.strip() for s in env.get(name, "").replace("\n", " ").replace(",", " ").split() if s.strip())
 
         session_secret = need("SESSION_SECRET")
-        if len(session_secret) < 32:
+        if secrets and len(session_secret) < 32:
             raise ConfigError("SESSION_SECRET must be at least 32 characters")
 
         return cls(

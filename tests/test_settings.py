@@ -8,6 +8,7 @@ from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person, bo
 from .fake_canvas import TEACHER_ID
 
 INSTRUCTOR_ROLE = "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
+NANCE = 2001
 
 
 @pytest.fixture
@@ -29,7 +30,7 @@ def admin(desk_app, fake):
 
 @pytest.fixture
 def nance(desk_app, fake):
-    return Person(desk_app, fake, TEACHER_ID, INSTRUCTOR_ROLE, "nance@school.test", "Nance Support")
+    return Person(desk_app, fake, NANCE, INSTRUCTOR_ROLE, "nance@school.test", "Nance Support")
 
 
 @pytest.fixture
@@ -50,12 +51,15 @@ def test_only_admins_and_named_people_see_settings(admin, nance, student):
     assert [a["key"] for a in data["areas"]] == ["requests", "support", "curriculum"]
     assert admin.get("/settings").status_code == 200
     # An admin names Nance for Requests only.
-    assert admin.post("/api/settings/requests/editors", {"emails": ["Nance@School.test"]}).status_code == 200
+    found = admin.get("/api/people?q=nance").get_json()["people"]
+    assert found == [{"id": NANCE, "name": "Nance Support", "detail": "nance@school.test"}]
+    assert admin.post("/api/settings/requests/editors", {"people": found}).status_code == 200
     assert [a["key"] for a in nance.get("/api/settings").get_json()["areas"]] == ["requests"]
     assert nance.get("/api/requests/me").get_json()["settings"] is True
     assert nance.post("/api/settings/support", {"values": {"low_grade_threshold": 60}}).status_code == 403
-    assert nance.post("/api/settings/requests/editors", {"emails": []}).status_code == 403
-    assert admin.post("/api/settings/requests/editors", {"emails": ["not an email"]}).status_code == 400
+    assert nance.post("/api/settings/requests/editors", {"people": []}).status_code == 403
+    # Only Canvas accounts, by id: an email address alone isn't accepted.
+    assert admin.post("/api/settings/requests/editors", {"people": ["nance@school.test"]}).status_code == 400
 
 
 def test_changing_accommodations_takes_effect_without_a_redeploy(admin, student, desk_app):
@@ -162,3 +166,41 @@ def test_pages_still_work_if_the_settings_store_fails(admin, desk_app):
             assert settings_store.school() == desk_app.config["SETTINGS"].school
     finally:
         desk_app.extensions["request_store"] = real
+
+
+def test_people_are_matched_on_canvas_id_not_email(admin, desk_app, fake):
+    # Someone who sets their Canvas email to Nance's isn't Nance.
+    admin.post("/api/settings/requests/editors", {"people": [{"id": NANCE, "name": "Nance Support"}]})
+    impostor = Person(desk_app, fake, 2002, INSTRUCTOR_ROLE, "nance@school.test", "Not Nance")
+    assert impostor.get("/api/settings").status_code == 403
+
+
+def test_people_search_leaves_out_students_and_needs_permission(admin, nance, student):
+    assert [p["name"] for p in admin.get("/api/people?q=school").get_json()["people"]] == ["Avery Admin", "Nance Support"]
+    assert student.get("/api/people?q=dev").status_code == 403
+    assert nance.get("/api/people?q=dev").status_code == 403
+
+
+def test_patterns_that_could_freeze_insights_are_refused(admin):
+    for bad in ["(a+)+$", "(\\w*)*x", "(a|ab)+", "(x)\\1", "a" * 201]:
+        resp = admin.post("/api/settings/support", {"values": {"summative_pattern": bad}})
+        assert resp.status_code == 400, bad
+    assert admin.post("/api/settings/support", {"values": {"section_label_pattern": "(Block|Period) ?(\\d+)"}}).status_code == 400
+    assert admin.post("/api/settings/support", {"values": {"summative_pattern": "\\(S\\)|summative|\\[S\\]"}}).status_code == 200
+
+
+def test_the_nightly_job_runs_without_the_apps_secrets(monkeypatch):
+    from insights import jobs
+
+    for name in ("SESSION_SECRET", "TOOL_PRIVATE_KEY", "API_CLIENT_SECRET", "TOOL_BASE_URL", "LTI_CLIENT_ID", "API_CLIENT_ID"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CANVAS_BASE_URL", "https://canvas.test")
+    monkeypatch.setenv("REQUESTS_STORE", "memory")
+    app = jobs.job_app()
+    assert app.config["SETTINGS"].session_secret == ""
+
+    class NoGoogle:
+        def token(self):
+            raise AssertionError("not needed")
+
+    assert jobs.run(app, http=object(), auth=NoGoogle())  # nothing set up, nothing to do

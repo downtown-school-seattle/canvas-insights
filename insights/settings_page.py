@@ -1,7 +1,8 @@
 """The Settings page: change day-to-day school settings without a redeploy.
 
 Canvas admins can change every area and choose who else can change each
-one. People named for an area (by school email) can change that area only.
+one. People named for an area (picked from Canvas, matched on their Canvas
+user id) can change that area only.
 Everyone else gets a 403. See settings_store.py for what's stored.
 """
 
@@ -100,6 +101,42 @@ def save(area: str):
     return jsonify({"changed": changed, "area": _area(area), "history": ss.history(ss.my_areas())})
 
 
+@bp.route("/api/people")
+def people():
+    """Find staff to name as editors: Canvas admins search the whole Canvas
+    account; curriculum leads search people who've opened Insights (not as
+    students). Returns Canvas user ids and names."""
+    if not _launched():
+        return _error(403, "forbidden", "Open Insights from Canvas first.")
+    if not (ss.is_admin() or ss.can_edit("curriculum")):
+        return _error(403, "forbidden", "Only admins and curriculum leads can look people up.")
+    q = (request.args.get("q") or "").strip()[:60]
+    if len(q) < 2:
+        return jsonify({"people": []})
+    found: dict[int, dict] = {}
+    try:
+        for p in current_app.extensions["request_store"].all("people"):
+            if p.get("student") or not str(p.get("id", "")).isdigit():
+                continue
+            if q.lower() in (p.get("name") or "").lower() or q.lower() in (p.get("email") or "").lower():
+                found[int(p["id"])] = {"id": int(p["id"]), "name": p.get("name") or "", "detail": p.get("email") or ""}
+    except StoreError as e:
+        current_app.logger.warning("people search: %s", e)
+    if ss.is_admin():
+        from .canvas import CanvasError
+        from .desk import _client
+
+        try:
+            account = session["desk"]["account_id"]
+            for u in _client().get(f"/accounts/{account}/users", {"search_term": q, "per_page": 15}) or []:
+                found.setdefault(int(u["id"]), {"id": int(u["id"]), "name": u.get("name") or "",
+                                                "detail": u.get("login_id") or u.get("email") or ""})
+        except (CanvasError, KeyError, ValueError) as e:
+            current_app.logger.info("people search in Canvas: %s", e)
+    rows = sorted(found.values(), key=lambda p: p["name"].lower())[:15]
+    return jsonify({"people": rows})
+
+
 @bp.route("/api/settings/<area>/editors", methods=["POST"])
 def save_editors(area: str):
     err = _checked_post(area)
@@ -108,7 +145,7 @@ def save_editors(area: str):
     if not ss.is_admin():
         return _error(403, "forbidden", "Only Canvas admins choose who can change settings.")
     try:
-        ss.save_editors(area, (request.get_json(silent=True) or {}).get("emails"), _who())
+        ss.save_editors(area, (request.get_json(silent=True) or {}).get("people"), _who())
     except ss.Invalid as e:
         return _error(400, "invalid", str(e))
     except StoreError as e:

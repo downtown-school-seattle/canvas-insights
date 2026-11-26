@@ -333,7 +333,9 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
         session["support"] = {"account_id": account_id}
     from .desk import remember_person
 
-    remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""))
+    student = any(r.endswith(("#Student", "#Learner")) for r in roles) and not admin \
+        and not any(r.endswith(("#Instructor", "#Faculty", "#Staff", "#TeachingAssistant")) for r in roles)
+    remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
     target = url_for("support.page") if admin else url_for("desk.page")
     if current_token() is None:
         target = url_for("oauth.start", next="support" if admin else "desk")
