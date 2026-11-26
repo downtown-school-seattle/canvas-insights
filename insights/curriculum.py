@@ -6,11 +6,12 @@ accreditation. Two kinds of information:
 * **Written by teachers** (kept in Firestore, see store.py): for each course
   and school year, a description and its units. Each unit has the fields the
   Academic Leadership Team chose: a description, about how many class
-  sessions, essential questions (or enduring understandings), the skills it
-  develops with a sentence on how each shows up, example summatives,
-  materials and texts, and cross-cutting themes. Curriculum leads keep the
-  shared lists those come from: school-wide skills, each department's
-  skills, and themes.
+  sessions, essential questions (or enduring understandings), example
+  summatives, materials and texts, and checks against the shared lists
+  (skills, themes, or any other list the team defines), each with a sentence
+  on how it shows up. Curriculum leads keep those lists, for each school
+  year: items can be renamed, retired or merged, and an earlier year keeps
+  the lists it had.
 * **Read from Canvas** as evidence: each course's summative assignments
   (title, due date and type). Never grades,
   submissions or anything about students. Canvas only lets a teacher read
@@ -24,8 +25,8 @@ until the teacher marks it ready. Completion figures and the self-study
 documents are for curriculum leads. Students never see any of it.
 
 Nothing here is generated or guessed by AI: types come from simple keyword
-rules on the title (teachers can correct them), and skills and themes are
-checked by teachers.
+rules on the title (teachers can correct them), and list items are checked
+by teachers.
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, Response, current_app, jsonify, render_template, request, session, url_for
 
 from . import school as school_mod
+from . import settings_store
+from .settings_store import school as school_settings
 from .analytics import assignment_kind
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
@@ -108,7 +111,7 @@ def school_year(d: date, start_month: int) -> str:
 
 
 def current_year() -> str:
-    s = _settings().school
+    s = school_settings()
     return school_year(_now().astimezone(ZoneInfo(s.timezone)).date(), s.year_start_month)
 
 
@@ -164,18 +167,45 @@ def _text(value, limit: int = MAX_TEXT) -> str:
 # --- Who can see and change what ----------------------------------------------------
 
 
-def lists_doc() -> dict:
-    doc = _store().get(META, "lists") or {}
+DEFAULT_KINDS = [
+    {"id": "skills", "name": "Skills", "per_department": True},
+    {"id": "themes", "name": "Themes", "per_department": False},
+]
+
+
+def _lists_id(year: str) -> str:
+    return f"lists-{year}"
+
+
+def lists_doc(year: str | None = None) -> dict:
+    """The shared lists for a school year. Each year keeps its own copy: the
+    first time a new year's lists are read, last year's are copied forward,
+    so renaming or merging later never rewrites an earlier year's record."""
+    year = year or current_year()
+    store = _store()
+    doc = store.get(META, _lists_id(year))
+    if doc is None:
+        doc = {}
+        first = int(year[:4]) if re.fullmatch(r"\d{4}-\d{2}", year) else 0
+        for back in range(1, 8):
+            prior = store.get(META, _lists_id(f"{first - back}-{str(first - back + 1)[-2:]}"))
+            if prior is not None:
+                doc = {k: v for k, v in prior.items() if k != "id"}
+                break
+        if doc and year == current_year():
+            store.put(META, _lists_id(year), doc)
     return {
-        "leads": [e for e in doc.get("leads") or [] if isinstance(e, str)],
         "big_idea_label": doc.get("big_idea_label") or BIG_IDEA_LABELS[0],
-        "school_skills": doc.get("school_skills") or [],
-        "department_skills": doc.get("department_skills") or {},
-        "themes": doc.get("themes") or [],
-        "courses": doc.get("courses") or {},       # key -> {department, grades, order, hidden}
+        "kinds": doc.get("kinds") or [dict(k) for k in DEFAULT_KINDS],
+        "items": doc.get("items") or [],            # {id, kind, name, description, department, retired}
+        "courses": doc.get("courses") or {},        # key -> {department, grades, order, hidden}
         "manual": doc.get("manual") or [],          # hand-entered courses
-        "departments": doc.get("departments") or [],  # extra departments leads added
+        "departments": doc.get("departments") or [],  # departments leads added
     }
+
+
+def item_names(lists: dict) -> dict[str, str]:
+    return {i["id"]: i["name"] for i in lists["items"]}
 
 
 def _teaching() -> dict:
@@ -203,7 +233,7 @@ def _access(lists: dict | None = None) -> dict:
     lists = lists if lists is not None else lists_doc()
     me = _me()
     admin = _admin()
-    lead = admin or (bool(me["email"]) and me["email"] in [e.lower() for e in lists["leads"]])
+    lead = admin or (bool(me["email"]) and me["email"] in settings_store.editors("curriculum"))
     teaching = _teaching()
     keys = sorted({c["key"] for c in teaching["courses"]})
     return {"admin": admin, "lead": lead, "teacher": bool(keys), "staff": admin or lead or bool(keys),
@@ -311,7 +341,7 @@ def _save_evidence(courses: list[dict], year: str) -> list[str]:
     and keep them. Returns the names of courses Canvas wouldn't show."""
     if not courses:
         return []
-    who, s, now = _me()["name"], _settings(), _now()
+    who, s, now, sch = _me()["name"], _settings(), _now(), school_settings()
     token, http = current_token(), current_app.extensions["http"]
     sleep = current_app.extensions.get("sleep") or time.sleep
     if token is None:
@@ -319,7 +349,7 @@ def _save_evidence(courses: list[dict], year: str) -> list[str]:
 
     def one(course):  # runs in a worker thread: no Flask context here
         client = CanvasClient(s.canvas_base_url, token, http, sleep=sleep)
-        return _course_evidence(client, course, year, who, s.school, now)
+        return _course_evidence(client, course, year, who, sch, now)
 
     skipped = []
     with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
@@ -393,7 +423,7 @@ def _pages(year: str) -> dict[str, dict]:
 
 
 def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
-    s = _settings().school
+    s = school_settings()
     evidence = _store().query(EVIDENCE, "year", "==", year)
     pages = _pages(year)
     courses: dict[str, dict] = {}
@@ -513,8 +543,8 @@ def page():
     from .desk import csrf_token
 
     s = _settings()
-    return render_template("curriculum.html", school_name=s.school.name, csrf=csrf_token(),
-                           admin=_admin(), menu_label=s.school.menu_label)
+    return render_template("curriculum.html", school_name=school_settings().name, csrf=csrf_token(),
+                           admin=_admin(), menu_label=school_settings().menu_label)
 
 
 @bp.route("/api/curriculum")
@@ -523,7 +553,7 @@ def overview(access):
     year = request.args.get("year") or current_year()
     if not re.fullmatch(r"\d{4}-\d{2}", year):
         raise Refusal(400, "Choose a school year.")
-    lists = lists_doc()
+    lists = lists_doc(year)
     refreshed = None
     if year == current_year():
         evidence = _store().query(EVIDENCE, "year", "==", year)
@@ -550,10 +580,11 @@ def overview(access):
         "year": year,
         "current_year": current_year(),
         "years": _years(year),
-        "me": {"name": me["name"], "lead": access["lead"], "admin": access["admin"], "keys": access["keys"]},
-        "lists": {**{k: lists[k] for k in ("big_idea_label", "school_skills", "department_skills", "themes")},
-                  "leads": lists["leads"] if access["lead"] else [],
-                  "manual": lists["manual"] if access["lead"] else []},
+        "me": {"name": me["name"], "lead": access["lead"], "admin": access["admin"], "keys": access["keys"],
+               "settings": bool(settings_store.my_areas())},
+        "lists": {**{k: lists[k] for k in ("big_idea_label", "kinds", "items")},
+                  "manual": lists["manual"] if access["lead"] else [],
+                  "extra_departments": lists["departments"] if access["lead"] else []},
         "big_idea_labels": list(BIG_IDEA_LABELS),
         "types": TYPES,
         "refreshed": refreshed,
@@ -571,7 +602,7 @@ def course_detail(access, key):
     doc = _store().get(PAGES, f"{year}_{key}") or {}
     last = _last_year(year)
     prior = _store().get(PAGES, f"{last}_{key}") if last else None
-    lists = lists_doc()
+    lists = lists_doc(year)
     manual = next((m for m in lists["manual"] if m["key"] == key), None)
     inside = _in_department(access, key, year, lists)
     return jsonify({
@@ -599,6 +630,7 @@ def _clean_units(raw, lists: dict) -> list[dict]:
         raise Refusal(400, "Units must be a list.")
     if len(raw) > MAX_UNITS:
         raise Refusal(400, f"A course can have up to {MAX_UNITS} units.")
+    kinds = {k["id"] for k in lists["kinds"]}
     units = []
     for u in raw:
         if not isinstance(u, dict):
@@ -631,10 +663,10 @@ def _clean_units(raw, lists: dict) -> list[dict]:
             "sessions": sessions,
             "description": _text(u.get("description")),
             "big_ideas": _text(u.get("big_ideas")),
-            "skills": notes(u.get("skills")),
+            "checks": {kind: notes(items) for kind, items in (u.get("checks") or {}).items()
+                       if kind in kinds and isinstance(items, list)},
             "examples": examples,
             "materials": _text(u.get("materials")),
-            "themes": notes(u.get("themes")),
             "links": [_text(k, 40) for k in (u.get("links") or [])[:MAX_ITEMS] if k],
         })
     return units
@@ -745,52 +777,86 @@ def comment(access, key):
 # --- Shared lists (curriculum leads) -------------------------------------------------
 
 
-def _clean_list(raw, limit=200, with_description=True) -> list[dict]:
+def _uses(year: str) -> dict[str, int]:
+    """How many of this year's units check each list item."""
+    counts: dict[str, int] = {}
+    for p in _pages(year).values():
+        for u in p.get("units") or []:
+            for items in (u.get("checks") or {}).values():
+                for it in items:
+                    counts[it["id"]] = counts.get(it["id"], 0) + 1
+    return counts
+
+
+def _clean_kinds(raw, current: list[dict]) -> list[dict]:
     out, seen = [], set()
-    for it in (raw or [])[:limit]:
-        if not isinstance(it, dict):
+    for k in (raw or [])[:12]:
+        if not isinstance(k, dict):
             continue
-        name = _text(it.get("name"), 120)
+        name = _text(k.get("name"), 60)
         if not name or name.lower() in seen:
             continue
         seen.add(name.lower())
-        row = {"id": _text(it.get("id"), 40) or new_id(), "name": name}
-        if with_description:
-            row["description"] = _text(it.get("description"), 600)
-        out.append(row)
+        kid = re.sub(r"[^a-z0-9-]+", "-", _text(k.get("id"), 40).lower()).strip("-") or "k-" + new_id()[:8]
+        out.append({"id": kid, "name": name, "per_department": bool(k.get("per_department"))})
+    if not out:
+        raise Refusal(400, "Keep at least one list.")
+    return out
+
+
+def _clean_items(raw, kinds: set[str]) -> list[dict]:
+    out, seen = [], set()
+    for it in (raw or [])[:600]:
+        if not isinstance(it, dict):
+            continue
+        name = _text(it.get("name"), 120)
+        kind = _text(it.get("kind"), 40)
+        dept = _text(it.get("department"), 80)
+        if not name or kind not in kinds:
+            continue
+        sig = (kind, dept.lower(), name.lower())
+        if sig in seen:
+            raise Refusal(400, f"“{name}” is on the list twice. Merge them instead.")
+        seen.add(sig)
+        out.append({"id": _text(it.get("id"), 40) or new_id(), "kind": kind, "name": name,
+                    "description": _text(it.get("description"), 600), "department": dept,
+                    "retired": bool(it.get("retired"))})
     return out
 
 
 @bp.route("/api/curriculum/lists", methods=["POST"])
 @_guard
 def save_lists(access):
+    """Change this year's shared lists. Earlier years keep their own."""
     if not access["lead"]:
         raise Refusal(403, "Only curriculum leads can change the shared lists.")
     body = request.get_json(silent=True) or {}
-    store = _store()
+    year = current_year()
+    lists = lists_doc(year)
     changes: dict = {}
-    if "school_skills" in body:
-        changes["school_skills"] = _clean_list(body["school_skills"])
-    if "department_skills" in body:
-        raw = body["department_skills"] if isinstance(body["department_skills"], dict) else {}
-        changes["department_skills"] = {_text(d, 80): _clean_list(v) for d, v in raw.items() if _text(d, 80)}
-    if "themes" in body:
-        changes["themes"] = _clean_list(body["themes"], 40)
+    kinds = lists["kinds"]
+    if "kinds" in body:
+        kinds = _clean_kinds(body["kinds"], lists["kinds"])
+        kept = {k["id"] for k in kinds}
+        for k in lists["kinds"]:
+            if k["id"] not in kept and any(i["kind"] == k["id"] for i in lists["items"]):
+                raise Refusal(400, f"“{k['name']}” still has items. Remove or move them first.")
+        changes["kinds"] = kinds
+    if "items" in body:
+        items = _clean_items(body["items"], {k["id"] for k in kinds})
+        kept = {i["id"] for i in items}
+        uses = _uses(year)
+        names = item_names(lists)
+        gone = [i for i in lists["items"] if i["id"] not in kept and uses.get(i["id"])]
+        if gone:
+            raise Refusal(400, "“" + names[gone[0]["id"]] + f"” is checked on {uses[gone[0]['id']]} unit(s). "
+                          "Retire it, or merge it into another item, instead of removing it.")
+        changes["items"] = items
     if "big_idea_label" in body:
         label = _text(body["big_idea_label"], 60)
         if not label:
             raise Refusal(400, "Name the big-idea field.")
         changes["big_idea_label"] = label
-    if "leads" in body:
-        emails = []
-        for e in body["leads"] or []:
-            e = _text(e, 200).lower()
-            if e and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e) and e not in emails:
-                emails.append(e)
-        me = _me()["email"]
-        if not access["admin"] and me not in emails:
-            raise Refusal(400, "You can't remove yourself from the leads; ask an admin.")
-        changes["leads"] = emails
     if "departments" in body:
         changes["departments"] = [d for d in (_text(x, 80) for x in body["departments"] or []) if d][:30]
     if "courses" in body:
@@ -824,11 +890,57 @@ def save_lists(access):
                 "editors": [_text(e, 200).lower() for e in m.get("editors") or [] if "@" in str(e)][:10],
             })
         changes["manual"] = manual
-    if store.get(META, "lists") is None:
-        store.put(META, "lists", {})
-    store.update(META, "lists", lambda doc: {**doc, **changes})
+    _save_lists(year, changes)
     current_app.logger.info("curriculum lists changed by user %s: %s", _me()["id"], sorted(changes))
     return jsonify({"ok": True})
+
+
+def _save_lists(year: str, changes: dict) -> None:
+    store = _store()
+    lists_doc(year)  # makes sure this year's copy exists
+    if store.get(META, _lists_id(year)) is None:
+        store.put(META, _lists_id(year), {})
+    store.update(META, _lists_id(year), lambda doc: {**doc, **changes})
+
+
+@bp.route("/api/curriculum/lists/merge", methods=["POST"])
+@_guard
+def merge_items(access):
+    """Fold some list items into one: every unit that checked any of them
+    now checks the one kept, and their sentences are combined."""
+    if not access["lead"]:
+        raise Refusal(403, "Only curriculum leads can change the shared lists.")
+    body = request.get_json(silent=True) or {}
+    year = current_year()
+    lists = lists_doc(year)
+    by_id = {i["id"]: i for i in lists["items"]}
+    keep = by_id.get(_text(body.get("keep"), 40))
+    merging = [by_id.get(_text(x, 40)) for x in body.get("merge") or []]
+    if not keep or not merging or None in merging or keep in merging:
+        raise Refusal(400, "Choose the item to keep and at least one other to merge into it.")
+    if any(m["kind"] != keep["kind"] for m in merging):
+        raise Refusal(400, "Only items in the same list can be merged.")
+    gone = {m["id"] for m in merging}
+    store = _store()
+    changed_units = 0
+    for doc_id in [f"{year}_{k}" for k in _pages(year)]:
+        def change(doc):
+            nonlocal changed_units
+            for u in doc.get("units") or []:
+                items = (u.get("checks") or {}).get(keep["kind"]) or []
+                if not any(it["id"] in gone for it in items):
+                    continue
+                changed_units += 1
+                notes = [it.get("note", "") for it in items if it["id"] == keep["id"] or it["id"] in gone]
+                note = " ".join(dict.fromkeys(n.strip() for n in notes if n and n.strip()))
+                rest = [it for it in items if it["id"] != keep["id"] and it["id"] not in gone]
+                u["checks"][keep["kind"]] = rest + [{"id": keep["id"], "note": note[:600]}]
+            return doc
+        store.update(PAGES, doc_id, change)
+    names = ", ".join(m["name"] for m in merging)
+    _save_lists(year, {"items": [i for i in lists["items"] if i["id"] not in gone]})
+    current_app.logger.info("curriculum: user %s merged %s into %s", _me()["id"], sorted(gone), keep["id"])
+    return jsonify({"ok": True, "units": changed_units, "message": f"Merged {names} into {keep['name']}."})
 
 
 @bp.route("/api/curriculum/refresh", methods=["POST"])
@@ -849,23 +961,16 @@ def export(access, doc):
     year = request.args.get("year") or current_year()
     if doc not in ("guide", "sequence", "themes") or not re.fullmatch(r"\d{4}-\d{2}", year):
         raise Refusal(404, "No such document.")
-    lists = lists_doc()
+    lists = lists_doc(year)
     built = build_map(year, lists)
     for c in built["courses"]:
         names = {it["id"]: it["name"] for it in c["summatives"]}
         for u in c["page"]["units"]:
             u["example_names"] = [names[i] for i in u.get("examples") or [] if i in names]
-    s = _settings().school
+    s = school_settings()
     body = render_template("curriculum_doc.html", doc=doc, year=year, school_name=s.name, lists=lists,
-                           skills=_skill_names(lists), themes={t["id"]: t["name"] for t in lists["themes"]},
+                           names_by_id=item_names(lists),
                            names={c["key"]: c["name"] for c in built["courses"]}, **built)
-    filename = {"guide": "course-guide", "sequence": "scope-and-sequence", "themes": "cross-cutting-themes"}[doc]
+    filename = {"guide": "course-guide", "sequence": "scope-and-sequence", "themes": "skills-and-themes"}[doc]
     return Response(body, mimetype="text/html", headers={
         "Content-Disposition": f'attachment; filename="{filename}-{html.escape(year)}.html"'})
-
-
-def _skill_names(lists: dict) -> dict[str, str]:
-    names = {s["id"]: s["name"] for s in lists["school_skills"]}
-    for skills in lists["department_skills"].values():
-        names.update({s["id"]: s["name"] for s in skills})
-    return names

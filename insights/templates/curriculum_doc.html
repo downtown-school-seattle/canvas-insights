@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>{{ {"guide": "Course guide", "sequence": "Scope and sequence", "themes": "Cross-cutting themes"}[doc] }} {{ year }} · {{ school_name }}</title>
+<title>{{ {"guide": "Course guide", "sequence": "Scope and sequence", "themes": "Skills and themes across courses"}[doc] }} {{ year }} · {{ school_name }}</title>
 <style>
   body { font: 11pt/1.5 Georgia, "Times New Roman", serif; color: #222; max-width: 7.5in; margin: 0.6in auto; padding: 0 0.3in; }
   h1 { font-size: 20pt; margin: 0 0 4pt; }
@@ -19,7 +19,7 @@
 </style>
 </head>
 <body>
-{% set labels = {"guide": "Course guide and pathways", "sequence": "Scope and sequence", "themes": "Cross-cutting themes"} %}
+{% set labels = {"guide": "Course guide and pathways", "sequence": "Scope and sequence", "themes": "Skills and themes across courses"} %}
 <h1>{{ labels[doc] }}</h1>
 <p class="meta">{{ school_name }} · {{ year }} · Built from the curriculum map. Course pages are written by teachers; example summatives come from Canvas.</p>
 
@@ -52,10 +52,9 @@
         <table>
           {% if u.description %}<tr><th>Description</th><td class="pre">{{ u.description }}</td></tr>{% endif %}
           {% if u.big_ideas %}<tr><th>{{ lists.big_idea_label }}</th><td class="pre">{{ u.big_ideas }}</td></tr>{% endif %}
-          {% if u.skills %}<tr><th>Skills</th><td><ul>{% for s in u.skills %}{% if skills[s.id] %}<li><strong>{{ skills[s.id] }}</strong>{% if s.note %}: {{ s.note }}{% endif %}</li>{% endif %}{% endfor %}</ul></td></tr>{% endif %}
+          {% for k in lists.kinds %}{% set checked = (u.checks or {}).get(k.id) or [] %}{% if checked %}<tr><th>{{ k.name }}</th><td><ul>{% for s in checked %}{% if names_by_id[s.id] %}<li><strong>{{ names_by_id[s.id] }}</strong>{% if s.note %}: {{ s.note }}{% endif %}</li>{% endif %}{% endfor %}</ul></td></tr>{% endif %}{% endfor %}
           {% if u.example_names %}<tr><th>Example summatives</th><td>{{ u.example_names | join("; ") }}</td></tr>{% endif %}
           {% if u.materials %}<tr><th>Materials and texts</th><td class="pre">{{ u.materials }}</td></tr>{% endif %}
-          {% if u.themes %}<tr><th>Themes</th><td><ul>{% for t in u.themes %}{% if themes[t.id] %}<li><strong>{{ themes[t.id] }}</strong>{% if t.note %}: {{ t.note }}{% endif %}</li>{% endif %}{% endfor %}</ul></td></tr>{% endif %}
           {% if u.links %}<tr><th>Connects to</th><td>{% for k in u.links %}{{ names.get(k, k) }}{% if not loop.last %}; {% endif %}{% endfor %}</td></tr>{% endif %}
         </table>
       {% endfor %}
@@ -64,18 +63,21 @@
   {% endfor %}
 
 {% else %}
-  {% for t in lists.themes %}
-    <h2>{{ t.name }}</h2>
-    {% if t.description %}<p>{{ t.description }}</p>{% endif %}
-    {% set ns = namespace(any=false) %}
-    <ul>
-    {% for c in courses %}{% for u in c.page.units %}{% for ut in u.themes %}{% if ut.id == t.id %}{% set ns.any = true %}
-      <li><strong>{{ c.name }}</strong>, {{ u.title or "untitled unit" }}{% if ut.note %}: {{ ut.note }}{% endif %}</li>
-    {% endif %}{% endfor %}{% endfor %}{% endfor %}
-    </ul>
-    {% if not ns.any %}<p class="empty">No units tagged yet.</p>{% endif %}
-  {% else %}
-    <p class="empty">No themes have been set up yet.</p>
+  {% for k in lists.kinds %}
+    <h2>{{ k.name }}</h2>
+    {% for item in lists["items"] if item.kind == k.id and not item.retired %}
+      <h3>{{ item.name }}{% if item.department %} <span class="meta">{{ item.department }}</span>{% endif %}</h3>
+      {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+      {% set ns = namespace(any=false) %}
+      <ul>
+      {% for c in courses %}{% for u in c.page.units %}{% for ut in (u.checks or {}).get(k.id) or [] %}{% if ut.id == item.id %}{% set ns.any = true %}
+        <li><strong>{{ c.name }}</strong>, {{ u.title or "untitled unit" }}{% if ut.note %}: {{ ut.note }}{% endif %}</li>
+      {% endif %}{% endfor %}{% endfor %}{% endfor %}
+      </ul>
+      {% if not ns.any %}<p class="empty">Not checked on any unit yet.</p>{% endif %}
+    {% else %}
+      <p class="empty">Nothing on this list yet.</p>
+    {% endfor %}
   {% endfor %}
 {% endif %}
 </body>

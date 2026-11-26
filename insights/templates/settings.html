@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Settings · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
+{% block body %}
+<div class="app settings" id="app">
+  <header class="top">
+    <div>
+      <p class="school">{{ school_name }}</p>
+      <h1>Settings</h1>
+    </div>
+    <div class="top-actions">
+      <a class="control" href="{{ url_for('desk.page') }}">Requests</a>
+      {% if admin %}<a class="control" href="{{ url_for('support.page') }}">Student support</a>{% endif %}
+      <a class="control" href="{{ url_for('curriculum.page') }}">Curriculum map</a>
+    </div>
+  </header>
+  <nav class="views" aria-label="Settings" id="views" hidden></nav>
+  <div id="loading" class="loading-block"><p class="status" role="status" id="status">Loading settings…</p></div>
+  <main id="view" hidden></main>
+  <footer class="foot">
+    <p>Changes apply everywhere within about half a minute and are logged with your name. Bookings and absences already made keep what was chosen at the time.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='settings.js') }}" defer></script>
+{% endblock %}

@@ -5,6 +5,7 @@
                                   # or /demo/student, /demo/requests for Requests
                                   # or /demo/curriculum (a curriculum lead),
                                   #    /demo/curriculum/teacher (a teacher)
+                                  # or /demo/settings (a Canvas admin)
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -126,6 +127,16 @@ def demo_curriculum():
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
     session["cmap_teaching"] = curriculum_demo.teaching_cache("S200")
     return redirect("/curriculum")
+
+
+@app.route("/demo/settings")
+def demo_settings():
+    _seed_curriculum()
+    sign_in(TEACHER_ID, "Avery Admin", "head@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
+    session["support"] = {"account_id": str(ACCOUNT_ID)}
+    session["cmap_teaching"] = curriculum_demo.teaching_cache("S200")
+    return redirect("/settings")
 
 
 @app.route("/demo/curriculum/teacher")

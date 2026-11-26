@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, request, session, url_for
 
+from .settings_store import school as school_settings
 from .analytics import build_insights
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
@@ -101,7 +102,7 @@ def insights(course_id: int):
 
     result = build_insights(
         data,
-        s.school,
+        school_settings(),
         datetime.now(timezone.utc),
         group=request.args.get("group") or "all",
         tag=request.args.get("tag") or "all",
@@ -109,7 +110,7 @@ def insights(course_id: int):
     )
     result["generated_at"] = datetime.fromtimestamp(fetched_at, timezone.utc).isoformat()
     result["diff_tags_note"] = data.diff_tags_note
-    result["school"] = {"name": s.school.name, "timezone": s.school.timezone}
+    result["school"] = {"name": school_settings().name, "timezone": school_settings().timezone}
     result["canvas_url"] = s.canvas_base_url
     result["canvas_requests"] = requests_made
     return jsonify(result)

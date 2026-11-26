@@ -1,0 +1,164 @@
+"""The Settings page: who can change what, checks, and that changes take effect."""
+
+import re
+
+import pytest
+
+from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person, book, school_day
+from .fake_canvas import TEACHER_ID
+
+INSTRUCTOR_ROLE = "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
+
+
+@pytest.fixture
+def desk_app(make_app):
+    from insights import desk, school
+
+    desk.forget_courses()
+    school.forget_all()
+    app = make_app()
+    app.extensions["calendar"] = FakeCalendar()
+    yield app
+    desk.forget_courses()
+
+
+@pytest.fixture
+def admin(desk_app, fake):
+    return Person(desk_app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+
+
+@pytest.fixture
+def nance(desk_app, fake):
+    return Person(desk_app, fake, TEACHER_ID, INSTRUCTOR_ROLE, "nance@school.test", "Nance Support")
+
+
+@pytest.fixture
+def student(desk_app, fake):
+    return Person(desk_app, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
+
+
+def area(person, key):
+    return next(a for a in person.get("/api/settings").get_json()["areas"] if a["key"] == key)
+
+
+def test_only_admins_and_named_people_see_settings(admin, nance, student):
+    assert student.get("/api/settings").status_code == 403
+    assert student.get("/settings").status_code == 403
+    assert nance.get("/api/settings").status_code == 403
+    assert nance.get("/api/requests/me").get_json()["settings"] is False
+    data = admin.get("/api/settings").get_json()
+    assert [a["key"] for a in data["areas"]] == ["requests", "support", "curriculum"]
+    assert admin.get("/settings").status_code == 200
+    # An admin names Nance for Requests only.
+    assert admin.post("/api/settings/requests/editors", {"emails": ["Nance@School.test"]}).status_code == 200
+    assert [a["key"] for a in nance.get("/api/settings").get_json()["areas"]] == ["requests"]
+    assert nance.get("/api/requests/me").get_json()["settings"] is True
+    assert nance.post("/api/settings/support", {"values": {"low_grade_threshold": 60}}).status_code == 403
+    assert nance.post("/api/settings/requests/editors", {"emails": []}).status_code == 403
+    assert admin.post("/api/settings/requests/editors", {"emails": ["not an email"]}).status_code == 400
+
+
+def test_changing_accommodations_takes_effect_without_a_redeploy(admin, student, desk_app):
+    req = area(admin, "requests")["fields"]
+    accs = req["accommodations"]["value"]
+    renamed = ["Extended time (1.5x)" if a == "Time and a Half" else a for a in accs]
+    resp = admin.post("/api/settings/requests", {"values": {
+        "accommodations": renamed,
+        "test_blocks": {"Extended time (1.5x)": [105], "Double Time": [70, 70], "Gone": [10]},
+        "accommodation_notes": {"Extended time (1.5x)": "Ask your teacher first."},
+        "absence_reasons": ["Family obligation", "College visit"],
+        "test_start_times": [{"time": "11:00", "label": "11 AM"}, {"time": "08:30", "label": ""}],
+    }})
+    assert resp.status_code == 200, resp.data
+    assert "Accommodations" in resp.get_json()["changed"]
+    options = student.get("/api/requests/me").get_json()["options"]
+    assert "Extended time (1.5x)" in options["accommodations"] and "Time and a Half" not in options["accommodations"]
+    assert options["blocks"] == {"Extended time (1.5x)": [105], "Double Time": [70, 70]}  # "Gone" dropped
+    assert options["reasons"] == ["Family obligation", "College visit"]
+    assert [t["time"] for t in options["start_times"]] == ["08:30", "11:00"]
+    resp = book(student, accommodations=["Extended time (1.5x)"])
+    assert resp.status_code == 201, resp.data
+    (event,) = desk_app.extensions["calendar"].events.values()
+    assert event["end"]["dateTime"].startswith(f"{school_day(3)}T12:45")  # 105 minutes
+    # The booking keeps its sitting length even if the settings change later.
+    admin.post("/api/settings/requests", {"values": {"test_blocks": {"Extended time (1.5x)": [120]}}})
+    (booking,) = desk_app.extensions["request_store"].all("bookings")
+    assert booking["blocks"] == [105]
+    history = admin.get("/api/settings").get_json()["history"]
+    assert history[0]["by"] == "Avery Admin" and "Extended-time sittings" in history[0]["what"]
+
+
+def test_bad_values_are_refused_with_a_reason(admin):
+    resp = admin.post("/api/settings/requests", {"values": {"test_start_times": [{"time": "8am"}]}})
+    assert resp.status_code == 400 and "isn't a time" in resp.get_json()["message"]
+    resp = admin.post("/api/settings/requests", {"values": {"test_minutes": 5}})
+    assert resp.status_code == 400 and "between 10 and 300" in resp.get_json()["message"]
+    resp = admin.post("/api/settings/requests", {"values": {"accommodations": []}})
+    assert resp.status_code == 400
+    resp = admin.post("/api/settings/support", {"values": {"summative_pattern": "(S"}})
+    assert resp.status_code == 400 and "valid pattern" in resp.get_json()["message"]
+    resp = admin.post("/api/settings/support", {"values": {"section_label_pattern": "Block"}})
+    assert resp.status_code == 400 and "brackets" in resp.get_json()["message"]
+    resp = admin.post("/api/settings/curriculum", {"values": {"departments": [{"name": "English", "pattern": "["}]}})
+    assert resp.status_code == 400
+
+
+def test_setting_a_value_back_to_the_file_drops_the_override(admin, desk_app):
+    admin.post("/api/settings/support", {"values": {"low_grade_threshold": 65}})
+    f = area(admin, "support")["fields"]["low_grade_threshold"]
+    assert f["value"] == 65 and f["changed"] is True and f["default"] == 70
+    admin.post("/api/settings/support", {"values": {"low_grade_threshold": "70"}})
+    f = area(admin, "support")["fields"]["low_grade_threshold"]
+    assert f["value"] == 70 and f["changed"] is False
+    assert desk_app.extensions["request_store"].get("app_settings", "school")["overrides"] == {}
+
+
+def test_flags_follow_the_settings(admin):
+    admin.post("/api/settings/support", {"values": {"low_grade_threshold": 99}})
+    rows = admin.get("/api/support/students").get_json()["students"]
+    assert all(any(f["key"] == "low_grade" for f in r["flags"]) for r in rows)
+
+
+def test_departments_from_settings_reach_the_map(admin):
+    admin.post("/api/settings/curriculum", {"values": {"departments": [
+        {"name": "Mathematics", "pattern": "^MATH"}, {"name": "Science", "pattern": "^SCI"}]}})
+    data = admin.get("/api/curriculum").get_json()
+    assert {c["key"]: c["department"] for c in data["courses"]} == {"MATH-ALG1": "Mathematics", "SCI-CHEM": "Science"}
+    codes = area(admin, "curriculum")["course_codes"]
+    assert codes == ["MATH-ALG1", "SCI-CHEM"]
+
+
+def test_a_broken_stored_value_falls_back_to_the_file(admin, desk_app):
+    from insights import settings_store
+
+    store = desk_app.extensions["request_store"]
+    store.put("app_settings", "school", {"overrides": {"test_start_times": "garbage", "late_threshold": 4}})
+    with desk_app.test_request_context():
+        settings_store.forget()
+        s = settings_store.school()
+    assert s.late_threshold == 4
+    assert s.test_start_times == desk_app.config["SETTINGS"].school.test_start_times
+
+
+def test_settings_page_has_csrf(admin):
+    page = admin.get("/settings").get_data(as_text=True)
+    assert re.search(r'name="csrf-token" content="[^"]+"', page)
+    resp = admin.flow.client.post("/api/settings/support", json={"values": {}})
+    assert resp.status_code == 400
+
+
+def test_pages_still_work_if_the_settings_store_fails(admin, desk_app):
+    class Broken:
+        def get(self, *a, **k):
+            raise ConnectionError("no network")
+
+    real = desk_app.extensions["request_store"]
+    desk_app.extensions["request_store"] = Broken()
+    desk_app.extensions.pop("settings_cache", None)
+    try:
+        with desk_app.test_request_context():
+            from insights import settings_store
+
+            assert settings_store.school() == desk_app.config["SETTINGS"].school
+    finally:
+        desk_app.extensions["request_store"] = real

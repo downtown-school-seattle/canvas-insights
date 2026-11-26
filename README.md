@@ -41,6 +41,10 @@ builds the course guide, scope and sequence and themes documents an
 accreditation self-study asks for. It uses no AI: teachers write and check
 everything, and Canvas supplies only summative titles and dates.
 
+A **Settings** page lets Canvas admins, and the people they name for each
+area, change day-to-day settings (accommodations, test times, flag
+thresholds, departments) without a redeploy. Every change is logged.
+
 Every course view can be narrowed to a Canvas **grading period** (the current one by
 default), to one section or one Canvas **differentiation
 tag** (tags also show beside each student, sortable and clickable), and to
@@ -65,7 +69,8 @@ built so any school can run its own copy.
   and each teacher's decision) are kept in the school's own Firestore
   database so teachers can approve them, along with each person's name and
   school email so calendar invites can reach them. The curriculum map keeps
-  teachers' course pages and each course's summative titles and due dates.
+  teachers' course pages and each course's summative titles and due dates,
+  and the Settings page keeps the settings people changed.
   Grades, submissions and comments are never stored.
 - **Each school hosts its own copy.** No one, including the authors, ever holds
   another school's data.

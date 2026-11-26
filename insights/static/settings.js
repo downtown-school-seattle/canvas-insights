@@ -1,0 +1,309 @@
+// Settings: day-to-day school settings, changed without a redeploy.
+// Builds the DOM with textContent only.
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const view = $("view");
+  const nav = $("views");
+  const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  let data = null;
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else if (k === "value") node.value = v;
+      else if (k === "checked") node.checked = !!v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of [].concat(children || [])) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+  function status(kind, text) { return el("p", { class: "status" + (kind ? " " + kind : ""), role: "status", text }); }
+  function when(iso) { return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  let seq = 0;
+  const fid = (name) => "f-" + name + "-" + (++seq);
+
+  async function api(path, body) {
+    const opts = { credentials: "same-origin", headers: {} };
+    if (body !== undefined) {
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      opts.headers["X-CSRF-Token"] = csrf;
+      opts.body = JSON.stringify(body);
+    }
+    let resp, out = {};
+    try { resp = await fetch(path, opts); } catch (e) { throw new Error("Couldn't reach Insights. Check your connection and try again."); }
+    try { out = await resp.json(); } catch (e) { /* not JSON */ }
+    if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    return out;
+  }
+
+  // --- Small editors --------------------------------------------------------------
+
+  function numberField(f, draft, name, unit, hint) {
+    const id = fid(name);
+    return el("div", { class: "field num-field" }, [
+      el("label", { for: id, text: f.label }),
+      hint ? el("p", { class: "hint", text: hint }) : null,
+      el("span", { class: "with-unit" }, [
+        el("input", { type: "number", id, value: String(draft[name]), step: "any", on: { input: (e) => { draft[name] = e.target.value; } } }),
+        unit ? el("span", { class: "muted", text: unit }) : null,
+      ]),
+      f.changed ? el("p", { class: "hint", text: "Changed here. The settings file says " + f.default + (unit ? " " + unit : "") + "." }) : null,
+    ]);
+  }
+
+  function textRows(label, hint, list, placeholder) {
+    const box = el("div", { class: "list-rows" });
+    const draw = () => {
+      box.replaceChildren(...list.map((v, i) => el("div", { class: "simple-row" }, [
+        el("input", { type: "text", value: v, "aria-label": label + " " + (i + 1), placeholder, maxlength: "200", on: { input: (e) => { list[i] = e.target.value; } } }),
+        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { list.splice(i, 1); draw(); } } }),
+      ])));
+    };
+    draw();
+    return el("fieldset", { class: "field" }, [el("legend", { text: label }), hint ? el("p", { class: "hint", text: hint }) : null, box,
+      el("p", {}, el("button", { class: "control", type: "button", text: "Add", on: { click: () => { list.push(""); draw(); box.querySelector(".simple-row:last-child input").focus(); } } }))]);
+  }
+
+  // --- Areas -------------------------------------------------------------------------
+
+  function requestsArea(area) {
+    const f = area.fields;
+    const draft = {
+      test_minutes: f.test_minutes.value, min_gap_minutes: f.min_gap_minutes.value,
+      booking_notice_hours: f.booking_notice_hours.value, absence_lookahead_days: f.absence_lookahead_days.value,
+      absence_reasons: copy(f.absence_reasons.value), test_start_times: copy(f.test_start_times.value),
+    };
+    // One row per accommodation: its note and its sittings travel with it, so renaming keeps them.
+    const accs = f.accommodations.value.map((name) => ({
+      name, note: f.accommodation_notes.value[name] || "", blocks: (f.test_blocks.value[name] || []).join(", "),
+    }));
+    const accBox = el("div", { class: "list-rows" });
+    const drawAccs = () => {
+      accBox.replaceChildren(el("div", { class: "acc-row head", "aria-hidden": "true" }, [
+        el("span", { text: "Accommodation" }), el("span", { text: "Shown to students when they choose it" }), el("span", { text: "Sittings (minutes)" }), el("span")]),
+      ...accs.map((a, i) => el("div", { class: "acc-row" }, [
+        el("input", { type: "text", value: a.name, "aria-label": "Accommodation", maxlength: "200", on: { input: (e) => { a.name = e.target.value; } } }),
+        el("input", { type: "text", value: a.note, "aria-label": "Note shown to students", placeholder: "Optional", maxlength: "600", on: { input: (e) => { a.note = e.target.value; } } }),
+        el("input", { type: "text", value: a.blocks, "aria-label": "Sittings in minutes", placeholder: "Standard", on: { input: (e) => { a.blocks = e.target.value; } } }),
+        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { accs.splice(i, 1); drawAccs(); } } }),
+      ])));
+    };
+    drawAccs();
+    const timesBox = el("div", { class: "list-rows" });
+    const drawTimes = () => {
+      timesBox.replaceChildren(...draft.test_start_times.map((row, i) => el("div", { class: "time-row" }, [
+        el("input", { type: "time", value: row.time, "aria-label": "Start time", on: { input: (e) => { row.time = e.target.value; } } }),
+        el("input", { type: "text", value: row.label, "aria-label": "How it's shown", placeholder: "e.g. 8:25 AM (blocks 1 / 4)", maxlength: "80", on: { input: (e) => { row.label = e.target.value; } } }),
+        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { draft.test_start_times.splice(i, 1); drawTimes(); } } }),
+      ])));
+    };
+    drawTimes();
+
+    const collect = () => {
+      const notes = {}, blocks = {};
+      for (const a of accs) {
+        const name = a.name.trim();
+        if (!name) continue;
+        if (a.note.trim()) notes[name] = a.note.trim();
+        const mins = a.blocks.split(/[,\s]+/).filter(Boolean).map(Number);
+        if (mins.length) blocks[name] = mins;
+      }
+      return Object.assign({}, draft, {
+        accommodations: accs.map((a) => a.name.trim()).filter(Boolean),
+        accommodation_notes: notes, test_blocks: blocks,
+        absence_reasons: draft.absence_reasons.map((s) => s.trim()).filter(Boolean),
+      });
+    };
+
+    return [
+      section("Test accommodations", "What students can ask for on an in-class summative. Leave sittings empty for the standard length; one number is one longer sitting, two numbers (like 70, 70) are two sittings on the same day.", [
+        accBox,
+        el("p", {}, el("button", { class: "control", type: "button", text: "Add an accommodation", on: { click: () => { accs.push({ name: "", note: "", blocks: "" }); drawAccs(); } } })),
+      ]),
+      section("Test times", "", [
+        el("fieldset", { class: "field" }, [el("legend", { text: "Start times" }), el("p", { class: "hint", text: "When students can start an accommodated test, and how each is shown." }), timesBox,
+          el("p", {}, el("button", { class: "control", type: "button", text: "Add a time", on: { click: () => { draft.test_start_times.push({ time: "", label: "" }); drawTimes(); } } }))]),
+        el("div", { class: "num-grid" }, [
+          numberField(f.test_minutes, draft, "test_minutes", "minutes", "Without extended time."),
+          numberField(f.min_gap_minutes, draft, "min_gap_minutes", "minutes"),
+          numberField(f.booking_notice_hours, draft, "booking_notice_hours", "hours"),
+        ]),
+      ]),
+      section("Planned absences", "", [
+        textRows("Reasons", "What students choose from when they plan an absence.", draft.absence_reasons, "Reason"),
+        el("div", { class: "num-grid" }, [numberField(f.absence_lookahead_days, draft, "absence_lookahead_days", "days", "Work due this soon after a student returns is listed too.")]),
+      ]),
+      saveBar(area, collect),
+    ];
+  }
+
+  function supportArea(area) {
+    const f = area.fields;
+    const draft = {};
+    for (const k of Object.keys(f)) draft[k] = f[k].value;
+    const tryBox = el("input", { type: "text", id: "tryTitle", placeholder: "Type an assignment title, e.g. (S) Unit 2 test" });
+    const tryOut = el("p", { class: "hint", role: "status" });
+    const check = () => {
+      const title = tryBox.value;
+      if (!title) { tryOut.textContent = ""; return; }
+      try {
+        const s = draft.summative_pattern && new RegExp(draft.summative_pattern, "i").test(title);
+        const fm = draft.formative_pattern && new RegExp(draft.formative_pattern, "i").test(title);
+        tryOut.textContent = s ? "Counts as summative." : fm ? "Counts as formative." : "Neither (its assignment group's name is checked next).";
+      } catch (e) { tryOut.textContent = "One of the patterns isn't valid."; }
+    };
+    tryBox.addEventListener("input", check);
+    const pattern = (name, hint) => {
+      const id = fid(name);
+      return el("div", { class: "field" }, [el("label", { for: id, text: f[name].label }), el("p", { class: "hint", text: hint }),
+        el("input", { type: "text", id, value: draft[name], class: "mono", on: { input: (e) => { draft[name] = e.target.value; check(); } } })]);
+    };
+    return [
+      section("Flags in Student support and course views", "A student is flagged when any of these is true. Lower numbers flag more students.", [
+        el("div", { class: "num-grid" }, [
+          numberField(f.low_grade_threshold, draft, "low_grade_threshold", "%", "Current grade below this."),
+          numberField(f.low_summative_threshold, draft, "low_summative_threshold", "%", "Summative average below this."),
+          numberField(f.missing_flag_threshold, draft, "missing_flag_threshold", "assignments", "Missing this many in the recent window."),
+          numberField(f.late_threshold, draft, "late_threshold", "assignments", "Late this many in the recent window."),
+          numberField(f.recent_window_days, draft, "recent_window_days", "days", "What counts as recent."),
+          numberField(f.decline_points, draft, "decline_points", "points", "Recent scores this far below earlier ones."),
+          numberField(f.decline_window, draft, "decline_window", "scores", "How many scores count as recent."),
+        ]),
+      ]),
+      el("details", { class: "sheet pad advanced" }, [
+        el("summary", { class: "sheet-h", text: "Advanced: how Insights reads assignment titles" }),
+        el("p", { class: "muted", text: "Patterns are regular expressions, matched without regard to capitals. The title is checked first, then its assignment group's name." }),
+        pattern("summative_pattern", "Default: \\(S\\)|summative"),
+        pattern("formative_pattern", "Default: \\(F\\)|formative"),
+        el("div", { class: "field" }, [el("label", { for: "tryTitle", text: "Try a title" }), tryBox, tryOut]),
+        pattern("section_label_pattern", "Optional. One part in brackets becomes the block label, e.g. (Block ?\\d+). Empty uses section names as they are."),
+      ]),
+      saveBar(area, () => draft),
+    ];
+  }
+
+  function curriculumArea(area) {
+    const f = area.fields;
+    const rows = copy(f.departments.value);
+    const codes = area.course_codes || [];
+    const box = el("div", { class: "list-rows" });
+    const unmatched = el("p", { class: "hint", role: "status" });
+    const matches = (pattern) => { try { const rx = new RegExp(pattern, "i"); return codes.filter((c) => rx.test(c)); } catch (e) { return null; } };
+    const refresh = () => {
+      const taken = new Set();
+      box.querySelectorAll(".dept-row:not(.head)").forEach((rowEl, i) => {
+        const m = matches(rows[i].pattern);
+        const out = rowEl.querySelector(".matches");
+        if (m === null) { out.textContent = "Not a valid pattern"; out.className = "matches bad"; return; }
+        const mine = m.filter((c) => !taken.has(c));
+        mine.forEach((c) => taken.add(c));
+        out.textContent = mine.length ? mine.join(", ") : codes.length ? "No courses match" : "";
+        out.className = "matches";
+      });
+      const left = codes.filter((c) => !taken.has(c));
+      unmatched.textContent = codes.length ? (left.length ? "Not matched (shown under Other): " + left.join(", ") : "Every course matches a department.") : "Course codes appear here once the map has read courses from Canvas.";
+    };
+    const draw = () => {
+      box.replaceChildren(el("div", { class: "dept-row head", "aria-hidden": "true" }, [el("span", { text: "Department" }), el("span", { text: "Course codes that match" }), el("span", { text: "Courses" }), el("span")]),
+        ...rows.map((r, i) => el("div", { class: "dept-row" }, [
+          el("input", { type: "text", value: r.name, "aria-label": "Department", maxlength: "80", on: { input: (e) => { r.name = e.target.value; } } }),
+          el("input", { type: "text", class: "mono", value: r.pattern, "aria-label": "Course code pattern", placeholder: "e.g. ^E\\d", on: { input: (e) => { r.pattern = e.target.value; refresh(); } } }),
+          el("span", { class: "matches" }),
+          el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { rows.splice(i, 1); draw(); } } }),
+        ])));
+      refresh();
+    };
+    draw();
+    return [
+      section("Departments from course codes", "Each course goes to the first department whose pattern matches its Canvas course code. Patterns are regular expressions: ^E\\d means “starts with E and a digit”. Curriculum leads can still move a single course on the map's Shared lists.", [
+        box, unmatched,
+        el("p", {}, el("button", { class: "control", type: "button", text: "Add a department", on: { click: () => { rows.push({ name: "", pattern: "" }); draw(); } } })),
+      ]),
+      el("p", { class: "fine" }, ["Skills, themes and other shared lists are kept on the curriculum map: ", el("a", { href: "/curriculum#lists", text: "Shared lists" }), "."]),
+      saveBar(area, () => ({ departments: rows.filter((r) => r.name.trim() || r.pattern.trim()) })),
+    ];
+  }
+
+  function section(title, hint, children) {
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...children]);
+  }
+
+  function saveBar(area, collect) {
+    const msg = el("p", { class: "status", role: "status" });
+    const btn = el("button", { class: "control primary", type: "button", text: "Save changes" });
+    btn.addEventListener("click", async () => {
+      btn.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
+      try {
+        const out = await api("/api/settings/" + area.key, { values: collect() });
+        Object.assign(area, out.area);
+        data.history = out.history;
+        render(area.key);
+        const after = view.querySelector(".save-bar .status");
+        if (after) { after.textContent = out.changed.length ? "Saved: " + out.changed.join(", ") + "." : "Nothing changed."; after.className = "status ok"; }
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
+    });
+    return el("div", { class: "save-bar" }, [btn, msg]);
+  }
+
+  function editorsBlock(area) {
+    const names = { requests: "Requests settings", support: "Student support settings", curriculum: "the curriculum map's shared lists, and every course page" };
+    const parts = [el("h2", { class: "sheet-h", text: "Who can change these" }),
+      el("p", { class: "muted", text: "Canvas admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : "") })];
+    if (data.admin) {
+      const id = fid("editors");
+      const box = el("textarea", { id, rows: "3", value: area.editors.join("\n"), placeholder: "name@school.org, one per line" });
+      const msg = el("p", { class: "status", role: "status" });
+      const btn = el("button", { class: "control", type: "button", text: "Save people", on: { click: async () => {
+        btn.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
+        try {
+          const out = await api("/api/settings/" + area.key + "/editors", { emails: box.value.split(/[\s,]+/).filter(Boolean) });
+          Object.assign(area, out.area); data.history = out.history;
+          msg.textContent = "Saved."; msg.className = "status ok";
+        } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+        btn.disabled = false;
+      } } });
+      parts.push(el("div", { class: "field" }, [el("label", { for: id, text: "School email addresses" }), box]), el("div", { class: "form-foot" }, [btn, msg]));
+    } else {
+      parts.push(area.editors.length ? el("ul", { class: "plain" }, area.editors.map((e) => el("li", { text: e }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
+    }
+    return el("section", { class: "sheet pad" }, parts);
+  }
+
+  function historyBlock(key) {
+    const rows = (data.history || []).filter((h) => h.area === key).slice(0, 15);
+    if (!rows.length) return null;
+    return el("details", { class: "sheet pad history" }, [
+      el("summary", { text: "Recent changes" }),
+      el("ul", { class: "plain" }, rows.map((h) => el("li", {}, [el("span", { class: "when", text: when(h.at) }), " " + h.by + ": " + h.what]))),
+    ]);
+  }
+
+  // --- Page -----------------------------------------------------------------------------
+
+  function render(key) {
+    const area = data.areas.find((a) => a.key === key) || data.areas[0];
+    nav.replaceChildren(...data.areas.map((a) => el("a", { href: "#" + a.key, "aria-current": a.key === area.key ? "page" : null, text: a.label })));
+    nav.hidden = false;
+    const body = area.key === "requests" ? requestsArea(area) : area.key === "support" ? supportArea(area) : curriculumArea(area);
+    view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
+    view.hidden = false;
+  }
+
+  window.addEventListener("hashchange", () => { if (data) render(location.hash.slice(1)); });
+  api("/api/settings").then((out) => {
+    data = out;
+    $("loading").hidden = true;
+    render(location.hash.slice(1));
+  }).catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+})();
