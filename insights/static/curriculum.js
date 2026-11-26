@@ -349,7 +349,7 @@
     ]);
   }
 
-  function summativesTable(c, draft) {
+  function summativesTable(c, draft, startUnit) {
     const exampleOf = {};
     for (const u of (draft ? draft.units : c.page.units)) for (const id of u.examples || []) (exampleOf[id] = exampleOf[id] || []).push(u.title || "untitled unit");
     const wrap = el("details", { class: "sheet sums-wrap", open: draft ? true : null }, [
@@ -362,8 +362,11 @@
       wrap.append(el("p", { class: "pad muted", text: "No summatives in Canvas yet. Assignments count when their title has (S) or they're in a summative assignment group." }));
       return wrap;
     }
+    const picked = new Set();
+    const heads = ["Summative", "Due", "Type", "Example in"];
     const table = el("table", { class: "sums" }, [
-      el("thead", {}, el("tr", {}, ["Summative", "Due", "Type", "Example in"].map((h) => el("th", { scope: "col", text: h })))),
+      el("thead", {}, el("tr", {}, [startUnit ? el("th", { scope: "col" }, el("span", { class: "visually-hidden", text: "Choose" })) : null,
+        ...heads.map((h) => el("th", { scope: "col", text: h }))])),
     ]);
     const body = el("tbody");
     for (const s of c.summatives) {
@@ -374,6 +377,8 @@
         typeCell = sel;
       } else typeCell = data.types[s.type];
       body.append(el("tr", {}, [
+        startUnit ? el("td", { class: "pick-cell" }, el("input", { type: "checkbox", "aria-label": "Choose " + s.name,
+          on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); } } })) : null,
         el("td", {}, link(s.name, s.url)),
         el("td", { class: "when", text: shortDate(s.due_at) }),
         el("td", {}, typeCell),
@@ -381,7 +386,14 @@
       ]));
     }
     table.append(body);
+    if (startUnit) {
+      wrap.append(el("p", { class: "pad muted", text: "A quick way to start: check the summatives that belong together, then start a unit with them as its examples." }));
+    }
     wrap.append(el("div", { class: "table-wrap" }, table));
+    if (startUnit) {
+      wrap.append(el("div", { class: "pad form-foot start-unit" }, el("button", { class: "control", type: "button", text: "Start a unit with the checked summatives",
+        on: { click: () => { if (picked.size) startUnit([...picked]); } } })));
+    }
     return wrap;
   }
 
@@ -478,7 +490,12 @@
         draft.units.push(Object.assign(blankUnit(), { _open: true })); drawUnits();
         const inputs = unitsBox.querySelectorAll(".unit-title"); if (inputs.length) inputs[inputs.length - 1].focus();
       } } })),
-      c.source !== "manual" ? summativesTable(c, draft) : null,
+      c.source !== "manual" ? summativesTable(c, draft, (ids) => {
+        draft.units.push(Object.assign(blankUnit(), { _open: true, examples: ids }));
+        drawUnits();
+        const inputs = unitsBox.querySelectorAll(".unit-title");
+        if (inputs.length) { inputs[inputs.length - 1].scrollIntoView({ block: "center" }); inputs[inputs.length - 1].focus(); }
+      }) : null,
       el("div", { class: "sheet ready-box" }, [el("label", { class: "check", for: "ready" }, [ready, " Ready for review"]),
         el("p", { class: "hint", text: "While it's a draft, only " + c.department + " teachers and curriculum leads can read this page. Mark it ready to share it with everyone." })]),
       bar,
@@ -676,7 +693,7 @@
         notes.push("“" + r.title + "” is a summative in " + r.keys.map((k) => (byKey(k) || {}).name || k).join(" and ") + ".");
       }
       parts.push(el("section", { class: "sheet" }, [
-        el("h3", { class: "sheet-h", text: "How " + dept + " assesses, from Canvas" }),
+        el("h2", { class: "sheet-h", text: "How " + dept + " assesses, from Canvas" }),
         el("p", { class: "pad muted", text: "Counts of this year's summatives by type. Useful for spotting gaps before units are checked against the lists." }),
         notes.length ? el("ul", { class: "findings" }, notes.map((n) => el("li", { text: n }))) : null,
         el("div", { class: "table-wrap" }, t),
@@ -838,12 +855,38 @@
       if (retired.length) box.append(el("p", { class: "pick-group", text: "Retired: still shown on units that checked them, but can't be newly checked" }), ...retired.map(rowEl));
     };
     draw();
+    // Paste a list from a document: one item per line, "Name: what it means" optional.
+    const pasteId = "paste-" + kind.id;
+    const pasteBox = el("textarea", { id: pasteId, rows: "6", placeholder: "Close reading: Annotating a text for meaning and craft\nWriting an argument\n…" });
+    const paste = el("div", { class: "field paste", hidden: true }, [
+      el("label", { for: pasteId, text: "Paste items, one per line" }),
+      el("p", { class: "hint", text: "Add what each means after a colon if you like. Items already on the list are skipped. Nothing is saved until you press Save." }),
+      pasteBox,
+      el("p", {}, el("button", { class: "control", type: "button", text: "Add these to the list", on: { click: () => {
+        const have = new Set(rows.map((r) => r.name.trim().toLowerCase()));
+        let added = 0;
+        for (const line of pasteBox.value.split("\n")) {
+          const clean = line.replace(/^\s*([-*•\u2022]|\d+[.)])\s*/, "").trim();
+          if (!clean) continue;
+          const at = clean.indexOf(":");
+          const name = (at > 0 ? clean.slice(0, at) : clean).trim().slice(0, 120);
+          if (!name || have.has(name.toLowerCase())) continue;
+          have.add(name.toLowerCase());
+          rows.push({ id: "", kind: kind.id, department: kind.per_department ? dept : "", name, description: at > 0 ? clean.slice(at + 1).trim().slice(0, 600) : "", retired: false });
+          added += 1;
+        }
+        pasteBox.value = ""; paste.hidden = true; draw();
+        msg.textContent = added ? plural(added, "item") + " added. Save to keep them." : "Nothing new to add."; msg.className = "status";
+      } } })),
+    ]);
     const label = kind.per_department ? (dept ? dept + " " : "School-wide ") + kind.name.toLowerCase() : kind.name;
     return el("section", { class: "sheet pad" }, [
       el("h3", { class: "sheet-h", text: label }),
       el("p", { class: "muted", text: "Renaming keeps every unit that checked an item connected. Items in use can't be removed; retire them or merge them instead." }),
       box,
+      paste,
       el("div", { class: "form-foot" }, [
+        el("button", { class: "control", type: "button", text: "Paste a list", on: { click: () => { paste.hidden = !paste.hidden; if (!paste.hidden) pasteBox.focus(); } } }),
         el("button", { class: "control", type: "button", text: "Add", on: { click: () => {
           rows.push({ id: "", kind: kind.id, department: kind.per_department ? dept : "", name: "", description: "", retired: false }); draw();
           const inputs = box.querySelectorAll(".list-row:not(.retired) input[type=text]"); if (inputs.length) inputs[inputs.length - 2].focus();

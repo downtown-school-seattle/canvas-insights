@@ -69,11 +69,12 @@ TYPES = {"test": "Test or quiz", "lab": "Lab", "project": "Project", "oral": "Or
          "writing": "Writing", "other": "Other"}
 # Tried in order on the summative's title; the first match wins.
 TYPE_RULES = (
-    ("lab", re.compile(r"\blabs?\b", re.I)),
-    ("project", re.compile(r"project|portfolio|installment|exhibition", re.I)),
-    ("oral", re.compile(r"present|speech|\boral\b|socratic|seminar|debate|podcast|interview|recitation", re.I)),
-    ("test", re.compile(r"\b(test|quiz|quizzes|exam|midterm|final exam)\b", re.I)),
-    ("writing", re.compile(r"essay|paper|draft|writing|explication|analy|narrative|story|poem|journal|letter", re.I)),
+    ("lab", re.compile(r"\blabs?\b|\blaboratorio", re.I)),
+    ("project", re.compile(r"\bprojects?\b|\bproyectos?\b|portfolio|installment|exhibition", re.I)),
+    ("oral", re.compile(r"present|speech|\boral\b|socratic|seminar|debate|podcast|interview|recitation|defense", re.I)),
+    ("test", re.compile(r"\b(test|tests|quiz|quizzes|exam|exams|midterm|quest|examen|prueba)\b", re.I)),
+    ("writing", re.compile(r"essay|paper|draft|writing|explication|analy|narrative|story|poem|journal|letter|"
+                           r"reflection|abstract|ensayo|composici", re.I)),
 )
 KIND_PREFIX = re.compile(r"^\s*\((S|F)\)\s*", re.I)
 
@@ -236,6 +237,8 @@ def _access(lists: dict | None = None) -> dict:
     lead = admin or (bool(me["email"]) and me["email"] in settings_store.editors("curriculum"))
     teaching = _teaching()
     keys = sorted({c["key"] for c in teaching["courses"]})
+    if admin or lead or keys:
+        session["staff"] = True
     return {"admin": admin, "lead": lead, "teacher": bool(keys), "staff": admin or lead or bool(keys),
             "keys": keys, "canvas_ids": [c["id"] for c in teaching["courses"]]}
 
@@ -499,26 +502,38 @@ def _public_page(page: dict) -> dict:
     }
 
 
-def _norm(title: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+STOP_WORDS = set("""a an and the of to in on for from with by at as or is are be it its this that
+your our their complete final unit units chapter part phase stage section sections
+q1 q2 q3 q4 worksheet assignment due draft""".split())
 
 
-GENERIC_TITLES = re.compile(r"^(q\d|quiz|test|exam|unit|final|midterm|vocabulary|vocab|lab|project)( \w+){0,2}$")
+def _words(title: str) -> set[str]:
+    words = re.findall(r"[a-z]+", (title or "").lower())
+    return {w for w in words if len(w) > 2 and w not in STOP_WORDS}
 
 
 def repeats(courses: list[dict]) -> list[dict]:
-    """The same summative title in more than one course this year. Short
-    generic titles ("Quiz 2", "Unit 1 test") are left out."""
-    seen: dict[str, dict] = {}
-    for c in courses:
-        for it in c["summatives"]:
-            n = _norm(it["name"])
-            if len(n) < 12 or GENERIC_TITLES.match(n):
+    """Summatives in different courses this year that look like the same
+    task: titles sharing nearly all their distinctive words (at least four),
+    so "From Close Reading to Thesis Statement - Complete the Worksheet" and
+    "Unit 1, From Close Reading to Thesis Statement Worksheet" match, but
+    "Q1 Vocabulary Test" or "Chapter 1 Test" don't."""
+    found: list[dict] = []
+    items = [(c["key"], it["name"], _words(it["name"])) for c in courses for it in c["summatives"]]
+    for i, (key, name, words) in enumerate(items):
+        if len(words) < 4:
+            continue
+        for other_key, _, other in items[i + 1:]:
+            if other_key == key or len(other) < 4:
                 continue
-            entry = seen.setdefault(n, {"title": it["name"], "keys": []})
-            if c["key"] not in entry["keys"]:
-                entry["keys"].append(c["key"])
-    return [e for e in seen.values() if len(e["keys"]) > 1]
+            if len(words & other) / min(len(words), len(other)) >= 0.85:
+                entry = next((f for f in found if key in f["keys"] and f["title"] == name), None)
+                if entry is None:
+                    entry = {"title": name, "keys": [key]}
+                    found.append(entry)
+                if other_key not in entry["keys"]:
+                    entry["keys"].append(other_key)
+    return found
 
 
 def _years(year: str) -> list[str]:

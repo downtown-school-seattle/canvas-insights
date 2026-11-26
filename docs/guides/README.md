@@ -1,0 +1,14 @@
+# How-to guides
+
+Short guides to paste into a faculty handbook or share with students. Each
+is written for the person doing the task, in the words they'll see on screen.
+
+- [Students: book test accommodations](students-test-accommodations.md)
+- [Students: plan an absence](students-planned-absence.md)
+- [Teachers: review requests](teachers-review-requests.md)
+- [Teachers: write your course's scope and sequence](teachers-course-page.md)
+- [Curriculum leads: keep the shared lists](leads-shared-lists.md)
+- [Admins: change settings and choose who can](admins-settings.md)
+
+"Support & requests" is the default name of the link in Canvas's left-hand
+menu; if your school renamed it, use your name.

@@ -1,0 +1,9 @@
+{# The same links on every page; `current` names this one. Links someone
+   can't use aren't shown; the page script reveals Curriculum map and
+   Settings once it learns the person teaches or can change settings. #}
+<nav class="app-nav" aria-label="Insights">
+  <a href="{{ url_for('desk.page') }}"{% if current == 'requests' %} aria-current="page"{% endif %}>Requests</a>
+  {% if nav.admin %}<a href="{{ url_for('support.page') }}"{% if current == 'support' %} aria-current="page"{% endif %}>Student support</a>{% endif %}
+  <a id="cmapLink" href="{{ url_for('curriculum.page') }}"{% if current == 'curriculum' %} aria-current="page"{% endif %}{% if not (nav.staff or current == 'curriculum') %} hidden{% endif %}>Curriculum map</a>
+  <a id="settingsLink" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
+</nav>

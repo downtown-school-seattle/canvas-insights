@@ -247,7 +247,9 @@ Requests).
 
 Requests have a status, so unlike the rest of Insights they're stored: in
 Firestore (Native mode) in the same Google Cloud project, read and written
-by the Cloud Run service account. No server to run; Google backs it up.
+by the Cloud Run service account. No server to run. Turn on daily backups
+(see "Backups and alerts" below), since Firestore doesn't keep any by
+default.
 
 ```
 gcloud services enable firestore.googleapis.com --project PROJECT
@@ -356,6 +358,111 @@ label (which must match the Canvas developer key) and everything in
 deployment settings (Canvas address, keys, calendar, Firestore) stay out of
 the Settings page on purpose. Overrides are kept in the Firestore collection
 `app_settings`.
+
+## Nightly job: reminders, clean-up and dashboards
+
+One Cloud Run job, run once a day from the same code, does three things.
+Each is skipped until it's set up, and one failing doesn't stop the others.
+
+* **Reminders:** one email to each teacher with requests waiting on them
+  (absences to approve, accommodated tests that need a time), only on days
+  something is waiting. It's sent from `REMINDER_SENDER` (or the calendar
+  organizer) through Gmail, so add the Gmail scope to the same domain-wide
+  delegation entry as the calendar (Admin console → Security → API controls
+  → Manage domain-wide delegation → edit), making the scopes
+  `https://www.googleapis.com/auth/calendar.events,https://www.googleapis.com/auth/gmail.send`.
+  It can be turned off on the Settings page.
+* **Clean-up:** absences and bookings are deleted the number of days after
+  they're over set on the Settings page ("How long requests are kept").
+  0, the default, keeps them.
+* **Dashboards:** with `BIGQUERY_DATASET` set, the requests are copied each
+  night into `requests_absences`, `requests_absence_courses` and
+  `requests_bookings` in that dataset (replaced each time), for dashboards
+  like the ones built on the old forms. Students' email addresses aren't
+  copied.
+
+```
+# Once: the dataset, and the service account's permission to load it
+bq --project_id PROJECT mk --dataset --location=US PROJECT:insights
+gcloud projects add-iam-policy-binding PROJECT \
+  --member=serviceAccount:SERVICE_ACCOUNT --role=roles/bigquery.jobUser
+bq add-iam-policy-binding --member=serviceAccount:SERVICE_ACCOUNT \
+  --role=roles/bigquery.dataEditor PROJECT:insights
+gcloud services enable gmail.googleapis.com cloudscheduler.googleapis.com --project PROJECT
+
+# Add to deploy/env.yaml (both optional):
+#   BIGQUERY_DATASET: "insights"
+#   REMINDER_SENDER: "forms@school.org"
+
+# The job (run this again after each update, like the service)
+gcloud run jobs deploy insights-nightly --source . --region us-west1 --project PROJECT \
+  --service-account SERVICE_ACCOUNT --env-vars-file deploy/env.yaml \
+  --set-secrets SESSION_SECRET=insights-session-secret:latest,TOOL_PRIVATE_KEY=insights-tool-key:latest,API_CLIENT_SECRET=insights-api-secret:latest \
+  --command python --args=-m,insights.jobs --max-retries 1 --task-timeout 15m
+
+# Run it every morning at 6:40 (Pacific)
+gcloud run jobs add-iam-policy-binding insights-nightly --region us-west1 --project PROJECT \
+  --member=serviceAccount:SERVICE_ACCOUNT --role=roles/run.invoker
+gcloud scheduler jobs create http insights-nightly --location us-west1 --project PROJECT \
+  --schedule "40 6 * * 1-5" --time-zone "America/Los_Angeles" --http-method POST \
+  --uri "https://run.googleapis.com/v2/projects/PROJECT/locations/us-west1/jobs/insights-nightly:run" \
+  --oauth-service-account-email SERVICE_ACCOUNT
+
+# Try it now
+gcloud run jobs execute insights-nightly --region us-west1 --project PROJECT --wait
+```
+
+## Backups and alerts
+
+Daily Firestore backups, kept two weeks (restoring makes a new database; see
+`gcloud firestore databases restore --help`):
+
+```
+gcloud firestore backups schedules create --database='(default)' \
+  --recurrence=daily --retention=14d --project PROJECT
+```
+
+An email when something breaks: the nightly job fails, or the app returns
+server errors (which is what a failed calendar invite or Canvas outage looks
+like).
+
+```
+gcloud services enable monitoring.googleapis.com --project PROJECT
+gcloud beta monitoring channels create --display-name "Insights admin" \
+  --type email --channel-labels email_address=you@school.org --project PROJECT
+gcloud beta monitoring channels list --project PROJECT --format='value(name)'   # copy the channel name
+
+gcloud logging metrics create insights_errors --project PROJECT \
+  --description "Insights server errors and nightly job failures" \
+  --log-filter 'resource.labels.service_name="canvas-insights" AND httpRequest.status>=500
+OR (resource.type="cloud_run_job" AND resource.labels.job_name="insights-nightly" AND severity>=ERROR)'
+
+cat > /tmp/insights-alert.json <<'JSON'
+{
+  "displayName": "Insights errors",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "Server errors or a failed nightly job",
+    "conditionThreshold": {
+      "filter": "metric.type=\"logging.googleapis.com/user/insights_errors\"",
+      "comparison": "COMPARISON_GT", "thresholdValue": 2, "duration": "0s",
+      "aggregations": [{"alignmentPeriod": "3600s", "perSeriesAligner": "ALIGN_SUM"}]
+    }
+  }],
+  "alertStrategy": {"autoClose": "86400s"}
+}
+JSON
+gcloud alpha monitoring policies create --policy-from-file /tmp/insights-alert.json \
+  --notification-channels CHANNEL_NAME --project PROJECT
+```
+
+That alerts on more than two errors in an hour, so one stray failure
+doesn't page anyone.
+
+## Guides for students and staff
+
+Short how-to guides, ready to paste into a faculty handbook or share with
+students, are in [docs/guides](guides/README.md).
 
 ## Troubleshooting
 

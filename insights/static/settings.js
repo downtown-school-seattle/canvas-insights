@@ -82,6 +82,7 @@
     const draft = {
       test_minutes: f.test_minutes.value, min_gap_minutes: f.min_gap_minutes.value,
       booking_notice_hours: f.booking_notice_hours.value, absence_lookahead_days: f.absence_lookahead_days.value,
+      requests_keep_days: f.requests_keep_days.value, teacher_reminders: f.teacher_reminders.value,
       absence_reasons: copy(f.absence_reasons.value), test_start_times: copy(f.test_start_times.value),
     };
     // One row per accommodation: its note and its sittings travel with it, so renaming keeps them.
@@ -143,6 +144,14 @@
       section("Planned absences", "", [
         textRows("Reasons", "What students choose from when they plan an absence.", draft.absence_reasons, "Reason"),
         el("div", { class: "num-grid" }, [numberField(f.absence_lookahead_days, draft, "absence_lookahead_days", "days", "Work due this soon after a student returns is listed too.")]),
+      ]),
+      section("Reminders and records", "", [
+        el("div", { class: "field" }, [el("label", { class: "check", for: "reminders" }, [
+          el("input", { type: "checkbox", id: "reminders", checked: draft.teacher_reminders, on: { change: (e) => { draft.teacher_reminders = e.target.checked; } } }),
+          " Email teachers once a day about requests waiting for them"]),
+          el("p", { class: "hint", text: "One email per teacher, only on days something is waiting: absences to approve and accommodated tests that need a time. Sent by the nightly job." })]),
+        el("div", { class: "num-grid" }, [numberField(f.requests_keep_days, draft, "requests_keep_days", "days",
+          "Absences and test bookings are deleted this long after they're over. 0 keeps them.")]),
       ]),
       saveBar(area, collect),
     ];

@@ -281,6 +281,9 @@ def page():
 def me():
     client = _client()
     s = school_settings()
+    teaching = my_courses(client, "teacher")
+    if teaching:
+        session["staff"] = True  # shows the curriculum map link everywhere
     return jsonify({
         "me": _me(),
         "admin": _is_admin(),
@@ -709,7 +712,6 @@ def create_booking():
         "date": str(day), "start": first, "second_start": second if first else "",
         "custom_request": custom, "accommodations": accs, "note": _text(body.get("note")),
         # Kept with the booking, so a later settings change doesn't alter it.
-        "blocks": list(s.blocks_for(accs)),
         "blocks": list(s.blocks_for(accs)), "status": "needs_time" if not first else "scheduled",
         "event_ids": [], "created_at": _iso(_now()), "updated_at": _iso(_now()),
     }

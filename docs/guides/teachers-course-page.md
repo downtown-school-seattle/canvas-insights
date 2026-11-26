@@ -1,0 +1,29 @@
+# Write your course's scope and sequence
+
+The curriculum map keeps each course's scope and sequence: what we teach,
+when and why. You write your own course's page; Canvas fills in your
+summatives so you don't retype them.
+
+1. Open **Support & requests** in Canvas, then **Curriculum map** at the top.
+2. Your courses are first. Open one and choose **Write this course's page**
+   (or **Edit**). If you taught it last year, **Start from** last year copies
+   your units.
+3. Add a two- or three-sentence **course description**.
+4. Add your **units**. A quick start: in the list of summatives at the
+   bottom, check the ones that belong together and choose **Start a unit with
+   the checked summatives**. Then, for each unit:
+   - a title, and about how many class sessions;
+   - a short description, and its essential questions;
+   - the **skills** it really develops (from the school-wide and department
+     lists), each with one sentence on how it shows up;
+   - a few **example summatives** (they don't have to be every one);
+   - materials and texts, and any **themes** or connections to other courses.
+5. Correct a summative's type (test, lab, project…) in the list if the guess
+   is wrong.
+6. **Save** as often as you like. While it's a draft, only your department and
+   the curriculum leads can read it. When it's ready, check **Ready for
+   review** and save; then everyone can read it.
+
+Describe the course as it's taught now, not as it could be. Your department
+can leave comments on the page; they're only visible to your department and
+the leads.

@@ -97,6 +97,12 @@ class SchoolSettings:
     absence_lookahead_days: int = 7
     # Label of the link in Canvas's left-hand menu.
     menu_label: str = "Support & requests"
+    # Delete absences and bookings this many days after they're over
+    # (0 keeps them). Run by the nightly job.
+    requests_keep_days: int = 0
+    # A daily email to teachers with requests waiting on them (needs the
+    # nightly job and an email sender; see docs/SETUP.md).
+    teacher_reminders: bool = True
     # --- Curriculum map ----------------------------------------------------
     # Departments, in the order they're shown, each with a case-insensitive
     # regex tried on the course code (e.g. ("English", r"^E\d")). Courses
@@ -168,6 +174,8 @@ class SchoolSettings:
             absence_reasons=tuple(req.get("absence_reasons", d.absence_reasons)),
             absence_lookahead_days=int(req.get("absence_lookahead_days", d.absence_lookahead_days)),
             menu_label=str(req.get("menu_label", d.menu_label)),
+            requests_keep_days=int(req.get("keep_days", d.requests_keep_days)),
+            teacher_reminders=bool(req.get("teacher_reminders", d.teacher_reminders)),
             departments=tuple((str(k), str(v)) for k, v in cmap["departments"].items())
             if "departments" in cmap else d.departments,
             year_start_month=int(cmap.get("year_start_month", d.year_start_month)),
@@ -212,6 +220,11 @@ class Settings:
     # edit that calendar). Leave either empty to skip calendar invites.
     calendar_id: str = ""
     calendar_organizer: str = ""
+    # The nightly job (python -m insights.jobs): a BigQuery dataset to copy
+    # requests into for dashboards (empty skips it), and the Workspace account
+    # reminder emails come from (empty uses the calendar organizer).
+    bigquery_dataset: str = ""
+    reminder_sender: str = ""
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -247,6 +260,8 @@ class Settings:
             gcp_project=env.get("GCP_PROJECT", env.get("GOOGLE_CLOUD_PROJECT", "")).strip(),
             calendar_id=env.get("ACCOMMODATIONS_CALENDAR_ID", "").strip(),
             calendar_organizer=env.get("CALENDAR_ORGANIZER", "").strip(),
+            bigquery_dataset=env.get("BIGQUERY_DATASET", "").strip(),
+            reminder_sender=env.get("REMINDER_SENDER", "").strip(),
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
             school=(

@@ -249,6 +249,7 @@ def _blind_row(a: Assignment, reason: str, **extra) -> dict:
 # --- Tags ------------------------------------------------------------------
 
 TAG_PREFIX = re.compile(r"^\s*\((S|F)\)\s*", re.IGNORECASE)
+OTHER_TAG = re.compile(r"^\s*\([A-Za-z]{1,3}\)")
 KIND_LABELS = {"S": "Summative", "F": "Formative"}
 
 
@@ -256,7 +257,13 @@ def assignment_kind(name: str, group_name: str, settings: SchoolSettings) -> str
     """Summative or formative, from the title first, then the group's name."""
     s_rx = re.compile(settings.summative_pattern, re.IGNORECASE) if settings.summative_pattern else None
     f_rx = re.compile(settings.formative_pattern, re.IGNORECASE) if settings.formative_pattern else None
-    for text in (name, group_name):
+    texts = [name, group_name]
+    # A title that starts with some other tag, like "(R) Upcoming summative
+    # work" for a reminder, is labelled already: don't read words in it.
+    tag = OTHER_TAG.match(name or "")
+    if tag and not (s_rx and s_rx.search(tag.group(0))) and not (f_rx and f_rx.search(tag.group(0))):
+        texts = [group_name]
+    for text in texts:
         if s_rx and s_rx.search(text or ""):
             return "S"
         if f_rx and f_rx.search(text or ""):

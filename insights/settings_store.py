@@ -142,6 +142,14 @@ def _int(lo, hi):
     return check
 
 
+def _bool(v):
+    if isinstance(v, bool):
+        return v
+    if v in (0, 1, "true", "false"):
+        return v in (1, "true")
+    raise Invalid("should be on or off")
+
+
 def _num(lo, hi):
     def check(v):
         try:
@@ -276,6 +284,8 @@ FIELDS: dict[str, Field] = {
     "absence_reasons": Field("requests", "Absence reasons", lambda v: _names(v, 30),
                              lambda v: tuple(_names(v, 30)), list),
     "absence_lookahead_days": Field("requests", "Days of work shown after an absence", _int(0, 30)),
+    "requests_keep_days": Field("requests", "How long requests are kept", _int(0, 3650)),
+    "teacher_reminders": Field("requests", "Daily reminder email to teachers", _bool),
     # Student support and course views
     "low_grade_threshold": Field("support", "Low grade", _num(0, 100)),
     "low_summative_threshold": Field("support", "Low summative average", _num(0, 100)),

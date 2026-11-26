@@ -3,15 +3,11 @@
 {% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
 {% block body %}
 <div class="app requests" id="app">
+  {% set current = "requests" %}{% include "_appnav.html" %}
   <header class="top">
     <div>
       <p class="school">{{ school_name }}</p>
       <h1 id="title">Requests</h1>
-    </div>
-    <div class="top-actions">
-      <a class="control" id="cmapLink" href="{{ url_for('curriculum.page') }}" hidden>Curriculum map</a>
-      {% if admin %}<a class="control" href="{{ url_for('support.page') }}">Student support</a>{% endif %}
-      <a class="control" id="settingsLink" href="{{ url_for('settings.page') }}" hidden>Settings</a>
     </div>
   </header>
 
