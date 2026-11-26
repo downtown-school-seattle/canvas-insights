@@ -30,6 +30,8 @@ CACHE_SECONDS = 20
 HISTORY_KEEP = 200
 
 AREAS = {
+    # Who runs Insights. Its "editors" are the admins themselves.
+    "admins": "Insights admins",
     "requests": "Requests",
     "support": "Student support and course views",
     "curriculum": "Curriculum map",
@@ -131,14 +133,26 @@ def canvas_admin() -> bool:
     return bool((session.get("desk") or {}).get("admin"))
 
 
+def owner_ids() -> set[int]:
+    """Admins set when Insights was deployed (INSIGHTS_ADMINS): they can't
+    be removed from the Settings page, so someone can always get back in."""
+    return set(current_app.config["SETTINGS"].insights_admins)
+
+
+def admin_ids() -> set[int]:
+    return owner_ids() | editor_ids("admins")
+
+
 def is_admin() -> bool:
-    """An Insights admin: a Canvas admin who is also listed in
-    INSIGHTS_ADMINS (when that's set). Checked on every request, so taking
-    someone off the list takes effect without them launching again."""
-    if not canvas_admin():
+    """An Insights admin: named on the Settings page or in INSIGHTS_ADMINS.
+    Until anyone is named, every Canvas admin counts (any admin role).
+    Checked on every request, so a change applies on the person's next click."""
+    if not session.get("user"):
         return False
-    listed = current_app.config["SETTINGS"].insights_admins
-    return not listed or my_id() in listed
+    ids = admin_ids()
+    if ids:
+        return my_id() > 0 and my_id() in ids
+    return canvas_admin()
 
 
 def my_id() -> int:

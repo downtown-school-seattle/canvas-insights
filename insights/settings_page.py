@@ -44,6 +44,15 @@ def _area(key: str) -> dict:
         out["course_codes"] = _course_codes()
     if key == "planner":
         out["advisors"] = ss.editors("advisors")
+    if key == "admins":
+        known = {}
+        try:
+            for pid in ss.owner_ids():
+                p = current_app.extensions["request_store"].get("people", str(pid)) or {}
+                known[pid] = p.get("name") or f"Canvas user {pid}"
+        except StoreError:
+            pass
+        out["owners"] = [{"id": pid, "name": known.get(pid, f"Canvas user {pid}")} for pid in sorted(ss.owner_ids())]
     return out
 
 
@@ -60,7 +69,7 @@ def page():
     if not ss.my_areas():
         extra = ""
         if ss.canvas_admin():
-            extra = f" (Your Canvas user ID is {ss.my_id()}; Insights admins are listed in its INSIGHTS_ADMINS setting.)"
+            extra = f" (Your Canvas user ID is {ss.my_id()}; an Insights admin can add you on the Settings page.)"
         return render_template("message.html", title="Settings",
                                message="You don't have any settings to change. An Insights admin can add you." + extra), 403
     from .desk import csrf_token
@@ -76,9 +85,8 @@ def read():
     areas = ss.my_areas()
     if not areas:
         return _error(403, "forbidden", "You don't have any settings to change.")
-    listed = current_app.config["SETTINGS"].insights_admins
     return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": _history(areas),
-                    "me": ss.my_id(), "admins_listed": bool(listed)})
+                    "me": ss.my_id(), "admins_listed": bool(ss.admin_ids())})
 
 
 def _checked_post(area: str, lists: bool = False):
@@ -155,9 +163,13 @@ def save_editors(area: str):
     if err:
         return err
     if not ss.is_admin():
-        return _error(403, "forbidden", "Only Canvas admins choose who can change settings.")
+        return _error(403, "forbidden", "Only Insights admins choose who can change settings.")
+    people = (request.get_json(silent=True) or {}).get("people")
+    if area == "admins" and not people and not ss.owner_ids():
+        # An empty list would hand admin back to every Canvas admin role.
+        return _error(400, "invalid", "Keep at least one Insights admin.")
     try:
-        ss.save_editors(area, (request.get_json(silent=True) or {}).get("people"), _who())
+        ss.save_editors(area, people, _who())
     except ss.Invalid as e:
         return _error(400, "invalid", str(e))
     except StoreError as e:
