@@ -117,6 +117,9 @@ def _seed_curriculum():
     if not _seeded:
         with app.app_context():
             curriculum_demo.seed(app.extensions["request_store"], curriculum.current_year())
+            from insights import settings_store
+
+            settings_store.forget()  # the seed wrote settings behind its back
         _seeded.append(True)
 
 
@@ -142,7 +145,7 @@ def demo_settings():
 @app.route("/demo/curriculum/teacher")
 def demo_curriculum_teacher():
     _seed_curriculum()
-    sign_in(TEACHER_ID, "Taylor Teacher", "taylor@example.org")
+    sign_in(8, "Sam Rivera", "sam@example.org")
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
     session["cmap_teaching"] = curriculum_demo.teaching_cache("S200")
     return redirect("/curriculum")

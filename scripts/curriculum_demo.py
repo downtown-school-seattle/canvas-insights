@@ -99,7 +99,12 @@ def seed(store, year):
                    {"key": "m-pe", "name": "PE", "department": "Arts, PE and Service", "grades": "9–12", "teachers": [], "editors": []}],
         "departments": ["Intensives", "Arts, PE and Service"],
     })
-    store.put("app_settings", "school", {"editors": {"curriculum": ["lead@example.org"]}, "overrides": {}, "history": []})
+    # The demo's curriculum lead is Canvas user 7; the plain teacher is user 8.
+    store.put("app_settings", "school", {"editors": {"curriculum": [{"id": 7, "name": "Taylor Teacher"}]},
+                                         "overrides": {}, "history": []})
+    for uid, name, email in ((7, "Taylor Teacher", "taylor@example.org"), (8, "Sam Rivera", "sam@example.org"),
+                             (9, "Casey Brooks", "casey@example.org"), (10, "Nance Support", "nance@example.org")):
+        store.put("people", str(uid), {"name": name, "email": email, "student": False})
 
     def page(key, name, units, status="draft", description=""):
         store.put(curriculum.PAGES, f"{year}_{key}", {

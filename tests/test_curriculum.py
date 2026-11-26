@@ -181,8 +181,8 @@ def test_earlier_years_are_read_only(teacher, cmap_app):
 # --- Shared lists ---------------------------------------------------------------------------
 
 
-def make_lead(admin, email="taylor@school.test"):
-    resp = admin.post("/api/settings/curriculum/editors", {"emails": [email]})
+def make_lead(admin, user_id=TEACHER_ID):
+    resp = admin.post("/api/settings/curriculum/editors", {"people": [{"id": user_id, "name": "Taylor Teacher"}]})
     assert resp.status_code == 200, resp.data
 
 
@@ -195,7 +195,7 @@ def test_only_leads_change_the_shared_lists(teacher, admin):
                   {"kind": "themes", "name": "Community and Belonging"}],
         "big_idea_label": "Enduring understandings",
         "courses": {"SCI-CHEM": {"department": "Science", "grades": "10", "order": 2}},
-        "manual": [{"name": "9th grade intensive", "department": "Intensives", "editors": ["taylor@school.test"]}],
+        "manual": [{"name": "9th grade intensive", "department": "Intensives", "editors": [{"id": 2001, "name": "Pat"}]}],
     })
     assert resp.status_code == 200, resp.data
     data = admin.get("/api/curriculum").get_json()

@@ -810,6 +810,41 @@
     );
   }
 
+  // Pick people from Canvas (by name or login). Returns an element; `list`
+  // is changed in place: [{id, name}].
+  function peoplePicker(list, label, onChange) {
+    const id = "pp-" + Math.random().toString(36).slice(2, 9);
+    const chips = el("ul", { class: "people-chips" });
+    const results = el("ul", { class: "people-results", role: "listbox", "aria-label": "Matching people" });
+    const note = el("p", { class: "hint", role: "status" });
+    const drawChips = () => {
+      chips.replaceChildren(...list.map((p, i) => el("li", {}, [p.name || "Canvas user " + p.id,
+        el("button", { class: "chip-x", type: "button", "aria-label": "Remove " + (p.name || p.id), text: "×", on: { click: () => { list.splice(i, 1); drawChips(); if (onChange) onChange(); } } })])));
+      if (!list.length) chips.append(el("li", { class: "muted none", text: "No one yet" }));
+    };
+    let timer = null, seq = 0;
+    const input = el("input", { type: "search", id, autocomplete: "off", placeholder: "Type a name", on: { input: () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { results.replaceChildren(); note.textContent = ""; return; }
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        try {
+          const out = await api("/api/people?q=" + encodeURIComponent(q));
+          if (mine !== seq) return;
+          const rows = out.people.filter((p) => !list.some((x) => x.id === p.id));
+          results.replaceChildren(...rows.map((p) => el("li", {}, el("button", { type: "button", class: "person-opt", on: { click: () => {
+            list.push({ id: p.id, name: p.name }); drawChips(); results.replaceChildren(); input.value = ""; note.textContent = p.name + " added.";
+            if (onChange) onChange(); input.focus();
+          } } }, [el("span", { text: p.name }), p.detail ? el("span", { class: "muted", text: " " + p.detail }) : null]))));
+          note.textContent = rows.length ? "" : "No one found. People who aren't Canvas admins appear here once they've opened Insights from Canvas.";
+        } catch (e) { note.textContent = e.message; }
+      }, 250);
+    } } });
+    drawChips();
+    return el("div", { class: "field people-field" }, [chips, el("label", { for: id, text: label }), input, results, note]);
+  }
+
   // --- Shared lists (curriculum leads) -------------------------------------------------
 
   async function saveLists(body, msg) {
@@ -1001,8 +1036,11 @@
             [el("option", { value: "", text: "Department…" }), ...deptOptions.map((d) => el("option", { value: d, text: d, selected: d === m.department }))]),
           el("input", { type: "text", class: "short", value: m.grades || "", placeholder: "Grades", "aria-label": "Grades", on: { input: (e) => { m.grades = e.target.value; } } }),
           el("input", { type: "text", value: (m.teachers || []).join(", "), placeholder: "Teachers' names", "aria-label": "Teachers", on: { input: (e) => { m.teachers = split(e.target.value); } } }),
-          el("input", { type: "text", value: (m.editors || []).join(", "), placeholder: "Who can edit (school emails)", "aria-label": "Who can edit", on: { input: (e) => { m.editors = split(e.target.value); } } }),
           el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { manual.splice(i, 1); drawManual(); } } }),
+          el("details", { class: "manual-editors" }, [
+            el("summary", { text: (m.editors = (m.editors || []).filter((x) => x && x.id)).length ? "Who can edit (" + m.editors.length + ")" : "Who can edit" }),
+            peoplePicker(m.editors, "Add someone"),
+          ]),
         ])));
         if (!manual.length) mbox.append(el("p", { class: "muted", text: "None yet." }));
       };

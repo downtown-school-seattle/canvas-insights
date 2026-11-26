@@ -160,14 +160,16 @@ def _date(value) -> date:
         raise Refusal(400, "Choose a valid date.")
 
 
-def remember_person(user_id: str, name: str, email: str) -> None:
+def remember_person(user_id: str, name: str, email: str, student: bool = False) -> None:
     """Keep each person's email, so calendar invites can reach teachers.
-    Canvas doesn't let students read teachers' email addresses."""
+    Canvas doesn't let students read teachers' email addresses. Whether
+    they launched as a student keeps them out of the staff people search."""
     if not email:
         return
     try:
         current_app.extensions["request_store"].put(
-            PEOPLE, str(user_id), {"name": name, "email": email.lower(), "seen_at": _iso(_now())}
+            PEOPLE, str(user_id), {"name": name, "email": email.lower(), "student": bool(student),
+                                   "seen_at": _iso(_now())}
         )
     except StoreError as e:
         current_app.logger.warning("couldn't remember person: %s", e)

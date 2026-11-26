@@ -47,6 +47,41 @@
     return out;
   }
 
+  // Pick people from Canvas (by name or login). Returns an element; `list`
+  // is changed in place: [{id, name}].
+  function peoplePicker(list, label, onChange) {
+    const id = "pp-" + Math.random().toString(36).slice(2, 9);
+    const chips = el("ul", { class: "people-chips" });
+    const results = el("ul", { class: "people-results", role: "listbox", "aria-label": "Matching people" });
+    const note = el("p", { class: "hint", role: "status" });
+    const drawChips = () => {
+      chips.replaceChildren(...list.map((p, i) => el("li", {}, [p.name || "Canvas user " + p.id,
+        el("button", { class: "chip-x", type: "button", "aria-label": "Remove " + (p.name || p.id), text: "×", on: { click: () => { list.splice(i, 1); drawChips(); if (onChange) onChange(); } } })])));
+      if (!list.length) chips.append(el("li", { class: "muted none", text: "No one yet" }));
+    };
+    let timer = null, seq = 0;
+    const input = el("input", { type: "search", id, autocomplete: "off", placeholder: "Type a name", on: { input: () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { results.replaceChildren(); note.textContent = ""; return; }
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        try {
+          const out = await api("/api/people?q=" + encodeURIComponent(q));
+          if (mine !== seq) return;
+          const rows = out.people.filter((p) => !list.some((x) => x.id === p.id));
+          results.replaceChildren(...rows.map((p) => el("li", {}, el("button", { type: "button", class: "person-opt", on: { click: () => {
+            list.push({ id: p.id, name: p.name }); drawChips(); results.replaceChildren(); input.value = ""; note.textContent = p.name + " added.";
+            if (onChange) onChange(); input.focus();
+          } } }, [el("span", { text: p.name }), p.detail ? el("span", { class: "muted", text: " " + p.detail }) : null]))));
+          note.textContent = rows.length ? "" : "No one found. People who aren't Canvas admins appear here once they've opened Insights from Canvas.";
+        } catch (e) { note.textContent = e.message; }
+      }, 250);
+    } } });
+    drawChips();
+    return el("div", { class: "field people-field" }, [chips, el("label", { for: id, text: label }), input, results, note]);
+  }
+
   // --- Small editors --------------------------------------------------------------
 
   function numberField(f, draft, name, unit, hint) {
@@ -270,21 +305,21 @@
     const parts = [el("h2", { class: "sheet-h", text: "Who can change these" }),
       el("p", { class: "muted", text: "Canvas admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : "") })];
     if (data.admin) {
-      const id = fid("editors");
-      const box = el("textarea", { id, rows: "3", value: area.editors.join("\n"), placeholder: "name@school.org, one per line" });
+      const people = area.editors.map((p) => Object.assign({}, p));
       const msg = el("p", { class: "status", role: "status" });
       const btn = el("button", { class: "control", type: "button", text: "Save people", on: { click: async () => {
         btn.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
         try {
-          const out = await api("/api/settings/" + area.key + "/editors", { emails: box.value.split(/[\s,]+/).filter(Boolean) });
+          const out = await api("/api/settings/" + area.key + "/editors", { people });
           Object.assign(area, out.area); data.history = out.history;
           msg.textContent = "Saved."; msg.className = "status ok";
         } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
         btn.disabled = false;
       } } });
-      parts.push(el("div", { class: "field" }, [el("label", { for: id, text: "School email addresses" }), box]), el("div", { class: "form-foot" }, [btn, msg]));
+      parts.push(peoplePicker(people, "Add someone", () => { msg.textContent = "Not saved yet."; msg.className = "status"; }),
+        el("div", { class: "form-foot" }, [btn, msg]));
     } else {
-      parts.push(area.editors.length ? el("ul", { class: "plain" }, area.editors.map((e) => el("li", { text: e }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
+      parts.push(area.editors.length ? el("ul", { class: "plain" }, area.editors.map((e) => el("li", { text: e.name }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
     }
     return el("section", { class: "sheet pad" }, parts);
   }

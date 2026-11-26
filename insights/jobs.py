@@ -286,13 +286,29 @@ class CloudFormatter(logging.Formatter):
         return json.dumps({"severity": record.levelname, "message": record.getMessage(), "logger": record.name})
 
 
-def main() -> int:
-    from . import create_app
+def job_app():
+    """A bare app for the job: settings, the store and HTTP, without the
+    secrets or the web pages (see Settings.from_env)."""
+    import requests
+    from flask import Flask
 
+    from .config import Settings
+    from .store import make_store
+
+    settings = Settings.from_env(secrets=False)
+    http = requests.Session()
+    http.headers["User-Agent"] = "canvas-insights-jobs"
+    app = Flask("insights.jobs")
+    app.config["SETTINGS"] = settings
+    app.extensions.update(http=http, request_store=make_store(settings, http))
+    return app
+
+
+def main() -> int:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(CloudFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
-    app = create_app()
+    app = job_app()
     started = datetime.now(timezone.utc)
     ok = run(app)
     log.info("nightly job %s in %.0fs", "finished" if ok else "FINISHED WITH ERRORS",
