@@ -267,9 +267,6 @@ gcloud projects add-iam-policy-binding PROJECT \
   --member=serviceAccount:SERVICE_ACCOUNT --role=roles/datastore.user
 ```
 
-If the project already has a `(default)` database in **Datastore mode**,
-Insights can't use it; ask before converting it.
-
 ### Calendar invites (optional)
 
 A service account can't invite people to calendar events on its own, so
