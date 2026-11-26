@@ -290,6 +290,48 @@ remembers each person's email when they open it from Canvas. A teacher who
 has never opened Insights isn't on calendar invites yet; they get a Canvas
 inbox message about the booking instead.
 
+## Curriculum map
+
+Scope and sequence, vertical alignment and cross-cutting themes, for
+curriculum review and accreditation. Teachers open it from **Curriculum
+map** at the top of Requests (it shows for anyone who teaches a current
+course); admins also see it in Student support.
+
+* **Teachers** write a page for each course they teach: a description and
+  units, each with a description, about how many class sessions, essential
+  questions (or enduring understandings), skills with a sentence on how each
+  shows up, example summatives, materials and texts, themes, and links to
+  other courses.
+* **Summatives come from Canvas** (assignments marked "(S)" or in a summative
+  group): title, due date and a type from keyword rules on the title, which
+  teachers can correct. Never grades or anything about students. Canvas only
+  lets teachers read their own courses, so a copy of each course's summatives
+  is kept with the map and refreshed when its teacher or an admin opens it.
+* **Who sees what.** Every teacher can read the map, alignment and themes.
+  A page that's still a draft, and the comments on a course, are visible only
+  to that department's teachers and curriculum leads until the page is marked
+  ready. Completion figures and the self-study documents are for curriculum
+  leads. Students can't open it. Earlier school years are kept read-only.
+* **Curriculum leads** (and Canvas admins) keep the shared lists: school-wide
+  skills, each department's skills, themes, departments, and courses that
+  aren't in Canvas (intensives, PE, service). A Canvas admin adds the first
+  leads under **Shared lists → Leads and labels**, by school email.
+* **Departments** come from course codes. Set them once in the school
+  settings, then fix any course by hand in Shared lists:
+
+  ```toml
+  [curriculum.departments]
+  English = '^E\d'
+  Mathematics = '^M\d'
+  Science = '^S\d'
+  History = '^H\d'
+  "World Languages" = '^L\d'
+  ```
+
+It uses the same Firestore database as Requests (collections `cmap_meta`,
+`cmap_pages`, `cmap_evidence`) and no extra Canvas scopes. Nothing in it
+uses AI.
+
 ## Troubleshooting
 
 | What you see | Likely cause |

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Curriculum map · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
+{% block body %}
+<div class="app cmap" id="app">
+  <header class="top">
+    <div>
+      <p class="school">{{ school_name }}</p>
+      <h1 id="title">Curriculum map</h1>
+    </div>
+    <div class="top-actions">
+      <label class="year-pick" id="yearPick" hidden><span class="visually-hidden">School year</span><select id="year"></select></label>
+      <a class="control" href="{{ url_for('desk.page') }}">Requests</a>
+      {% if admin %}<a class="control" href="{{ url_for('support.page') }}">Student support</a>{% endif %}
+    </div>
+  </header>
+
+  <nav class="views" aria-label="Curriculum map" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading the map…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Course pages are written by teachers. Summatives come from Canvas (titles and due dates only; never grades or anything about students). Draft pages stay within their department until they're marked ready. Nothing here is written or suggested by AI.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='curriculum.js') }}" defer></script>
+{% endblock %}

@@ -76,8 +76,8 @@ def start():
     course = request.args.get("course", "")
     if request.args.get("next") == "support" and user and session.get("support"):
         course = "support"
-    elif request.args.get("next") == "desk" and user and session.get("desk"):
-        course = "desk"
+    elif request.args.get("next") in ("desk", "curriculum") and user and session.get("desk"):
+        course = request.args["next"]
     elif not user or course not in session.get("courses", {}):
         return render_template(
             "message.html",
@@ -174,4 +174,6 @@ def callback():
         return redirect(url_for("support.page"))
     if st["c"] == "desk":
         return redirect(url_for("desk.page"))
+    if st["c"] == "curriculum":
+        return redirect(url_for("curriculum.page"))
     return redirect(url_for("web.course", course_id=st["c"]))

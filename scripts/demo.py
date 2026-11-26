@@ -3,6 +3,8 @@
     python scripts/demo.py        # then open http://localhost:8000/demo
                                   # or /demo/support for Student support
                                   # or /demo/student, /demo/requests for Requests
+                                  # or /demo/curriculum (a curriculum lead),
+                                  #    /demo/curriculum/teacher (a teacher)
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -18,6 +20,8 @@ from flask import redirect, request, session  # noqa: E402
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
+from scripts import curriculum_demo  # noqa: E402
+from insights import curriculum  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
 
 fake = FakeCanvas()
@@ -30,7 +34,8 @@ app = create_app(
         api_client_secret="api-secret",
         session_secret="demo-only-" + "x" * 40,
         tool_private_key_pem=pem(make_key()),
-        school=SchoolSettings(name="Demo School", section_label_pattern=r"(Block ?\d+)"),
+        school=SchoolSettings(name="Demo School", section_label_pattern=r"(Block ?\d+)",
+                              departments=curriculum_demo.DEPARTMENTS),
     ),
     http=fake_session(fake),
 )
@@ -102,6 +107,34 @@ def demo_support():
     session["support"] = {"account_id": str(ACCOUNT_ID)}
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
     return redirect("/support")
+
+
+_seeded = []
+
+
+def _seed_curriculum():
+    if not _seeded:
+        with app.app_context():
+            curriculum_demo.seed(app.extensions["request_store"], curriculum.current_year())
+        _seeded.append(True)
+
+
+@app.route("/demo/curriculum")
+def demo_curriculum():
+    _seed_curriculum()
+    sign_in(TEACHER_ID, "Taylor Teacher", "lead@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    session["cmap_teaching"] = curriculum_demo.teaching_cache("S200")
+    return redirect("/curriculum")
+
+
+@app.route("/demo/curriculum/teacher")
+def demo_curriculum_teacher():
+    _seed_curriculum()
+    sign_in(TEACHER_ID, "Taylor Teacher", "taylor@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    session["cmap_teaching"] = curriculum_demo.teaching_cache("S200")
+    return redirect("/curriculum")
 
 
 if __name__ == "__main__":

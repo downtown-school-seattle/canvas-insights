@@ -97,6 +97,13 @@ class SchoolSettings:
     absence_lookahead_days: int = 7
     # Label of the link in Canvas's left-hand menu.
     menu_label: str = "Support & requests"
+    # --- Curriculum map ----------------------------------------------------
+    # Departments, in the order they're shown, each with a case-insensitive
+    # regex tried on the course code (e.g. ("English", r"^E\d")). Courses
+    # that match none land in "Other" until someone assigns them.
+    departments: tuple[tuple[str, str], ...] = ()
+    # The school year starts in this month (7 = July): "2026-27".
+    year_start_month: int = 7
 
     def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         """Sitting lengths for a test with these accommodations: the longest
@@ -128,6 +135,7 @@ class SchoolSettings:
         sections = data.get("sections", {})
         tags = data.get("tags", {})
         req = data.get("requests", {})
+        cmap = data.get("curriculum", {})
         d = cls()
         return cls(
             name=school.get("name", d.name),
@@ -160,6 +168,9 @@ class SchoolSettings:
             absence_reasons=tuple(req.get("absence_reasons", d.absence_reasons)),
             absence_lookahead_days=int(req.get("absence_lookahead_days", d.absence_lookahead_days)),
             menu_label=str(req.get("menu_label", d.menu_label)),
+            departments=tuple((str(k), str(v)) for k, v in cmap["departments"].items())
+            if "departments" in cmap else d.departments,
+            year_start_month=int(cmap.get("year_start_month", d.year_start_month)),
         )
 
 

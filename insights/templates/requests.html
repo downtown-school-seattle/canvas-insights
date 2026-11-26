@@ -9,6 +9,7 @@
       <h1 id="title">Requests</h1>
     </div>
     <div class="top-actions">
+      <a class="control" id="cmapLink" href="{{ url_for('curriculum.page') }}" hidden>Curriculum map</a>
       {% if admin %}<a class="control" href="{{ url_for('support.page') }}">Student support</a>{% endif %}
     </div>
   </header>
