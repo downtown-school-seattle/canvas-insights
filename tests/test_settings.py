@@ -204,3 +204,30 @@ def test_the_nightly_job_runs_without_the_apps_secrets(monkeypatch):
             raise AssertionError("not needed")
 
     assert jobs.run(app, http=object(), auth=NoGoogle())  # nothing set up, nothing to do
+
+
+def test_only_listed_insights_admins_get_admin_powers(make_app, fake):
+    """A custom Canvas admin role (an advisor) isn't an Insights admin once
+    INSIGHTS_ADMINS lists who is."""
+    from insights import desk, school
+
+    from .fake_canvas import TEACHER_ID
+    from .test_desk import ADMIN_ROLE, FakeCalendar, Person
+
+    desk.forget_courses()
+    school.forget_all()
+    app = make_app(insights_admins=(12345,))
+    app.extensions["calendar"] = FakeCalendar()
+    advisor = Person(app, fake, TEACHER_ID, ADMIN_ROLE, "advisor@school.test", "Avery Advisor")
+    assert advisor.get("/api/settings").status_code == 403
+    assert advisor.get("/settings").status_code == 403
+    assert "Canvas user ID is 7" in advisor.get("/settings").get_data(as_text=True)
+    assert advisor.post("/api/settings/evals/editors", {"people": [{"id": TEACHER_ID, "name": "x"}]}).status_code == 403
+    assert advisor.get("/api/requests?scope=all").get_json().get("all") is None
+    assert advisor.get("/api/requests/me").get_json()["admin"] is False
+    desk.forget_courses()
+    app2 = make_app(insights_admins=(TEACHER_ID,))
+    app2.extensions["calendar"] = FakeCalendar()
+    me = Person(app2, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+    assert me.get("/api/settings").status_code == 200
+    assert me.get("/api/requests?scope=all").get_json().get("all") is not None

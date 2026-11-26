@@ -218,6 +218,11 @@ class Settings:
     lti_deployment_ids: tuple[str, ...] = ()
     # Set to the scopes on the API developer key when it enforces scopes.
     api_scopes: tuple[str, ...] = ()
+    # Canvas user ids of Insights admins: the only people who choose who can
+    # do what on the Settings page, see every request, and run school-wide
+    # reads. Empty means every Canvas admin (any admin role, including
+    # custom ones such as advisors). Set it.
+    insights_admins: tuple[int, ...] = ()
     school: SchoolSettings = field(default_factory=SchoolSettings)
     # Where requests (test accommodations, planned absences) are kept:
     # "firestore" in production; "memory" for tests and local demos only
@@ -278,6 +283,7 @@ class Settings:
             lti_platform_jwks_url=env.get("LTI_PLATFORM_JWKS_URL", DEFAULT_PLATFORM_JWKS),
             lti_deployment_ids=listed("LTI_DEPLOYMENT_IDS"),
             api_scopes=listed("API_SCOPES"),
+            insights_admins=tuple(int(x) for x in listed("INSIGHTS_ADMINS") if x.isdigit()),
             requests_store=env.get("REQUESTS_STORE", "firestore").strip() or "firestore",
             firestore_database=env.get("FIRESTORE_DATABASE", "").strip() or "(default)",
             gcp_project=env.get("GCP_PROJECT", env.get("GOOGLE_CLOUD_PROJECT", "")).strip(),

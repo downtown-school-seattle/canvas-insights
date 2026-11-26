@@ -126,8 +126,19 @@ def editor_ids(area: str) -> set[int]:
     return {p["id"] for p in editors(area)}
 
 
-def is_admin() -> bool:
+def canvas_admin() -> bool:
+    """Launched with any Canvas admin role (custom ones included)."""
     return bool((session.get("desk") or {}).get("admin"))
+
+
+def is_admin() -> bool:
+    """An Insights admin: a Canvas admin who is also listed in
+    INSIGHTS_ADMINS (when that's set). Checked on every request, so taking
+    someone off the list takes effect without them launching again."""
+    if not canvas_admin():
+        return False
+    listed = current_app.config["SETTINGS"].insights_admins
+    return not listed or my_id() in listed
 
 
 def my_id() -> int:
