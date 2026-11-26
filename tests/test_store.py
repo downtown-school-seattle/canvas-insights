@@ -135,3 +135,15 @@ def test_memory_store_matches():
     a = store.create("bookings", {"course_id": 101})
     store.update("bookings", a, lambda d: d.update(status="cancelled"))
     assert store.query("bookings", "course_id", "in", [101, 102])[0]["status"] == "cancelled"
+
+
+def test_a_named_database_is_used_when_set():
+    from insights.store import FirestoreStore
+
+    class Auth:
+        def token(self):
+            return "t"
+
+    s = FirestoreStore(object(), Auth(), "proj", "insights")
+    assert s._base().endswith("/projects/proj/databases/insights/documents")
+    assert FirestoreStore(object(), Auth(), "proj")._base().endswith("/databases/(default)/documents")

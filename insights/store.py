@@ -146,10 +146,13 @@ def decode(value: dict):
 class FirestoreStore:
     RETRIES = 5
 
-    def __init__(self, http, auth: GoogleAuth, project: str = ""):
+    def __init__(self, http, auth: GoogleAuth, project: str = "", database: str = "(default)"):
         self.http = http
         self.auth = auth
         self._project = project
+        # A named database lets Insights live beside a project's existing
+        # database (for instance one in the older Datastore mode).
+        self.database = database or "(default)"
 
     @property
     def project(self) -> str:
@@ -158,7 +161,7 @@ class FirestoreStore:
         return self._project
 
     def _base(self) -> str:
-        return f"{FIRESTORE}/projects/{self.project}/databases/(default)/documents"
+        return f"{FIRESTORE}/projects/{self.project}/databases/{quote(self.database, safe='()')}/documents"
 
     def _call(self, method: str, url: str, **kw):
         headers = {"Authorization": f"Bearer {self.auth.token()}"}
@@ -250,5 +253,5 @@ def make_store(settings, http):
     if settings.requests_store == "memory":
         return MemoryStore()
     if settings.requests_store == "firestore":
-        return FirestoreStore(http, GoogleAuth(http), settings.gcp_project)
+        return FirestoreStore(http, GoogleAuth(http), settings.gcp_project, settings.firestore_database)
     raise StoreError(f"Unknown REQUESTS_STORE {settings.requests_store!r}")
