@@ -297,6 +297,14 @@
     ];
   }
 
+  function adminsArea(area) {
+    const owners = area.owners || [];
+    if (!owners.length) return [];
+    return [section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
+      el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
+    ])];
+  }
+
   function evalsArea() {
     return [section("Course evaluations", "Questions, terms and results are on the Course evaluations page. Reviewers are the only people who see responses: being a Canvas admin isn't enough, so add yourself below if you review.", [
       el("p", {}, el("a", { class: "control", href: "/evals#review", text: "Open course evaluations" })),
@@ -328,6 +336,7 @@
     const names = { requests: "Requests settings", support: "Student support settings", curriculum: "the curriculum map's shared lists, and every course page",
       evals: "nothing here on their own: only the people below see course evaluation responses",
       planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
+    if (area.key === "admins") return peopleBlock("admins", "Insights admins", "Insights admins name the people for every other area here, change every setting, see every student's requests and run school-wide reads from Canvas. Once anyone is named, a Canvas admin role on its own (such as Advisor) isn't enough." + ((area.owners || []).length ? "" : " Keep at least one."), area.editors);
     if (area.key === "evals") return peopleBlock("evals", "Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here.", area.editors);
     return peopleBlock(area.key, "Who can change these", "Canvas admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
   }
@@ -372,7 +381,8 @@
     nav.replaceChildren(...data.areas.map((a) => el("a", { href: "#" + a.key, "aria-current": a.key === area.key ? "page" : null, text: a.label })));
     nav.hidden = false;
     const body = area.key === "requests" ? requestsArea(area) : area.key === "support" ? supportArea(area)
-      : area.key === "planner" ? plannerArea(area) : area.key === "evals" ? evalsArea() : curriculumArea(area);
+      : area.key === "planner" ? plannerArea(area) : area.key === "evals" ? evalsArea()
+      : area.key === "admins" ? adminsArea(area) : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;
   }
@@ -383,7 +393,8 @@
     $("loading").hidden = true;
     if (data.admin && !data.admins_listed) {
       // Without INSIGHTS_ADMINS, every Canvas admin role (advisors too) can change who does what.
-      view.before(el("p", { class: "status error", role: "alert", text: "Every Canvas admin, including custom admin roles such as advisors, can change these settings and choose people. To limit it to named people, set INSIGHTS_ADMINS to their Canvas user IDs (yours is " + data.me + ") and redeploy." }));
+      view.before(el("p", { class: "status error", role: "alert" }, ["Every Canvas admin, including custom admin roles such as Advisor, can change these settings and choose people. ",
+        el("a", { href: "#admins", text: "Name the Insights admins" }), " to limit it to them."]));
     }
     render(location.hash.slice(1));
   }).catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });

@@ -366,15 +366,15 @@ uses AI.
 
 ## Settings
 
-**Insights admins.** Set `INSIGHTS_ADMINS` in `deploy/env.yaml` to the
-Canvas user IDs of the people who run Insights (comma separated). Only they
-can name people on the Settings page, change every area, and see every
-student's requests. Without it, anyone with any Canvas admin role counts,
-including custom roles (an "Advisor" role given to teachers, say). A
-Canvas user ID is the number in the address bar on their page under Admin →
-People; a Canvas admin who isn't listed sees theirs on the Settings page.
-Changing the list takes effect on each person's next click, no relaunch
-needed. Course evaluation reviewers are always named separately.
+**Insights admins.** On the Settings page, **Insights admins** names the
+people who run Insights. Only they can name people for the other areas,
+change every area, see every student's requests and run school-wide reads.
+Until anyone is named, every Canvas admin counts, including custom roles
+(an "Advisor" role given to teachers, say), and admins see a warning.
+Optionally, `INSIGHTS_ADMINS` in `deploy/env.yaml` lists Canvas user IDs
+who are always admins and can't be removed on the Settings page, so someone
+can always get back in. Changes apply on each person's next click. Course
+evaluation reviewers are always named separately.
 
 Day-to-day settings can be changed inside Insights, with no redeploy, on the
 **Settings** page (linked from Requests, Student support and the curriculum

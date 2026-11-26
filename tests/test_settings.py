@@ -48,7 +48,7 @@ def test_only_admins_and_named_people_see_settings(admin, nance, student):
     assert nance.get("/api/settings").status_code == 403
     assert nance.get("/api/requests/me").get_json()["settings"] is False
     data = admin.get("/api/settings").get_json()
-    assert [a["key"] for a in data["areas"]] == ["requests", "support", "curriculum", "planner", "evals"]
+    assert [a["key"] for a in data["areas"]] == ["admins", "requests", "support", "curriculum", "planner", "evals"]
     assert admin.get("/settings").status_code == 200
     # An admin names Nance for Requests only.
     found = admin.get("/api/people?q=nance").get_json()["people"]
@@ -231,3 +231,33 @@ def test_only_listed_insights_admins_get_admin_powers(make_app, fake):
     me = Person(app2, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
     assert me.get("/api/settings").status_code == 200
     assert me.get("/api/requests?scope=all").get_json().get("all") is not None
+
+
+def test_admins_are_named_on_the_settings_page(make_app, fake):
+    from insights import desk, school, settings_store
+
+    from .fake_canvas import TEACHER_ID
+    from .test_curriculum import INSTRUCTOR_ROLE
+    from .test_desk import ADMIN_ROLE, FakeCalendar, Person
+
+    desk.forget_courses()
+    school.forget_all()
+    app = make_app()
+    app.extensions["calendar"] = FakeCalendar()
+    head = Person(app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+    advisor = Person(app, fake, 8, ADMIN_ROLE, "advisor@school.test", "Sam Advisor")
+    # Nobody named yet: every Canvas admin counts, and is warned.
+    assert advisor.get("/api/settings").get_json()["admins_listed"] is False
+    assert head.post("/api/settings/admins/editors", {"people": []}).status_code == 400  # keep one
+    assert head.post("/api/settings/admins/editors", {"people": [{"id": TEACHER_ID, "name": "Avery Admin"}]}).status_code == 200
+    with app.app_context():
+        settings_store.forget()
+    assert advisor.get("/api/settings").status_code == 403
+    assert advisor.post("/api/settings/admins/editors", {"people": [{"id": 8, "name": "Sam"}]}).status_code == 403
+    assert head.get("/api/settings").get_json()["admin"] is True
+    # A named admin needn't hold a Canvas admin role.
+    head.post("/api/settings/admins/editors", {"people": [{"id": TEACHER_ID, "name": "Avery"}, {"id": 9, "name": "Riley"}]})
+    with app.app_context():
+        settings_store.forget()
+    riley = Person(app, fake, 9, INSTRUCTOR_ROLE, "riley@school.test", "Riley Teacher")
+    assert riley.get("/api/settings").get_json()["admin"] is True
