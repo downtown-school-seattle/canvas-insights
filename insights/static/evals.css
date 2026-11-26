@@ -198,3 +198,19 @@
 .heat tr.earlier td:first-child::after { content: " (earlier form)"; color: var(--pencil); font-size: 12px; }
 .heat .overall { outline: 1px solid var(--rule-strong); }
 .band-h { font: 600 20px/1.2 var(--serif); margin: 28px 0 0; }
+
+/* Inline forms: fields line up with the text above them, and buttons sit on
+   the same line as the inputs, not above. */
+.evals .row .field { padding: 0; margin: 0; }
+.evals .row.wrap { align-items: flex-end; gap: 10px 12px; }
+.evals .row .field > label { margin-bottom: 4px; }
+.evals .row.wrap > .control, .evals .row .field input, .evals .row .field select { min-height: 36px; }
+.evals details.sheet > .row, .evals details.sheet > p { margin-top: 8px; }
+.evals details.sheet { padding-bottom: 14px; }
+.evals .status:empty { display: none; }
+.names-t select { max-width: 100%; }
+.names-t td, .names-t th { vertical-align: middle; }
+.status.ok-inline { color: #2f6b3a; margin: 0; }
+.names-t .status { margin: 0; display: inline; }
+.match-all { margin: 10px 0 0; }
+.names-t .suggest { display: block; font-size: 12.5px; color: var(--pencil); margin-top: 3px; }

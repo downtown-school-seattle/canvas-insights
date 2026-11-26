@@ -441,6 +441,67 @@
 
   // --- Reviewers: earlier terms -----------------------------------------------------
 
+  // Match each teacher name in BigQuery to a Canvas teacher, ahead of time.
+  function namesSection(onChange) {
+    const box = el("details", { class: "sheet pad names" }, [el("summary", { class: "sheet-h", text: "Match teacher names to Canvas" })]);
+    const body = el("div", {}, status("", "Loading…"));
+    box.append(body);
+    (async () => {
+      let d;
+      try { d = await api("/api/evals/review/teacher-names"); } catch (e) { body.replaceChildren(status("error", e.message)); return; }
+      const unmatched = d.names.filter((n) => !n.teacher).length;
+      box.querySelector("summary").textContent = "Match teacher names to Canvas" + (unmatched ? " (" + unmatched + " not matched)" : " (all matched)");
+      if (unmatched) box.open = true;
+      const byId = Object.fromEntries(d.choices.map((c) => [c.id, c.name]));
+      const rows = d.names.map((n) => {
+        const sel = el("select", { "aria-label": "Canvas teacher for " + n.label }, [
+          el("option", { value: "", text: "Not matched" }),
+          ...n.suggested.map((id) => el("option", { value: String(id), text: byId[id] + " (suggested)" })),
+          ...d.choices.filter((c) => !n.suggested.includes(c.id)).map((c) => el("option", { value: String(c.id), text: c.name })),
+        ]);
+        sel.value = n.teacher ? String(n.teacher.id) : "";
+        const msg = el("span", { class: "status", role: "status" });
+        sel.addEventListener("change", async () => {
+          msg.textContent = "Saving…"; msg.className = "status";
+          try {
+            await api("/api/evals/review/teacher-names", { label: n.label, teacher_id: sel.value ? Number(sel.value) : null });
+            msg.textContent = sel.value ? "Matched" : "Cleared"; msg.className = "status ok-inline";
+            if (onChange) onChange();
+          } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+        });
+        const share = n.teacher && n.earlier > n.shared ? el("button", { type: "button", class: "control quiet", text: "Share " + plural(n.earlier - n.shared, "earlier term") + " with " + n.teacher.name.split(" ")[0], on: { click: async (e) => {
+          const btn = e.target; btn.disabled = true;
+          try {
+            const hist = (await api("/api/evals/review/history")).history.filter((h) => h.teacher === n.label && !h.shared_with_name);
+            for (const h of hist) await api("/api/evals/review/history/" + h.id + "/share", { teacher_id: n.teacher.id });
+            route();
+          } catch (err) { msg.textContent = err.message; msg.className = "status error"; btn.disabled = false; }
+        } } }) : null;
+        return el("tr", {}, [
+          el("th", { scope: "row", text: n.label }),
+          el("td", { class: "muted", text: [n.courses.join(", "), n.terms.length ? plural(n.terms.length, "earlier term") : "this year only"].filter(Boolean).join(". ") }),
+          el("td", {}, [sel, " ", msg, !n.teacher && n.suggested.length ? el("span", { class: "suggest", text: "Suggested: " + n.suggested.map((id) => byId[id]).join(" or ") }) : null]),
+          el("td", {}, share),
+        ]);
+      });
+      const easy = d.names.filter((n) => !n.teacher && n.suggested.length === 1);
+      const matchAll = easy.length ? el("button", { type: "button", class: "control", text: "Match " + plural(easy.length, "suggested teacher"), on: { click: async (e) => {
+        e.target.disabled = true;
+        try { for (const n of easy) await api("/api/evals/review/teacher-names", { label: n.label, teacher_id: n.suggested[0] }); route(); }
+        catch (err) { e.target.disabled = false; e.target.textContent = err.message; }
+      } } }) : null;
+      body.replaceChildren(...[
+        el("p", { class: "muted", text: "BigQuery names teachers by first name. Match each name to the teacher's Canvas account once: their evaluations from now on use that name, their earlier terms show up with their new results, and sharing earlier comments goes to the right person. A Canvas teacher who isn't matched gets their first name, or first name and last initial if that name is taken." }),
+        el("div", { class: "table-wrap" }, el("table", { class: "review-t names-t" }, [
+          el("thead", {}, el("tr", {}, ["Name in BigQuery", "Courses", "Canvas teacher", ""].map((h) => el("th", { scope: "col", text: h })))),
+          el("tbody", {}, rows)])),
+        matchAll ? el("p", { class: "match-all" }, [matchAll, el("span", { class: "muted", text: " Matches each name to its suggestion above." })]) : null,
+        d.choices.length ? null : status("", "No Canvas teachers to choose from yet. Teachers appear once they've opened Insights; Canvas admins see everyone."),
+      ].filter(Boolean));
+    })();
+    return box;
+  }
+
   async function drawEarlier(mine) {
     setHead("Earlier terms", "Course evaluations");
     view.replaceChildren(status("", "Loading…"));
@@ -448,7 +509,7 @@
     try { d = await api("/api/evals/review/history"); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
     if (mine !== routeSeq) return;
     if (!d.history.length) {
-      view.replaceChildren(status("", "Nothing here yet. The nightly job copies earlier terms from BigQuery once it can read the evaluations table (see the setup guide)."));
+      view.replaceChildren(namesSection(), status("", "No earlier terms yet. The nightly job copies them from BigQuery once it can read the evaluations table (see the setup guide)."));
       return;
     }
     const teachers = [...new Set(d.history.map((h) => h.teacher))];
@@ -487,6 +548,7 @@
     sel.addEventListener("change", () => { draw(); showBulk(); });
     draw();
     view.replaceChildren(
+      namesSection(),
       el("p", { class: "lede-quiet", text: "Results from the form used before Insights, copied each night from BigQuery without names. Teachers already see these terms' averages next to their new results. Share a term to let its teacher read the full results and comments too." }),
       el("div", { class: "filters" }, [sel, bulk]),
       el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [

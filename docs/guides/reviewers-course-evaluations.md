@@ -24,6 +24,14 @@ evaluations**. Only reviewers see responses.
    teacher and question.
 5. When the term is over, **Close this term**.
 
+**Match teacher names to Canvas** (at the top of Earlier terms) is worth
+doing once, before the first term. BigQuery names teachers by first name;
+choose each name's Canvas teacher (suggested where the first names match).
+From then on their evaluations use that name, their earlier terms appear
+with their new results, and sharing earlier comments goes to the right
+person. A teacher who isn't matched gets their first name, or first name and
+last initial if someone else already has it.
+
 **Earlier terms** lists results from the form used before Insights, copied
 from BigQuery each night without names. Teachers already see those terms'
 averages next to their new results. To let a teacher read an earlier term in
