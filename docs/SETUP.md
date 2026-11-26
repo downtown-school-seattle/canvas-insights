@@ -405,7 +405,7 @@ half), what they're taking now, and the years ahead they plan from the
 course list. Advisors approve each year's plan. Course requests still happen
 in your student information system.
 
-* **Who sees what.** Students: only their own plan. **Advisors** (named on
+* **Who sees what.** Students: only their own plan. Advisors list only current students (in at least one active course); plans of students who have graduated or left stay stored. **Advisors** (named on
   the Settings page): every plan; they approve plans and write notes. People
   named to **change** the planner: also record transfer credit, PE and
   service hours and waivers, correct how a course counts, and keep the

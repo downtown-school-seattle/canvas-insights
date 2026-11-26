@@ -304,14 +304,38 @@ def _student_courses(client: CanvasClient, who: str) -> list[dict]:
             start, end = parse_time(term.get("start_at")), parse_time(term.get("end_at"))
             if not start and not end:
                 continue  # the undated default term: sandboxes, not classes
+            # A course's own dates, when it has them (a fall semester course
+            # in a year-long term), say when it's really running.
+            cstart, cend = parse_time(c.get("start_at")), parse_time(c.get("end_at"))
             seen[c["id"]] = {
                 "course_id": c["id"], "code": c.get("course_code") or "", "name": c.get("name") or "",
                 "term": term.get("name") or "",
                 "start": start.date().isoformat() if start else "",
                 "end": end.date().isoformat() if end else "",
+                "course_start": cstart.date().isoformat() if cstart else "",
+                "course_end": cend.date().isoformat() if cend else "",
                 "completed": state == "completed",
             }
     return sorted(seen.values(), key=lambda c: (c["start"] or c["end"], c["code"]))
+
+
+def active_course(c: dict, today: date) -> bool:
+    """A course the student is in right now: not concluded, and its term
+    (and its own dates, if it has them) cover today."""
+    if c.get("completed"):
+        return False
+    for lo, hi in ((c.get("start"), c.get("end")), (c.get("course_start"), c.get("course_end"))):
+        if lo and date.fromisoformat(lo) > today:
+            return False
+        if hi and date.fromisoformat(hi) < today:
+            return False
+    return True
+
+
+def is_current(doc_or_courses, today: date) -> bool:
+    """A current student: in at least one active course."""
+    courses = doc_or_courses.get("history") if isinstance(doc_or_courses, dict) else doc_or_courses
+    return any(active_course(c, today) for c in courses or [])
 
 
 def _class_of(email: str, cfg: dict) -> int | None:
@@ -374,7 +398,8 @@ def refresh_everyone() -> dict:
         c = CanvasClient(s.canvas_base_url, token, http, sleep=sleep)
         return _student_courses(c, str(u["id"]))
 
-    done, skipped = 0, []
+    done, skipped, not_current = 0, [], 0
+    today = _today()
     with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
         futures = [(u, pool.submit(one, u)) for u in students]
         for u, fut in futures:
@@ -385,11 +410,14 @@ def refresh_everyone() -> dict:
             except CanvasError:
                 skipped.append(u.get("name") or str(u["id"]))
                 continue
+            if not is_current(courses, today):
+                not_current += 1  # graduated, left, or not in a class right now
+                continue
             if courses:
                 _save_history(int(u["id"]), u.get("name") or "", (u.get("email") or u.get("login_id") or "").lower(),
                               courses)
                 done += 1
-    return {"students": done, "skipped": skipped}
+    return {"students": done, "skipped": skipped, "not_current": not_current}
 
 
 # --- Adding it all up ---------------------------------------------------------------------
@@ -652,9 +680,14 @@ def students(acc):
     if not acc["advisor"]:
         raise Refusal(403, "Only advisors can see every student's plan.")
     cfg = config()
-    rows = [list_row(d, cfg) for d in _store().all(STUDENTS) if d.get("history") or d.get("records")]
+    # Only current students: in at least one active course. Plans of
+    # students who've graduated or left stay stored, and still open by link.
+    today = _today()
+    docs = [d for d in _store().all(STUDENTS) if d.get("history") or d.get("records")]
+    current = [d for d in docs if is_current(d, today)]
+    rows = [list_row(d, cfg) for d in current]
     rows.sort(key=lambda r: (r["class_of"] or 9999, (r["name"] or "").lower()))
-    return jsonify({"students": rows})
+    return jsonify({"students": rows, "not_current": len(docs) - len(current)})
 
 
 @bp.route("/api/planner/students/<int:student_id>")

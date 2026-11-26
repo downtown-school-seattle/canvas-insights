@@ -13,6 +13,7 @@ from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person
 
 ADVISOR = 9
 OTHER_STUDENT = 1004
+ALUM = 1005
 
 
 def this_year():
@@ -56,6 +57,9 @@ def papp(make_app, fake):
     fake.students[:] = [{"id": DEVON, "name": "Devon Dogwood", "email": f"devon{str(y + 2)[-2:]}@school.test"},
                         {"id": OTHER_STUDENT, "name": "Ola Other", "email": f"ola{str(y + 3)[-2:]}@school.test"}]
     fake.histories[OTHER_STUDENT] = [course(20, "E100", "English 9", y)]
+    # Graduated last spring: only finished courses.
+    fake.students.append({"id": ALUM, "name": "Alex Alum", "email": f"alex{str(y)[-2:]}@school.test"})
+    fake.histories[ALUM] = [course(30, "E410", "Senior Seminar", y - 1)]
     yield app
     desk.forget_courses()
 
@@ -239,10 +243,26 @@ def test_setup_is_checked(admin, teacher, student):
 
 def test_admin_reads_every_student(admin, papp):
     r = admin.post("/api/planner/refresh")
-    assert r.get_json() == {"students": 2, "skipped": []}
+    assert r.get_json() == {"students": 2, "skipped": [], "not_current": 1}
     rows = admin.get("/api/planner/students").get_json()["students"]
     assert {s["name"] for s in rows} == {"Devon Dogwood", "Ola Other"}
     assert admin.post(f"/api/planner/students/{OTHER_STUDENT}/refresh").status_code == 200
+    # A stored plan for someone who's since left isn't listed, but still opens.
+    assert admin.post(f"/api/planner/students/{ALUM}/refresh").status_code == 200
+    out = admin.get("/api/planner/students").get_json()
+    assert ALUM not in {s["id"] for s in out["students"]} and out["not_current"] == 1
+    assert admin.get(f"/api/planner/students/{ALUM}").status_code == 200
+
+
+def test_current_means_in_an_active_course():
+    today = date(2026, 11, 26)
+    year_course = {"start": "2026-09-03", "end": "2027-06-12", "completed": False}
+    assert planner.active_course(year_course, today)
+    assert not planner.active_course({**year_course, "completed": True}, today)
+    # A fall course in a year-long term, by its own dates.
+    assert not planner.active_course({**year_course, "course_start": "2026-09-03", "course_end": "2026-11-20"}, today)
+    assert not planner.active_course({**year_course, "course_start": "2027-01-27"}, today)
+    assert not planner.is_current({"history": [{"start": "2025-09-03", "end": "2026-06-12", "completed": False}]}, today)
 
 
 def test_only_admins_name_advisors(advisor, papp, fake):
