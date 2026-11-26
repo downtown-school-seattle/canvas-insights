@@ -64,3 +64,15 @@ menu_label = "Support & requests"
 [requests.accommodation_notes]
 "Cue Tool" = "Cue Tools must be approved by your teacher 24 hours before the test."
 "Double Time" = "Double time is two sittings of 70 minutes on the same day, at least 30 minutes apart."
+
+[curriculum]
+# The school year starts in this month (7 = July), so the map's years read
+# "2026-27".
+year_start_month = 7
+
+[curriculum.departments]
+# Departments in the order they're shown, each with a case-insensitive
+# regular expression tried on the Canvas course code. Courses that match none
+# show under "Other" until a curriculum lead assigns them. For example:
+# English = '^E\d'
+# Mathematics = '^M\d'

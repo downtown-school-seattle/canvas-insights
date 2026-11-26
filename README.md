@@ -33,6 +33,14 @@ get a Google Calendar invite. Students plan absences against the Canvas work
 actually due while they're out, and each class's teacher approves their
 part, optionally giving the student new due dates in Canvas.
 
+The **curriculum map** (for teachers and staff) keeps each course's scope and
+sequence: units with essential questions, skills, example summatives (read
+from Canvas), materials and themes. It shows how skills build across a
+department (vertical alignment) and where cross-cutting themes show up, and
+builds the course guide, scope and sequence and themes documents an
+accreditation self-study asks for. It uses no AI: teachers write and check
+everything, and Canvas supplies only summative titles and dates.
+
 Every course view can be narrowed to a Canvas **grading period** (the current one by
 default), to one section or one Canvas **differentiation
 tag** (tags also show beside each student, sortable and clickable), and to
@@ -52,11 +60,13 @@ built so any school can run its own copy.
   filter is instant; then it's discarded, and Refresh always reads Canvas
   again. Each person's Canvas token is kept only in their own encrypted
   session cookie.
-- **Requests are the one thing stored.** Test accommodation bookings and
-  planned absences (what was asked for, the plan, and each teacher's
-  decision) are kept in the school's own Firestore database so teachers can
-  approve them, along with each person's name and school email so calendar
-  invites can reach them. Grades, submissions and comments are never stored.
+- **Requests and the curriculum map are the only things stored.** Test
+  accommodation bookings and planned absences (what was asked for, the plan,
+  and each teacher's decision) are kept in the school's own Firestore
+  database so teachers can approve them, along with each person's name and
+  school email so calendar invites can reach them. The curriculum map keeps
+  teachers' course pages and each course's summative titles and due dates.
+  Grades, submissions and comments are never stored.
 - **Each school hosts its own copy.** No one, including the authors, ever holds
   another school's data.
 - **Students never see analytics.** The Insights course tab only appears for

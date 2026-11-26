@@ -1,0 +1,871 @@
+"""Curriculum map: scope and sequence, vertical alignment and themes.
+
+What DTS teaches, kept in one place for curriculum review and
+accreditation. Two kinds of information:
+
+* **Written by teachers** (kept in Firestore, see store.py): for each course
+  and school year, a description and its units. Each unit has the fields the
+  Academic Leadership Team chose: a description, about how many class
+  sessions, essential questions (or enduring understandings), the skills it
+  develops with a sentence on how each shows up, example summatives,
+  materials and texts, and cross-cutting themes. Curriculum leads keep the
+  shared lists those come from: school-wide skills, each department's
+  skills, and themes.
+* **Read from Canvas** as evidence: each course's summative assignments
+  (title, due date and type). Never grades,
+  submissions or anything about students. Canvas only lets a teacher read
+  their own courses, so a copy of each course's summatives is kept with the
+  map, refreshed when its teacher or an admin opens the map.
+
+Who sees what: every teacher can read the map, ready course pages and the
+alignment grid (the point is seeing across courses). A draft page, and the
+comments on a course, stay within its department (plus curriculum leads)
+until the teacher marks it ready. Completion figures and the self-study
+documents are for curriculum leads. Students never see any of it.
+
+Nothing here is generated or guessed by AI: types come from simple keyword
+rules on the title (teachers can correct them), and skills and themes are
+checked by teachers.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
+
+from flask import Blueprint, Response, current_app, jsonify, render_template, request, session, url_for
+
+from . import school as school_mod
+from .analytics import assignment_kind
+from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
+from .oauth import clear_token, current_token
+from .sources import parse_time
+from .store import StoreError, new_id
+
+bp = Blueprint("curriculum", __name__)
+
+META = "cmap_meta"          # one document, "lists": shared lists and settings
+PAGES = "cmap_pages"        # one document per course per year: "<year>_<key>"
+EVIDENCE = "cmap_evidence"  # one document per Canvas course: its summatives
+
+TEACHER_STALE = 6 * 3600    # a teacher's own courses refresh after this long
+ADMIN_STALE = 12 * 3600     # and every course, when an admin opens the map
+TEACHING_SECONDS = 600
+MAX_TEXT = 4000
+MAX_UNITS = 30
+MAX_ITEMS = 60
+HISTORY_KEEP = 100
+PARALLEL = 6
+
+BIG_IDEA_LABELS = ("Essential questions", "Enduring understandings")
+TYPES = {"test": "Test or quiz", "lab": "Lab", "project": "Project", "oral": "Oral or presentation",
+         "writing": "Writing", "other": "Other"}
+# Tried in order on the summative's title; the first match wins.
+TYPE_RULES = (
+    ("lab", re.compile(r"\blabs?\b", re.I)),
+    ("project", re.compile(r"project|portfolio|installment|exhibition", re.I)),
+    ("oral", re.compile(r"present|speech|\boral\b|socratic|seminar|debate|podcast|interview|recitation", re.I)),
+    ("test", re.compile(r"\b(test|quiz|quizzes|exam|midterm|final exam)\b", re.I)),
+    ("writing", re.compile(r"essay|paper|draft|writing|explication|analy|narrative|story|poem|journal|letter", re.I)),
+)
+KIND_PREFIX = re.compile(r"^\s*\((S|F)\)\s*", re.I)
+
+
+class Refusal(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+# --- Plumbing ------------------------------------------------------------------
+
+
+def _settings():
+    return current_app.config["SETTINGS"]
+
+
+def _store():
+    return current_app.extensions["request_store"]
+
+
+def _now() -> datetime:
+    clock = current_app.extensions.get("clock")
+    return clock() if clock else datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def school_year(d: date, start_month: int) -> str:
+    first = d.year if d.month >= start_month else d.year - 1
+    return f"{first}-{str(first + 1)[-2:]}"
+
+
+def current_year() -> str:
+    s = _settings().school
+    return school_year(_now().astimezone(ZoneInfo(s.timezone)).date(), s.year_start_month)
+
+
+def course_key(code: str, canvas_id: int | None = None) -> str:
+    key = re.sub(r"[^A-Za-z0-9_-]+", "-", code or "").strip("-")[:40]
+    return key or (f"c{canvas_id}" if canvas_id else "")
+
+
+def summative_type(name: str) -> str:
+    for kind, rx in TYPE_RULES:
+        if rx.search(name or ""):
+            return kind
+    return "other"
+
+
+def department_of(code: str, departments) -> str:
+    for name, pattern in departments:
+        try:
+            if re.search(pattern, code or "", re.I):
+                return name
+        except re.error:
+            continue
+    return "Other"
+
+
+def _me() -> dict:
+    user = session.get("user") or {}
+    return {"id": int(user.get("canvas_user_id") or 0), "name": user.get("name", ""),
+            "email": (user.get("email") or "").lower()}
+
+
+def _admin() -> bool:
+    return bool(session.get("desk", {}).get("admin"))
+
+
+def _client() -> CanvasClient:
+    token = current_token()
+    if token is None:
+        raise CanvasAuthError("no token", 401)
+    s = _settings()
+    return CanvasClient(s.canvas_base_url, token, current_app.extensions["http"],
+                        sleep=current_app.extensions.get("sleep") or time.sleep)
+
+
+def _error(status: int, code: str, message: str, **extra):
+    return jsonify({"error": code, "message": message, **extra}), status
+
+
+def _text(value, limit: int = MAX_TEXT) -> str:
+    return str(value or "").replace("\r\n", "\n").strip()[:limit]
+
+
+# --- Who can see and change what ----------------------------------------------------
+
+
+def lists_doc() -> dict:
+    doc = _store().get(META, "lists") or {}
+    return {
+        "leads": [e for e in doc.get("leads") or [] if isinstance(e, str)],
+        "big_idea_label": doc.get("big_idea_label") or BIG_IDEA_LABELS[0],
+        "school_skills": doc.get("school_skills") or [],
+        "department_skills": doc.get("department_skills") or {},
+        "themes": doc.get("themes") or [],
+        "courses": doc.get("courses") or {},       # key -> {department, grades, order, hidden}
+        "manual": doc.get("manual") or [],          # hand-entered courses
+        "departments": doc.get("departments") or [],  # extra departments leads added
+    }
+
+
+def _teaching() -> dict:
+    """The current courses the signed-in person teaches in Canvas, kept in
+    the session for a few minutes."""
+    cached = session.get("cmap_teaching")
+    if cached and time.time() - cached.get("at", 0) < TEACHING_SECONDS:
+        return cached
+    client = _client()
+    courses = {}
+    for kind in ("teacher", "ta"):
+        for c in client.get_all("/courses", {"enrollment_type": kind, "enrollment_state": "active",
+                                             "state[]": ["available"], "include[]": ["term"]}):
+            end = parse_time((c.get("term") or {}).get("end_at"))
+            if end and end < _now():
+                continue
+            courses[c["id"]] = {"id": c["id"], "key": course_key(c.get("course_code") or "", c["id"])}
+    cached = {"at": time.time(), "courses": list(courses.values())}
+    session["cmap_teaching"] = cached
+    return cached
+
+
+def _access(lists: dict | None = None) -> dict:
+    """What the signed-in person may do. Students never see the map."""
+    lists = lists if lists is not None else lists_doc()
+    me = _me()
+    admin = _admin()
+    lead = admin or (bool(me["email"]) and me["email"] in [e.lower() for e in lists["leads"]])
+    teaching = _teaching()
+    keys = sorted({c["key"] for c in teaching["courses"]})
+    return {"admin": admin, "lead": lead, "teacher": bool(keys), "staff": admin or lead or bool(keys),
+            "keys": keys, "canvas_ids": [c["id"] for c in teaching["courses"]]}
+
+
+def _guard(fn):
+    def wrapper(*args, **kwargs):
+        if not (session.get("user") and session.get("desk")):
+            return _error(403, "forbidden", "Open the curriculum map from Canvas.")
+        if request.method != "GET":
+            from .desk import _csrf_ok
+
+            if not _csrf_ok():
+                return _error(400, "csrf", "Reload the page and try again.")
+        try:
+            access = _access()
+            if not access["staff"]:
+                return _error(403, "forbidden", "The curriculum map is for teachers and staff.")
+            return fn(access, *args, **kwargs)
+        except Refusal as e:
+            return _error(e.status, "refused", e.message)
+        except CanvasAuthError:
+            clear_token()
+            session.pop("cmap_teaching", None)
+            return _error(401, "reauth", "Canvas needs you to sign in again.",
+                          reauth_url=url_for("oauth.start", next="curriculum"))
+        except CanvasPermissionError as e:
+            current_app.logger.warning("curriculum: %s", e)
+            return _error(403, "forbidden", "Canvas didn't allow that. " + str(e))
+        except CanvasError as e:
+            current_app.logger.warning("curriculum: %s", e)
+            return _error(502, "canvas", "Canvas didn't respond as expected. Try again in a minute.")
+        except StoreError as e:
+            current_app.logger.error("curriculum store: %s", e)
+            return _error(503, "store", "Couldn't save or read the map just now. Try again in a minute.")
+
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
+def _my_departments(access: dict, courses: list[dict]) -> set[str]:
+    """The departments of the courses this person teaches or edits."""
+    me = _me()["email"]
+    return {c["department"] for c in courses
+            if c["key"] in access["keys"] or me in [e.lower() for e in c.get("editors") or []]}
+
+
+def _in_department(access: dict, key: str, year: str, lists: dict) -> bool:
+    if access["lead"] or key in access["keys"]:
+        return True
+    built = build_map(year, lists)
+    course = next((c for c in built["courses"] if c["key"] == key), None)
+    return bool(course) and course["department"] in _my_departments(access, built["courses"])
+
+
+def _can_edit(access: dict, key: str, year: str, page: dict | None, manual: dict | None) -> bool:
+    if year != current_year():
+        return False  # earlier years are the record; they don't change
+    if access["lead"]:
+        return True
+    if key in access["keys"]:
+        return True
+    editors = [e.lower() for e in ((manual or {}).get("editors") or [])]
+    return bool(manual) and _me()["email"] in editors
+
+
+# --- Canvas evidence: each course's summatives -------------------------------------
+
+
+def _course_evidence(client: CanvasClient, course: dict, year: str, who: str, s, now: datetime) -> dict:
+    groups = {g["id"]: g.get("name", "") for g in client.get_all(f"/courses/{course['id']}/assignment_groups")}
+    items = []
+    for a in client.get_all(f"/courses/{course['id']}/assignments", {"order_by": "due_at"}):
+        if not a.get("published", True):
+            continue
+        name = a.get("name") or ""
+        if assignment_kind(name, groups.get(a.get("assignment_group_id"), ""), s) != "S":
+            continue
+        clean = KIND_PREFIX.sub("", name).strip() or name
+        due = parse_time(a.get("due_at"))
+        items.append({
+            "id": a["id"],
+            "name": clean,
+            "due_at": _iso(due) if due else "",
+            "type": summative_type(clean),
+            "url": a.get("html_url") or "",
+        })
+    return {
+        "canvas_id": course["id"],
+        "key": course_key(course.get("code") or "", course["id"]),
+        "code": course.get("code") or "",
+        "name": course.get("name") or "",
+        "term": course.get("term") or "",
+        "teachers": course.get("teachers") or [],
+        "year": year,
+        "summatives": items,
+        "fetched_at": _iso(now),
+        "fetched_by": who,
+    }
+
+
+def _save_evidence(courses: list[dict], year: str) -> list[str]:
+    """Read each course's summatives from Canvas, as the signed-in person,
+    and keep them. Returns the names of courses Canvas wouldn't show."""
+    if not courses:
+        return []
+    who, s, now = _me()["name"], _settings(), _now()
+    token, http = current_token(), current_app.extensions["http"]
+    sleep = current_app.extensions.get("sleep") or time.sleep
+    if token is None:
+        raise CanvasAuthError("no token", 401)
+
+    def one(course):  # runs in a worker thread: no Flask context here
+        client = CanvasClient(s.canvas_base_url, token, http, sleep=sleep)
+        return _course_evidence(client, course, year, who, s.school, now)
+
+    skipped = []
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        futures = [(c, pool.submit(one, c)) for c in courses]
+        for course, fut in futures:
+            try:
+                _store().put(EVIDENCE, str(course["id"]), fut.result())
+            except CanvasAuthError:
+                raise
+            except CanvasError:
+                skipped.append(course.get("name") or str(course["id"]))
+    return skipped
+
+
+def _teacher_courses(client: CanvasClient) -> list[dict]:
+    out = {}
+    for kind in ("teacher", "ta"):
+        for c in client.get_all("/courses", {"enrollment_type": kind, "enrollment_state": "active",
+                                             "state[]": ["available"], "include[]": ["term", "teachers"]}):
+            end = parse_time((c.get("term") or {}).get("end_at"))
+            start = parse_time((c.get("term") or {}).get("start_at"))
+            if (end and end < _now()) or (start is None and end is None):
+                continue  # finished, or in the undated Default Term (sandboxes)
+            out[c["id"]] = {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
+                            "term": (c.get("term") or {}).get("name") or "",
+                            "teachers": [t.get("display_name") or "" for t in c.get("teachers") or []]}
+    return list(out.values())
+
+
+def _all_courses(client: CanvasClient) -> list[dict]:
+    """Every current course (admins only), with its teachers."""
+    account_id = session["desk"]["account_id"]
+    courses = school_mod.current_courses(client, account_id, _now())
+    teachers: dict[int, list[str]] = {}
+    for c in client.get_all(f"/accounts/{account_id}/courses", {
+            "with_enrollments": "true", "published": "true", "state[]": ["available"],
+            "include[]": ["teachers"]}):
+        teachers[c["id"]] = [t.get("display_name") or "" for t in c.get("teachers") or []]
+    return [{**c, "teachers": teachers.get(c["id"], [])} for c in courses]
+
+
+def refresh(access: dict, everything: bool, year: str) -> dict:
+    client = _client()
+    courses = None
+    if everything and access["admin"]:
+        try:
+            courses = _all_courses(client)
+        except CanvasPermissionError as e:  # an admin role that can't list courses
+            current_app.logger.warning("curriculum: can't list every course: %s", e)
+    if courses is None:
+        courses = _teacher_courses(client)
+    skipped = _save_evidence(courses, year)
+    return {"courses": len(courses) - len(skipped), "skipped": skipped}
+
+
+def _stale(evidence: list[dict], ids, seconds: int) -> bool:
+    by_id = {e["canvas_id"]: e for e in evidence}
+    now = _now()
+    for cid in ids:
+        e = by_id.get(cid)
+        if not e or (now - (parse_time(e.get("fetched_at")) or now)).total_seconds() > seconds:
+            return True
+    return False
+
+
+# --- Building the map ------------------------------------------------------------
+
+
+def _pages(year: str) -> dict[str, dict]:
+    return {p["key"]: p for p in _store().query(PAGES, "year", "==", year)}
+
+
+def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
+    s = _settings().school
+    evidence = _store().query(EVIDENCE, "year", "==", year)
+    pages = _pages(year)
+    courses: dict[str, dict] = {}
+    for e in sorted(evidence, key=lambda e: e.get("term") or ""):
+        key = e["key"]
+        c = courses.setdefault(key, {"key": key, "code": e.get("code") or "", "name": e.get("name") or "",
+                                     "source": "canvas", "terms": [], "teachers": [], "canvas_ids": [],
+                                     "summatives": [], "fetched_at": ""})
+        c["canvas_ids"].append(e["canvas_id"])
+        if e.get("term") and e["term"] not in c["terms"]:
+            c["terms"].append(e["term"])
+        for t in e.get("teachers") or []:
+            if t and t not in c["teachers"]:
+                c["teachers"].append(t)
+        c["summatives"].extend({**it, "canvas_id": e["canvas_id"]} for it in e.get("summatives") or [])
+        c["fetched_at"] = max(c["fetched_at"], e.get("fetched_at") or "")
+    for m in lists["manual"]:
+        courses.setdefault(m["key"], {"key": m["key"], "code": "", "name": m.get("name") or "", "source": "manual",
+                                      "terms": [], "teachers": m.get("teachers") or [], "canvas_ids": [],
+                                      "summatives": [], "fetched_at": "", "editors": m.get("editors") or []})
+    # A page written in this year for a course Canvas no longer lists.
+    for key, p in pages.items():
+        if key not in courses:
+            courses[key] = {"key": key, "code": p.get("code") or "", "name": p.get("name") or key, "source": "page",
+                            "terms": [], "teachers": [], "canvas_ids": [], "summatives": [], "fetched_at": ""}
+
+    dept_order = [name for name, _ in s.departments] + [d for d in lists["departments"]
+                                                         if d not in [n for n, _ in s.departments]]
+    out = []
+    for key, c in courses.items():
+        meta = lists["courses"].get(key) or {}
+        if meta.get("hidden") and not include_hidden:
+            continue
+        manual = next((m for m in lists["manual"] if m["key"] == key), None)
+        department = meta.get("department") or (manual or {}).get("department") or department_of(c["code"], s.departments)
+        page = pages.get(key) or {}
+        types = page.get("types") or {}
+        for it in c["summatives"]:
+            it["type"] = types.get(str(it["id"])) or it["type"]
+        c["summatives"].sort(key=lambda it: (it.get("due_at") or "9999", it["name"].lower()))
+        out.append({
+            **c,
+            "department": department,
+            "grades": meta.get("grades") or (manual or {}).get("grades") or "",
+            "order": meta.get("order"),
+            "hidden": bool(meta.get("hidden")),
+            "page": _public_page(page),
+        })
+    depts = dept_order + sorted({c["department"] for c in out} - set(dept_order) - {"Other"})
+    if any(c["department"] == "Other" for c in out):
+        depts.append("Other")
+
+    def sort_key(c):
+        order = c["order"] if isinstance(c["order"], (int, float)) else 999
+        return (order, c["code"] or "~", c["name"].lower())
+
+    out.sort(key=sort_key)
+    shown = [c for c in out if not c["hidden"]]
+    return {"courses": out, "departments": depts, "repeats": repeats(shown)}
+
+
+def _public_page(page: dict) -> dict:
+    if not page:
+        return {"exists": False, "description": "", "units": [], "status": "", "updated_at": "", "updated_by": ""}
+    return {
+        "exists": True,
+        "description": page.get("description") or "",
+        "units": page.get("units") or [],
+        "status": page.get("status") or "draft",
+        "updated_at": page.get("updated_at") or "",
+        "updated_by": page.get("updated_by") or "",
+        "comment_count": len(page.get("comments") or []),
+    }
+
+
+def _norm(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+
+
+GENERIC_TITLES = re.compile(r"^(q\d|quiz|test|exam|unit|final|midterm|vocabulary|vocab|lab|project)( \w+){0,2}$")
+
+
+def repeats(courses: list[dict]) -> list[dict]:
+    """The same summative title in more than one course this year. Short
+    generic titles ("Quiz 2", "Unit 1 test") are left out."""
+    seen: dict[str, dict] = {}
+    for c in courses:
+        for it in c["summatives"]:
+            n = _norm(it["name"])
+            if len(n) < 12 or GENERIC_TITLES.match(n):
+                continue
+            entry = seen.setdefault(n, {"title": it["name"], "keys": []})
+            if c["key"] not in entry["keys"]:
+                entry["keys"].append(c["key"])
+    return [e for e in seen.values() if len(e["keys"]) > 1]
+
+
+def _years(year: str) -> list[str]:
+    years = {year, current_year()}
+    try:
+        for p in _store().query(PAGES, "kind", "==", "page"):
+            if p.get("year"):
+                years.add(p["year"])
+    except StoreError:
+        pass
+    return sorted(years, reverse=True)
+
+
+# --- Pages ------------------------------------------------------------------------
+
+
+@bp.route("/curriculum")
+def page():
+    if not (session.get("user") and session.get("desk")):
+        return render_template("message.html", title="Open the curriculum map from Canvas",
+                               message="Open the curriculum map from the left-hand menu in Canvas."), 401
+    from .desk import csrf_token
+
+    s = _settings()
+    return render_template("curriculum.html", school_name=s.school.name, csrf=csrf_token(),
+                           admin=_admin(), menu_label=s.school.menu_label)
+
+
+@bp.route("/api/curriculum")
+@_guard
+def overview(access):
+    year = request.args.get("year") or current_year()
+    if not re.fullmatch(r"\d{4}-\d{2}", year):
+        raise Refusal(400, "Choose a school year.")
+    lists = lists_doc()
+    refreshed = None
+    if year == current_year():
+        evidence = _store().query(EVIDENCE, "year", "==", year)
+        if access["admin"] and (not evidence or _stale(evidence, [e["canvas_id"] for e in evidence], ADMIN_STALE)):
+            refreshed = refresh(access, True, year)
+        elif access["canvas_ids"] and _stale(evidence, access["canvas_ids"], TEACHER_STALE):
+            refreshed = refresh(access, False, year)
+    built = build_map(year, lists, include_hidden=access["lead"])
+    me = _me()
+    mine = _my_departments(access, built["courses"])
+    for c in built["courses"]:
+        manual = next((m for m in lists["manual"] if m["key"] == c["key"]), None)
+        c["can_edit"] = _can_edit(access, c["key"], year, None, manual)
+        c["mine"] = c["key"] in access["keys"] or me["email"] in [e.lower() for e in c.get("editors") or []]
+        c["in_department"] = access["lead"] or c["mine"] or c["department"] in mine
+        if not c["in_department"] and c["page"]["status"] != "ready":
+            # A draft is the department's until its teacher marks it ready.
+            c["page"] = {**_public_page({}), "exists": c["page"]["exists"], "private": c["page"]["exists"],
+                         "status": c["page"]["status"]}
+        if not c["in_department"]:
+            c["page"].pop("comment_count", None)
+        c.pop("editors", None)
+    return jsonify({
+        "year": year,
+        "current_year": current_year(),
+        "years": _years(year),
+        "me": {"name": me["name"], "lead": access["lead"], "admin": access["admin"], "keys": access["keys"]},
+        "lists": {**{k: lists[k] for k in ("big_idea_label", "school_skills", "department_skills", "themes")},
+                  "leads": lists["leads"] if access["lead"] else [],
+                  "manual": lists["manual"] if access["lead"] else []},
+        "big_idea_labels": list(BIG_IDEA_LABELS),
+        "types": TYPES,
+        "refreshed": refreshed,
+        "canvas_url": _settings().canvas_base_url,
+        **built,
+    })
+
+
+@bp.route("/api/curriculum/courses/<key>")
+@_guard
+def course_detail(access, key):
+    year = request.args.get("year") or current_year()
+    if not re.fullmatch(r"\d{4}-\d{2}", year):
+        raise Refusal(400, "Choose a school year.")
+    doc = _store().get(PAGES, f"{year}_{key}") or {}
+    last = _last_year(year)
+    prior = _store().get(PAGES, f"{last}_{key}") if last else None
+    lists = lists_doc()
+    manual = next((m for m in lists["manual"] if m["key"] == key), None)
+    inside = _in_department(access, key, year, lists)
+    return jsonify({
+        "key": key,
+        "year": year,
+        "can_edit": _can_edit(access, key, year, doc, manual),
+        "can_comment": inside and year == current_year(),
+        "comments": (doc.get("comments") or []) if inside else None,
+        "history": list(reversed(doc.get("history") or []))[:30] if inside else [],
+        "types": doc.get("types") or {},
+        "last_year": {"year": last, "units": len(prior.get("units") or [])} if prior else None,
+    })
+
+
+def _last_year(year: str) -> str:
+    try:
+        first = int(year[:4]) - 1
+    except ValueError:
+        return ""
+    return f"{first}-{str(first + 1)[-2:]}"
+
+
+def _clean_units(raw, lists: dict) -> list[dict]:
+    if not isinstance(raw, list):
+        raise Refusal(400, "Units must be a list.")
+    if len(raw) > MAX_UNITS:
+        raise Refusal(400, f"A course can have up to {MAX_UNITS} units.")
+    units = []
+    for u in raw:
+        if not isinstance(u, dict):
+            continue
+        title = _text(u.get("title"), 200)
+        sessions = u.get("sessions")
+        try:
+            sessions = int(sessions) if sessions not in (None, "") else None
+        except (TypeError, ValueError):
+            raise Refusal(400, f"Class sessions for “{title or 'a unit'}” should be a number.")
+        if sessions is not None and not 0 < sessions <= 200:
+            raise Refusal(400, f"Class sessions for “{title or 'a unit'}” should be between 1 and 200.")
+
+        def notes(items):
+            out = []
+            for it in (items or [])[:MAX_ITEMS]:
+                if isinstance(it, dict) and it.get("id"):
+                    out.append({"id": _text(it["id"], 40), "note": _text(it.get("note"), 600)})
+            return out
+
+        examples = []
+        for x in (u.get("examples") or [])[:MAX_ITEMS]:
+            try:
+                examples.append(int(x))
+            except (TypeError, ValueError):
+                continue
+        units.append({
+            "id": _text(u.get("id"), 40) or new_id(),
+            "title": title,
+            "sessions": sessions,
+            "description": _text(u.get("description")),
+            "big_ideas": _text(u.get("big_ideas")),
+            "skills": notes(u.get("skills")),
+            "examples": examples,
+            "materials": _text(u.get("materials")),
+            "themes": notes(u.get("themes")),
+            "links": [_text(k, 40) for k in (u.get("links") or [])[:MAX_ITEMS] if k],
+        })
+    return units
+
+
+def _history(doc: dict, what: str) -> list[dict]:
+    me = _me()
+    h = list(doc.get("history") or [])
+    h.append({"at": _iso(_now()), "by": me["name"], "what": what})
+    return h[-HISTORY_KEEP:]
+
+
+def _known_course(key: str, year: str, lists: dict) -> dict:
+    built = build_map(year, lists)
+    c = next((c for c in built["courses"] if c["key"] == key), None)
+    if not c:
+        raise Refusal(404, "That course isn't on this year's map.")
+    return c
+
+
+@bp.route("/api/curriculum/courses/<key>", methods=["POST"])
+@_guard
+def save_course(access, key):
+    body = request.get_json(silent=True) or {}
+    year = current_year()
+    lists = lists_doc()
+    course = _known_course(key, year, lists)
+    manual = next((m for m in lists["manual"] if m["key"] == key), None)
+    if not _can_edit(access, key, year, None, manual):
+        raise Refusal(403, "Only this course's teachers and curriculum leads can change its page.")
+    units = _clean_units(body.get("units"), lists)
+    description = _text(body.get("description"))
+    status = "ready" if body.get("status") == "ready" else "draft"
+    ids = {it["id"] for it in course["summatives"]}
+    types = {str(k): v for k, v in (body.get("types") or {}).items()
+             if v in TYPES and str(k).isdigit() and int(k) in ids}
+    doc_id = f"{year}_{key}"
+    store = _store()
+    fields = {"description": description, "units": units, "status": status, "types": types,
+              "updated_at": _iso(_now()), "updated_by": _me()["name"]}
+    if store.get(PAGES, doc_id) is None:
+        store.put(PAGES, doc_id, {"kind": "page", "key": key, "year": year, "code": course["code"],
+                                  "name": course["name"], "comments": [], "history": [], "status": "draft"})
+
+    def change(doc):
+        what = "Marked ready for department review" if status == "ready" and doc.get("status") != "ready" else "Edited"
+        doc.update(fields)
+        doc["history"] = _history(doc, what)
+        return doc
+
+    saved = store.update(PAGES, doc_id, change)
+    current_app.logger.info("curriculum page %s saved by user %s", doc_id, _me()["id"])
+    return jsonify({"page": _public_page(saved)})
+
+
+@bp.route("/api/curriculum/courses/<key>/copy", methods=["POST"])
+@_guard
+def copy_last_year(access, key):
+    year = current_year()
+    lists = lists_doc()
+    course = _known_course(key, year, lists)
+    manual = next((m for m in lists["manual"] if m["key"] == key), None)
+    if not _can_edit(access, key, year, None, manual):
+        raise Refusal(403, "Only this course's teachers and curriculum leads can change its page.")
+    store = _store()
+    if (store.get(PAGES, f"{year}_{key}") or {}).get("units"):
+        raise Refusal(409, "This year's page already has units.")
+    prior = store.get(PAGES, f"{_last_year(year)}_{key}")
+    if not prior:
+        raise Refusal(404, "There's no page for this course last year.")
+    units = [{**u, "examples": []} for u in prior.get("units") or []]  # last year's assignments
+    doc = {"kind": "page", "key": key, "year": year, "code": course["code"], "name": course["name"],
+           "description": prior.get("description") or "", "units": units, "status": "draft", "types": {},
+           "comments": [], "updated_at": _iso(_now()), "updated_by": _me()["name"]}
+    doc["history"] = _history({}, f"Started from {_last_year(year)}")
+    store.put(PAGES, f"{year}_{key}", doc)
+    return jsonify({"page": _public_page(doc)})
+
+
+@bp.route("/api/curriculum/courses/<key>/comments", methods=["POST"])
+@_guard
+def comment(access, key):
+    text = _text((request.get_json(silent=True) or {}).get("text"), 2000)
+    if not text:
+        raise Refusal(400, "Write a comment first.")
+    year = current_year()
+    lists = lists_doc()
+    course = _known_course(key, year, lists)
+    if not _in_department(access, key, year, lists):
+        raise Refusal(403, "Comments on a course are for its department and curriculum leads.")
+    store = _store()
+    doc_id = f"{year}_{key}"
+    if store.get(PAGES, doc_id) is None:
+        store.put(PAGES, doc_id, {"kind": "page", "key": key, "year": year, "code": course["code"],
+                                  "name": course["name"], "description": "", "units": [], "status": "draft",
+                                  "types": {}, "comments": [], "history": [], "updated_at": "", "updated_by": ""})
+    me = _me()
+    entry = {"id": new_id(), "at": _iso(_now()), "by": me["name"], "by_id": me["id"], "text": text}
+
+    def change(doc):
+        doc["comments"] = (doc.get("comments") or []) + [entry]
+        return doc
+
+    saved = store.update(PAGES, doc_id, change)
+    return jsonify({"comments": saved["comments"]})
+
+
+# --- Shared lists (curriculum leads) -------------------------------------------------
+
+
+def _clean_list(raw, limit=200, with_description=True) -> list[dict]:
+    out, seen = [], set()
+    for it in (raw or [])[:limit]:
+        if not isinstance(it, dict):
+            continue
+        name = _text(it.get("name"), 120)
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        row = {"id": _text(it.get("id"), 40) or new_id(), "name": name}
+        if with_description:
+            row["description"] = _text(it.get("description"), 600)
+        out.append(row)
+    return out
+
+
+@bp.route("/api/curriculum/lists", methods=["POST"])
+@_guard
+def save_lists(access):
+    if not access["lead"]:
+        raise Refusal(403, "Only curriculum leads can change the shared lists.")
+    body = request.get_json(silent=True) or {}
+    store = _store()
+    changes: dict = {}
+    if "school_skills" in body:
+        changes["school_skills"] = _clean_list(body["school_skills"])
+    if "department_skills" in body:
+        raw = body["department_skills"] if isinstance(body["department_skills"], dict) else {}
+        changes["department_skills"] = {_text(d, 80): _clean_list(v) for d, v in raw.items() if _text(d, 80)}
+    if "themes" in body:
+        changes["themes"] = _clean_list(body["themes"], 40)
+    if "big_idea_label" in body:
+        label = _text(body["big_idea_label"], 60)
+        if not label:
+            raise Refusal(400, "Name the big-idea field.")
+        changes["big_idea_label"] = label
+    if "leads" in body:
+        emails = []
+        for e in body["leads"] or []:
+            e = _text(e, 200).lower()
+            if e and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e) and e not in emails:
+                emails.append(e)
+        me = _me()["email"]
+        if not access["admin"] and me not in emails:
+            raise Refusal(400, "You can't remove yourself from the leads; ask an admin.")
+        changes["leads"] = emails
+    if "departments" in body:
+        changes["departments"] = [d for d in (_text(x, 80) for x in body["departments"] or []) if d][:30]
+    if "courses" in body:
+        cleaned = {}
+        for key, meta in (body["courses"] or {}).items():
+            if not isinstance(meta, dict):
+                continue
+            row = {}
+            if meta.get("department"):
+                row["department"] = _text(meta["department"], 80)
+            if meta.get("grades"):
+                row["grades"] = _text(meta["grades"], 40)
+            if isinstance(meta.get("order"), (int, float)):
+                row["order"] = int(meta["order"])
+            if meta.get("hidden"):
+                row["hidden"] = True
+            if row:
+                cleaned[_text(key, 40)] = row
+        changes["courses"] = cleaned
+    if "manual" in body:
+        manual = []
+        for m in (body["manual"] or [])[:60]:
+            if not isinstance(m, dict) or not _text(m.get("name"), 120):
+                continue
+            manual.append({
+                "key": _text(m.get("key"), 40) or "m-" + new_id()[:8],
+                "name": _text(m.get("name"), 120),
+                "department": _text(m.get("department"), 80),
+                "grades": _text(m.get("grades"), 40),
+                "teachers": [_text(t, 80) for t in m.get("teachers") or [] if _text(t, 80)][:10],
+                "editors": [_text(e, 200).lower() for e in m.get("editors") or [] if "@" in str(e)][:10],
+            })
+        changes["manual"] = manual
+    if store.get(META, "lists") is None:
+        store.put(META, "lists", {})
+    store.update(META, "lists", lambda doc: {**doc, **changes})
+    current_app.logger.info("curriculum lists changed by user %s: %s", _me()["id"], sorted(changes))
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/curriculum/refresh", methods=["POST"])
+@_guard
+def refresh_now(access):
+    year = current_year()
+    return jsonify(refresh(access, bool(access["admin"]), year))
+
+
+# --- Documents for the self-study ----------------------------------------------------
+
+
+@bp.route("/api/curriculum/export/<doc>")
+@_guard
+def export(access, doc):
+    if not access["lead"]:
+        raise Refusal(403, "The self-study documents are for curriculum leads.")
+    year = request.args.get("year") or current_year()
+    if doc not in ("guide", "sequence", "themes") or not re.fullmatch(r"\d{4}-\d{2}", year):
+        raise Refusal(404, "No such document.")
+    lists = lists_doc()
+    built = build_map(year, lists)
+    for c in built["courses"]:
+        names = {it["id"]: it["name"] for it in c["summatives"]}
+        for u in c["page"]["units"]:
+            u["example_names"] = [names[i] for i in u.get("examples") or [] if i in names]
+    s = _settings().school
+    body = render_template("curriculum_doc.html", doc=doc, year=year, school_name=s.name, lists=lists,
+                           skills=_skill_names(lists), themes={t["id"]: t["name"] for t in lists["themes"]},
+                           names={c["key"]: c["name"] for c in built["courses"]}, **built)
+    filename = {"guide": "course-guide", "sequence": "scope-and-sequence", "themes": "cross-cutting-themes"}[doc]
+    return Response(body, mimetype="text/html", headers={
+        "Content-Disposition": f'attachment; filename="{filename}-{html.escape(year)}.html"'})
+
+
+def _skill_names(lists: dict) -> dict[str, str]:
+    names = {s["id"]: s["name"] for s in lists["school_skills"]}
+    for skills in lists["department_skills"].values():
+        names.update({s["id"]: s["name"] for s in skills})
+    return names
