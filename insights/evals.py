@@ -1181,3 +1181,112 @@ def teacher_history_results(hid):
         raise Refusal(404, "These results haven't been shared with you.")
     h["id"] = hid
     return jsonify(history_results(h, current_form(), for_teacher=True))
+
+
+# --- Reviewers: one teacher, every course and term -------------------------------------------
+
+
+def _overall(means: dict) -> float | None:
+    vals = [v for v in means.values() if v is not None]
+    return round(sum(vals) / len(vals), 2) if vals else None
+
+
+def _teacher_rows(label: str) -> tuple[list[dict], list[dict]]:
+    """Every evaluated course for this BigQuery teacher name: Insights
+    terms and earlier ones, each with its section averages."""
+    form = current_form()
+    terms = {t["id"]: t for t in _store().all(TERMS)}
+    windows = [w for w in _store().all(WINDOWS) if (w.get("teacher_label") or "").lower() == label.lower()]
+    rows = []
+    for w in windows:
+        t = terms.get(w["term"]) or {}
+        rs = _responses(w["id"])
+        means = section_means(t.get("form") or form, rs)
+        rows.append({"source": "insights", "id": w["id"], "school_year": t.get("school_year", ""), "semester": t.get("semester", ""),
+                     "term_id": w["term"], "course": w.get("course_label") or w.get("course_name", ""),
+                     "course_name": w.get("course_name", ""), "teacher_name": w.get("teacher_name", ""), "n": len(rs),
+                     "enrolled": w.get("enrolled"), "sections": means, "overall": _overall(means),
+                     "state": window_state(w, _now()), "shared": (w.get("review") or {}).get("status") == "approved"})
+    for h in _store().query(HISTORY, "teacher", "==", label):
+        means = {}
+        for s in form["sections"]:
+            vals = [i + 1 for q in s["questions"] for i, c in enumerate((h.get("counts") or {}).get(q["key"]) or []) for _ in range(int(c))]
+            if vals:
+                means[s["key"]] = round(sum(vals) / len(vals), 2)
+        rows.append({"source": "earlier", "id": h["id"], "school_year": h.get("school_year", ""), "semester": h.get("semester", ""),
+                     "term_id": "", "course": h.get("course", ""), "course_name": h.get("course", ""), "teacher_name": "",
+                     "n": h.get("n", 0), "enrolled": None, "sections": means, "overall": _overall(means), "state": "closed",
+                     "shared": bool(h.get("shared_with"))})
+    order = {"Fall": 0, "Spring": 1}
+    rows.sort(key=lambda r: (r["school_year"], order.get(r["semester"], 2), r["course"]))
+    return rows, windows
+
+
+@bp.route("/api/evals/review/teachers")
+@_guard
+def review_teachers():
+    """Every teacher with evaluations, with their latest and previous terms."""
+    _need_reviewer()
+    labels_seen: dict[str, str] = {}
+    for w in _store().all(WINDOWS):
+        if w.get("teacher_label"):
+            labels_seen.setdefault(w["teacher_label"], w.get("teacher_name", ""))
+    for h in _store().all(HISTORY):
+        if h.get("teacher"):
+            labels_seen.setdefault(h["teacher"], "")
+    out = []
+    for label, name in labels_seen.items():
+        rows, _ = _teacher_rows(label)
+        by_term: dict[tuple, list] = {}
+        for r in rows:
+            by_term.setdefault((r["school_year"], r["semester"]), []).append(r)
+        order = {"Fall": 0, "Spring": 1}
+        keys = sorted(by_term, key=lambda k: (k[0], order.get(k[1], 2)))
+
+        def term_avg(k):
+            rs = [r for r in by_term[k] if r["overall"] is not None and r["n"]]
+            n = sum(r["n"] for r in rs)
+            return round(sum(r["overall"] * r["n"] for r in rs) / n, 2) if n else None
+
+        latest = keys[-1] if keys else None
+        prev = keys[-2] if len(keys) > 1 else None
+        out.append({"label": label, "name": name, "terms": len(keys),
+                    "latest": f"{latest[0]} {latest[1]}" if latest else "", "latest_avg": term_avg(latest) if latest else None,
+                    "previous": f"{prev[0]} {prev[1]}" if prev else "", "previous_avg": term_avg(prev) if prev else None,
+                    "latest_n": sum(r["n"] for r in by_term[latest]) if latest else 0,
+                    "courses": sorted({r["course"] for r in by_term[latest]}) if latest else [],
+                    "trend": [{"term": f"{k[0]} {k[1]}", "avg": term_avg(k)} for k in keys],
+                    "waiting": sum(1 for r in rows if r["source"] == "insights" and r["state"] == "closed" and not r["shared"])})
+    out.sort(key=lambda r: (r["name"] or r["label"]).lower())
+    return jsonify({"teachers": out})
+
+
+@bp.route("/api/evals/review/teachers/<label>")
+@_guard
+def review_teacher(label):
+    """One teacher across every course and term: averages over time, and
+    the latest term's results across all their courses together."""
+    _need_reviewer()
+    rows, windows = _teacher_rows(label)
+    if not rows:
+        raise Refusal(404, "No evaluations for that teacher.")
+    form = current_form()
+    out = {"label": label, "name": next((r["teacher_name"] for r in rows if r["teacher_name"]), ""), "rows": rows,
+           "sections": [{"key": s["key"], "title": s["title"]} for s in form["sections"]], "latest": None}
+    # The latest Insights term, all courses together, as the teacher would
+    # see it (hidden comments left out, shuffled).
+    insight_terms = [r for r in rows if r["source"] == "insights"]
+    if insight_terms:
+        last = insight_terms[-1]
+        term = _store().get(TERMS, last["term_id"]) or {}
+        tw = [w for w in windows if w["term"] == last["term_id"]]
+        hidden = sorted({h for w in tw for h in ((w.get("review") or {}).get("hidden") or [])})
+        responses = [r for w in tw for r in _responses(w["id"])]
+        combined = results({"id": f"{label}-{last['term_id']}", "review": {"hidden": hidden}}, term.get("form") or form,
+                           responses, for_teacher=True)
+        combined.update(term=f"{term.get('school_year', '')} {term.get('semester', '')}",
+                        courses=[{"id": w["id"], "name": w.get("course_name", ""), "n": len(_responses(w["id"])),
+                                  "state": window_state(w, _now()), "shared": (w.get("review") or {}).get("status") == "approved"}
+                                 for w in tw])
+        out["latest"] = combined
+    return jsonify(out)

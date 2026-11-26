@@ -77,6 +77,19 @@ def seed(store, teacher_id: int, teacher_name: str, course_ids: dict, now: datet
                 "comments": comments, "submitted_at": iso(opens + timedelta(minutes=2 + i)), "exported_at": ""})
     # Older results from BigQuery, as the nightly job copies them in.
     scale_n = len(form["scale"])
+    for teacher, course, terms in (("Sam", "Physics", ((f"{first - 2}-{first - 1}", "Fall", 4.3), (f"{first - 2}-{first - 1}", "Spring", 4.1),
+                                                       (f"{first - 1}-{first}", "Fall", 3.6), (f"{first - 1}-{first}", "Spring", 3.3))),
+                                   ("Morgan", "US History", ((f"{first - 1}-{first}", "Fall", 3.9), (f"{first - 1}-{first}", "Spring", 4.2)))):
+        for yr, sem, lean in terms:
+            counts = {}
+            for s in form["sections"]:
+                for q in s["questions"]:
+                    c = [0] * len(form["scale"])
+                    for _ in range(18):
+                        c[max(0, min(len(form["scale"]) - 1, round(rng.gauss(lean + rng.uniform(-0.3, 0.3), 0.9))))] += 1
+                    counts[q["key"]] = c
+            store.put(evals.HISTORY, f"demo-{teacher}-{yr}-{sem}", {"school_year": yr, "semester": sem, "teacher": teacher,
+                                                                     "course": course, "n": 18, "counts": counts, "comments": {}})
     for yr, sem, lean in ((f"{first - 2}-{first - 1}", "Fall", 3.2), (f"{first - 1}-{first}", "Fall", 3.4)):
         counts = {}
         for s in form["sections"]:

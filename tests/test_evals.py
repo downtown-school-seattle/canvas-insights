@@ -256,3 +256,18 @@ def test_reviewers_share_earlier_terms_with_one_teacher(running, student, teache
     assert teacher.get(f"/api/evals/results/history/{h['id']}").status_code == 200
     reviewer.post(f"/api/evals/review/history/{h['id']}/share", {"teacher_id": None})
     assert teacher.get(f"/api/evals/results/history/{h['id']}").status_code == 404
+
+
+def test_reviewers_see_each_teacher_across_terms(running, student, teacher, reviewer, eapp):
+    student.post(f"/api/evals/windows/{running}/responses", full_answers())
+    bq = FakeBigQuery()
+    with eapp.app_context():
+        jobs.import_eval_history(eapp, bq, bq)
+    assert teacher.get("/api/evals/review/teachers").status_code == 403
+    cards = reviewer.get("/api/evals/review/teachers").get_json()["teachers"]
+    t = next(c for c in cards if c["label"] == "Taylor")
+    assert t["latest"] == "2026-2027 Fall" and t["previous"] == "2025-2026 Fall" and t["latest_avg"] == 4.0
+    d = reviewer.get("/api/evals/review/teachers/Taylor").get_json()
+    assert [r["source"] for r in d["rows"]] == ["earlier", "insights"]
+    assert d["latest"]["n"] == 1 and "Devon" not in json.dumps(d)
+    assert reviewer.get("/api/evals/review/teachers/Nobody").status_code == 404
