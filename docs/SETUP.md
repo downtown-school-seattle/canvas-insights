@@ -465,26 +465,24 @@ gcloud logging metrics create insights_errors --project PROJECT \
 OR (resource.type="cloud_run_job" AND resource.labels.job_name="insights-nightly" AND severity>=ERROR)'
 
 cat > /tmp/insights-alert.json <<'JSON'
-{
-  "displayName": "Insights errors",
-  "combiner": "OR",
-  "conditions": [{
-    "displayName": "Server errors or a failed nightly job",
-    "conditionThreshold": {
-      "filter": "metric.type=\"logging.googleapis.com/user/insights_errors\"",
-      "comparison": "COMPARISON_GT", "thresholdValue": 2, "duration": "0s",
-      "aggregations": [{"alignmentPeriod": "3600s", "perSeriesAligner": "ALIGN_SUM"}]
-    }
-  }],
-  "alertStrategy": {"autoClose": "86400s"}
-}
+{"displayName": "Insights errors", "combiner": "OR",
+ "conditions": [
+  {"displayName": "Server errors",
+   "conditionThreshold": {"filter": "metric.type=\"logging.googleapis.com/user/insights_errors\" AND resource.type=\"cloud_run_revision\"",
+     "comparison": "COMPARISON_GT", "thresholdValue": 2, "duration": "0s",
+     "aggregations": [{"alignmentPeriod": "3600s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}]}},
+  {"displayName": "Nightly job failed",
+   "conditionThreshold": {"filter": "metric.type=\"logging.googleapis.com/user/insights_errors\" AND resource.type=\"cloud_run_job\"",
+     "comparison": "COMPARISON_GT", "thresholdValue": 0, "duration": "0s",
+     "aggregations": [{"alignmentPeriod": "3600s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}]}}],
+ "alertStrategy": {"autoClose": "86400s"}}
 JSON
 gcloud alpha monitoring policies create --policy-from-file /tmp/insights-alert.json \
   --notification-channels CHANNEL_NAME --project PROJECT
 ```
 
-That alerts on more than two errors in an hour, so one stray failure
-doesn't page anyone.
+That alerts on more than two server errors in an hour (so one stray failure
+doesn't email anyone), or on any error from the nightly job.
 
 ## Guides for students and staff
 
