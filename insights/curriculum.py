@@ -145,7 +145,10 @@ def _me() -> dict:
 
 
 def _admin() -> bool:
-    return bool(session.get("desk", {}).get("admin"))
+    # Insights admins only (INSIGHTS_ADMINS), not every Canvas admin role.
+    from . import settings_store
+
+    return settings_store.is_admin()
 
 
 def _client() -> CanvasClient:

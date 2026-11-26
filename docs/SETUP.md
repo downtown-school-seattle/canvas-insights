@@ -366,6 +366,16 @@ uses AI.
 
 ## Settings
 
+**Insights admins.** Set `INSIGHTS_ADMINS` in `deploy/env.yaml` to the
+Canvas user IDs of the people who run Insights (comma separated). Only they
+can name people on the Settings page, change every area, and see every
+student's requests. Without it, anyone with any Canvas admin role counts,
+including custom roles (an "Advisor" role given to teachers, say). A
+Canvas user ID is the number in the address bar on their page under Admin →
+People; a Canvas admin who isn't listed sees theirs on the Settings page.
+Changing the list takes effect on each person's next click, no relaunch
+needed. Course evaluation reviewers are always named separately.
+
 Day-to-day settings can be changed inside Insights, with no redeploy, on the
 **Settings** page (linked from Requests, Student support and the curriculum
 map for anyone allowed to change something):

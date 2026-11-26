@@ -381,6 +381,10 @@
   api("/api/settings").then((out) => {
     data = out;
     $("loading").hidden = true;
+    if (data.admin && !data.admins_listed) {
+      // Without INSIGHTS_ADMINS, every Canvas admin role (advisors too) can change who does what.
+      view.before(el("p", { class: "status error", role: "alert", text: "Every Canvas admin, including custom admin roles such as advisors, can change these settings and choose people. To limit it to named people, set INSIGHTS_ADMINS to their Canvas user IDs (yours is " + data.me + ") and redeploy." }));
+    }
     render(location.hash.slice(1));
   }).catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 })();

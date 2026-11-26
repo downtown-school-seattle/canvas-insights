@@ -58,8 +58,11 @@ def page():
         return render_template("message.html", title="Open Settings from Canvas",
                                message="Open Insights from the left-hand menu in Canvas, then choose Settings."), 401
     if not ss.my_areas():
+        extra = ""
+        if ss.canvas_admin():
+            extra = f" (Your Canvas user ID is {ss.my_id()}; Insights admins are listed in its INSIGHTS_ADMINS setting.)"
         return render_template("message.html", title="Settings",
-                               message="You don't have any settings to change. A Canvas admin can add you."), 403
+                               message="You don't have any settings to change. An Insights admin can add you." + extra), 403
     from .desk import csrf_token
 
     return render_template("settings.html", school_name=current_app.config["SETTINGS"].school.name,
@@ -73,7 +76,9 @@ def read():
     areas = ss.my_areas()
     if not areas:
         return _error(403, "forbidden", "You don't have any settings to change.")
-    return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": _history(areas)})
+    listed = current_app.config["SETTINGS"].insights_admins
+    return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": _history(areas),
+                    "me": ss.my_id(), "admins_listed": bool(listed)})
 
 
 def _checked_post(area: str, lists: bool = False):
