@@ -885,12 +885,7 @@
     const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, d.terms.map((t) => el("option", { value: t.id, text: t.label + (t.status === "open" ? "" : " (closed)") })));
     termSel.value = d.term;
     const term = d.terms.find((t) => t.id === d.term);
-    if (term) {
-      const toggle = el("button", { type: "button", class: "control", text: term.status === "open" ? "Close this term" : "Reopen this term", on: { click: async () => {
-        await api("/api/evals/terms/" + term.id + "/status", { status: term.status === "open" ? "closed" : "open" }); base = await api("/api/evals"); route();
-      } } });
-      $("actions").replaceChildren(termSel, toggle);
-    }
+    if (d.terms.length) $("actions").replaceChildren(termSel);
     if (!d.terms.length) { view.replaceChildren(startTermForm(d)); return; }
     const total = d.windows.reduce((a, w) => a + w.responses, 0);
     const waiting = d.windows.filter((w) => w.state === "closed" && !w.approved).length;
@@ -899,15 +894,37 @@
     parts.push(el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
       el("thead", {}, el("tr", {}, ["Teacher", "Course", "Status", "Responses", "Results"].map((h) => el("th", { scope: "col", text: h })))),
       el("tbody", {}, d.windows.length ? d.windows.map((w) => el("tr", {}, [
-        el("td", { text: w.teacher_name }),
+        el("td", {}, w.teacher_label ? el("a", { href: "#teacher/" + encodeURIComponent(w.teacher_label), class: "quiet-link", text: w.teacher_name }) : w.teacher_name),
         el("th", { scope: "row" }, el("a", { href: "#review/" + w.id, text: w.course_name })),
         el("td", {}, stateText(w)),
         el("td", { class: "num" }, [w.responses + (w.enrolled ? " of " + w.enrolled : ""), w.responses && w.responses < d.small_class ? el("span", { class: "pill gap", title: "Comments from very few students are easier to trace back", text: "few" }) : null]),
         el("td", {}, w.approved ? el("span", { class: "pill ok", text: "Shared" }) : w.state === "closed" ? el("span", { class: "pill waiting", text: "Ready to review" }) : el("span", { class: "muted", text: "Not yet" })),
       ])) : el("tr", {}, el("td", { colspan: "5", class: "empty", text: "No course has been opened yet. Teachers open their own from this page; you can open one for a teacher below." }))),
     ])));
-    parts.push(openForTeacher(), startTermForm(d));
+    parts.push(openForTeacher(), termBox(term), startTermForm(d));
     view.replaceChildren(...parts);
+  }
+
+  // Closing a term stops all evaluations in it; ask first, on the page.
+  function termBox(term) {
+    if (!term) return null;
+    const closing = term.status === "open";
+    const msg = el("p", { class: "status", role: "status" });
+    const confirmRow = el("div", { class: "row wrap", hidden: true }, [
+      el("span", { text: closing ? "Close " + term.label + "? Open evaluations stop and teachers can't open new ones." : "" }),
+      el("button", { type: "button", class: "control primary", text: closing ? "Close it" : "Reopen", on: { click: async () => {
+        try { await api("/api/evals/terms/" + term.id + "/status", { status: closing ? "closed" : "open" }); base = await api("/api/evals"); route(); }
+        catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+      } } }),
+      el("button", { type: "button", class: "control quiet", text: "Keep it open", on: { click: () => { confirmRow.hidden = true; ask.hidden = false; } } }),
+    ]);
+    const ask = el("button", { type: "button", class: "control", text: closing ? "Close " + term.label : "Reopen " + term.label, on: { click: () => {
+      if (!closing) return confirmRow.querySelector(".primary").click();
+      ask.hidden = true; confirmRow.hidden = false;
+    } } });
+    return el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: closing ? "Close this term" : "This term is closed" }),
+      el("p", { class: "muted", text: closing ? "When the term's evaluations are done. Results stay; you can still share them, and reopen the term later." : "Teachers can't open evaluations in it. Reopen it to let them." }),
+      ask, confirmRow, msg]);
   }
 
   function stateText(w) {

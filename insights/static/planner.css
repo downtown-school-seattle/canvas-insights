@@ -79,7 +79,7 @@
 .blk-tag { color: color-mix(in srgb, var(--c) 75%, var(--graphite)); }
 .blk-note { font-size: 12.5px; font-style: italic; color: #4f555c; }
 .blk-x {
-  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 4px;
+  position: absolute; top: 2px; right: 2px; width: 30px; height: 30px; border: 0; border-radius: 4px;
   background: transparent; color: var(--pencil); font-size: 17px; line-height: 1;
 }
 .blk-x:hover { background: var(--red-wash); color: var(--red); }
