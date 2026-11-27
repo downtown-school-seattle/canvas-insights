@@ -292,6 +292,7 @@ def me():
     return jsonify({
         "me": _me(),
         "admin": _is_admin(),
+        "sees_all": {"absences": _sees_all("absences"), "bookings": _sees_all("bookings")},
         "settings": bool(settings_store.my_areas()),
         "student_courses": my_courses(client, "student"),
         "teacher_courses": my_courses(client, "teacher"),
@@ -418,6 +419,17 @@ def _dates_text(doc: dict) -> str:
     return fmt(a) if a == b else f"{fmt(a)} to {fmt(b)}"
 
 
+def _sees_all(kind: str) -> bool:
+    """Admins, and the people named on the Settings page to see every
+    planned absence ("absences") or accommodation booking ("bookings").
+    Seeing doesn't let them change anything."""
+    if _is_admin():
+        return True
+    me = settings_store.my_id()
+    lst = "absence_viewers" if kind == "absences" else "booking_viewers"
+    return me > 0 and me in settings_store.editor_ids(lst)
+
+
 def _absence_for(doc_id: str, client: CanvasClient) -> tuple[dict, str, set[int]]:
     """The absence, the viewer's relation to it ("student", "teacher",
     "admin") and the courses they may act on as its teacher."""
@@ -432,6 +444,8 @@ def _absence_for(doc_id: str, client: CanvasClient) -> tuple[dict, str, set[int]
         return doc, "teacher", teaching
     if _is_admin():
         return doc, "admin", set()
+    if _sees_all("absences"):
+        return doc, "viewer", set()
     raise Refusal(404, "That planned absence doesn't exist.")
 
 
@@ -749,6 +763,8 @@ def _booking_for(doc_id: str, client: CanvasClient) -> tuple[dict, str]:
         return doc, "teacher"
     if _is_admin():
         return doc, "admin"
+    if _sees_all("bookings"):
+        return doc, "viewer"
     raise Refusal(404, "That booking doesn't exist.")
 
 
@@ -792,7 +808,7 @@ def schedule_booking(doc_id: str):
 def cancel_booking(doc_id: str):
     client = _client()
     doc, relation = _booking_for(doc_id, client)
-    if relation == "admin":
+    if relation not in ("student", "teacher"):
         raise Refusal(403, "Only the student or the course's teachers can cancel a booking.")
     for event_id in doc["event_ids"]:
         _calendar().cancel(event_id)
@@ -853,9 +869,11 @@ def overview():
         "absences": [_absence_summary(d) for d in absences.values() if d["status"] == "active" and recent_absence(d)],
         "bookings": [_booking_summary(d) for d in bookings.values() if recent_booking(d)],
     }
-    if scope == "all" and _is_admin():
-        out["all"] = {
-            "absences": [_absence_summary(d) for d in store.all(ABSENCES) if d["status"] == "active" and recent_absence(d)],
-            "bookings": [_booking_summary(d) for d in store.all(BOOKINGS) if recent_booking(d)],
-        }
+    if scope == "all" and (_sees_all("absences") or _sees_all("bookings")):
+        out["all"] = {}
+        if _sees_all("absences"):
+            out["all"]["absences"] = [_absence_summary(d) for d in store.all(ABSENCES)
+                                      if d["status"] == "active" and recent_absence(d)]
+        if _sees_all("bookings"):
+            out["all"]["bookings"] = [_booking_summary(d) for d in store.all(BOOKINGS) if recent_booking(d)]
     return jsonify(out)

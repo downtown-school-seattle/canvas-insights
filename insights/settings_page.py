@@ -42,8 +42,9 @@ def _area(key: str) -> dict:
     out = {"key": key, "label": ss.AREAS[key], "fields": ss.values(key), "editors": ss.editors(key)}
     if key == "curriculum":
         out["course_codes"] = _course_codes()
-    if key == "planner":
-        out["advisors"] = ss.editors("advisors")
+    for lst, area in ss.LIST_AREA.items():
+        if area == key:
+            out[lst] = ss.editors(lst)
     if key == "admins":
         known = {}
         try:
@@ -57,8 +58,8 @@ def _area(key: str) -> dict:
 
 
 def _history(areas: list[str]) -> list[dict]:
-    # Changes to the advisors list show with the planner's.
-    return ss.history(areas + (["advisors"] if "planner" in areas else []))
+    # Changes to a people list show with its area's.
+    return ss.history(areas + [lst for lst, area in ss.LIST_AREA.items() if area in areas])
 
 
 @bp.route("/settings")
@@ -175,4 +176,4 @@ def save_editors(area: str):
     except StoreError as e:
         current_app.logger.error("settings: %s", e)
         return _error(503, "store", "Couldn't save just now. Try again in a minute.")
-    return jsonify({"area": _area("planner" if area in ss.PEOPLE_LISTS else area), "history": _history(ss.my_areas())})
+    return jsonify({"area": _area(ss.LIST_AREA.get(area, area)), "history": _history(ss.my_areas())})
