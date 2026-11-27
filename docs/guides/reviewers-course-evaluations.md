@@ -32,6 +32,14 @@ with their new results, and sharing earlier comments goes to the right
 person. A teacher who isn't matched gets their first name, or first name and
 last initial if someone else already has it.
 
+**Faculty** shows how the whole faculty does: the average, the share of
+answers that agree, a chart by term, each section, and the statements with
+the most room to grow and the strongest. Narrow it by school year, semester,
+department, teacher or course, or break it down by department, teacher,
+course or term and click a row to look inside it (a department opens its
+teachers, a teacher their courses, a course its terms). Departments come
+from course codes (Settings → Curriculum map).
+
 **Earlier terms** lists results from the form used before Insights, copied
 from BigQuery each night without names. Teachers already see those terms'
 averages next to their new results. To let a teacher read an earlier term in

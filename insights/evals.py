@@ -1386,3 +1386,59 @@ def review_teacher(label):
                                  for w in tw])
         out["latest"] = combined
     return jsonify(out)
+
+
+# --- Reviewers: the whole faculty ------------------------------------------------------------
+
+
+@bp.route("/api/evals/review/faculty")
+@_guard
+def faculty():
+    """Counts per statement for every teacher, course and term (Insights and
+    earlier terms), with department, for reviewers to slice in the page.
+    Counts only: no names, no comments."""
+    _need_reviewer()
+    from .curriculum import department_of
+
+    form = current_form()
+    scale = form["scale"]
+    keys = [q["key"] for s in form["sections"] for q in s["questions"]]
+    depts = school_settings().departments
+    terms = {t["id"]: t for t in _store().all(TERMS)}
+    lab = labels()
+    code_of_label = {v.lower(): k for k, v in lab["courses"].items()}
+    windows = _store().all(WINDOWS)
+    for w in windows:
+        if w.get("course_code"):
+            code_of_label.setdefault((w.get("course_label") or "").lower(), w["course_code"])
+
+    def dept(code: str) -> str:
+        return (department_of(code, depts) if code else "") or "Not set"
+
+    rows = []
+    counts_by_window: dict[str, dict] = {}
+    for r in _store().all(RESPONSES):
+        c = counts_by_window.setdefault(r["window_id"], {"n": 0, "counts": {k: [0] * len(scale) for k in keys}})
+        c["n"] += 1
+        for k, v in (r.get("answers") or {}).items():
+            if k in c["counts"] and v in scale:
+                c["counts"][k][scale.index(v)] += 1
+    for w in windows:
+        c = counts_by_window.get(w["id"])
+        if not c:
+            continue
+        t = terms.get(w["term"]) or {}
+        rows.append({"source": "insights", "id": w["id"], "school_year": t.get("school_year", ""), "semester": t.get("semester", ""),
+                     "teacher": w.get("teacher_label") or default_teacher_label(w.get("teacher_name", "")),
+                     "course": w.get("course_label") or w.get("course_name", ""),
+                     "department": dept(w.get("course_code") or code_of_label.get((w.get("course_label") or "").lower(), "")),
+                     "n": c["n"], "counts": c["counts"]})
+    for h in _store().all(HISTORY):
+        rows.append({"source": "earlier", "id": h["id"], "school_year": h.get("school_year", ""), "semester": h.get("semester", ""),
+                     "teacher": h.get("teacher", ""), "course": h.get("course", ""),
+                     "department": dept(code_of_label.get((h.get("course") or "").lower(), "")),
+                     "n": h.get("n", 0), "counts": {k: (h.get("counts") or {}).get(k) or [0] * len(scale) for k in keys}})
+    return jsonify({"scale": scale, "sections": [{"key": s["key"], "title": s["title"],
+                                                  "questions": [{"key": q["key"], "text": q["text"]} for q in s["questions"]]}
+                                                 for s in form["sections"]],
+                    "rows": rows, "departments_set": bool(depts)})
