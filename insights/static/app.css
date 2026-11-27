@@ -265,7 +265,8 @@ details[open] > summary .caret { transform: rotate(90deg); }
   h1 { font-size: 24px; }
   .row, .row.missing-cols { grid-template-columns: 1fr auto; gap: 4px 12px; }
   .row .col, .row.head { display: none; }
-  .row .flags { grid-column: 1 / -1; }
+  .row .flags { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .row .flags .flag { max-width: 100%; }
   .compact { display: inline; }
   .detail, .items { padding-left: 16px; padding-right: 16px; }
   .figures { grid-template-columns: 1fr 1fr; }
@@ -432,9 +433,11 @@ a.row:hover .name { text-decoration: underline; text-decoration-thickness: 1px; 
 .nowrap { white-space: nowrap; }
 
 /* --- Student support: views and differentiation tags ------------------------- */
-.views { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid var(--rule); }
+.views { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid var(--rule);
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.views::-webkit-scrollbar { display: none; }
 .views a {
-  padding: 8px 12px; color: var(--pencil); text-decoration: none; font-size: 15px;
+  padding: 8px 12px; color: var(--pencil); text-decoration: none; font-size: 15px; white-space: nowrap; flex: none;
   border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
 .views a:hover { color: var(--graphite); }
@@ -485,7 +488,7 @@ a.row:hover .name { text-decoration: underline; text-decoration-thickness: 1px; 
 .actions-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 a.control { text-decoration: none; display: inline-flex; align-items: center; }
 .sheet-h { margin: 0; padding: 14px 16px 6px; font-size: 16px; }
-.sheet .empty { padding: 4px 16px 16px; margin: 0; color: var(--pencil); }
+.sheet .empty { padding: 4px 16px 16px; margin: 0; color: var(--pencil); text-align: left; }
 .pad { padding: 0 16px; margin: 0 0 10px; }
 .req-list { list-style: none; margin: 0; padding: 0; }
 .req-list > li + li { border-top: 1px solid var(--rule); }
@@ -832,4 +835,15 @@ table.mix th[scope="row"] { font-weight: 400; }
 @media (max-width: 640px) {
   .new-tag-grid { grid-template-columns: 1fr; }
   .tag-manage .hint { margin-left: 0; }
+}
+/* Phones: the student list stacks name, tags, then flags. */
+@media (max-width: 680px) {
+  .row.school-cols { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .row.school-cols > .who-cell { grid-row: 1; grid-column: 1; }
+  .row.school-cols > .tag-col { grid-row: 2; grid-column: 1; }
+  .row.school-cols > .flags:not(.who-cell):not(.tag-col), .row.school-cols > .ok:not(.who-cell):not(.tag-col) { grid-row: 3; grid-column: 1; min-width: 0; }
+  .row.school-cols > .col { display: none; }
+}
+@media (max-width: 680px) {
+  .tools > .search, .tools > select, .tools > .term-select, .tools > .tag-filter, .tools > input { flex: 1 1 100%; width: 100%; max-width: none; }
 }

@@ -97,11 +97,11 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             try:
                 if not (session.get("user") and session.get("desk")):
                     return False
-                if settings_store.is_reviewer() or session.get("staff"):
+                if settings_store.is_reviewer() or session.get("staff") or not session.get("student"):
                     return True
                 from . import evals as ev
 
-                return bool(session.get("student")) and ev.any_open_term()
+                return ev.any_open_term()
             except Exception:  # noqa: BLE001
                 return False
 

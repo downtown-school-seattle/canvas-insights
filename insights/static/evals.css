@@ -269,3 +269,4 @@
 .mono-ish { font-size: 13.5px; color: var(--pencil); }
 .filters .check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
 .evals .filters { align-items: center; }
+.quiet-link { color: inherit; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
