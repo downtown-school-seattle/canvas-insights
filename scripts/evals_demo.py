@@ -65,6 +65,8 @@ def seed(store, teacher_id: int, teacher_name: str, course_ids: dict, now: datet
             "teacher_name": teacher_name, "teacher_label": evals.default_teacher_label(teacher_name),
             "course_label": evals.default_course_label(cname), "opens_at": iso(opens), "closes_at": iso(closes),
             "opened_by": teacher_name, "enrolled": n + 3,
+            "roster": [{"id": 3000 + i, "name": f"Student {i + 1}", "sortable": f"Student {i + 1:02d}",
+                        "email": f"student{i + 1}@example.org"} for i in range(n + 3)],
             "review": {"status": "approved", "by": REVIEWER["name"], "at": iso(closes + timedelta(days=5)),
                        "note": "Great to see the growth in feedback since fall. Let's talk about pacing at our check-in."}
             if approved else {"status": "pending"}})

@@ -730,9 +730,12 @@ def open_course(course_id):
         course_code = info.get("course_code") or ""
     except CanvasError:
         course_code = ""
+    roster = _roster(course_id) or (existing or {}).get("roster") or []
+    if roster:
+        enrolled = len(roster)
     lab = labels()
     ckey = course_code or course["name"]
-    doc = {**(existing or {}), "term": term["id"], "course_id": course_id, "course_name": course["name"],
+    doc = {**(existing or {}), "roster": roster, "term": term["id"], "course_id": course_id, "course_name": course["name"],
            "course_code": course_code, "teacher_id": teacher["id"], "teacher_name": teacher["name"],
            "teacher_label": (existing or {}).get("teacher_label") or teacher_label_for(teacher["id"], teacher["name"], lab),
            "course_label": (existing or {}).get("course_label") or lab["courses"].get(ckey) or default_course_label(course["name"]),
@@ -742,6 +745,25 @@ def open_course(course_id):
     store.put(WINDOWS, wid, doc)
     current_app.logger.info("evaluation %s opened by user %s until %s", wid, me["id"], doc["closes_at"])
     return jsonify(_window_summary({**doc, "id": wid}, _now()))
+
+
+def _roster(course_id: int) -> list[dict]:
+    """The course's students when it's opened, so reviewers can see who
+    hasn't answered. Kept with the course's evaluation; never shown to
+    teachers. Empty if Canvas won't list them for this person."""
+    try:
+        rows = _client().get_all(f"/courses/{course_id}/enrollments",
+                                 {"type[]": ["StudentEnrollment"], "state[]": ["active"], "per_page": 100})
+    except CanvasError as e:
+        current_app.logger.info("evaluation roster for %s: %s", course_id, e)
+        return []
+    out: dict[int, dict] = {}
+    for e in rows:
+        u = e.get("user") or {}
+        out.setdefault(int(e["user_id"]), {"id": int(e["user_id"]), "name": u.get("name") or f"Student {e['user_id']}",
+                                           "sortable": u.get("sortable_name") or u.get("name") or "",
+                                           "email": (u.get("login_id") or u.get("email") or "").lower()})
+    return list(out.values())
 
 
 @bp.route("/api/evals/windows/<wid>/close", methods=["POST"])
@@ -1442,3 +1464,38 @@ def faculty():
                                                   "questions": [{"key": q["key"], "text": q["text"]} for q in s["questions"]]}
                                                  for s in form["sections"]],
                     "rows": rows, "departments_set": bool(depts)})
+
+
+# --- Reviewers: who hasn't answered ----------------------------------------------------------
+
+
+@bp.route("/api/evals/review/missing")
+@_guard
+def missing():
+    """Students who haven't evaluated a course that was opened for them this
+    term, for reminding. Who hasn't answered says nothing about what anyone
+    answered; teachers don't see this."""
+    _need_reviewer()
+    tid = request.args.get("term", "")
+    if not _store().get(TERMS, tid):
+        raise Refusal(404, "No such term.")
+    now = _now()
+    done: dict[str, set] = {}
+    for r in _store().query(RESPONSES, "term", "==", tid):
+        done.setdefault(r["window_id"], set()).add(int(r["student_id"]))
+    courses, no_roster = [], []
+    for w in _store().query(WINDOWS, "term", "==", tid):
+        state = window_state(w, now)
+        if state == "not_opened":
+            continue
+        roster = w.get("roster") or []
+        if not roster:
+            no_roster.append(w.get("course_name", ""))
+            continue
+        left = [p for p in roster if p["id"] not in done.get(w["id"], set())]
+        courses.append({"window": w["id"], "course": w.get("course_name", ""), "teacher": w.get("teacher_name", ""),
+                        "state": state, "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""),
+                        "enrolled": len(roster), "answered": len(roster) - len(left),
+                        "missing": sorted(left, key=lambda p: p.get("sortable", "").lower())})
+    courses.sort(key=lambda c: (c["teacher"].lower(), c["course"].lower()))
+    return jsonify({"courses": courses, "no_roster": sorted(set(no_roster))})
