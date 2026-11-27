@@ -104,11 +104,13 @@
 
   // --- Tabs ------------------------------------------------------------------------------
 
+  function seesAll() { return me.admin || (me.sees_all && (me.sees_all.absences || me.sees_all.bookings)); }
+
   function tabs() {
     const items = [];
     if (me.student_courses.length) items.push(["#mine", "My requests"]);
     if (me.teacher_courses.length) items.push(["#teaching", "My classes"]);
-    if (me.admin) items.push(["#all", "Whole school"]);
+    if (seesAll()) items.push(["#all", "Whole school"]);
     nav.replaceChildren(...items.map(([href, label]) => el("a", { href, text: label })));
     nav.hidden = items.length < 2;
     return items.map(([href]) => href);
@@ -187,17 +189,23 @@
         el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(data.mine.absences, "mine")]),
       );
     } else {
+      if (scope === "all" && !data.all) return view.replaceChildren(status("", "You can't see every student's requests. An Insights admin can add you on the Settings page."));
       const block = scope === "all" ? data.all : data.teaching;
+      const showAbs = !!block.absences, showBook = !!block.bookings;
+      block.absences = block.absences || [];
+      block.bookings = block.bookings || [];
       const waiting = block.absences.filter((a) => a.courses.some((c) => c.status === "pending" && (scope === "all" || data.teaching.course_ids.includes(c.course_id))));
       const upcoming = block.bookings.filter((b) => b.status !== "cancelled" && b.date >= data.today);
       const needsTime = upcoming.filter((b) => b.status === "needs_time");
       view.replaceChildren(
         el("p", { class: "lede" }, scope === "all"
-          ? [el("strong", { text: plural(upcoming.length, "accommodated test") }), " coming up and ", el("strong", { text: plural(block.absences.length, "planned absence") }), " across the school."]
+          ? (showAbs && showBook ? [el("strong", { text: plural(upcoming.length, "accommodated test") }), " coming up and ", el("strong", { text: plural(block.absences.length, "planned absence") }), " across the school."]
+            : showBook ? [el("strong", { text: plural(upcoming.length, "accommodated test") }), " coming up across the school."]
+            : [el("strong", { text: plural(block.absences.length, "planned absence") }), " across the school."])
           : [waiting.length ? el("strong", { class: "attention", text: plural(waiting.length, "absence plan") + " waiting for you" }) : "No absence plans waiting for you",
              ...(needsTime.length ? [". ", el("strong", { class: "attention", text: plural(needsTime.length, "test booking") + (needsTime.length === 1 ? " needs" : " need") + " a time" })] : []), "."]),
-        el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Accommodated tests" }), bookingRows(block.bookings.filter((b) => b.date >= data.today || b.status === "needs_time"), scope, refresh)]),
-        el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(block.absences, scope)]),
+        scope !== "all" || showBook ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Accommodated tests" }), bookingRows(block.bookings.filter((b) => b.date >= data.today || b.status === "needs_time"), scope, refresh)]) : "",
+        scope !== "all" || showAbs ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(block.absences, scope)]) : "",
       );
     }
   }
@@ -446,7 +454,7 @@
       foot.push(cancel);
     }
     view.replaceChildren(...[
-      el("a", { href: isStudent ? "#mine" : "#teaching", class: "back", text: "← All requests" }),
+      el("a", { href: isStudent ? "#mine" : a.relation === "viewer" || a.relation === "admin" ? "#all" : "#teaching", class: "back", text: "← All requests" }),
       flashNode(), head, el("div", { class: "course-list" }, cards), el("div", { class: "form-foot" }, foot),
     ].filter(Boolean));
   }
@@ -586,7 +594,7 @@
     tz = me.options.timezone;
     $("loading").hidden = true;
     view.hidden = false;
-    if (!me.student_courses.length && !me.teacher_courses.length && !me.admin) {
+    if (!me.student_courses.length && !me.teacher_courses.length && !seesAll()) {
       view.replaceChildren(status("", "You don't have any current classes in Canvas."));
       return;
     }

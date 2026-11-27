@@ -261,3 +261,43 @@ def test_admins_are_named_on_the_settings_page(make_app, fake):
         settings_store.forget()
     riley = Person(app, fake, 9, INSTRUCTOR_ROLE, "riley@school.test", "Riley Teacher")
     assert riley.get("/api/settings").get_json()["admin"] is True
+
+
+def test_named_people_see_every_request_read_only(make_app, fake):
+    from insights import desk, school, settings_store
+
+    from .fake_canvas import COURSE_ID, TEACHER_ID
+    from .test_curriculum import INSTRUCTOR_ROLE
+    from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person
+
+    desk.forget_courses()
+    school.forget_all()
+    app = make_app(insights_admins=(TEACHER_ID,))
+    app.extensions["calendar"] = FakeCalendar()
+    head = Person(app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+    nance = Person(app, fake, 31, INSTRUCTOR_ROLE, "nance@school.test", "Nance Support")
+    store = app.extensions["request_store"]
+    store.put("absences", "a1", {"student_id": DEVON, "student_name": "Devon", "start": "2099-01-05", "end": "2099-01-06",
+                                         "reasons": ["Family"], "status": "active", "created_at": "2098-12-01T00:00:00Z",
+                                         "course_ids": [COURSE_ID], "note": "", "courses": {}})
+    store.put("bookings", "b1", {"student_id": DEVON, "student_name": "Devon", "course_id": COURSE_ID, "course_name": "Algebra",
+                                         "date": "2099-01-07", "start": "09:00", "status": "scheduled", "event_ids": [],
+                                         "accommodations": ["Extended time"], "created_at": "2098-12-01T00:00:00Z"})
+    assert nance.get("/api/requests?scope=all").get_json().get("all") is None
+    assert nance.get("/api/requests/absences/a1").status_code == 404
+    assert nance.post("/api/settings/absence_viewers/editors", {"people": [{"id": 31, "name": "Nance"}]}).status_code == 403
+    assert head.post("/api/settings/absence_viewers/editors", {"people": [{"id": 31, "name": "Nance Support"}]}).status_code == 200
+    with app.app_context():
+        settings_store.forget()
+    me = nance.get("/api/requests/me").get_json()
+    assert me["sees_all"] == {"absences": True, "bookings": False} and me["admin"] is False
+    all_ = nance.get("/api/requests?scope=all").get_json()["all"]
+    assert [a["id"] for a in all_["absences"]] == ["a1"] and "bookings" not in all_
+    assert nance.get("/api/requests/absences/a1").get_json()["relation"] == "viewer"
+    assert nance.post("/api/requests/absences/a1/cancel", {}).status_code == 403
+    assert nance.get("/api/settings").status_code == 403  # seeing requests isn't changing settings
+    head.post("/api/settings/booking_viewers/editors", {"people": [{"id": 31, "name": "Nance Support"}]})
+    with app.app_context():
+        settings_store.forget()
+    assert [b["id"] for b in nance.get("/api/requests?scope=all").get_json()["all"]["bookings"]] == ["b1"]
+    assert nance.post("/api/requests/bookings/b1/cancel", {}).status_code == 403

@@ -41,7 +41,11 @@ AREAS = {
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year
 # plan and approve plans.
-PEOPLE_LISTS = {"advisors": "Advisors"}
+PEOPLE_LISTS = {"advisors": "Advisors",
+                "absence_viewers": "Can see every planned absence",
+                "booking_viewers": "Can see every accommodation booking"}
+# Which Settings area each people list is shown and logged with.
+LIST_AREA = {"advisors": "planner", "absence_viewers": "requests", "booking_viewers": "requests"}
 
 _lock = threading.Lock()
 
