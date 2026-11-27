@@ -20,9 +20,13 @@ evaluations**. Only reviewers see responses.
    * **In BigQuery as** sets the teacher and course names used in BigQuery,
      to match earlier years. They're remembered.
    * Add a note if you like, then **Share results**.
-4. **Comments** lists every comment in the term, to search or filter by
+4. **Not done yet** lists students who haven't evaluated a course that was
+   opened for them, by student or by course, with **Copy email addresses**
+   for a reminder. Students can only answer while the course is open, so
+   open it again (Review) before reminding them about a closed one.
+5. **Comments** lists every comment in the term, to search or filter by
    teacher and question.
-5. When the term is over, **Close this term**.
+6. When the term is over, **Close this term**.
 
 **Match teacher names to Canvas** (at the top of Earlier terms) is worth
 doing once, before the first term. BigQuery names teachers by first name;

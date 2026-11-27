@@ -310,3 +310,16 @@ def test_faculty_view_is_counts_only_for_reviewers(running, student, teacher, re
     assert mine["teacher"] == "Taylor" and mine["n"] == 1 and mine["counts"]["balance_1"][3] == 1
     text = json.dumps(d)
     assert "Devon" not in text and "Explains things clearly" not in text
+
+
+def test_reviewers_see_who_hasnt_answered(running, student, teacher, reviewer, fake):
+    d = reviewer.get("/api/evals/review/missing?term=2026-2027-fall").get_json()
+    c = d["courses"][0]
+    names = {p["name"] for p in c["missing"]}
+    assert c["enrolled"] == len(c["missing"]) and "Devon Dogwood" in names
+    student.post(f"/api/evals/windows/{running}/responses", full_answers())
+    c = reviewer.get("/api/evals/review/missing?term=2026-2027-fall").get_json()["courses"][0]
+    assert "Devon Dogwood" not in {p["name"] for p in c["missing"]} and c["answered"] == 1
+    assert teacher.get("/api/evals/review/missing?term=2026-2027-fall").status_code == 403
+    # Teachers never get the class list back.
+    assert "roster" not in json.dumps(teacher.get("/api/evals").get_json())

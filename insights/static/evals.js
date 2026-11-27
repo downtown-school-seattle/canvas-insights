@@ -516,6 +516,70 @@
     view.replaceChildren(...parts);
   }
 
+  // --- Reviewers: who hasn't answered ----------------------------------------------------
+
+  const miss = { by: "student", openOnly: false };
+
+  async function drawMissing(mine) {
+    setHead("Not done yet", "Course evaluations");
+    if (!reviewTerm && base.terms.length) reviewTerm = base.terms[0].id;
+    if (!reviewTerm) { view.replaceChildren(status("", "No term has started yet.")); return; }
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/evals/review/missing?term=" + encodeURIComponent(reviewTerm)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, base.terms.map((t) => el("option", { value: t.id, text: t.label })));
+    termSel.value = reviewTerm;
+    $("actions").replaceChildren(termSel);
+    const holder = el("div");
+    const draw = () => {
+      const courses = d.courses.filter((c) => !miss.openOnly || c.state === "open");
+      const students = new Map();
+      courses.forEach((c) => c.missing.forEach((p) => {
+        if (!students.has(p.id)) students.set(p.id, { ...p, courses: [] });
+        students.get(p.id).courses.push(c);
+      }));
+      const list = [...students.values()].sort((a, b) => (a.sortable || a.name).localeCompare(b.sortable || b.name));
+      const emails = list.map((p) => p.email).filter(Boolean);
+      const copyMsg = el("span", { class: "status", role: "status" });
+      const copy = el("button", { type: "button", class: "control", text: "Copy " + plural(emails.length, "email address", "email addresses"), disabled: !emails.length, on: { click: async () => {
+        try { await navigator.clipboard.writeText(emails.join(", ")); copyMsg.textContent = "Copied."; }
+        catch (e) { copyMsg.textContent = "Couldn't copy; select them below."; box.hidden = false; }
+      } } });
+      const box = el("textarea", { rows: "3", readonly: true, hidden: true, "aria-label": "Email addresses", value: emails.join(", ") });
+      const total = courses.reduce((a, c) => a + c.enrolled, 0), answered = courses.reduce((a, c) => a + c.answered, 0);
+      const seg = el("div", { class: "segctl", role: "group", "aria-label": "Show" }, [["student", "By student"], ["course", "By course"]].map(([k, t]) =>
+        el("button", { type: "button", class: "seg-b", "aria-pressed": String(miss.by === k), text: t, on: { click: () => { miss.by = k; draw(); } } })));
+      const openOnly = el("label", { class: "check" }, [el("input", { type: "checkbox", checked: miss.openOnly, on: { change: (e) => { miss.openOnly = e.target.checked; draw(); } } }), " Only courses open right now"]);
+      const stateChip = (c) => el("span", { class: "pill " + (c.state === "open" ? "ok" : c.state === "scheduled" ? "waiting" : "none"),
+        text: c.state === "open" ? "open until " + time(c.closes_at) : c.state === "scheduled" ? "opens " + when(c.opens_at) : "closed" });
+      let body;
+      if (!courses.length) body = status("", miss.openOnly ? "No course is open right now." : "No course has been opened yet this term.");
+      else if (miss.by === "student") {
+        body = list.length ? el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
+          el("thead", {}, el("tr", {}, ["Student", "Email", "Not done"].map((h) => el("th", { scope: "col", text: h })))),
+          el("tbody", {}, list.map((p) => el("tr", {}, [el("th", { scope: "row", text: p.name }), el("td", { class: "mono-ish", text: p.email }),
+            el("td", {}, el("ul", { class: "miss-courses" }, p.courses.map((c) => el("li", {}, [c.course + ", " + c.teacher + " ", stateChip(c)]))))]))),
+        ])) : status("", "Everyone has answered.");
+      } else {
+        body = el("div", {}, courses.map((c) => el("section", { class: "sheet pad" }, [
+          el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: c.course + ", " + c.teacher }), stateChip(c)]),
+          el("p", { class: "muted", text: c.answered + " of " + c.enrolled + " answered" }),
+          c.missing.length ? el("ul", { class: "miss-names" }, c.missing.map((p) => el("li", { title: p.email, text: p.name }))) : el("p", { text: "Everyone has answered." }),
+        ])));
+      }
+      holder.replaceChildren(...[
+        el("p", { class: "lede-quiet" }, [el("strong", { text: answered + " of " + total }), " responses in " + plural(courses.length, "course") + " opened so far. ",
+          plural(list.length, "student") + " still to answer at least one. A student can only answer while their course is open: open it again from Review if you need to."]),
+        el("div", { class: "filters" }, [seg, openOnly, copy, copyMsg]), box, body,
+        d.no_roster.length ? el("p", { class: "muted", text: "No class list for: " + d.no_roster.join(", ") + ". Canvas didn't list its students for whoever opened it; opening it again (by its teacher) fixes that." }) : null,
+        el("p", { class: "muted", text: "Who hasn't answered says nothing about what anyone answered. Teachers don't see this list." }),
+      ].filter(Boolean));
+    };
+    draw();
+    view.replaceChildren(holder);
+  }
+
   // --- Reviewers: the whole faculty --------------------------------------------------------
   // Every teacher, course and term together, to slice by year, semester,
   // department, teacher and course. Counts only; drill in by clicking a row.
@@ -1068,7 +1132,7 @@
     const h = location.hash.slice(1);
     const tabs = [];
     if (base.to_answer.length || base.answered.length || base.teaching.length || base.results.length || !base.me.reviewer) tabs.push(["", base.teaching.length ? "My courses" : "Evaluate"]);
-    if (base.me.reviewer) tabs.push(["review", "Review"], ["faculty", "Faculty"], ["teachers", "Teachers"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
+    if (base.me.reviewer) tabs.push(["review", "Review"], ["missing", "Not done yet"], ["faculty", "Faculty"], ["teachers", "Teachers"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
     const cur = h.startsWith("review") ? "review" : h.startsWith("earlier") ? "earlier" : h.startsWith("teacher") ? "teachers" : h.startsWith("answer") || h.startsWith("results") || h.startsWith("past") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
     nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
     nav.hidden = tabs.length < 2;
@@ -1082,6 +1146,7 @@
     if (h.startsWith("teacher/") && base.me.reviewer) return drawTeacher(decodeURIComponent(h.slice(8)), mine);
     if (cur === "teachers" && base.me.reviewer) return drawTeachers(mine);
     if (cur === "faculty" && base.me.reviewer) return drawFaculty(mine);
+    if (cur === "missing" && base.me.reviewer) return drawMissing(mine);
     if (h.startsWith("review/") && base.me.reviewer) return drawReviewWindow(h.slice(7), mine);
     if (cur === "review" && base.me.reviewer) return drawReview(mine);
     if (cur === "comments" && base.me.reviewer) return drawComments(mine);
