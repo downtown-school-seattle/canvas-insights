@@ -295,3 +295,18 @@ def test_teacher_names_are_matched_ahead_of_time(reviewer, teacher, eapp, fake):
     with eapp.test_request_context():
         assert evals.teacher_label_for(4242, "Tim Other") == "Tim O."
     assert reviewer.post("/api/evals/review/teacher-names", {"label": "Tim", "teacher_id": None}).status_code == 200
+
+
+def test_faculty_view_is_counts_only_for_reviewers(running, student, teacher, reviewer, eapp):
+    student.post(f"/api/evals/windows/{running}/responses", full_answers())
+    bq = FakeBigQuery()
+    with eapp.app_context():
+        jobs.import_eval_history(eapp, bq, bq)
+    assert teacher.get("/api/evals/review/faculty").status_code == 403
+    d = reviewer.get("/api/evals/review/faculty").get_json()
+    sources = sorted(r["source"] for r in d["rows"])
+    assert sources == ["earlier", "insights"]
+    mine = next(r for r in d["rows"] if r["source"] == "insights")
+    assert mine["teacher"] == "Taylor" and mine["n"] == 1 and mine["counts"]["balance_1"][3] == 1
+    text = json.dumps(d)
+    assert "Devon" not in text and "Explains things clearly" not in text

@@ -472,7 +472,7 @@
           body[body.length - 1].firstChild.append(" ", el("a", { href: r.source === "insights" ? "#review/" + r.id : "#earlier/" + r.id, class: "solo", text: r.course }));
         }
       }
-      const toggle = el("div", { class: "seg", role: "group", "aria-label": "Group by" }, [["term", "By term"], ["course", "By course"]].map(([k, t]) =>
+      const toggle = el("div", { class: "segctl", role: "group", "aria-label": "Group by" }, [["term", "By term"], ["course", "By course"]].map(([k, t]) =>
         el("button", { type: "button", class: "seg-b", "aria-pressed": String(heatGroup === k), text: t, on: { click: () => { heatGroup = k; draw(); } } })));
       wrap.replaceChildren(toggle, el("div", { class: "table-wrap" }, el("table", { class: "heat grouped" }, [
         el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: heatGroup === "term" ? "Term and course" : "Course and term" }),
@@ -514,6 +514,140 @@
         ...resultsView(L, {}));
     }
     view.replaceChildren(...parts);
+  }
+
+  // --- Reviewers: the whole faculty --------------------------------------------------------
+  // Every teacher, course and term together, to slice by year, semester,
+  // department, teacher and course. Counts only; drill in by clicking a row.
+
+  const fac = { data: null, f: { school_year: "", semester: "", department: "", teacher: "", course: "" }, group: "department", sort: "low" };
+  const DIMS = [["school_year", "School year"], ["semester", "Semester"], ["department", "Department"], ["teacher", "Teacher"], ["course", "Course"]];
+  const GROUPS = [["department", "Department"], ["teacher", "Teacher"], ["course", "Course"], ["term", "Term"]];
+  const termOf = (r) => r.school_year + " " + r.semester;
+  const SEM = { Fall: 0, Spring: 1 };
+  const termKey = (t) => { const [y, s] = t.split(" "); return y + (SEM[s] ?? 2); };
+
+  function sumCounts(rows, keys, size) {
+    const out = Array(size).fill(0);
+    rows.forEach((r) => keys.forEach((k) => (r.counts[k] || []).forEach((c, i) => { out[i] += c; })));
+    return out;
+  }
+  function meanOf(c) { const n = c.reduce((a, b) => a + b, 0); return n ? c.reduce((a, x, i) => a + x * (i + 1), 0) / n : null; }
+  function agreeOf(c) { const n = c.reduce((a, b) => a + b, 0); return n ? (c[c.length - 1] + c[c.length - 2]) / n : null; }
+  function pct(v) { return v === null ? "–" : Math.round(v * 100) + "%"; }
+
+  async function drawFaculty(mine) {
+    setHead("Faculty", "Course evaluations");
+    if (!fac.data) {
+      view.replaceChildren(status("", "Loading…"));
+      try { fac.data = await api("/api/evals/review/faculty"); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+      if (mine !== routeSeq) return;
+    }
+    const d = fac.data, size = d.scale.length;
+    if (!d.rows.length) { view.replaceChildren(status("", "No results yet. Earlier terms appear once the nightly job has copied them from BigQuery.")); return; }
+    const allKeys = d.sections.flatMap((s) => s.questions.map((q) => q.key));
+    const rows = d.rows.filter((r) => DIMS.every(([k]) => !fac.f[k] || r[k] === fac.f[k]));
+    const redraw = () => drawFaculty(mine);
+
+    // Filters: one menu per factor, plus the active ones as removable chips.
+    const values = (k) => [...new Set(d.rows.filter((r) => DIMS.every(([o]) => o === k || !fac.f[o] || r[o] === fac.f[o])).map((r) => r[k]))]
+      .sort((a, b) => k === "school_year" ? b.localeCompare(a) : a.localeCompare(b));
+    const menus = DIMS.map(([k, label]) => {
+      const sel = el("select", { "aria-label": label }, [el("option", { value: "", text: "Every " + label.toLowerCase() }), ...values(k).map((v) => el("option", { value: v, text: v }))]);
+      sel.value = fac.f[k];
+      sel.addEventListener("change", () => { fac.f[k] = sel.value; redraw(); });
+      return sel;
+    });
+    const active = DIMS.filter(([k]) => fac.f[k]);
+    const chips = active.length ? el("div", { class: "chips" }, [
+      ...active.map(([k, label]) => el("button", { type: "button", class: "fchip", "aria-label": "Remove " + label + ": " + fac.f[k], on: { click: () => { fac.f[k] = ""; redraw(); } } }, [label + ": ", el("strong", { text: fac.f[k] }), " ×"])),
+      el("button", { type: "button", class: "control quiet", text: "Clear all", on: { click: () => { DIMS.forEach(([k]) => { fac.f[k] = ""; }); redraw(); } } }),
+    ]) : null;
+
+    if (!rows.length) { view.replaceChildren(el("div", { class: "filters" }, menus), chips, status("", "Nothing matches these filters.")); return; }
+
+    // Headline numbers for the selection.
+    const all = sumCounts(rows, allKeys, size);
+    const responses = rows.reduce((a, r) => a + r.n, 0);
+    const teachers = new Set(rows.map((r) => r.teacher)).size, courses = new Set(rows.map((r) => r.course + "|" + termOf(r))).size;
+    const scope = active.length ? active.map(([k]) => fac.f[k]).join(", ") : "Every teacher, course and term";
+    const headline = el("section", { class: "sheet pad fac-head" }, [
+      el("p", { class: "fac-scope", text: scope }),
+      el("div", { class: "fac-stats" }, [
+        el("div", {}, [el("span", { class: "big", text: meanOf(all).toFixed(2) }), el("span", { class: "lbl", text: "average out of " + size })]),
+        el("div", {}, [el("span", { class: "big", text: pct(agreeOf(all)) }), el("span", { class: "lbl", text: "of answers Agree or Strongly agree" })]),
+        el("div", {}, [el("span", { class: "big", text: responses.toLocaleString() }), el("span", { class: "lbl", text: "responses" })]),
+        el("div", {}, [el("span", { class: "big", text: teachers }), el("span", { class: "lbl", text: plural(teachers, "teacher").replace(/^\d+ /, "") + ", " + plural(courses, "course-term") })]),
+      ]),
+    ]);
+
+    // Over time, for the selection.
+    const terms = [...new Set(rows.map(termOf))].sort((a, b) => termKey(a).localeCompare(termKey(b)));
+    const trend = terms.map((t) => ({ term: t, avg: meanOf(sumCounts(rows.filter((r) => termOf(r) === t), allKeys, size)) }));
+    const over = terms.length > 1 ? el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Over time" }),
+      el("p", { class: "muted", text: "Average across every statement, each term, for this selection." }), trendChart(trend, "Faculty average by term")]) : null;
+
+    // Each section, as the bars teachers see.
+    const secs = el("section", { class: "sheet pad" }, [
+      el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "By section" }), scaleKey(d.scale)]),
+      el("ol", { class: "glance" }, d.sections.map((s) => {
+        const c = sumCounts(rows, s.questions.map((q) => q.key), size);
+        return el("li", {}, [el("span", { class: "glance-name", text: s.title }), bar(c, d.scale, s.title),
+          el("span", { class: "glance-mean", title: pct(agreeOf(c)) + " agree", text: meanOf(c) !== null ? meanOf(c).toFixed(2) : "–" })]);
+      })),
+    ]);
+
+    // Breakdown: one row per department, teacher, course or term; click to drill in.
+    const groupKey = (r) => fac.group === "term" ? termOf(r) : r[fac.group];
+    const groups = new Map();
+    rows.forEach((r) => { const k = groupKey(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    let list = [...groups.entries()].map(([k, rs]) => ({ k, rs, n: rs.reduce((a, r) => a + r.n, 0), overall: meanOf(sumCounts(rs, allKeys, size)) }));
+    if (fac.group === "term") list.sort((a, b) => termKey(b.k).localeCompare(termKey(a.k)));
+    else if (fac.sort === "low") list.sort((a, b) => (a.overall ?? 9) - (b.overall ?? 9));
+    else if (fac.sort === "high") list.sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0));
+    else list.sort((a, b) => String(a.k).localeCompare(String(b.k)));
+    const drill = (k) => {
+      if (fac.group === "term") { const [y, sem] = k.split(" "); fac.f.school_year = y; fac.f.semester = sem; }
+      else fac.f[fac.group] = k;
+      const next = { department: "teacher", teacher: "course", course: "term", term: "teacher" }[fac.group];
+      fac.group = next; redraw(); window.scrollTo(0, 0);
+    };
+    const segGroup = el("div", { class: "segctl", role: "group", "aria-label": "Break down by" }, GROUPS.map(([k, t]) =>
+      el("button", { type: "button", class: "seg-b", "aria-pressed": String(fac.group === k), text: t, on: { click: () => { fac.group = k; redraw(); } } })));
+    const sortSel = el("select", { "aria-label": "Sort", disabled: fac.group === "term" }, [["low", "Lowest first"], ["high", "Highest first"], ["name", "A to Z"]].map(([v, t]) => el("option", { value: v, text: t })));
+    sortSel.value = fac.sort;
+    sortSel.addEventListener("change", () => { fac.sort = sortSel.value; redraw(); });
+    const breakdown = el("section", { class: "sheet pad" }, [
+      el("h2", { class: "sheet-h", text: "Breakdown" }),
+      el("div", { class: "row wrap fac-tools" }, [segGroup, sortSel]),
+      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" && !d.departments_set ? " Departments come from course codes set on the Settings page (Curriculum map)." : "") }),
+      el("div", { class: "table-wrap" }, el("table", { class: "heat grouped fac" }, [
+        el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: GROUPS.find((g) => g[0] === fac.group)[1] }), el("th", { scope: "col", class: "num", text: "Responses" }),
+          ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
+        el("tbody", {}, list.map((g) => el("tr", { class: "click", tabindex: "0", on: { click: () => drill(g.k), keydown: (e) => { if (e.key === "Enter") drill(g.k); } } }, [
+          el("th", { scope: "row" }, el("span", { class: "drill", text: g.k || "Not set" })),
+          el("td", { class: "num", text: g.n }),
+          ...d.sections.map((s) => { const v = meanOf(sumCounts(g.rs, s.questions.map((q) => q.key), size)); return el("td", { class: "num cell " + heat(v), text: v !== null ? v.toFixed(1) : "–" }); }),
+          el("td", { class: "num cell overall " + heat(g.overall), text: g.overall !== null ? g.overall.toFixed(1) : "–" }),
+        ]))),
+      ])),
+    ]);
+
+    // Statements where the faculty is strongest and has the most room to grow.
+    const stmts = d.sections.flatMap((s) => s.questions.map((q) => { const c = sumCounts(rows, [q.key], size); return { s: s.title, q: q.text, c, agree: agreeOf(c), mean: meanOf(c) }; }))
+      .filter((x) => x.agree !== null).sort((a, b) => a.mean - b.mean);
+    const stmtList = (items) => el("ul", { class: "qs" }, items.map((x) => el("li", {}, [
+      el("span", { class: "q-text" }, [x.q, el("span", { class: "q-sec", text: " " + x.s })]), bar(x.c, d.scale, x.q),
+      el("span", { class: "q-mean", title: pct(x.agree) + " agree", text: x.mean.toFixed(1) })])));
+    const statements = el("section", { class: "sheet pad two-up" }, [
+      el("div", {}, [el("h2", { class: "sheet-h", text: "Most room to grow" }), el("p", { class: "muted", text: "The statements with the lowest averages in this selection." }), stmtList(stmts.slice(0, 5))]),
+      el("div", {}, [el("h2", { class: "sheet-h", text: "Strongest" }), el("p", { class: "muted", text: "The highest averages." }), stmtList(stmts.slice(-5).reverse())]),
+    ]);
+
+    view.replaceChildren(...[
+      el("p", { class: "lede-quiet", text: "How the faculty does, all together. Narrow it with the menus, or click a row in the breakdown to look inside it. Earlier terms come from BigQuery; this year's from Insights. Comparisons by student groups (grade, learning support and so on) stay in BigQuery, which has the names." }),
+      el("div", { class: "filters" }, menus), chips, headline, over, secs, breakdown, statements,
+    ].filter(Boolean));
   }
 
   // --- Reviewers: earlier terms -----------------------------------------------------
@@ -934,7 +1068,7 @@
     const h = location.hash.slice(1);
     const tabs = [];
     if (base.to_answer.length || base.answered.length || base.teaching.length || base.results.length || !base.me.reviewer) tabs.push(["", base.teaching.length ? "My courses" : "Evaluate"]);
-    if (base.me.reviewer) tabs.push(["review", "Review"], ["teachers", "Teachers"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
+    if (base.me.reviewer) tabs.push(["review", "Review"], ["faculty", "Faculty"], ["teachers", "Teachers"], ["comments", "Comments"], ["earlier", "Earlier terms"], ["questions", "Questions"]);
     const cur = h.startsWith("review") ? "review" : h.startsWith("earlier") ? "earlier" : h.startsWith("teacher") ? "teachers" : h.startsWith("answer") || h.startsWith("results") || h.startsWith("past") ? "" : (tabs.find((t) => t[0] === h) || tabs[0])[0];
     nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
     nav.hidden = tabs.length < 2;
@@ -947,6 +1081,7 @@
     if (cur === "earlier" && base.me.reviewer) return drawEarlier(mine);
     if (h.startsWith("teacher/") && base.me.reviewer) return drawTeacher(decodeURIComponent(h.slice(8)), mine);
     if (cur === "teachers" && base.me.reviewer) return drawTeachers(mine);
+    if (cur === "faculty" && base.me.reviewer) return drawFaculty(mine);
     if (h.startsWith("review/") && base.me.reviewer) return drawReviewWindow(h.slice(7), mine);
     if (cur === "review" && base.me.reviewer) return drawReview(mine);
     if (cur === "comments" && base.me.reviewer) return drawComments(mine);

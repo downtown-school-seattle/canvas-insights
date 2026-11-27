@@ -225,7 +225,7 @@
 .run-v { font: 600 14px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
 .run-t { font-size: 11px; color: var(--pencil); }
 .tcard-row { grid-template-columns: auto 1fr; }
-.seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; margin: 4px 0 10px; }
+.segctl { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; margin: 4px 0 10px; }
 .seg-b { border: 0; background: var(--sheet); padding: 5px 14px; font-size: 14px; color: var(--graphite); }
 .seg-b + .seg-b { border-left: 1px solid var(--rule-strong); }
 .seg-b[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
@@ -237,3 +237,29 @@
 .heat.grouped tr.sub .cell { font-weight: 500; opacity: 0.92; }
 .heat.grouped tr.group .cell { font-weight: 700; }
 .heat.grouped tbody tr.group:not(:first-child) th, .heat.grouped tbody tr.group:not(:first-child) td { border-top: 2px solid var(--rule); }
+
+/* --- Reviewers: faculty -------------------------------------------------------------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; }
+.fchip { border: 1px solid var(--ink); background: var(--ink-wash); color: var(--ink); border-radius: 99px; padding: 3px 12px; font-size: 13.5px; cursor: pointer; }
+.fchip:hover { background: var(--sheet); }
+.fac-head .fac-scope { margin: 0 0 10px; font-weight: 600; color: var(--pencil); font-size: 14px; }
+.fac-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.fac-stats > div { display: grid; gap: 2px; }
+.fac-stats .big { font: 600 32px/1.05 var(--serif); font-variant-numeric: tabular-nums; }
+.fac-stats .lbl { font-size: 13px; color: var(--pencil); }
+.fac-tools { margin: 6px 0 2px; }
+.fac-tools .segctl { margin: 0; }
+.heat.fac tr.click { cursor: pointer; }
+.heat.fac tr.click:hover th, .heat.fac tr.click:focus-visible th { color: var(--ink); }
+.heat.fac tr.click:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.heat.fac .drill { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.heat.fac tbody th { font-weight: 600; }
+.q-sec { color: var(--pencil); font-size: 12.5px; white-space: nowrap; }
+.two-up { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.two-up .qs li { grid-template-columns: minmax(0, 1fr) 2.5em; }
+.two-up .qs li .dbar { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 860px) {
+  .fac-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two-up { grid-template-columns: 1fr; }
+}
+.two-up .sheet-h { padding-left: 0; padding-right: 0; }
