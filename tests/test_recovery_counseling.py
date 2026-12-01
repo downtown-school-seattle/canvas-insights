@@ -291,7 +291,7 @@ def test_counselors_choose_which_grades_see_college_counseling(rapp, fake, chris
     soph = Person(rapp, fake, 1005, STUDENT_ROLE, f"sami{sophomore % 100}@school.test", "Sami Soph")
     assert "/counseling" not in soph.get("/home").get_data(as_text=True)  # juniors and seniors by default
 
-    # Christopher adds grade 10 on the Settings page.
+    # A counselor adds grade 10 on the Settings page.
     r = chris.post("/api/settings/counseling", {"values": {"counseling_grades": [10, 11, 12]}})
     assert r.status_code == 200, r.get_json()
     assert chris.post("/api/settings/counseling", {"values": {"counseling_grades": [13]}}).status_code == 400

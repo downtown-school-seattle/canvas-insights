@@ -1486,7 +1486,7 @@ def review_teacher(label):
 
 def course_departments() -> dict[str, str]:
     """Departments reviewers chose for course names, lowercased name ->
-    department. Earlier terms (from the Cognito form, via BigQuery) only have
+    department. Earlier terms (from the form used before Insights, via BigQuery) may only have
     a course's name, not its Canvas code, so code patterns can't place them."""
     return {k: v for k, v in ((_store().get(META, "labels") or {}).get("course_departments") or {}).items() if v}
 
