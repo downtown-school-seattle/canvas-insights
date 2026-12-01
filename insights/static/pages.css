@@ -259,3 +259,5 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .home-guide .home-h { margin-top: 0; }
 .home-guide ul { margin: 6px 0 12px; padding-left: 18px; }
 .home-guide li { margin: 4px 0; line-height: 1.45; }
+.shared-form { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--rule); }
+.shared-form > summary { cursor: pointer; font-weight: 600; color: var(--accent, #1f4e8c); }

@@ -758,7 +758,7 @@
     // Advisors approve several sent plans at once.
     const canBulk = !!base.me.advisor;
     const picked = new Map();  // student id -> year labels
-    const bulkMsg = el("span", { class: "status ok", role: "status", text: bulkNote });
+    const bulkMsg = el("span", { class: "status ok", role: "status", text: bulkNote, hidden: !bulkNote });
     bulkNote = "";
     const bulkBtn = el("button", { type: "button", class: "control primary", text: "Approve", disabled: true });
     const bulkBar = canBulk ? el("div", { class: "bulk-approve", hidden: true }, [el("span", { class: "picked" }), bulkBtn, bulkMsg]) : null;
