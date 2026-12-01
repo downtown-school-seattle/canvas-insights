@@ -1484,6 +1484,83 @@ def review_teacher(label):
 # --- Reviewers: the whole faculty ------------------------------------------------------------
 
 
+def course_departments() -> dict[str, str]:
+    """Departments reviewers chose for course names, lowercased name ->
+    department. Earlier terms (from the Cognito form, via BigQuery) only have
+    a course's name, not its Canvas code, so code patterns can't place them."""
+    return {k: v for k, v in ((_store().get(META, "labels") or {}).get("course_departments") or {}).items() if v}
+
+
+@bp.route("/api/evals/review/course-departments")
+@_guard
+def list_course_departments():
+    """Every course name in the results, with the department it lands in and
+    whether that came from its code or a reviewer's choice."""
+    _need_reviewer()
+    from .curriculum import department_of
+
+    depts = school_settings().departments
+    chosen = course_departments()
+    lab = labels()
+    code_of_label = {v.lower(): k for k, v in lab["courses"].items()}
+    found: dict[str, dict] = {}
+
+    def add(name: str, code: str, n: int, earlier: bool):
+        name = (name or "").strip()
+        if not name:
+            return
+        r = found.setdefault(name.lower(), {"course": name, "code": code or "", "responses": 0, "earlier": False, "now": False})
+        r["code"] = r["code"] or code or ""
+        r["responses"] += n
+        r["earlier" if earlier else "now"] = True
+
+    counts: dict[str, int] = {}
+    for r in _store().all(RESPONSES):
+        counts[r["window_id"]] = counts.get(r["window_id"], 0) + 1
+    for w in _store().all(WINDOWS):
+        name = w.get("course_label") or w.get("course_name", "")
+        add(name, w.get("course_code") or code_of_label.get(name.lower(), ""), counts.get(w["id"], 0), False)
+    for h in _store().all(HISTORY):
+        add(h.get("course", ""), code_of_label.get((h.get("course") or "").lower(), ""), int(h.get("n") or 0), True)
+    rows = []
+    for key, r in found.items():
+        by_code = department_of(r["code"], depts) if r["code"] else ""
+        by_code = "" if by_code == "Other" else by_code
+        rows.append({**r, "from_code": by_code, "chosen": chosen.get(key, ""), "department": chosen.get(key) or by_code or ""})
+    rows.sort(key=lambda r: (bool(r["department"]), r["course"].lower()))
+    names = [n for n, _ in depts] + sorted({v for v in chosen.values()} - {n for n, _ in depts})
+    return jsonify({"courses": rows, "departments": names})
+
+
+@bp.route("/api/evals/review/course-departments", methods=["POST"])
+@_guard
+def set_course_department():
+    """{"courses": [names], "department": name or ""}: put these course names
+    in a department for the Faculty view (empty goes back to the code's)."""
+    _need_reviewer()
+    body = request.get_json(silent=True) or {}
+    names = [n for n in (_text(x, 160).strip() for x in (body.get("courses") or [])[:300]) if n]
+    if not names:
+        raise Refusal(400, "Choose a course.")
+    dept = _text(body.get("department"), 80).strip()
+    store = _store()
+    if store.get(META, "labels") is None:
+        store.put(META, "labels", {"teachers": {}, "courses": {}})
+
+    def change(d):
+        cd = dict(d.get("course_departments") or {})
+        for n in names:
+            if dept:
+                cd[n.lower()] = dept
+            else:
+                cd.pop(n.lower(), None)
+        d["course_departments"] = cd
+        return d
+
+    store.update(META, "labels", change)
+    return jsonify({"ok": True})
+
+
 @bp.route("/api/evals/review/faculty")
 @_guard
 def faculty():
@@ -1505,8 +1582,10 @@ def faculty():
         if w.get("course_code"):
             code_of_label.setdefault((w.get("course_label") or "").lower(), w["course_code"])
 
-    def dept(code: str) -> str:
-        return (department_of(code, depts) if code else "") or "Not set"
+    chosen = course_departments()
+
+    def dept(code: str, course: str = "") -> str:
+        return chosen.get((course or "").strip().lower()) or (department_of(code, depts) if code else "") or "Not set"
 
     rows = []
     counts_by_window: dict[str, dict] = {}
@@ -1524,12 +1603,13 @@ def faculty():
         rows.append({"source": "insights", "id": w["id"], "school_year": t.get("school_year", ""), "semester": t.get("semester", ""),
                      "teacher": w.get("teacher_label") or default_teacher_label(w.get("teacher_name", "")),
                      "course": w.get("course_label") or w.get("course_name", ""),
-                     "department": dept(w.get("course_code") or code_of_label.get((w.get("course_label") or "").lower(), "")),
+                     "department": dept(w.get("course_code") or code_of_label.get((w.get("course_label") or "").lower(), ""),
+                                        w.get("course_label") or w.get("course_name", "")),
                      "n": c["n"], "counts": c["counts"]})
     for h in _store().all(HISTORY):
         rows.append({"source": "earlier", "id": h["id"], "school_year": h.get("school_year", ""), "semester": h.get("semester", ""),
                      "teacher": h.get("teacher", ""), "course": h.get("course", ""),
-                     "department": dept(code_of_label.get((h.get("course") or "").lower(), "")),
+                     "department": dept(code_of_label.get((h.get("course") or "").lower(), ""), h.get("course", "")),
                      "n": h.get("n", 0), "counts": {k: (h.get("counts") or {}).get(k) or [0] * len(scale) for k in keys}})
     return jsonify({"scale": scale, "sections": [{"key": s["key"], "title": s["title"],
                                                   "questions": [{"key": q["key"], "text": q["text"]} for q in s["questions"]]}

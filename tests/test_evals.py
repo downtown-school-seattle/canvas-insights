@@ -312,6 +312,28 @@ def test_faculty_view_is_counts_only_for_reviewers(running, student, teacher, re
     assert "Devon" not in text and "Explains things clearly" not in text
 
 
+def test_reviewers_put_course_names_in_departments(running, student, teacher, reviewer, eapp):
+    """Earlier terms only have a course name (from the Cognito form)."""
+    student.post(f"/api/evals/windows/{running}/responses", full_answers())
+    bq = FakeBigQuery()
+    with eapp.app_context():
+        jobs.import_eval_history(eapp, bq, bq)
+    earlier = next(r for r in reviewer.get("/api/evals/review/faculty").get_json()["rows"] if r["source"] == "earlier")
+    before = earlier["department"]
+    assert before in ("Not set", "Other")  # no departments set up yet
+    d = reviewer.get("/api/evals/review/course-departments").get_json()
+    names = {c["course"]: c for c in d["courses"]}
+    assert earlier["course"] in names and names[earlier["course"]]["earlier"] and not names[earlier["course"]]["department"]
+    assert teacher.post("/api/evals/review/course-departments", {"courses": [earlier["course"]], "department": "Math"}).status_code == 403
+    assert reviewer.post("/api/evals/review/course-departments", {"courses": [earlier["course"].upper()], "department": "Math"}).status_code == 200
+    earlier = next(r for r in reviewer.get("/api/evals/review/faculty").get_json()["rows"] if r["source"] == "earlier")
+    assert earlier["department"] == "Math"
+    assert "Math" in reviewer.get("/api/evals/review/course-departments").get_json()["departments"]
+    reviewer.post("/api/evals/review/course-departments", {"courses": [earlier["course"]], "department": ""})
+    earlier = next(r for r in reviewer.get("/api/evals/review/faculty").get_json()["rows"] if r["source"] == "earlier")
+    assert earlier["department"] == before
+
+
 def test_reviewers_see_who_hasnt_answered(running, student, teacher, reviewer, fake):
     d = reviewer.get("/api/evals/review/missing?term=2026-2027-fall").get_json()
     c = d["courses"][0]
