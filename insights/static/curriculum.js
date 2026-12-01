@@ -275,11 +275,12 @@
     const { bar, total } = typeBar(c);
     return el("a", { class: "tile" + (c.mine ? " mine" : ""), href: "#course/" + encodeURIComponent(c.key) }, [
       el("span", { class: "tile-top" }, [
-        el("span", { class: "tile-code", text: (c.code || (c.source === "manual" ? "Not in Canvas" : "")) + (typeof c.earlier === "string" ? " · from " + c.earlier : "") }),
+        el("span", { class: "tile-code", text: c.code || (c.source === "manual" ? "Not in Canvas" : "") }),
         c.mine ? el("span", { class: "tile-mine", text: "Yours" }) : null,
       ]),
       el("span", { class: "tile-name", text: c.name }),
       c.grades ? el("span", { class: "tile-grades", text: gradeLabel(c.grades) }) : null,
+      typeof c.earlier === "string" ? el("span", { class: "tile-grades", text: "From " + c.earlier.replace("-", "\u2011") }) : null,
       pill(state),
       c.source === "manual" ? null : el("span", { class: "tile-ev" }, total ? bar : el("span", { class: "muted", text: "No summatives in Canvas yet" })),
     ]);
