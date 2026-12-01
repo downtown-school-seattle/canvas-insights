@@ -713,6 +713,14 @@ undoes it). For a single student, find them and **Mark as left** with the
 date they left; **Undo** puts them back. Canvas isn't changed either way, so
 remove them from the course in Canvas too.
 
+Student support follows the same rules, so it doesn't list former students
+Canvas still has enrolled. It leaves out students marked as left, students
+in a class year that has already graduated (from the class year the 4-year
+planner read for them), and courses marked **Doesn't count**. While classes
+are running, it also leaves out a student whose only courses have ended. The
+page says how many it left out. Class years and "left" come from the 4-year
+planner, so read every student from Canvas there first.
+
 ## Usage: is Insights helping?
 
 Insights admins open **Usage** from Home (or Settings → Insights admins) to

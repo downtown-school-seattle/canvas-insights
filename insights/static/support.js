@@ -165,7 +165,9 @@
       el("strong", { class: flagged ? "attention" : "", text: plural(flagged, "student") }),
       " of " + d.students.length + " have a support flag in at least one course, across " + plural(d.term_course_count, "current course") +
         " in ", ...listedNodes(d.term ? [d.term] : d.terms.map((x) => x.name)), ".",
-    ]);
+      d.former_hidden ? el("span", { class: "muted", text: " Not listed: " + plural(d.former_hidden, "former student") +
+        " Canvas still has enrolled (graduated, marked as left, or only in courses that have ended or don't count)." }) : null,
+    ].filter(Boolean));
     // Which current terms to include (Canvas terms whose dates cover today).
     const termSelect = d.terms.length > 1 ? el("select", { class: "term-select", "aria-label": "Term" }, [
       el("option", { value: "", text: "All current terms" }),

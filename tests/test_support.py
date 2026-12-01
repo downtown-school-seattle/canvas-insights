@@ -276,3 +276,29 @@ def test_changes_need_the_page_token_and_the_students_own_courses(sflow, fake):
     assert change(sflow, 1002, token, name="X", add=[102]).status_code == 400  # 1002 doesn't take Chemistry
     assert change(sflow, 1003, token, name="  ", add=[101]).status_code == 400
     assert fake.writes == []
+
+
+def test_former_students_and_courses_that_dont_count_are_left_out(sflow, support_app):
+    """Canvas can keep a student enrolled after they've left (a Health course
+    nobody is taken out of); Student support goes by what Insights knows."""
+    from insights import settings_store
+
+    sign_in(sflow)
+    before = sflow.client.get("/api/support/students").get_json()
+    rows = {r["name"]: r for r in before["students"]}
+    assert before["former_hidden"] == 0
+    devon, gray = rows["Devon Dogwood"]["student_id"], rows["Gray Ginkgo"]["student_id"]
+
+    store = support_app.extensions["request_store"]
+    store.put("planner_students", str(devon), {"student_id": devon, "name": "Devon Dogwood", "left_on": "2020-01-01"})
+    store.put("planner_students", str(gray), {"student_id": gray, "name": "Gray Ginkgo", "class_of": 2001})
+    store.put(settings_store.COLLECTION, settings_store.DOC, {"overrides": {"not_current_courses": [102]}})
+    with support_app.app_context():
+        settings_store.forget()
+
+    after = sflow.client.get("/api/support/students").get_json()
+    names = {r["name"] for r in after["students"]}
+    assert "Devon Dogwood" not in names and "Gray Ginkgo" not in names  # left; graduated
+    assert all(r["course_count"] == 1 for r in after["students"])  # course 102 no longer counts
+    assert after["former_hidden"] == len(before["students"]) - len(after["students"])
+    assert sflow.client.get(f"/api/support/students/{rows['Devon Dogwood']['student_id']}").status_code == 200

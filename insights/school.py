@@ -129,6 +129,7 @@ def _add_course(school: SchoolData, course: dict, result: dict) -> None:
         rec["courses"].append(
             {
                 "course_id": course["id"],
+                "active": course.get("active", True),
                 "name": course["name"],
                 "code": course["code"],
                 "term": course["term"],
