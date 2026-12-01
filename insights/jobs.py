@@ -134,11 +134,12 @@ def waiting_by_teacher(store, today: date) -> dict[int, list[dict]]:
                                           "line": s.get("name", "") + (f" ({r['course']})" if r.get("course") else "")})
     advisors = (store.get("planner_meta", "advisees") or {}).get("map") or {}
     for s in store.all("planner_students"):
-        adv = advisors.get(str(s.get("student_id") or s["id"])) or {}
+        adv = advisors.get(str(s.get("student_id") or s["id"])) or []
         for label, plan in (s.get("plans") or {}).items():
             if plan.get("status") == "submitted":
-                add(adv.get("id"), {"key": f"plan:{s['id']}:{label}", "area": "plans", "due": None,
-                                    "line": f"{s.get('name', '')}, {label}"})
+                for a in [adv] if isinstance(adv, dict) else adv:
+                    add(a.get("id"), {"key": f"plan:{s['id']}:{label}", "area": "plans", "due": None,
+                                      "line": f"{s.get('name', '')}, {label}"})
     return out
 
 

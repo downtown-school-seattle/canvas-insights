@@ -450,7 +450,7 @@
     const p = plan;
     const mine = p.can.plan;
     $("title").textContent = mine ? "Your 4-year plan" : p.student.name;
-    $("kicker").textContent = (p.student.class_of ? "Class of " + p.student.class_of : "Class year not known") + (p.advisor && p.advisor.name ? " · Advisor: " + p.advisor.name : "");
+    $("kicker").textContent = (p.student.class_of ? "Class of " + p.student.class_of : "Class year not known") + (p.advisor && p.advisor.name ? ((p.advisor.ids || []).length > 1 ? " · Advisors: " : " · Advisor: ") + p.advisor.name : "");
     const actions = $("actions");
     actions.replaceChildren();
     if (p.can.refresh) {
@@ -463,7 +463,7 @@
     } else if (p.student.fetched_at) {
       actions.append(el("span", { class: "updated", text: "From Canvas " + when(p.student.fetched_at) }));
     }
-    const back = !mine && base.me.advisor ? el("p", { class: "back" }, [el("a", { href: "#students", text: "All students" }), "  ", el("a", { href: "/students#" + p.student.id, text: "Profile" })]) : null;
+    const back = !mine && base.me.advisor ? el("p", { class: "back" }, [el("a", { href: "#students", text: "All students" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + p.student.id, text: "Profile" })]) : null;
     const err = el("p", { class: "status error", id: "planError", role: "alert", hidden: true });
     const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
     const help = mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
@@ -559,12 +559,19 @@
         const more = el("details", { class: "fmore" }, [el("summary", { text: plural(hidden.length, "other option") }), el("div", { class: "fopts" }, hidden.map(optChip))]);
         optBox.append(more);
       }
-      const plannedHere = here.map((i) => el("span", { class: "fchip planned " + subjClass(r.id), "data-code": i.code }, [el("span", { class: "fchip-code", text: i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) })]));
+      const plannedHere = here.map((i) => el("span", { class: "fchip planned " + subjClass(r.id), "data-code": i.code }, [el("span", { class: "fchip-code", text: i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) }),
+        can && col.plan.status !== "approved" ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off", text: "×", on: { click: () => remove(i) } }) : null]));
+      // A second (or third) course in the same subject: seniors often take two
+      // sciences or two histories. The options stay a click away.
+      let another = null;
+      if (plannedHere.length && can && opts.length && col.plan.status !== "approved") {
+        another = el("details", { class: "fmore fanother" }, [el("summary", { text: "Add another " + r.name.toLowerCase() + " course" }), el("div", { class: "fopts" }, opts.map(optChip))]);
+      }
       rows.push(el("div", { class: "frow" + (need ? " needs" : ""), "data-subject": r.id }, [
         el("div", { class: "fsubj" }, [el("strong", { class: subjClass(r.id), text: r.name }),
           el("span", { class: need ? "fneed" : "muted", text: need ? fmt(r.missing) + " still needed" : "Met" })]),
         el("div", { class: "fpast" }, chips.length ? chips : [el("span", { class: "muted small", text: "Nothing yet" })]),
-        el("div", { class: "fnext" }, plannedHere.length ? plannedHere : can ? [optBox] : [el("span", { class: "muted small", text: "Nothing planned" })]),
+        el("div", { class: "fnext" }, plannedHere.length ? [...plannedHere, another].filter(Boolean) : can ? [optBox] : [el("span", { class: "muted small", text: "Nothing planned" })]),
         (() => { const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "flines"); svg.setAttribute("aria-hidden", "true"); return svg; })(),
       ]));
     }

@@ -12,6 +12,7 @@ from .test_curriculum import INSTRUCTOR_ROLE
 from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person
 
 ADVISOR = 9
+SECOND_ADVISOR = 19
 OTHER_STUDENT = 1004
 ALUM = 1005
 
@@ -80,7 +81,8 @@ def admin(papp, fake):
 
 @pytest.fixture
 def advisor(papp, fake, admin):
-    r = admin.post("/api/settings/advisors/editors", {"people": [{"id": ADVISOR, "name": "Riley Advisor"}]})
+    r = admin.post("/api/settings/advisors/editors", {"people": [{"id": ADVISOR, "name": "Riley Advisor"},
+                                                                 {"id": SECOND_ADVISOR, "name": "Sam Rivera"}]})
     assert r.status_code == 200, r.get_json()
     from insights import settings_store
 
@@ -280,7 +282,7 @@ def test_advisees_are_set_pasted_and_followed(papp, fake, admin, advisor, studen
     assert admin.post("/api/planner/refresh").status_code == 200
     d = admin.get("/api/planner/advisees").get_json()
     assert [s["name"] for s in d["students"]] == ["Devon Dogwood", "Ola Other"]  # current students only
-    assert d["advisors"] == [{"id": ADVISOR, "name": "Riley Advisor"}]
+    assert d["advisors"] == [{"id": ADVISOR, "name": "Riley Advisor"}, {"id": SECOND_ADVISOR, "name": "Sam Rivera"}]
     assert advisor.get("/api/planner/advisees").status_code == 403  # advisors don't assign
 
     # A paste from the school's system: a "Last, First" name, an unknown advisor, a header.
@@ -294,17 +296,31 @@ def test_advisees_are_set_pasted_and_followed(papp, fake, admin, advisor, studen
     # One at a time, and checked against the Advisors list.
     assert admin.post("/api/planner/advisees", {"set": {str(OTHER_STUDENT): 777}}).status_code == 400
     d = admin.post("/api/planner/advisees", {"set": {str(OTHER_STUDENT): ADVISOR}}).get_json()
-    assert {s["id"]: s["advisor_id"] for s in d["students"]} == {DEVON: ADVISOR, OTHER_STUDENT: ADVISOR}
+    assert {s["id"]: s["advisor_ids"] for s in d["students"]} == {DEVON: [ADVISOR], OTHER_STUDENT: [ADVISOR]}
     admin.post("/api/planner/advisees", {"set": {str(OTHER_STUDENT): None}})
+
+    # Students can have more than one advisor: added, removed, or pasted on two lines or in two columns.
+    d = admin.post("/api/planner/advisees", {"add": {str(DEVON): SECOND_ADVISOR}}).get_json()
+    assert next(s for s in d["students"] if s["id"] == DEVON)["advisor_ids"] == [ADVISOR, SECOND_ADVISOR]
+    d = admin.post("/api/planner/advisees", {"remove": {str(DEVON): SECOND_ADVISOR}}).get_json()
+    assert next(s for s in d["students"] if s["id"] == DEVON)["advisor_ids"] == [ADVISOR]
+    two = "Dogwood, Devon, Riley Advisor, Sam Rivera\nOther, Ola, Rivera, Sam\nOther, Ola, Riley Advisor\n"
+    out = admin.post("/api/planner/advisees/import", {"text": two, "apply": True}).get_json()
+    assert {m["student"]: m["advisor"] for m in out["matched"]} == {"Devon Dogwood": "Riley Advisor and Sam Rivera",
+                                                                     "Ola Other": "Sam Rivera and Riley Advisor"}, out
+    sam = Person(papp, fake, SECOND_ADVISOR, INSTRUCTOR_ROLE, "sam@school.test", "Sam Rivera")
+    assert sam.get("/api/planner/students").get_json()["mine"] == [DEVON, OTHER_STUDENT]
+    admin.post("/api/planner/advisees", {"set": {str(DEVON): [ADVISOR, SECOND_ADVISOR], str(OTHER_STUDENT): []}})
 
     # A sent plan goes to the student's own advisor, and shows on their Home.
     y = this_year()
     student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(y + 1), "courses": [{"name": "Robotics", "subject": "electives", "credits": 1}]})
     fake.messages.clear()
     student.post(f"/api/planner/students/{DEVON}/plan/submit", {"year": label(y + 1)})
-    assert fake.messages[-1]["recipients"] == [str(ADVISOR)]
+    assert fake.messages[-1]["recipients"] == [str(ADVISOR), str(SECOND_ADVISOR)]  # both advisors
     assert any(i["area"] == "planner" for i in advisor.get("/api/home").get_json()["items"])
-    assert advisor.get(f"/api/planner/students/{DEVON}").get_json()["advisor"]["name"] == "Riley Advisor"
+    assert any(i["area"] == "planner" for i in sam.get("/api/home").get_json()["items"])
+    assert advisor.get(f"/api/planner/students/{DEVON}").get_json()["advisor"]["name"] == "Riley Advisor and Sam Rivera"
 
     # Limited to their own advisees.
     r = admin.post("/api/settings/planner", {"values": {"advisors_see_all": False}})
@@ -314,3 +330,14 @@ def test_advisees_are_set_pasted_and_followed(papp, fake, admin, advisor, studen
     assert [s["id"] for s in advisor.get("/api/planner/students").get_json()["students"]] == [DEVON]
     assert advisor.get(f"/api/planner/students/{OTHER_STUDENT}").status_code == 403
     assert advisor.post(f"/api/planner/students/{DEVON}/plan/decision", {"year": label(y + 1), "decision": "approve"}).status_code == 200
+
+
+def test_a_year_can_hold_several_courses_from_one_subject(papp, fake, student):
+    assert student.get("/api/planner").status_code == 200  # the plan starts the first time they open it
+    y = this_year()
+    two = [{"name": "Biology", "code": "S300", "subject": "science", "credits": 1},
+           {"name": "Advanced Biology", "code": "S400", "subject": "science", "credits": 1}]
+    r = student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(y + 1), "courses": two})
+    assert r.status_code == 200, r.get_json()
+    col = next(c for c in r.get_json()["columns"] if c["year"] == label(y + 1))
+    assert sorted(i["code"] for i in col["items"] if i["source"] == "plan") == ["S300", "S400"]

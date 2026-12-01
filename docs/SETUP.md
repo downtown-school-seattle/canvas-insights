@@ -445,15 +445,18 @@ in your student information system.
 
 Advisories usually live in the school's information system (Blackbaud, for
 example), not Canvas, so they're set on **Settings → 4-year planner**: add the
-advisors, then give each student an advisor in the **Advisees** table (one at
-a time, or tick several and assign them together). For the first setup, export
-advisees from your information system and paste the rows: each line a
-student (name, "Last, First" or school email) and an advisor (name or email);
-Insights shows what matched before saving. Insights only lists students it
+advisors, then give each student their advisors in the **Advisees** table.
+A student can have more than one advisor: add or remove each one, or tick
+several students and add or remove an advisor for all of them. For the first
+setup, export advisees from your information system and paste the rows: each
+line a student (name, "Last, First" or school email) and their advisor or
+advisors (name or email, in more columns, separated by ";", or on another
+line for the same student). Each student pasted gets exactly the advisors
+named. Insights shows what matched before saving. Insights only lists students it
 already knows, so read every student from Canvas on the planner first.
 
-Advisors' student list then opens on "My advisees", a sent plan goes to the
-student's own advisor as a Canvas message and onto their Home page, and
+Advisors' student list then opens on "My advisees", a sent plan goes to
+each of the student's advisors as a Canvas message and onto their Home page, and
 advisors can read their advisees' work recovery plans. Untick "Advisors can
 open every student's plan" to limit advisors to their own advisees.
 

@@ -183,7 +183,7 @@ def _profile(sid: int):
     me = v["id"]
     store, today, on = _store(), _today(), v["on"]
     adv = _advisor_of(sid)
-    advisor = bool(adv.get("id")) and adv["id"] == me
+    advisor = me in (adv.get("ids") or [])
     broad = _broad(v) or advisor
     from .planner import STUDENTS, active_course
 
@@ -325,7 +325,7 @@ def _profile(sid: int):
         links.append({"href": "/support#student=" + str(sid), "text": "Grades and missing work (Student support)"})
     return jsonify({"student": {"id": sid, "name": name, "email": email if broad else "",
                                 "class_of": pdoc.get("class_of") or _class_year(email),
-                                "advisor": adv.get("name", "")},
+                                "advisor": adv.get("name", ""), "advisors": len(adv.get("ids") or [])},
                     "you": "advisor" if advisor else ("staff" if _broad(v) else "teacher"),
                     "classes": sorted(classes, key=lambda c: c["name"].lower()), "sections": sections, "links": links})
 

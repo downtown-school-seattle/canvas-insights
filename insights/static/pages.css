@@ -240,3 +240,11 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .outcomes dt { color: var(--graphite); }
 .outcomes dd { margin: 0; text-align: right; }
 .outcomes dd .small { display: block; }
+
+/* Polish */
+.tool-grid > li { display: block; padding: 0; }
+.eap-t th[scope="row"] a { white-space: nowrap; font-weight: 600; }
+.eap-t th[scope="row"] .muted { display: block; font-weight: 400; font-size: 13px; }
+.eap-t td.small { max-width: 34ch; }
+.back .sep { color: var(--pencil); margin: 0 4px; }
+.eap .figures { margin-top: 14px; }

@@ -195,7 +195,11 @@ def seed_eap(store, teacher_id: int, teacher_name: str, courses: dict[int, str],
     store.put("people", str(DEAN["id"]), {"name": DEAN["name"], "email": "morgan@example.org", "student": False})
     m = (store.get("planner_meta", "advisees") or {}).get("map") or {}
     for sid in ("2001", "2003", "2004"):
-        m.setdefault(sid, dict(ADVISOR))
+        m.setdefault(sid, [dict(ADVISOR)])
+    m["2003"] = [dict(ADVISOR), dict(SAM)]  # Jordan has two advisors
+    advisors = ((store.get("app_settings", "school") or {}).get("editors") or {}).get("advisors") or []
+    if all(a.get("id") != SAM["id"] for a in advisors):
+        _editors(store, "advisors", [*advisors, dict(SAM)])
     store.put("planner_meta", "advisees", {"map": m})
     (c1, n1), (c2, n2) = list(courses.items())[:2]
     ago = lambda n: now - timedelta(days=n)  # noqa: E731
@@ -298,7 +302,7 @@ def seed_profile(store, teacher_id: int, teacher_name: str, courses: dict[int, s
     if doc is not None:
         plans = dict(doc.get("plans") or {})
         y = today.year + (1 if today.month >= 7 else 0)
-        plans.setdefault(f"{y}-{str(y + 1)[2:]}", {"courses": [{"code": "M300"}, {"code": "S300"}, {"code": "E300"}, {"code": "L301"}],
+        plans.setdefault(f"{y}-{str(y + 1)[2:]}", {"courses": [{"code": "E410"}, {"code": "L401"}, {"code": "M400"}, {"code": "H300"}],
                                                    "status": "submitted", "submitted_at": _iso(now - timedelta(days=2)), "note": ""})
         doc["plans"] = plans
         store.put("planner_students", "2003", doc)

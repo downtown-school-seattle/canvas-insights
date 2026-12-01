@@ -318,9 +318,9 @@
     const load = async () => {
       try { d = await api("/api/planner/advisees"); draw(); } catch (e) { box.replaceChildren(el("h2", { class: "sheet-h", text: "Advisees" }), status("error", e.message)); }
     };
-    const save = async (set, said) => {
+    const save = async (body, said) => {
       msg.textContent = "Saving…"; msg.className = "status";
-      try { d = await api("/api/planner/advisees", { set }); picked.clear(); draw(); msg.textContent = said; msg.className = "status ok"; }
+      try { d = await api("/api/planner/advisees", body); picked.clear(); draw(); msg.textContent = said; msg.className = "status ok"; }
       catch (e) { msg.textContent = e.message; msg.className = "status error"; }
     };
     const advName = (id) => ((d.advisors.find((a) => a.id === id) || {}).name || "");
@@ -330,7 +330,7 @@
         return;
       }
       const counts = {};
-      d.students.forEach((s) => { counts[s.advisor_id || 0] = (counts[s.advisor_id || 0] || 0) + 1; });
+      d.students.forEach((s) => { (s.advisor_ids.length ? s.advisor_ids : [0]).forEach((a) => { counts[a] = (counts[a] || 0) + 1; }); });
       const years = [...new Set(d.students.map((s) => s.class_of).filter(Boolean))].sort();
       const q = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: f.q, on: { input: (e) => { f.q = e.target.value; rows(); } } });
       const advSel = el("select", { "aria-label": "Advisor", on: { change: (e) => { f.adv = e.target.value; rows(); } } }, [
@@ -340,33 +340,47 @@
       const clsSel = el("select", { "aria-label": "Class year", on: { change: (e) => { f.cls = e.target.value; rows(); } } }, [el("option", { value: "", text: "Every class" }), ...years.map((y) => el("option", { value: String(y), text: "Class of " + y }))]);
       clsSel.value = f.cls;
       const tbody = el("tbody");
-      const bulkSel = el("select", { "aria-label": "Advisor for the selected students" }, [el("option", { value: "", text: "Choose an advisor" }), ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name })), el("option", { value: "0", text: "No advisor" })]);
+      const bulkSel = el("select", { "aria-label": "Advisor for the selected students" }, [el("option", { value: "", text: "Choose an advisor" }), ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name }))]);
+      const each = (fn) => { const o = {}; picked.forEach((id) => { o[id] = fn(id); }); return o; };
       const bulk = el("div", { class: "row wrap bulk-advisees" }, [el("span", { class: "picked" }), bulkSel,
-        el("button", { type: "button", class: "control primary", text: "Assign", on: { click: () => {
+        el("button", { type: "button", class: "control primary", text: "Add", on: { click: () => {
           if (!bulkSel.value || !picked.size) return;
-          const set = {}; picked.forEach((id) => { set[id] = bulkSel.value === "0" ? null : Number(bulkSel.value); });
-          save(set, plural(picked.size, "student") + (bulkSel.value === "0" ? " now have no advisor." : " now with " + advName(Number(bulkSel.value)) + "."));
+          save({ add: each(() => Number(bulkSel.value)) }, advName(Number(bulkSel.value)) + " now advises " + plural(picked.size, "more student") + ".");
+        } } }),
+        el("button", { type: "button", class: "control", text: "Remove", on: { click: () => {
+          if (!bulkSel.value || !picked.size) return;
+          save({ remove: each(() => Number(bulkSel.value)) }, advName(Number(bulkSel.value)) + " removed from " + plural(picked.size, "student") + ".");
+        } } }),
+        el("button", { type: "button", class: "control quiet", text: "Clear all advisors", on: { click: () => {
+          if (!picked.size) return;
+          save({ set: each(() => null) }, plural(picked.size, "student") + " now have no advisor.");
         } } })]);
       const shown = () => d.students.filter((s) => (!f.q || s.name.toLowerCase().includes(f.q.toLowerCase())) &&
-        (!f.cls || String(s.class_of) === f.cls) && (!f.adv || (f.adv === "none" ? !s.advisor_id : String(s.advisor_id) === f.adv)));
+        (!f.cls || String(s.class_of) === f.cls) && (!f.adv || (f.adv === "none" ? !s.advisor_ids.length : s.advisor_ids.includes(Number(f.adv)))));
       function rows() {
         const list = shown();
         const all = el("input", { type: "checkbox", "aria-label": "Select every student shown", checked: list.length && list.every((s) => picked.has(s.id)) });
         all.addEventListener("change", () => { list.forEach((s) => all.checked ? picked.add(s.id) : picked.delete(s.id)); rows(); });
-        head.replaceChildren(el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Class" }), el("th", { text: "Advisor" })]));
+        head.replaceChildren(el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Class" }), el("th", { text: "Advisors" })]));
         tbody.replaceChildren(...list.map((s) => {
           const box2 = el("input", { type: "checkbox", "aria-label": "Select " + s.name, checked: picked.has(s.id), on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); bulkState(); } } });
-          const sel = el("select", { "aria-label": "Advisor for " + s.name, on: { change: (e) => save({ [s.id]: e.target.value ? Number(e.target.value) : null }, s.name + (e.target.value ? " now with " + advName(Number(e.target.value)) + "." : " has no advisor now.")) } },
-            [el("option", { value: "", text: "No advisor" }), ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name }))]);
-          sel.value = s.advisor_id ? String(s.advisor_id) : "";
-          return el("tr", {}, [el("td", { class: "pick-cell" }, box2), el("th", { scope: "row", text: s.name }), el("td", { text: s.class_of || "" }), el("td", {}, sel)]);
+          const others = d.advisors.filter((a) => !s.advisor_ids.includes(a.id));
+          const sel = others.length ? el("select", { class: "add-adv", "aria-label": "Add an advisor for " + s.name, on: { change: (e) => {
+            if (e.target.value) save({ add: { [s.id]: Number(e.target.value) } }, advName(Number(e.target.value)) + " now advises " + s.name + ".");
+          } } }, [el("option", { value: "", text: s.advisor_ids.length ? "+ Add" : "Choose an advisor" }), ...others.map((a) => el("option", { value: String(a.id), text: a.name }))]) : null;
+          const nm = (id) => advName(id) || (s.advisor_names || {})[id] || "Someone";
+          const chips = s.advisor_ids.map((id) => el("span", { class: "adv-chip" }, [nm(id),
+            el("button", { type: "button", class: "chip-x", "aria-label": "Remove " + nm(id) + " as " + s.name + "'s advisor", text: "×",
+              on: { click: () => save({ remove: { [s.id]: id } }, nm(id) + " no longer advises " + s.name + ".") } })]));
+          return el("tr", {}, [el("td", { class: "pick-cell" }, box2), el("th", { scope: "row", text: s.name }), el("td", { text: s.class_of || "" }),
+            el("td", {}, el("div", { class: "adv-cell" }, [...chips, sel].filter(Boolean)))]);
         }));
         if (!list.length) tbody.append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: d.students.length ? "No students match." : "No current students yet. An admin reads every student from Canvas on the 4-year planner's Students tab." })));
         bulkState();
       }
       function bulkState() { bulk.querySelector(".picked").textContent = picked.size ? plural(picked.size, "student") + " selected:" : "Tick students to assign several at once."; }
       const head = el("thead");
-      const paste = el("textarea", { rows: "6", placeholder: "One student per line: the student, then their advisor. Names or school emails, separated by a comma or tab.\nmaya.okafor@school.org, Riley Advisor\nLindqvist, Theo, Riley Advisor" });
+      const paste = el("textarea", { rows: "6", placeholder: "One student per line: the student, then their advisor or advisors. Names or school emails, separated by a comma or tab.\nmaya.okafor@school.org, Riley Advisor\nLindqvist, Theo, Riley Advisor, Sam Rivera" });
       const pmsg = el("div", { "aria-live": "polite" });
       const run = async (apply) => {
         pmsg.replaceChildren(status("", apply ? "Saving…" : "Checking…"));
@@ -386,7 +400,7 @@
         bulk,
         el("div", { class: "table-wrap advisee-table" }, el("table", {}, [head, tbody])), msg,
         el("details", { class: "paste-box" }, [el("summary", { text: "Paste a list from Blackbaud or a spreadsheet" }),
-          el("p", { class: "hint", text: "Export advisees with the student's name or email and the advisor's name, copy the rows, and paste them here. Advisors must be on the list above. You'll see what matched before anything is saved." }),
+          el("p", { class: "hint", text: "Export advisees with the student's name or email and the advisor's name, copy the rows, and paste them here. A student with two advisors can be on two lines or have both in one line. Each student pasted gets exactly the advisors named. Advisors must be on the list above. You'll see what matched before anything is saved." }),
           paste, el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Check the list", on: { click: () => run(false) } })), pmsg]));
       rows();
     }
