@@ -962,3 +962,8 @@ table.mix th[scope="row"] { font-weight: 400; }
 .nav-find-list li.active, .nav-find-list li:hover { background: #eef2f8; }
 .nav-find-list li.muted { cursor: default; }
 @media (max-width: 640px) { .nav-find { order: 99; flex-basis: 100%; } .nav-find input, .nav-find input:focus { width: 100%; } .nav-find-list { left: 0; right: auto; } }
+.nav-refresh { font: inherit; color: var(--pencil); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.nav-refresh:hover { color: var(--graphite); text-decoration: underline; }
+.nav-refresh:disabled { cursor: default; text-decoration: none; }
+.resumed { display: flex; align-items: center; gap: 8px; margin: -6px 0 12px; padding: 6px 12px; font-size: 13.5px; background: #f3f7fc; border: 1px solid #cdd9ea; border-radius: var(--radius); }
+.resumed-x { margin-left: auto; background: none; border: 0; font-size: 18px; line-height: 1; color: var(--pencil); cursor: pointer; padding: 0 4px; }

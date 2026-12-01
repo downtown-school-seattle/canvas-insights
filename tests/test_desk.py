@@ -124,8 +124,8 @@ def school_day(at_least):
 
 
 def test_everyone_lands_on_home(student, teacher):
-    assert student.landing == "/home"
-    assert teacher.landing == "/home"
+    assert student.landing == "/home?launch=1"
+    assert teacher.landing == "/home?launch=1"
     assert student.get("/support").status_code == 401  # not for students
     me = student.get("/api/requests/me").get_json()
     assert [c["name"] for c in me["student_courses"]] == ["Algebra 1", "Chemistry"]

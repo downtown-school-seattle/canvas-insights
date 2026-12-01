@@ -178,7 +178,9 @@ def callback():
         return redirect(url_for("curriculum.page"))
     if st["c"] == "planner":
         return redirect(url_for("planner.page"))
-    if st["c"] in ("home", "recovery", "counseling", "eap"):
+    if st["c"] == "home":  # only a launch signs in on its way Home
+        return redirect(url_for("home.page", launch=1))
+    if st["c"] in ("recovery", "counseling", "eap"):
         return redirect(url_for(st["c"] + ".page"))
     if st["c"] == "evals":
         return redirect(url_for("evals.page"))

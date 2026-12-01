@@ -309,7 +309,7 @@
     } catch (e) {
       return detailEl.replaceChildren(el("p", { class: "status error", text: "Couldn't load this student. Choose Refresh to try again." }));
     }
-    if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); return; }
+    if (resp.status === 401 && body.reauth_url) { window.Insights.reauth(body.reauth_url); return; }
     if (!resp.ok) return detailEl.replaceChildren(backLink(), el("p", { class: "status error", text: body.message || "Couldn't load this student." }));
     const s = body.student;
     const flaggedCourses = s.courses.filter((c) => c.flags.length).length;
@@ -343,7 +343,7 @@
     if (state.catalog && !force) return state.catalog;
     const resp = await fetch("/api/support/tags", { credentials: "same-origin" });
     const body = await resp.json();
-    if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); throw new Error("reauth"); }
+    if (resp.status === 401 && body.reauth_url) { window.Insights.reauth(body.reauth_url); throw new Error("reauth"); }
     if (!resp.ok) throw new Error(body.message || "Couldn't load the tags.");
     state.catalog = body;
     return body;
@@ -358,7 +358,7 @@
     });
     let body = {};
     try { body = await resp.json(); } catch (e) { /* not JSON */ }
-    if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); throw new Error("reauth"); }
+    if (resp.status === 401 && body.reauth_url) { window.Insights.reauth(body.reauth_url); throw new Error("reauth"); }
     if (!resp.ok) throw new Error(body.message || "Canvas didn't respond as expected (HTTP " + resp.status + ").");
     if (window.Insights) window.Insights.clearCache();
     state.dirty = true;
@@ -375,7 +375,7 @@
     });
     let out = {};
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
-    if (resp.status === 401 && out.reauth_url) { location.assign(out.reauth_url); throw new Error("reauth"); }
+    if (resp.status === 401 && out.reauth_url) { window.Insights.reauth(out.reauth_url); throw new Error("reauth"); }
     if (!resp.ok) throw new Error(out.message || "Canvas didn't respond as expected (HTTP " + resp.status + ").");
     if (window.Insights) window.Insights.clearCache();
     state.dirty = true;
@@ -784,7 +784,7 @@
       return showError("Couldn't reach Insights. Check your connection, then choose Refresh.");
     }
     $("refresh").disabled = false;
-    if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); return; }
+    if (resp.status === 401 && body.reauth_url) { window.Insights.reauth(body.reauth_url); return; }
     if (!resp.ok) return showError(body.message || "Couldn't load the school (HTTP " + resp.status + ").");
     state.data = body;
     state.dirty = false;
