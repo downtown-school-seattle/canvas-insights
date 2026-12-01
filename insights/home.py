@@ -162,6 +162,9 @@ def tools() -> list[dict]:
     if on("recovery") and (session.get("recovery") or settings_store.can_edit("recovery")):
         out.append({"key": "recovery", "href": "/recovery", "title": "Work recovery",
                     "text": "Your plan for catching up." if student else "Plans for students catching up after an absence or a mid-year start."})
+    if on("eap") and (session.get("eap") or settings_store.can_edit("eap")):
+        out.append({"key": "eap", "href": "/eap", "title": "Academic support",
+                    "text": "Your plan with the academic support team." if student else "Extra Accountability Procedures: plans, check-ins and teacher input."})
     if on("support") and canvas_admin:
         out.append({"key": "support", "href": "/support", "title": "Student support",
                     "text": "Every student's grades, missing work and flags across their courses. Takes a minute to read from Canvas."})
@@ -194,9 +197,9 @@ def data():
     me = _me()
     today = _today()
     items: list[dict] = []
-    from . import counseling, recovery
+    from . import counseling, eap, recovery
 
-    for part in (lambda: _requests(me["id"], today), recovery.home_items, counseling.home_items,
+    for part in (lambda: _requests(me["id"], today), recovery.home_items, eap.home_items, counseling.home_items,
                  lambda: _evals(me["id"]), lambda: _planner(me["id"])):
         try:
             items += part()

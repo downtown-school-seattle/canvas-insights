@@ -1,0 +1,386 @@
+// Academic support: Extra Accountability Procedures plans, started by the
+// academic support team and tracked with check-ins until the student is
+// back on track.
+(function () {
+  "use strict";
+
+  const I = window.Insights;
+  const { el, status, plural, api, busy, day, shortDate, field } = I;
+  const $ = (id) => document.getElementById(id);
+  const view = $("view");
+  const nav = $("views");
+  const SCHOOL = $("kicker").textContent;
+  let base = null;
+  let routeSeq = 0;
+  let flash = "";
+
+  const OWNERS = { student: "Student", teacher: "Teachers", advisor: "Advisor", team: "Support team" };
+  function setHead(t, k) { $("title").textContent = t; $("kicker").textContent = k || SCHOOL; }
+  function flashNode() { if (!flash) return null; const n = status("ok", flash); flash = ""; return n; }
+  function todayIso() { return new Date().toLocaleDateString("en-CA"); }
+  function addDays(iso, n) { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+  function statusPill(s) { return el("span", { class: "state eap-" + s, text: base.statuses[s] || s }); }
+  function kindTag(k) { return el("span", { class: "kind-tag eapk-" + k, text: k === "warning" ? "Academic Warning" : k === "dca" ? "DCA" : "EAP" }); }
+
+  // A small line of the last check-ins: missing work and low scores.
+  function trend(points) {
+    const pts = (points || []).filter(Boolean);
+    if (!pts.length) return el("span", { class: "muted small", text: "No check-ins yet" });
+    return el("span", { class: "eap-trend" }, pts.map((p, i) => el("span", { class: "eap-trend-pt", title: shortDate(p.at) + ": " + p.missing + " missing, " + p.late + " late, " + p.low + " low" }, [
+      el("strong", { text: String(p.missing + p.late) }), i < pts.length - 1 ? el("span", { class: "muted", text: " → " }) : null])));
+  }
+
+  function caseRow(c, extra) {
+    const late = c.next_checkin && c.next_checkin <= todayIso() && c.status !== "closed";
+    return el("tr", {}, [
+      el("th", { scope: "row" }, [el("a", { href: "#case/" + c.id, text: c.student_name }), c.class_of ? el("span", { class: "muted", text: " · " + c.class_of }) : null]),
+      el("td", {}, [kindTag(c.kind), " ", statusPill(c.status)]),
+      el("td", { class: "small", text: c.reasons.join("; ") }),
+      el("td", { class: "small" }, [c.actions ? c.actions_done + " of " + c.actions + " done" : "No actions yet", c.confirmed ? null : el("span", { class: "muted", text: " · not confirmed" })]),
+      el("td", {}, trend(c.trend)),
+      el("td", { class: "when" + (late ? " hot" : ""), text: c.next_checkin ? day(c.next_checkin) : "" }),
+      extra || null,
+    ]);
+  }
+  function caseTable(rows, empty) {
+    if (!rows.length) return el("p", { class: "empty", text: empty });
+    return el("div", { class: "table-wrap" }, el("table", { class: "eap-t" }, [
+      el("thead", {}, el("tr", {}, ["Student", "Plan", "Why", "Actions", "Late + missing at check-ins", "Next check-in"].map((t) => el("th", { scope: "col", text: t })))),
+      el("tbody", {}, rows.map((c) => caseRow(c)))]));
+  }
+
+  const listState = { show: "active", q: "" };
+  function drawAll() {
+    setHead("Academic support", "Extra Accountability Procedures");
+    const q = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: listState.q });
+    const show = el("select", { "aria-label": "Show" }, [["active", "Open and monitoring"], ["due", "Check-in due"], ["closed", "Closed"], ["all", "All plans"]].map(([v, t]) => el("option", { value: v, text: t })));
+    show.value = listState.show;
+    const box = el("div");
+    const draw = () => {
+      listState.q = q.value; listState.show = show.value;
+      const t = q.value.trim().toLowerCase();
+      const rows = base.all.filter((c) => (listState.show === "all" || (listState.show === "closed" ? c.status === "closed" : c.status !== "closed"))
+        && (listState.show !== "due" || (c.next_checkin && c.next_checkin <= todayIso()))
+        && (!t || c.student_name.toLowerCase().includes(t)));
+      box.replaceChildren(el("p", { class: "req-count", text: plural(rows.length, "plan") }), caseTable(rows, base.all.length ? "Nothing matches." : "No plans yet. Start one after the EAP meeting is set."));
+    };
+    q.addEventListener("input", draw); show.addEventListener("change", draw);
+    const open = base.all.filter((c) => c.status !== "closed");
+    const due = open.filter((c) => c.next_checkin && c.next_checkin <= todayIso());
+    view.replaceChildren(...[flashNode(),
+      el("div", { class: "figures" }, [fig(String(open.filter((c) => c.status === "open").length), "open"), fig(String(open.filter((c) => c.status === "monitoring").length), "monitoring"),
+        fig(String(open.filter((c) => c.kind === "warning").length), "on Academic Warning"), fig(String(due.length), "check-ins due")]),
+      el("div", { class: "actions-bar" }, el("a", { class: "control primary", href: "#new", text: "Start a plan" })),
+      el("section", { class: "sheet" }, [el("div", { class: "tools req-tools" }, [el("div", { class: "search" }, q), show]), box]),
+    ].filter(Boolean));
+    draw();
+  }
+  function fig(v, l) { return el("div", { class: "figure" }, [el("span", { class: "value", text: v }), el("span", { class: "label", text: l })]); }
+
+  function drawNew() {
+    setHead("Start a support plan", "Extra Accountability Procedures");
+    let student = null;
+    const kindName = "k" + Math.random().toString(36).slice(2);
+    const kinds = Object.entries(base.kinds).map(([v, t]) => ({ v, input: el("input", { type: "radio", name: kindName, value: v, checked: v === "eap" }), t }));
+    const reasons = Object.entries(base.reasons).map(([v, t]) => ({ v, input: el("input", { type: "checkbox", value: v }), t }));
+    const note = el("textarea", { rows: "3", maxlength: "2000", placeholder: "What prompted it, e.g. absences in the last three weeks, or which grades." });
+    const period = el("input", { type: "text", maxlength: "80", placeholder: "e.g. Fall quarter" });
+    const course = el("input", { type: "text", maxlength: "200", placeholder: "e.g. Geometry, D+" });
+    const meeting = el("input", { type: "date" });
+    const next = el("input", { type: "date", value: addDays(todayIso(), 14) });
+    const snap = el("input", { type: "checkbox", checked: true });
+    const search = el("input", { type: "search", placeholder: "Type a student's name", autocomplete: "off" });
+    const results = el("ul", { class: "people-results", role: "listbox", "aria-label": "Matching students" });
+    const chosen = el("div", { class: "chosen-student" });
+    const msg = el("div", { "aria-live": "polite" });
+    const go = el("button", { type: "submit", class: "control primary", text: "Start the plan" });
+    const periodField = field("Grading period", period), courseField = field("Course and grade", course);
+    const sync = () => { const k = (kinds.find((x) => x.input.checked) || kinds[0]).v; periodField.hidden = k !== "warning"; courseField.hidden = k !== "dca"; };
+    kinds.forEach((k) => k.input.addEventListener("change", sync));
+    let seq = 0, timer = null;
+    search.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const mine = ++seq; const qv = search.value.trim();
+        if (qv.length < 2) return results.replaceChildren();
+        try {
+          const out = await api("/api/eap/students?q=" + encodeURIComponent(qv));
+          if (mine !== seq) return;
+          results.replaceChildren(...(out.students.length ? out.students.map((s) => el("li", {}, el("button", { type: "button", class: "person", on: { click: () => {
+            student = s; results.replaceChildren(); search.value = ""; search.hidden = true;
+            chosen.replaceChildren(el("strong", { text: s.name }), el("span", { class: "muted", text: " " + (s.email || "") }),
+              el("button", { type: "button", class: "control quiet", text: "Change", on: { click: () => { student = null; chosen.replaceChildren(); search.hidden = false; search.focus(); } } }));
+          } } }, [s.name, el("span", { class: "muted", text: " " + (s.email || "") })]))) : [el("li", { class: "muted", text: "No current student by that name." })]));
+        } catch (e) { results.replaceChildren(el("li", { class: "error", text: e.message })); }
+      }, 250);
+    });
+    const form = el("form", { class: "sheet pad req-form", novalidate: true }, [
+      el("div", { class: "field" }, [el("label", { text: "Student" }), chosen, search, results]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Kind of plan" }), el("div", { class: "checks stacked" }, kinds.map((k) => el("label", { class: "check" }, [k.input, " " + k.t])))]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Why (from the handbook)" }), el("div", { class: "checks stacked" }, reasons.map((r) => el("label", { class: "check" }, [r.input, " " + r.t])))]),
+      el("div", { class: "form-grid" }, [periodField, courseField, field("Meeting", meeting), field("First check-in", next)]),
+      field("Notes", note, "The team and the student's advisor see this."),
+      el("label", { class: "check" }, [snap, " Read the student's grades and late, missing and low work from Canvas now, as a starting point"]),
+      el("div", { class: "form-foot" }, [el("a", { href: "#all", class: "control quiet", text: "Back" }), go]), msg,
+    ]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const why = reasons.filter((r) => r.input.checked).map((r) => r.v);
+      if (!student || !why.length) return msg.replaceChildren(status("error", (!student ? "Choose a student. " : "") + (!why.length ? "Choose at least one reason." : "")));
+      const done = busy(go, snap.checked ? "Reading Canvas…" : "Starting…");
+      try {
+        const out = await api("/api/eap/cases", { student_id: student.id, student_name: student.name, student_email: student.email || "",
+          kind: (kinds.find((x) => x.input.checked) || kinds[0]).v, reasons: why, reason_note: note.value, period: period.value, course: course.value,
+          meeting_date: meeting.value, next_checkin: next.value, snapshot: snap.checked });
+        base = await api("/api/eap");
+        flash = "Plan started. Add the meeting notes and the actions next.";
+        location.hash = "#case/" + out.id;
+      } catch (err) { done(); msg.replaceChildren(status("error", err.message)); }
+    });
+    sync();
+    view.replaceChildren(form);
+    search.focus();
+  }
+
+  // --- One plan -----------------------------------------------------------------------
+
+  async function drawCase(id, mine, given) {
+    let c = given;
+    if (!c) {
+      view.replaceChildren(status("", "Loading the plan…"));
+      try { c = await api("/api/eap/cases/" + encodeURIComponent(id)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+      if (mine !== routeSeq) return;
+    }
+    const redraw = (next) => I.keepScroll(() => drawCase(id, routeSeq, next));
+    const t = c.relation === "team", stu = c.relation === "student";
+    setHead(stu ? "Your support plan" : c.student_name, c.kind_label + " · started " + shortDate(c.opened_at) + (c.advisor && !stu ? " · Advisor: " + c.advisor : ""));
+    const parts = [];
+    const back = { team: "#all", advisor: "#advising", teacher: "#input" }[c.relation];
+    if (back) parts.push(el("p", { class: "back" }, el("a", { href: back, text: "← Academic support" })));
+    const f = flashNode(); if (f) parts.push(f);
+    parts.push(el("div", { class: "eap-head" }, [kindTag(c.kind), statusPill(c.status), c.confirmed_by ? el("span", { class: "muted small", text: "Confirmed by " + c.confirmed_by + ", " + shortDate(c.confirmed_at) }) : el("span", { class: "muted small", text: "Not confirmed yet" })]));
+    parts.push(el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Why" }), el("ul", {}, c.reasons.map((r) => el("li", { text: r }))),
+      c.reason_note ? el("p", { class: "answer-text", text: c.reason_note }) : null,
+      c.period ? el("p", { class: "muted", text: "Grading period: " + c.period }) : null, c.course ? el("p", { class: "muted", text: "Course: " + c.course }) : null]));
+    if (c.relation === "teacher") { parts.push(inputCard(c, redraw)); view.replaceChildren(...parts); return; }
+    parts.push(actionsCard(c, redraw));
+    parts.push(reflectionCard(c, redraw));
+    if (!stu) {
+      parts.push(meetingCard(c, redraw));
+      parts.push(checkinCard(c, redraw));
+      parts.push(inputCard(c, redraw));
+    }
+    if (t) parts.push(familyCard(c, redraw), teamCard(c, redraw));
+    view.replaceChildren(...parts.filter(Boolean));
+  }
+
+  function saveCase(c, body, redraw, msg) {
+    if (msg) { msg.textContent = "Saving…"; msg.className = "status"; }
+    return api("/api/eap/cases/" + c.id, body).then((out) => { redraw(out); }).catch((e) => { if (msg) { msg.textContent = e.message; msg.className = "status error"; } });
+  }
+
+  function actionsCard(c, redraw) {
+    const t = c.relation === "team";
+    const msg = el("p", { class: "status", role: "status" });
+    const list = c.actions.map((a) => Object.assign({}, a));
+    const procs = new Set(c.procedures);
+    const box = el("div");
+    function draw() {
+      box.replaceChildren(...[
+        list.length ? el("ul", { class: "plain eap-actions" }, list.map((a, i) => {
+          const mine = t || (c.relation === "student" && a.owner === "student") || (c.relation === "advisor" && a.owner === "advisor");
+          const tick = el("input", { type: "checkbox", checked: a.done, disabled: !mine, "aria-label": "Done: " + a.text });
+          tick.addEventListener("change", () => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done: tick.checked }).then(redraw).catch((e) => { tick.checked = !tick.checked; tick.closest("li").append(status("error", e.message)); }));
+          const row = [tick, el("div", { class: "todo-main" }, [el("span", { class: a.done ? "is-done-text" : "", text: a.text }),
+            el("span", { class: "muted small", text: OWNERS[a.owner] + (a.due ? " · by " + day(a.due) : "") + (a.done && a.done_at ? " · done " + shortDate(a.done_at) : "") })])];
+          if (t) row.push(el("button", { type: "button", class: "control danger-quiet small", text: "Remove", on: { click: () => { list.splice(i, 1); draw(); dirty(); } } }));
+          return el("li", { class: a.done ? "is-done" : "" }, row);
+        })) : el("p", { class: "muted", text: t ? "No actions yet. Add the immediate corrective steps agreed at the meeting." : "Your team is putting the steps together." }),
+      ]);
+      if (t) {
+        const text = el("input", { type: "text", maxlength: "500", placeholder: "e.g. Turn in the two missing labs", "aria-label": "New action" });
+        const owner = el("select", { "aria-label": "Who" }, Object.entries(OWNERS).map(([v, l]) => el("option", { value: v, text: l })));
+        const due = el("input", { type: "date", "aria-label": "By" });
+        box.append(el("div", { class: "row wrap add-row" }, [text, owner, due, el("button", { type: "button", class: "control", text: "Add", on: { click: () => {
+          if (!text.value.trim()) return text.focus();
+          list.push({ text: text.value.trim(), owner: owner.value, due: due.value, done: false }); draw(); dirty();
+        } } })]));
+      }
+    }
+    const save = el("button", { type: "button", class: "control primary", text: "Save the plan", hidden: true, on: { click: () => saveCase(c, { actions: list, procedures: [...procs], other_procedure: other.value, long_term: longTerm.value }, redraw, msg) } });
+    const dirty = () => { save.hidden = false; msg.textContent = "Not saved yet."; msg.className = "status"; };
+    const other = el("input", { type: "text", maxlength: "500", value: c.other_procedure, placeholder: "Other, recommended by the Director of Student Support", disabled: !t });
+    other.addEventListener("input", dirty);
+    const longTerm = el("textarea", { rows: "3", maxlength: "4000", disabled: !t, placeholder: "The longer-term plan for the causes" });
+    longTerm.value = c.long_term;
+    longTerm.addEventListener("input", dirty);
+    draw();
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "The plan" }),
+      el("h3", { class: "sub-h", text: "Immediate steps" }), box,
+      el("h3", { class: "sub-h", text: "Procedures" }),
+      t ? el("div", { class: "checks stacked" }, base.procedures.map((p) => el("label", { class: "check" }, [el("input", { type: "checkbox", checked: procs.has(p), on: { change: (e) => { e.target.checked ? procs.add(p) : procs.delete(p); dirty(); } } }), " " + p])))
+        : (c.procedures.length || c.other_procedure ? el("ul", {}, [...c.procedures, c.other_procedure].filter(Boolean).map((p) => el("li", { text: p }))) : el("p", { class: "muted", text: "None set." })),
+      t ? other : null,
+      el("h3", { class: "sub-h", text: "Longer term" }), t ? longTerm : el("p", { class: "answer-text", text: c.long_term || "Not written yet." }),
+      t ? el("div", { class: "form-foot" }, save) : null, msg]);
+  }
+
+  function reflectionCard(c, redraw) {
+    const r = c.reflection || {};
+    const canWrite = c.relation === "student" || c.relation === "team";
+    const ta = el("textarea", { rows: "5", maxlength: "4000", placeholder: "What's been getting in the way? What will you do differently, and what would help?" });
+    ta.value = r.text || "";
+    const msg = el("p", { class: "status", role: "status" });
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: c.relation === "student" ? "Your reflection" : "Student reflection" }),
+      r.text && !canWrite ? el("p", { class: "answer-text", text: r.text }) : null,
+      r.at ? el("p", { class: "muted small", text: "Written " + shortDate(r.at) + (r.by ? " by " + r.by : "") }) : (!canWrite ? el("p", { class: "muted", text: "Not written yet." }) : null),
+      canWrite ? ta : null,
+      canWrite ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control primary", text: r.text ? "Save changes" : "Save my reflection", on: { click: () => api("/api/eap/cases/" + c.id + "/reflection", { text: ta.value }).then(redraw).catch((e) => { msg.textContent = e.message; msg.className = "status error"; }) } })) : null, msg]);
+  }
+
+  function meetingCard(c, redraw) {
+    const t = c.relation === "team";
+    const m = c.meeting || {};
+    const date = el("input", { type: "date", value: m.date || "", disabled: !t });
+    const who = el("input", { type: "text", maxlength: "500", value: m.attendees || "", placeholder: "Student, advisor, Academic Dean, Director of Student Support", disabled: !t });
+    const notes = el("textarea", { rows: "4", maxlength: "4000", disabled: !t, placeholder: "What was discussed: behaviors and outcomes tracked, what's going on." });
+    notes.value = m.notes || "";
+    const causes = new Set(c.causes || []);
+    const causeNote = el("textarea", { rows: "2", maxlength: "4000", placeholder: "Team only: anything about causes worth keeping. Keep health details out." });
+    causeNote.value = c.causes_note || "";
+    const msg = el("p", { class: "status", role: "status" });
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "The meeting" }),
+      el("div", { class: "form-grid" }, [field("Date", date), field("Who was there", who)]), field("Notes", notes),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Possible causes" + (t ? " (team and advisor only)" : "") }),
+        el("div", { class: "checks" }, Object.entries(base.causes).map(([k, l]) => el("label", { class: "check" }, [el("input", { type: "checkbox", checked: causes.has(k), disabled: !t, on: { change: (e) => { e.target.checked ? causes.add(k) : causes.delete(k); } } }), " " + l])))]),
+      t ? causeNote : null,
+      t ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save the meeting", on: { click: () => saveCase(c, { meeting: { date: date.value, attendees: who.value, notes: notes.value }, causes: [...causes], causes_note: causeNote.value }, redraw, msg) } })) : null, msg]);
+  }
+
+  function snapTable(s) {
+    if (!s || !s.courses) return null;
+    return el("div", { class: "table-wrap" }, el("table", { class: "snap-t" }, [
+      el("thead", {}, el("tr", {}, ["Course", "Grade", "Missing", "Late", "C- or lower"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h })))),
+      el("tbody", {}, s.courses.map((r) => el("tr", {}, [el("th", { scope: "row", text: r.name }),
+        el("td", { class: "num" + (r.score !== null && r.score < base.cutoff ? " hot" : ""), text: r.score === null || r.score === undefined ? "–" : Math.round(r.score) + "%" }),
+        ...["missing", "late", "low"].map((k) => el("td", { class: "num" + (r[k] ? "" : " zero"), text: r.unreadable ? "?" : String(r[k]) }))]))),
+    ]));
+  }
+
+  function checkinCard(c, redraw) {
+    const note = el("textarea", { rows: "2", maxlength: "4000", placeholder: "How it's going: what changed, what's next." });
+    const next = el("input", { type: "date", value: c.next_checkin || "" });
+    const snap = el("input", { type: "checkbox", checked: true });
+    const msg = el("p", { class: "status", role: "status" });
+    const add = el("button", { type: "button", class: "control primary", text: "Add check-in" });
+    add.addEventListener("click", async () => {
+      const done = busy(add, snap.checked ? "Reading Canvas…" : "Saving…");
+      try { redraw(await api("/api/eap/cases/" + c.id + "/checkins", { note: note.value, snapshot: snap.checked, next_checkin: next.value })); }
+      catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
+    });
+    const cis = c.checkins || [];
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Check-ins" }),
+      cis.length > 1 ? el("p", {}, ["Late and missing work at each check-in: ", trend(cis.slice().reverse().map((x) => x.snapshot).filter(Boolean).slice(-8).map((s) => s))]) : null,
+      note, el("div", { class: "row wrap" }, [el("label", { class: "check" }, [snap, " Read grades and missing work from Canvas"]),
+        c.relation === "team" ? el("label", { class: "wr-due" }, ["Next check-in ", next]) : null, add]), msg,
+      el("ol", { class: "plain checkins" }, cis.map((x) => el("li", {}, [el("p", { class: "muted small", text: shortDate(x.at) + " · " + x.by + (x.snapshot ? " · " + x.snapshot.missing + " missing, " + x.snapshot.late + " late, " + x.snapshot.low + " at C- or lower" : "") }),
+        x.note ? el("p", { class: "answer-text", text: x.note }) : null, x.snapshot ? el("details", {}, [el("summary", { text: "By course" }), snapTable(x.snapshot)]) : null])))]);
+  }
+
+  function inputCard(c, redraw) {
+    const t = c.relation === "team";
+    const rows = c.input || [];
+    const out = el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Teacher input" })]);
+    if (!rows.length && !t) { out.append(el("p", { class: "muted", text: "No teacher input asked for." })); return out; }
+    for (const r of rows) {
+      const ta = el("textarea", { rows: "3", maxlength: "4000", placeholder: "What you're seeing, and what would help." });
+      ta.value = r.text || "";
+      const msg = el("p", { class: "status", role: "status" });
+      const canWrite = t || c.relation === "teacher";
+      out.append(el("div", { class: "input-block" }, [el("strong", { text: r.name }), el("span", { class: "muted small", text: " · " + (r.teacher_names || []).join(", ") + (r.at ? " · " + shortDate(r.at) : " · asked " + shortDate(r.asked_at)) }),
+        canWrite ? ta : el("p", { class: "answer-text", text: r.text || "Not given yet." }),
+        canWrite ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save input", on: { click: () => api("/api/eap/cases/" + c.id + "/input/" + r.course_id, { text: ta.value }).then(redraw).catch((e) => { msg.textContent = e.message; msg.className = "status error"; }) } })) : null, msg]));
+    }
+    if (t) {
+      const ask = el("button", { type: "button", class: "control", text: "Ask teachers for input" });
+      const pick = el("div", { class: "checks" });
+      const msg = el("p", { class: "status", role: "status" });
+      ask.addEventListener("click", async () => {
+        if (pick.childNodes.length) {
+          const ids = [...pick.querySelectorAll("input:checked")].map((x) => x.value);
+          const done = busy(ask, "Sending…");
+          try { const o = await api("/api/eap/cases/" + c.id + "/input", { course_ids: ids }); flash = "Asked " + plural(o.messaged, "class", "classes") + "' teachers."; redraw(o); }
+          catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
+          return;
+        }
+        const done = busy(ask, "Reading classes…");
+        try {
+          const courses = (await api("/api/eap/cases/" + c.id + "/courses")).courses;
+          const have = new Set(rows.map((r) => r.course_id));
+          pick.replaceChildren(...courses.filter((x) => !have.has(x.id)).map((x) => el("label", { class: "check" }, [el("input", { type: "checkbox", value: String(x.id), checked: true }), " " + x.name, x.teachers.length ? el("span", { class: "muted", text: " · " + x.teachers.join(", ") }) : null])));
+          done(); ask.textContent = "Send to the ticked classes' teachers";
+          if (!pick.childNodes.length) pick.append(el("span", { class: "muted", text: "No other classes to ask." }));
+        } catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
+      });
+      out.append(pick, el("div", { class: "form-foot" }, ask), msg);
+    }
+    return out;
+  }
+
+  function familyCard(c, redraw) {
+    const note = el("input", { type: "text", maxlength: "2000", placeholder: "e.g. Emailed parents about Academic Warning" });
+    const msg = el("p", { class: "status", role: "status" });
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Contact with the family" }), el("p", { class: "muted small", text: "Team only. Families don't see Insights." }),
+      el("div", { class: "row wrap add-row" }, [note, el("button", { type: "button", class: "control", text: "Log it", on: { click: () => api("/api/eap/cases/" + c.id + "/family", { note: note.value }).then(redraw).catch((e) => { msg.textContent = e.message; msg.className = "status error"; }) } })]), msg,
+      (c.family || []).length ? el("ul", { class: "plain notes-list" }, c.family.map((f) => el("li", {}, [el("span", { class: "muted small", text: shortDate(f.at) + " · " + f.by }), el("p", { text: f.note })]))) : null]);
+  }
+
+  function teamCard(c, redraw) {
+    const msg = el("p", { class: "status", role: "status" });
+    const statusSel = el("select", { "aria-label": "Status" }, Object.entries(base.statuses).map(([v, l]) => el("option", { value: v, text: l })));
+    statusSel.value = c.status;
+    statusSel.addEventListener("change", () => saveCase(c, { status: statusSel.value }, redraw, msg));
+    const shared = el("input", { type: "checkbox", checked: c.shared_with_student });
+    shared.addEventListener("change", () => saveCase(c, { shared_with_student: shared.checked }, redraw, msg));
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Team" }),
+      el("div", { class: "row wrap" }, [el("label", { class: "wr-due" }, ["Status ", statusSel]),
+        c.confirmed_by ? null : el("button", { type: "button", class: "control primary", text: "Confirm the plan", title: "The Director of Student Support confirms the corrective action plan", on: { click: () => saveCase(c, { confirm: true }, redraw, msg) } })]),
+      el("label", { class: "check" }, [shared, " The student can see this plan (their steps, procedures and reflection; never the team's notes)"]),
+      (c.log || []).length ? el("details", {}, [el("summary", { text: "History" }), el("ul", { class: "plain small" }, c.log.map((h) => el("li", { text: shortDate(h.at) + " · " + h.by + ": " + h.what })))]) : null,
+      el("div", { class: "form-foot" }, el("button", { type: "button", class: "control danger-quiet", text: "Delete this plan", on: { click: async () => {
+        if (!confirm("Delete " + c.student_name + "'s plan for good?")) return;
+        try { await api("/api/eap/cases/" + c.id + "/delete", {}); base = await api("/api/eap"); flash = "Deleted."; location.hash = "#all"; } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+      } } })), msg]);
+  }
+
+  function drawList(title, rows, empty) {
+    setHead(title, "Academic support");
+    view.replaceChildren(...[flashNode(), el("section", { class: "sheet" }, caseTable(rows, empty))].filter(Boolean));
+  }
+
+  async function route() {
+    const mine = ++routeSeq;
+    const h = location.hash.slice(1);
+    const me = base.me;
+    const tabs = [];
+    if (me.team) tabs.push(["all", "Plans"], ["new", "Start a plan"]);
+    if (base.advising.length) tabs.push(["advising", "My advisees"]);
+    if (base.input.length) tabs.push(["input", "Input requested"]);
+    const cur = h.startsWith("case/") ? "" : (tabs.find((x) => x[0] === h) || tabs[0] || [""])[0];
+    nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
+    nav.hidden = tabs.length < 2;
+    $("loading").hidden = true; view.hidden = false;
+    if (h.startsWith("case/")) return drawCase(h.slice(5), mine);
+    if (cur === "new" && me.team) return drawNew();
+    if (cur === "all" && me.team) return drawAll();
+    if (cur === "advising") return drawList("My advisees' plans", base.advising, "None of your advisees has a plan.");
+    if (cur === "input") return drawList("Your input requested", base.input, "Nothing asked of you.");
+    if (base.mine.length) { location.replace("#case/" + base.mine[0].id); return; }
+    setHead("Academic support");
+    view.replaceChildren(status("", "Nothing here for you."));
+  }
+
+  window.addEventListener("hashchange", () => { if (base) route(); });
+  I.cached("/api/eap", 30000).then((out) => { base = out; route(); })
+    .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+})();

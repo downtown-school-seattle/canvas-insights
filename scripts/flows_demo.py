@@ -174,3 +174,99 @@ def seed_requests(store, teacher_id: int, today: date, now: datetime) -> None:
                 "date": str(today + timedelta(days=i * 2 + 1)), "start": "08:25" if i != 2 else "", "second_start": "",
                 "status": "needs_time" if i == 2 else "scheduled", "accommodations": [["Double Time"], ["Time and a Half"], ["Cue Tool"], ["Time and a Half", "Low distraction setting"]][i],
                 "custom_request": "After my 10 AM appointment" if i == 2 else "", "note": "", "event_ids": [], "created_at": _iso(now)})
+
+
+DEAN = {"id": 14, "name": "Morgan Dean"}
+ADVISOR = {"id": 9, "name": "Riley Advisor"}
+
+
+def _snap(at: datetime, rows: list[tuple]) -> dict:
+    courses = [{"course_id": cid, "name": name, "score": score, "missing": m, "late": la, "low": lo}
+               for cid, name, score, m, la, lo in rows]
+    return {"at": _iso(at), "courses": courses, "missing": sum(r["missing"] for r in courses),
+            "late": sum(r["late"] for r in courses), "low": sum(r["low"] for r in courses),
+            "below": sum(1 for r in courses if r["score"] is not None and r["score"] < 73)}
+
+
+def seed_eap(store, teacher_id: int, teacher_name: str, courses: dict[int, str], today: date, now: datetime) -> None:
+    """Three academic support plans: one in full swing, one being watched,
+    one just started. The Dean is on the academic support team."""
+    _editors(store, "eap", [DEAN])
+    store.put("people", str(DEAN["id"]), {"name": DEAN["name"], "email": "morgan@example.org", "student": False})
+    m = (store.get("planner_meta", "advisees") or {}).get("map") or {}
+    for sid in ("2001", "2003", "2004"):
+        m.setdefault(sid, dict(ADVISOR))
+    store.put("planner_meta", "advisees", {"map": m})
+    (c1, n1), (c2, n2) = list(courses.items())[:2]
+    ago = lambda n: now - timedelta(days=n)  # noqa: E731
+    day = lambda n: str(today + timedelta(days=n))  # noqa: E731
+    by = DEAN["name"]
+    checkins = [
+        {"id": "k1", "at": _iso(ago(21)), "by": by, "note": "Where things stood when the plan started.",
+         "snapshot": _snap(ago(21), [(c1, n1, 64.0, 4, 2, 3), (c2, n2, 71.5, 2, 1, 2), (103, "World History", 78.0, 1, 0, 1),
+                                     (104, "English 10", 82.0, 0, 1, 0)])},
+        {"id": "k2", "at": _iso(ago(14)), "by": ADVISOR["name"], "note": "Came to office hours twice. Two labs still out.",
+         "snapshot": _snap(ago(14), [(c1, n1, 67.0, 2, 2, 3), (c2, n2, 72.0, 1, 1, 2), (103, "World History", 79.0, 1, 0, 1),
+                                     (104, "English 10", 83.0, 0, 0, 0)])},
+        {"id": "k3", "at": _iso(ago(7)), "by": by, "note": "Steady. Peer tutoring Tuesdays is working; keep it going.",
+         "snapshot": _snap(ago(7), [(c1, n1, 70.5, 1, 1, 3), (c2, n2, 74.0, 0, 1, 2), (103, "World History", 80.0, 0, 0, 1),
+                                    (104, "English 10", 84.0, 0, 0, 0)])},
+    ]
+    store.put("eap_cases", "demo-jordan-eap", {
+        "student_id": 2003, "student_name": "Jordan Ellis", "student_email": "jordane28@example.org", "class_of": 2028,
+        "kind": "warning", "status": "open", "reasons": ["missing", "low", "warning"],
+        "reason_note": "Two grades at C- or lower at the end of the quarter, and work piling up in Algebra 1.",
+        "period": "Fall quarter", "course": "", "conditions": "",
+        "opened_at": _iso(ago(21)), "opened_by": by, "advisor_id": ADVISOR["id"], "advisor_name": ADVISOR["name"],
+        "meeting": {"date": str(today - timedelta(days=20)), "attendees": "Jordan, Riley Advisor, Morgan Dean, Director of Student Support",
+                    "notes": "Jordan says evenings are taken up by a new job and the work slid. Wants to catch up in Algebra first."},
+        "causes": ["personal", "skills"], "causes_note": "Working three evenings a week. Talk with family about hours.",
+        "actions": [
+            {"id": "a1", "text": "Turn in the two missing Algebra labs", "owner": "student", "due": day(-10), "done": True, "done_at": _iso(ago(12))},
+            {"id": "a2", "text": "Go to office hours in Algebra every Tuesday", "owner": "student", "due": "", "done": False, "done_at": ""},
+            {"id": "a3", "text": "Use a planner for nightly homework; show it at advisory on Fridays", "owner": "student", "due": "", "done": False, "done_at": ""},
+            {"id": "a4", "text": "Weekly 10-minute check with Jordan", "owner": "advisor", "due": "", "done": False, "done_at": ""},
+            {"id": "a5", "text": "Set up peer tutoring for Chemistry", "owner": "team", "due": day(-14), "done": True, "done_at": _iso(ago(15))},
+        ],
+        "procedures": ["Mandatory peer tutoring", "Mandatory office hours"], "other_procedure": "",
+        "long_term": "Work out a sustainable evening schedule with family. Revisit at the end of the semester; if both grades are above C-, close the plan.",
+        "reflection": {"text": "I fell behind when I started working and stopped asking for help. I'm going to office hours on Tuesdays and doing math first each night.",
+                       "at": _iso(ago(18)), "by": "Jordan Ellis"},
+        "input": {
+            str(c1): {"name": n1, "teacher_ids": [teacher_id], "teacher_names": [teacher_name],
+                      "text": "Jordan understands the material when here. The gap is homework and the labs; once those are in, the grade comes up fast.",
+                      "by": teacher_name, "at": _iso(ago(17)), "asked_at": _iso(ago(20))},
+            str(c2): {"name": n2, "teacher_ids": [teacher_id], "teacher_names": [teacher_name], "text": "", "by": "", "at": "",
+                      "asked_at": _iso(ago(2))},
+            "103": {"name": "World History", "teacher_ids": [SAM["id"]], "teacher_names": [SAM["name"]],
+                    "text": "Doing fine in class discussion; one late essay.", "by": SAM["name"], "at": _iso(ago(16)), "asked_at": _iso(ago(20))},
+        },
+        "teacher_ids": [teacher_id, SAM["id"]], "checkins": checkins,
+        "family": [{"at": _iso(ago(20)), "by": by, "note": "Called home to explain Academic Warning and the plan. Parent will help with the job schedule."}],
+        "next_checkin": str(today), "shared_with_student": True, "confirmed_by": "Director of Student Support", "confirmed_at": _iso(ago(19)),
+        "log": [{"at": _iso(ago(21)), "by": by, "what": "Started the plan"}, {"at": _iso(ago(19)), "by": by, "what": "Changed confirmed the plan"}],
+    })
+    store.put("eap_cases", "demo-maya-eap", {
+        "student_id": 2001, "student_name": "Maya Okafor", "student_email": "mayao28@example.org", "class_of": 2028,
+        "kind": "eap", "status": "monitoring", "reasons": ["attendance"], "reason_note": "Nine tardies to first block since October.",
+        "period": "", "course": "", "conditions": "", "opened_at": _iso(ago(35)), "opened_by": by,
+        "advisor_id": ADVISOR["id"], "advisor_name": ADVISOR["name"],
+        "meeting": {"date": str(today - timedelta(days=33)), "attendees": "Maya, Riley Advisor, Morgan Dean", "notes": "Bus changes; family is working on it."},
+        "causes": ["personal"], "causes_note": "",
+        "actions": [{"id": "b1", "text": "Be on time to first block for three weeks", "owner": "student", "due": day(-5), "done": True, "done_at": _iso(ago(5))}],
+        "procedures": [], "other_procedure": "Check in with the front desk on late days", "long_term": "",
+        "reflection": {}, "input": {}, "teacher_ids": [],
+        "checkins": [{"id": "m1", "at": _iso(ago(35)), "by": by, "note": "", "snapshot": _snap(ago(35), [(c1, n1, 88.0, 0, 3, 0), (c2, n2, 85.0, 0, 2, 0)])},
+                     {"id": "m2", "at": _iso(ago(10)), "by": by, "note": "One tardy in three weeks.", "snapshot": _snap(ago(10), [(c1, n1, 89.0, 0, 0, 0), (c2, n2, 86.0, 0, 1, 0)])}],
+        "family": [], "next_checkin": day(12), "shared_with_student": True, "confirmed_by": by, "confirmed_at": _iso(ago(33)), "log": [],
+    })
+    store.put("eap_cases", "demo-priya-dca", {
+        "student_id": 2004, "student_name": "Priya Raman", "student_email": "priyar29@example.org", "class_of": 2029,
+        "kind": "dca", "status": "open", "reasons": ["dca"], "reason_note": "", "period": "", "course": "Geometry, D+",
+        "conditions": "", "opened_at": _iso(ago(1)), "opened_by": by, "advisor_id": ADVISOR["id"], "advisor_name": ADVISOR["name"],
+        "meeting": {"date": day(3), "attendees": "", "notes": ""}, "causes": [], "causes_note": "", "actions": [],
+        "procedures": [], "other_procedure": "", "long_term": "", "reflection": {}, "input": {}, "teacher_ids": [],
+        "checkins": [{"id": "p1", "at": _iso(ago(1)), "by": by, "note": "Where things stood when the plan started.",
+                      "snapshot": _snap(ago(1), [(c1, n1, 79.0, 1, 0, 1), (c2, n2, 75.0, 0, 0, 1)])}],
+        "family": [], "next_checkin": day(14), "shared_with_student": True, "log": [],
+    })

@@ -414,6 +414,15 @@
     return out;
   }
 
+  function eapArea(area) {
+    const draft = { eap_low_cutoff: area.fields.eap_low_cutoff.value };
+    return [section("Academic support (EAP)", "The team starts Extra Accountability Procedures plans by hand, records the meeting and plan, asks teachers for input and checks in until the student is back on track. Nothing is started automatically.", [
+      el("p", {}, el("a", { class: "control", href: "/eap", text: "Open academic support" })),
+      el("div", { class: "num-grid" }, [numberField(area.fields.eap_low_cutoff, draft, "eap_low_cutoff", "%", "In the Canvas snapshots on a plan, a score below this counts as a C- or lower.")]),
+      saveBar(area, () => draft),
+    ])];
+  }
+
   function roleArea(key, title, hint, link, linkText) {
     return [section(title, hint, [el("p", {}, el("a", { class: "control", href: link, text: linkText }))])];
   }
@@ -452,6 +461,7 @@
       planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
     if (area.key === "admins") return peopleBlock("admins", "Insights admins", "Insights admins name the people for every other area here, change every setting, see every student's requests and run school-wide reads from Canvas. Once anyone is named, a Canvas admin role on its own (such as Advisor) isn't enough." + ((area.owners || []).length ? "" : " Keep at least one."), area.editors);
     if (area.key === "recovery") return peopleBlock("recovery", "Coordinators", "Coordinators start work recovery plans, see every plan and remind teachers. Insights admins can too. Teachers see only their own students' plans; students see their own.", area.editors);
+    if (area.key === "eap") return peopleBlock("eap", "Academic support team", "Only these people (for example the Academic Dean and the Director of Student Support) start plans, see every plan and the team's notes, and log contact with families. Insights admins can too. Advisors read their advisees' plans; teachers see a plan only when asked for input.", area.editors);
     if (area.key === "counseling") return peopleBlock("counseling", "Counselors", "Counselors see every student's college counseling page: questionnaire answers, college lists and recommendation letters. Insights admins can too.", area.editors);
     if (area.key === "evals") return peopleBlock("evals", "Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here.", area.editors);
     return peopleBlock(area.key, "Who can change these", "Insights admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
@@ -504,6 +514,7 @@
       : area.key === "planner" ? plannerArea(area) : area.key === "evals" ? evalsArea()
       : area.key === "admins" ? adminsArea(area)
       : area.key === "recovery" ? roleArea("recovery", "Work recovery", "Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part.", "/recovery", "Open work recovery")
+      : area.key === "eap" ? eapArea(area)
       : area.key === "counseling" ? roleArea("counseling", "College counseling", "Counselors build questionnaires for each class year, follow every senior's college list and recommendation letters, and see each student's answers in one place.", "/counseling", "Open college counseling")
       : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));

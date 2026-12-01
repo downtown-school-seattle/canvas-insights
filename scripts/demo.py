@@ -15,6 +15,8 @@
                                   #    /demo/recovery/student
                                   # or /demo/counseling (a counselor), /demo/counseling/student,
                                   #    /demo/counseling/teacher
+                                  # or /demo/eap (the academic support team), /demo/eap/advisor,
+                                  #    /demo/eap/teacher, /demo/eap/student
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -147,6 +149,8 @@ def _seed_curriculum():
             flows_demo.seed_recovery(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                      {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_requests(app.extensions["request_store"], TEACHER_ID, today, now)
+            flows_demo.seed_eap(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
+                                {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                        planner.year_of(today) + 1, today, now, fake)
             from insights import settings_store
@@ -276,6 +280,28 @@ def demo_recovery_student():
 def demo_counseling():
     p = flows_demo.COUNSELOR
     return _as(p["id"], p["name"], "casey@example.org", to="/counseling#students")
+
+
+@app.route("/demo/eap")
+def demo_eap():
+    p = flows_demo.DEAN
+    return _as(p["id"], p["name"], "morgan@example.org", to="/eap#all")
+
+
+@app.route("/demo/eap/advisor")
+def demo_eap_advisor():
+    p = flows_demo.ADVISOR
+    return _as(p["id"], p["name"], "riley@example.org", to="/eap#advising")
+
+
+@app.route("/demo/eap/teacher")
+def demo_eap_teacher():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/eap#input")
+
+
+@app.route("/demo/eap/student")
+def demo_eap_student():
+    return _as(2003, "Jordan Ellis", "jordane28@example.org", student=True, to="/eap")
 
 
 @app.route("/demo/counseling/student")

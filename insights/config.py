@@ -133,6 +133,9 @@ class SchoolSettings:
     planner_notes: tuple[tuple[str, str], ...] = ()
     # Advisors see every student's plan (True), or only their own advisees.
     advisors_see_all: bool = True
+    # Academic support (EAP): a score below this (percent) counts as a C- or
+    # lower in the Canvas snapshots on a plan.
+    eap_low_cutoff: float = 73.0
 
     def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         """Sitting lengths for a test with these accommodations: the longest

@@ -579,6 +579,33 @@ letter.
 File uploads (like a birth certificate for the diploma name) aren't part of
 it: keep those in a form tool. Stored in `counsel_meta` and `counsel_students`.
 
+## Academic support (EAP)
+
+Name the **academic support team** (for example the Academic Dean and the
+Director of Student Support) on Settings → Academic support. Admins are on it
+too. Only the team starts a plan, and only by hand: Insights never flags or
+starts one on its own.
+
+- **Starting a plan.** Choose the student, the kind (Extra Accountability
+  Procedures, Academic Warning, or Delayed Course Advancement) and why. By
+  default Insights reads the student's grades and late, missing and low work
+  from Canvas as a starting point. "Low" means a score under the cut-off on
+  Settings → Academic support (73% by default, a C-).
+- **The plan.** Meeting notes, likely causes (team and advisor only), the
+  immediate steps with who does them and by when, the procedures that apply,
+  a longer-term plan, and the team's confirmation.
+- **Teacher input.** The team picks classes; their teachers get a Canvas
+  message and see only that student's plan's input box.
+- **Check-ins.** The team or the advisor adds a note and, by default, a fresh
+  Canvas snapshot, so the trend in late and missing work shows at a glance.
+- **Who sees what.** The student's advisor (from Settings → 4-year plan →
+  Advisees) reads the plan, ticks their own steps and checks in. The student
+  sees the reasons, steps, procedures and longer-term plan, writes a
+  reflection and ticks their steps; the team can hide a plan from the
+  student. Contact with the family is logged for the team only.
+
+Stored in `eap_cases`.
+
 ## Nightly job: reminders, clean-up and dashboards
 
 One Cloud Run job, run once a day from the same code, does three things.
