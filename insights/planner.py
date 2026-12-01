@@ -88,6 +88,7 @@ RECORD_KINDS = {
     "service": "Service learning",
     "credit": "Other credit",
     "goa": "Global Online Academy course",
+    "summer": "Summer course",
     "waiver": "Waiver",
 }
 PROVIDERS = {"goa": "GOA"}  # courses taken outside the school's own Canvas
@@ -538,7 +539,8 @@ def summarize(doc: dict, cfg: dict) -> dict:
                           "year": yr, "subject": p.get("subject") or info["subject"],
                           "lab": bool(p.get("lab", info["lab"])), "level": p.get("level", info["level"]),
                           "credits": float(p.get("credits") or info["credits"] or 1), "status": "planned",
-                          "source": "plan", "note": p.get("note", ""), "provider": p.get("provider", "")})
+                          "source": "plan", "note": p.get("note", ""), "provider": p.get("provider", ""),
+                          "summer": bool(p.get("summer")), "where": p.get("where", "")})
     # Records: transfer and other credit, PE, service, waivers.
     service_by_year: dict[int, float] = {}
     pe_hours = 0.0
@@ -557,7 +559,7 @@ def summarize(doc: dict, cfg: dict) -> dict:
                           "hours": float(r.get("hours") or 0)})
         elif kind == "waiver":
             waived[r.get("subject")] = waived.get(r.get("subject"), 0) + float(r.get("credits") or 0)
-        elif kind in ("transfer", "credit", "goa"):
+        elif kind in ("transfer", "credit", "goa", "summer"):
             items.append({"id": r["id"], "code": r.get("code", ""), "name": r.get("title") or RECORD_KINDS[kind],
                           "year": int(yr) if yr else (first_year or this_year), "subject": r.get("subject") or "electives",
                           "lab": bool(r.get("lab")), "level": r.get("level"), "credits": float(r.get("credits") or 0),
@@ -634,7 +636,8 @@ def summarize(doc: dict, cfg: dict) -> dict:
     for g in range(9, 13):
         yr = (first_year + g - 9) if first_year else this_year + (g - 12)
         col_items = sorted([i for i in items if i["year"] == yr],
-                           key=lambda i: (STATUS_ORDER.get(i["status"], 9), order.get(i["subject"], 99), i["code"], i["name"]))
+                           key=lambda i: (not i.get("summer"), STATUS_ORDER.get(i["status"], 9), order.get(i["subject"], 99),
+                                          i["code"], i["name"]))
         plan = plans.get(year_label(yr)) or {}
         columns.append({
             "grade": g, "year": year_label(yr), "when": "past" if yr < this_year else ("now" if yr == this_year else "future"),
@@ -791,6 +794,14 @@ def _change(student_id: int, fn, what: str) -> dict:
     return _store().update(STUDENTS, str(student_id), change)
 
 
+def _summer(p: dict) -> dict:
+    """A course taken for credit over the summer before the year (Algebra 2
+    so that Precalculus comes next, say), and where."""
+    if not p.get("summer"):
+        return {}
+    return {"summer": True, "where": _text(p.get("where"), 120)}
+
+
 @bp.route("/api/planner/students/<int:student_id>/plan", methods=["POST"])
 @_guard
 def save_plan(acc, student_id):
@@ -813,14 +824,14 @@ def save_plan(acc, student_id):
             c = known[code.lower()]
             courses.append({"id": _text(p.get("id"), 40) or new_id(), "code": c["code"], "name": c["name"],
                             "subject": c["subject"], "credits": c["credits"], "lab": c["lab"], "level": c["level"],
-                            "provider": c.get("provider", "")})
+                            "provider": c.get("provider", ""), **_summer(p)})
         elif name:  # something not on the list yet: a GOA or summer course, say
             subject = _text(p.get("subject"), 40)
             courses.append({"id": _text(p.get("id"), 40) or new_id(), "code": code, "name": name,
                             "subject": subject if subject in {r["id"] for r in cfg["requirements"]} else "electives",
                             "credits": _num(p.get("credits") or 1, 0.25, 2, "Credits"), "lab": False, "level": None,
                             "note": _text(p.get("note"), 200),
-                            "provider": p.get("provider") if p.get("provider") in PROVIDERS else ""})
+                            "provider": p.get("provider") if p.get("provider") in PROVIDERS else "", **_summer(p)})
     _student_doc(student_id)
 
     def fn(doc):
