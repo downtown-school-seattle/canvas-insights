@@ -576,7 +576,8 @@
     const tabs = [];
     if (me.counselor) tabs.push(["students", "Students"], ["forms", "Questionnaires"], ["letters", "Letters"], ["deadlines", "Deadlines"], ["results", "Results"]);
     else if (base.student) {
-      tabs.push(["forms", "To do"], ["colleges", "My colleges"]);
+      tabs.push(["forms", "To do"]);
+      if (base.student.keeps_list !== false) tabs.push(["colleges", "My colleges"]);
       if (base.student.can_request || base.student.recs.length) tabs.push(["letters", "Letters"]);
     } else tabs.push(["letters", "Letter requests"]);
     const head = h.split("/")[0];

@@ -277,3 +277,30 @@ def test_messages_settings_and_each_teachers_summary_choice(rapp, fake, admin, t
     assert teacher.get("/api/home").get_json()["summary"] is None
     assert teacher.post("/api/home/summary", {"digest": "weekly"}).get_json()["digest"] == "weekly"
     assert teacher.post("/api/home/summary", {"digest": "hourly"}).status_code == 400
+
+
+def test_counselors_choose_which_grades_see_college_counseling(rapp, fake, chris, admin):
+    email, senior = senior_email()
+    sophomore = senior + 2
+    soph = Person(rapp, fake, 1005, STUDENT_ROLE, f"sami{sophomore % 100}@school.test", "Sami Soph")
+    assert "/counseling" not in soph.get("/home").get_data(as_text=True)  # juniors and seniors by default
+
+    # Christopher adds grade 10 on the Settings page.
+    r = chris.post("/api/settings/counseling", {"values": {"counseling_grades": [10, 11, 12]}})
+    assert r.status_code == 200, r.get_json()
+    assert chris.post("/api/settings/counseling", {"values": {"counseling_grades": [13]}}).status_code == 400
+    with rapp.app_context():
+        settings_store.forget()
+    assert "/counseling" in soph.get("/home").get_data(as_text=True)
+    assert soph.get("/api/counseling").get_json()["student"]["keeps_list"] is True
+
+    # Back to 11 and 12: a questionnaire for the class still opens it for them, without a college list.
+    chris.post("/api/settings/counseling", {"values": {"counseling_grades": [11, 12]}})
+    with rapp.app_context():
+        settings_store.forget()
+    tpl = next(t for t in chris.get("/api/counseling").get_json()["templates"] if t["key"] == "activities")
+    r = chris.post("/api/counseling/questionnaires", {"title": "Interests", "intro": "", "status": "open",
+                                                      "class_of": [sophomore], "questions": tpl["questions"]})
+    assert r.status_code in (200, 201), r.get_json()
+    assert "/counseling" in soph.get("/home").get_data(as_text=True)
+    assert soph.get("/api/counseling").get_json()["student"]["keeps_list"] is False

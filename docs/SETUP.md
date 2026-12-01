@@ -555,9 +555,12 @@ reminders, and close the plan when the student is caught up. Plans are kept in
 
 ## College counseling
 
-Name the **counselors** on Settings → College counseling. Juniors and seniors
-(from the class year in their email, as the 4-year planner reads it) see
-College counseling in the menu; teachers see it once a student asks them for a
+Name the **counselors** on Settings → College counseling. Counselors choose
+there which grades see College counseling in the menu and keep a college list
+(juniors and seniors to start; the grade comes from the class year in the
+student's email, as the 4-year planner reads it). Any other class sees it only
+while a questionnaire is open for them. Which classes can ask for letters is
+set on the Letters page. Teachers see it once a student asks them for a
 letter.
 
 - **Questionnaires.** Counselors build them (or start from the activities

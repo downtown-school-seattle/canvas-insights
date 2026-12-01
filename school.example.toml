@@ -107,3 +107,7 @@ students = false
 first_notice = "now"
 # The summary email to teachers and advisors of what's waiting (nightly job).
 teacher_summary = true
+
+[counseling]
+# Grades whose students see College counseling and keep a college list.
+grades = [11, 12]

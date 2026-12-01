@@ -250,14 +250,18 @@ def senior_class() -> int:
 
 
 def sees_page() -> bool:
-    """Counselors, juniors and seniors, and anyone with a letter request."""
+    """Counselors, anyone with a letter request, students in the grades the
+    counselors chose (juniors and seniors unless changed), and any class
+    with an open questionnaire."""
     if not (session.get("user") and session.get("desk")):
         return False
     if counselor() or session.get("counseling"):
         return True
     if session.get("student"):
-        g = grade_of(class_of((session.get("user") or {}).get("email", "")))
-        return g in (11, 12)
+        cls = class_of((session.get("user") or {}).get("email", ""))
+        if grade_of(cls) in school_settings().counseling_grades:
+            return True
+        return any(q.get("status") == "open" and cls in (q.get("class_of") or []) for q in config()["questionnaires"])
     return False
 
 
@@ -457,6 +461,7 @@ def _student_payload(doc: dict, cfg: dict, viewer: str) -> dict:
     out = {"student_id": doc.get("student_id"), "name": doc.get("name", ""), "email": doc.get("email", ""),
            "class_of": cls, "grade": grade_of(cls), "forms": forms, "colleges": doc.get("colleges") or [],
            "recs": doc.get("recs") or [],
+           "keeps_list": grade_of(cls) in school_settings().counseling_grades or bool(doc.get("colleges")),
            "progress": _progress(doc, cfg)}
     if viewer == "counselor":
         out["notes"] = list(reversed(doc.get("notes") or []))
