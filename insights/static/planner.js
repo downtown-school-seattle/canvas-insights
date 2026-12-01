@@ -11,6 +11,7 @@
   let plan = null;     // the plan on screen
   let roster = null;   // /api/planner/students, for advisors
   let hiddenCount = 0; // stored plans of students not in an active course
+  let myAdvisees = new Set(); // the signed-in advisor's own students
   const SCHOOL = $("kicker").textContent;
 
   // --- Helpers -------------------------------------------------------------
@@ -449,7 +450,7 @@
     const p = plan;
     const mine = p.can.plan;
     $("title").textContent = mine ? "Your 4-year plan" : p.student.name;
-    $("kicker").textContent = p.student.class_of ? "Class of " + p.student.class_of : "Class year not known";
+    $("kicker").textContent = (p.student.class_of ? "Class of " + p.student.class_of : "Class year not known") + (p.advisor && p.advisor.name ? " · Advisor: " + p.advisor.name : "");
     const actions = $("actions");
     actions.replaceChildren();
     if (p.can.refresh) {
@@ -629,7 +630,7 @@
 
   // --- Advisors: every student --------------------------------------------------------
 
-  const filters = { show: "all", cls: "", q: "" };
+  const filters = { show: "", cls: "", q: "" };
 
   function miniBar(r) {
     const t = r.totals;
@@ -675,12 +676,14 @@
       view.replaceChildren(status("", "Loading students…")); view.hidden = false;
       const mine = routeSeq;
       let got;
-      try { const out = await api("/api/planner/students"); got = out.students; hiddenCount = out.not_current || 0; } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+      try { const out = await api("/api/planner/students"); got = out.students; hiddenCount = out.not_current || 0; myAdvisees = new Set(out.mine || []); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
       if (mine !== routeSeq) return;  // they've moved on to another view
       roster = got;
     }
     const classes = [...new Set(roster.map((r) => r.class_of).filter(Boolean))].sort();
+    if (!filters.show) filters.show = myAdvisees.size ? "mine" : "all";
     const tests = {
+      mine: (r) => myAdvisees.has(r.id),
       all: () => true,
       waiting: (r) => r.awaiting.length,
       seniors: (r) => r.senior && !r.on_track,
@@ -706,13 +709,13 @@
         el("td", { class: "num", text: r.class_of || "" }),
         el("td", {}, el("div", { class: "credits-cell" }, [miniBar(r), el("span", { class: "num", text: fmt(r.totals.earned) + " of " + fmt(r.totals.required) + (r.totals.current ? ", " + fmt(r.totals.current) + " now" : "") })])),
         el("td", { class: "num", text: fmt(r.service.done) + " of " + fmt(r.service.needed) + " h" }),
-        el("td", {}, planPill(r)),
+        el("td", {}, [planPill(r), r.advisor && !myAdvisees.has(r.id) ? el("span", { class: "muted adv-name", text: " " + r.advisor }) : null]),
       ])));
       if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: "5", class: "empty", text: roster.length ? "No students match." : (base.me.admin ? "No plans yet. Use “Read every student from Canvas”, or students' plans appear when they open them." : "No plans yet. Students' plans appear here once they open them, or a Canvas admin reads every student from Canvas.") })));
     }
     drawRows();
     view.replaceChildren(
-      el("div", { class: "filters" }, [chip("all", "All current"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
+      el("div", { class: "filters" }, [myAdvisees.size ? chip("mine", "My advisees") : null, chip("all", "All current"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
       caption,
       el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans" }, [
         el("thead", {}, el("tr", {}, ["Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => el("th", { scope: "col", text: h })))),

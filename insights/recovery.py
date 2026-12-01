@@ -167,6 +167,10 @@ def _relation(doc: dict, teaching: set[int] | None = None) -> str:
     teaching = _teaching_ids() if teaching is None else teaching
     if teaching & {int(c) for c in (doc.get("courses") or {})}:
         return "teacher"
+    from .planner import advisor_of
+
+    if (advisor_of(doc.get("student_id") or 0) or {}).get("id") == me:
+        return "advisor"  # reads their advisee's plan
     return ""
 
 
@@ -377,6 +381,16 @@ def overview():
             row["my_waiting"] = sum(1 for cid in mine if d["courses"][cid].get("status") == "waiting")
             row["my_courses"] = [d["courses"][cid].get("name", "") for cid in mine]
             rows.append(row)
+        from .planner import my_advisees
+
+        mine_ids = sorted(my_advisees(me["id"]))
+        seen = {r["id"] for r in rows}
+        for i in range(0, len(mine_ids), 30):
+            for d in store.query(PLANS, "student_id", "in", mine_ids[i:i + 30]):
+                if d["id"] not in seen:
+                    row = summary(d)
+                    row.update(my_waiting=0, my_courses=[], advisee=True)
+                    rows.append(row)
         out["teaching"] = sorted(rows, key=lambda r: (r["status"] == "closed", -r["my_waiting"], r["created_at"]), reverse=False)
         if teaching:
             session["staff"] = True

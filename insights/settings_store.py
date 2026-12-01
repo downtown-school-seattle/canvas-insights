@@ -397,6 +397,7 @@ FIELDS: dict[str, Field] = {
     "diff_tags_active_only": Field("support", "Tags only needed in active courses", _bool),
     "diff_tags_skip_pattern": Field("support", "Courses that never need tags", _pattern()),
     "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
+    "advisors_see_all": Field("planner", "Advisors see every student", _bool),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),
     # Curriculum map
     "departments": Field("curriculum", "Departments from course codes", _departments,
