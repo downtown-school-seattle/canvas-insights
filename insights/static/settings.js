@@ -436,6 +436,19 @@
     ])];
   }
 
+  function counselingArea(area) {
+    const f = area.fields.counseling_grades;
+    const chosen = new Set(f ? f.value : [11, 12]);
+    const boxes = [9, 10, 11, 12].map((g) => el("label", { class: "check" }, [
+      el("input", { type: "checkbox", checked: chosen.has(g), on: { change: (e) => { if (e.target.checked) chosen.add(g); else chosen.delete(g); } } }), " Grade " + g]));
+    return [section("College counseling", "Counselors build questionnaires for each class year, follow every student's college list and recommendation letters, and see each student's answers in one place.", [
+      el("p", {}, el("a", { class: "control", href: "/counseling", text: "Open college counseling" })),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Students who see College counseling" }), el("div", { class: "checks" }, boxes),
+        el("p", { class: "hint", text: "These grades see it in the menu and keep a college list. Any other class sees it only while a questionnaire is open for them, and then only the questionnaire. Which classes can ask for letters is set on the Letters page in College counseling." })]),
+      saveBar(area, () => ({ counseling_grades: [...chosen].sort((a, b) => a - b) })),
+    ])];
+  }
+
   function roleArea(key, title, hint, link, linkText) {
     return [section(title, hint, [el("p", {}, el("a", { class: "control", href: link, text: linkText }))])];
   }
@@ -528,7 +541,7 @@
       : area.key === "admins" ? adminsArea(area)
       : area.key === "recovery" ? roleArea("recovery", "Work recovery", "Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part.", "/recovery", "Open work recovery")
       : area.key === "eap" ? eapArea(area)
-      : area.key === "counseling" ? roleArea("counseling", "College counseling", "Counselors build questionnaires for each class year, follow every senior's college list and recommendation letters, and see each student's answers in one place.", "/counseling", "Open college counseling")
+      : area.key === "counseling" ? counselingArea(area)
       : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;

@@ -212,6 +212,18 @@ def _features(v):
 # --- What can be changed, and how each is checked ------------------------------
 
 
+def _grades(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list of grades")
+    try:
+        out = sorted({int(g) for g in v})
+    except (TypeError, ValueError):
+        raise Invalid("should be grades from 6 to 12")
+    if any(not 6 <= g <= 12 for g in out):
+        raise Invalid("should be grades from 6 to 12")
+    return out
+
+
 def _int(lo, hi):
     def check(v):
         try:
@@ -409,6 +421,8 @@ FIELDS: dict[str, Field] = {
     "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
     "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
     "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
+    "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),
+                               lambda v: tuple(_grades(v)), list),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),
