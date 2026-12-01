@@ -270,3 +270,35 @@ def seed_eap(store, teacher_id: int, teacher_name: str, courses: dict[int, str],
                       "snapshot": _snap(ago(1), [(c1, n1, 79.0, 1, 0, 1), (c2, n2, 75.0, 0, 0, 1)])}],
         "family": [], "next_checkin": day(14), "shared_with_student": True, "log": [],
     })
+
+
+def seed_profile(store, teacher_id: int, teacher_name: str, courses: dict[int, str], today: date, now: datetime) -> None:
+    """A few more things about Jordan Ellis, so the Students page has a full profile to show."""
+    (c1, n1), (c2, n2) = list(courses.items())[:2]
+    start = today + timedelta(days=9)
+    store.put("absences", "demo-jordan-trip", {
+        "student_id": 2003, "student_name": "Jordan Ellis", "student_email": "jordane28@example.org",
+        "start": str(start), "end": str(start + timedelta(days=1)), "reasons": ["School trip or team travel"],
+        "note": "", "created_at": _iso(now - timedelta(days=1)), "updated_at": _iso(now - timedelta(days=1)), "status": "active",
+        "course_ids": [c1, c2, 103], "teacher_ids": [teacher_id, SAM["id"]],
+        "courses": {str(c1): {"name": n1, "teacher_ids": [teacher_id], "teacher_names": [teacher_name], "status": "pending",
+                              "plans": {}, "extra": [], "new_due": {}},
+                    str(c2): {"name": n2, "teacher_ids": [teacher_id], "teacher_names": [teacher_name], "status": "approved",
+                              "plans": {}, "extra": [], "new_due": {}, "decided_by": teacher_name, "decided_at": _iso(now)},
+                    "103": {"name": "World History", "teacher_ids": [SAM["id"]], "teacher_names": [SAM["name"]], "status": "pending",
+                            "plans": {}, "extra": [], "new_due": {}}},
+    })
+    store.put("bookings", "demo-jordan-test", {
+        "student_id": 2003, "student_name": "Jordan Ellis", "student_email": "jordane28@example.org",
+        "course_id": c1, "course_name": n1, "teacher_ids": [teacher_id], "teacher_names": [teacher_name], "teacher_emails": [],
+        "assessment": {"id": 3, "name": "Systems of equations quiz"}, "date": str(today + timedelta(days=3)), "start": "10:30",
+        "accommodations": ["Time and a Half"], "blocks": [75], "status": "scheduled", "event_ids": [],
+        "created_at": _iso(now), "updated_at": _iso(now)})
+    doc = store.get("planner_students", "2003")
+    if doc is not None:
+        plans = dict(doc.get("plans") or {})
+        y = today.year + (1 if today.month >= 7 else 0)
+        plans.setdefault(f"{y}-{str(y + 1)[2:]}", {"courses": [{"code": "M300"}, {"code": "S300"}, {"code": "E300"}, {"code": "L301"}],
+                                                   "status": "submitted", "submitted_at": _iso(now - timedelta(days=2)), "note": ""})
+        doc["plans"] = plans
+        store.put("planner_students", "2003", doc)

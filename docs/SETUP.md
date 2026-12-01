@@ -606,6 +606,29 @@ starts one on its own.
 
 Stored in `eap_cases`.
 
+## Students: one student at a glance
+
+**Students** (in the menu for staff) lists the students someone works with
+and opens a profile for each: current classes, advisor, and a card for each
+part of Insights that's switched on. Everything comes from what Insights
+keeps, so it opens at once; grades and missing work stay in Student support,
+which the profile links to for those who can open it.
+
+Each card shows only what that person would see in that part of Insights:
+
+| | Admins | Student support editors | The student's advisor | A teacher |
+|---|---|---|---|---|
+| Absences and tests | all | all | all | their classes only |
+| Work recovery | all | all | all | plans with their classes |
+| Academic support | summary | (if on the team) | summary | only if asked for input |
+| 4-year plan | yes | yes | yes | no |
+| College counseling | yes | (if a counselor) | no | letters asked of them |
+
+Editors of an area (Requests, Work recovery, Academic support, 4-year plan,
+College counseling) see that area's card for every student. A teacher with
+nothing tied to a student has no profile to open. Students don't use
+profiles: their Home page already shows everything about them.
+
 ## Messages to teachers and students
 
 Insights sends Canvas inbox messages from the person who did something (a

@@ -15,7 +15,7 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner, recovery, settings_page, support, web
+from . import api, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner, profile, recovery, settings_page, support, web
 from .google import make_calendar
 from .store import make_store
 from .config import Settings
@@ -64,7 +64,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     )
 
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
-               recovery.bp, counseling.bp, eap.bp, settings_page.bp, web.bp):
+               recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, web.bp):
         app.register_blueprint(bp)
 
     # A switched-off part of Insights: its pages say so and its API refuses.
@@ -129,6 +129,16 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return False
 
+        def sees_profiles():
+            try:
+                if session.get("student"):
+                    return False
+                from . import profile as prof
+
+                return bool(session.get("profiles")) or prof._broad(prof.viewer())
+            except Exception:  # noqa: BLE001
+                return False
+
         def sees_eap():
             try:
                 from . import settings_store
@@ -178,7 +188,8 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                         "requests": on("absences") or on("bookings"),
                         "recovery": launched and on("recovery") and sees_recovery(),
                         "counseling": launched and on("counseling") and sees_counseling(),
-                        "eap": launched and on("eap") and sees_eap()}}
+                        "eap": launched and on("eap") and sees_eap(),
+                        "students": launched and sees_profiles()}}
 
     @app.after_request
     def security_headers(resp):
@@ -195,7 +206,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
         if request.path.startswith(("/api/", "/courses/", "/home", "/support", "/requests", "/curriculum", "/evals", "/planner",
-                                     "/recovery", "/counseling", "/eap", "/settings", "/lti/launch", "/oauth/")):
+                                     "/recovery", "/counseling", "/eap", "/students", "/settings", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

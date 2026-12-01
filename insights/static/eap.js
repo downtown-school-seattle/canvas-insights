@@ -156,7 +156,7 @@
     setHead(stu ? "Your support plan" : c.student_name, c.kind_label + " · started " + shortDate(c.opened_at) + (c.advisor && !stu ? " · Advisor: " + c.advisor : ""));
     const parts = [];
     const back = { team: "#all", advisor: "#advising", teacher: "#input" }[c.relation];
-    if (back) parts.push(el("p", { class: "back" }, el("a", { href: back, text: "← Academic support" })));
+    if (back) parts.push(el("p", { class: "back" }, [el("a", { href: back, text: "← Academic support" }), "  ", el("a", { href: "/students#" + c.student_id, text: "Profile" })]));
     const f = flashNode(); if (f) parts.push(f);
     parts.push(el("div", { class: "eap-head" }, [kindTag(c.kind), statusPill(c.status), c.confirmed_by ? el("span", { class: "muted small", text: "Confirmed by " + c.confirmed_by + ", " + shortDate(c.confirmed_at) }) : el("span", { class: "muted small", text: "Not confirmed yet" })]));
     parts.push(el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Why" }), el("ul", {}, c.reasons.map((r) => el("li", { text: r }))),
