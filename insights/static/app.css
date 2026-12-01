@@ -940,3 +940,15 @@ table.mix th[scope="row"] { font-weight: 400; }
 .former-table thead th:nth-child(1) { width: 44px; }
 .former-table thead th:nth-child(2) { width: 38%; }
 .former-table thead th:nth-child(3) { width: 30%; }
+.still-current { margin: 6px 0 14px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: var(--radius); background: #fbfbf9; }
+.still-current > summary { cursor: pointer; color: var(--ink); font-weight: 500; }
+.still-body { margin-top: 8px; }
+.still-body .sub-h { font-size: 14px; font-weight: 600; margin: 14px 0 4px; }
+.still-list > li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.still-list > li:first-child { border-top: 0; }
+.still-list .todo-main { flex: 1; display: flex; flex-direction: column; }
+.still-body input[type="search"] { flex: 1 1 260px; }
+.former-table td .control.small { margin-left: 8px; padding: 2px 8px; font-size: 13px; }
+.still-body .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.still-body .row input[type="search"] { flex: 1 1 320px; width: auto; }
+.still-body .wr-due { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

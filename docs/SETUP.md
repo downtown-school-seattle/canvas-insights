@@ -660,6 +660,16 @@ classes stay in Results by college; delete it another year. Each deletion is
 logged in the settings history. Course evaluation answers are anonymous and
 aren't affected.
 
+**Someone who's left still shows as current?** Students count as current
+while they're in any active Canvas course, so one they're never taken out of
+(Health, an advisory) keeps them current. Under the same heading, Insights
+lists courses that are the only active course for some students; choose
+**Doesn't count** and those students move to Former students (stored as
+`not_current_courses` on the 4-year planner's settings; **Count it again**
+undoes it). For a single student, find them and **Mark as left** with the
+date they left; **Undo** puts them back. Canvas isn't changed either way, so
+remove them from the course in Canvas too.
+
 ## Usage: is Insights helping?
 
 Insights admins open **Usage** from Home (or Settings → Insights admins) to

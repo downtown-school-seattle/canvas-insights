@@ -64,7 +64,7 @@ def former() -> tuple[list[dict], dict]:
     from .planner import STUDENTS, _class_of, _today, advisees, config, is_current, year_of
 
     today = _today()
-    docs = [d for d in _store().all(STUDENTS) if d.get("history") or d.get("records")]
+    docs = [d for d in _store().all(STUDENTS) if d.get("history") or d.get("records") or d.get("left_on")]
     current = [d for d in docs if is_current(d, today)]
     in_session = bool(current)
     graduated_by = year_of(today)  # the class of this year's seniors is year_of + 1
@@ -75,7 +75,9 @@ def former() -> tuple[list[dict], dict]:
         if is_current(d, today):
             continue
         cls = d.get("class_of") or _class_of(d.get("email", ""), cfg)
-        if cls and int(cls) <= graduated_by:
+        if d.get("left_on"):
+            why = f"Marked as left {_day(d['left_on'])}" + (f" by {d['left_by']}" if d.get("left_by") else "")
+        elif cls and int(cls) <= graduated_by:
             why = f"Graduated (class of {cls})"
         elif in_session:
             why = "Not in any active course"
@@ -85,7 +87,7 @@ def former() -> tuple[list[dict], dict]:
         ends = sorted(c.get("end") or c.get("course_end") or "" for c in d.get("history") or [])
         recs = _records(sid)
         out.append({"id": sid, "name": d.get("name", ""), "email": d.get("email", ""), "class_of": cls, "why": why,
-                    "last_course_end": next((e for e in reversed(ends) if e), ""),
+                    "marked": bool(d.get("left_on")), "last_course_end": next((e for e in reversed(ends) if e), ""),
                     "holds": {k: len(v) for k, v in recs.items()}, "advisors": len(adv.get(str(sid)) or [])})
     # Graduates whose plan is already gone but whose counseling records were kept.
     seen = {r["id"] for r in out} | {int(d.get("student_id") or d["id"]) for d in docs}
@@ -100,6 +102,113 @@ def former() -> tuple[list[dict], dict]:
     out.sort(key=lambda r: (r["class_of"] or 0, (r["name"] or "").lower()))
     read = max((d.get("fetched_at") or "" for d in docs), default="")
     return out, {"in_session": in_session, "current": len(current), "read_at": read}
+
+
+def _day(iso: str) -> str:
+    try:
+        from datetime import date
+
+        d = date.fromisoformat(iso[:10])
+    except ValueError:
+        return iso
+    return d.strftime("%b ") + str(d.day) + d.strftime(", %Y")
+
+
+@bp.route("/api/cleanup/lingering")
+def lingering():
+    """Courses that are the only thing keeping someone "current": a Health
+    or advisory course students stay enrolled in after everything else has
+    ended. An admin can say such a course doesn't count."""
+    from .planner import STUDENTS, _today, active_course, is_current
+
+    if not _admin():
+        return _refuse(403, "Only Insights admins clean up former students.")
+    today = _today()
+    ignored = set(settings_store.school().not_current_courses)
+    courses: dict[int, dict] = {}
+    for d in _store().all(STUDENTS):
+        if not is_current(d, today):
+            continue
+        active = [c for c in d.get("history") or [] if active_course(c, today)]
+        for c in active:
+            cid = int(c.get("course_id") or 0)
+            row = courses.setdefault(cid, {"id": cid, "name": c.get("name", ""), "code": c.get("code", ""),
+                                           "term": c.get("term", ""), "students": 0, "only": 0, "names": []})
+            row["students"] += 1
+            if len(active) == 1:
+                row["only"] += 1
+                if len(row["names"]) < 6:
+                    row["names"].append(d.get("name", ""))
+    names = {}
+    for d in _store().all(STUDENTS):
+        for c in d.get("history") or []:
+            if c.get("course_id") and int(c["course_id"]) in ignored:
+                names[int(c["course_id"])] = {"id": int(c["course_id"]), "name": c.get("name", ""), "code": c.get("code", ""),
+                                              "term": c.get("term", "")}
+    rows = sorted((r for r in courses.values() if r["only"]), key=lambda r: -r["only"])
+    return jsonify({"courses": rows[:15], "ignored": [names.get(i, {"id": i, "name": f"Course {i}", "code": "", "term": ""})
+                                                      for i in sorted(ignored)]})
+
+
+@bp.route("/api/cleanup/current")
+def find_current():
+    """Current students matching a name or email, to mark one as left."""
+    from .planner import STUDENTS, _today, is_current
+
+    if not _admin():
+        return _refuse(403, "Only Insights admins clean up former students.")
+    q = (request.args.get("q") or "").strip().lower()
+    if len(q) < 2:
+        return jsonify({"students": []})
+    today = _today()
+    rows = [{"id": int(d.get("student_id") or d["id"]), "name": d.get("name", ""), "email": d.get("email", "")}
+            for d in _store().all(STUDENTS) if is_current(d, today)
+            and (q in (d.get("name") or "").lower() or q in (d.get("email") or "").lower())]
+    return jsonify({"students": sorted(rows, key=lambda r: r["name"].lower())[:20]})
+
+
+@bp.route("/api/cleanup/left", methods=["POST"])
+def mark_left():
+    """{"id", "on": "YYYY-MM-DD"} marks a student Canvas still has enrolled as
+    having left; {"id", "undo": true} takes it back. Canvas isn't changed:
+    remove them from their courses there too, or they'll still see them."""
+    from .desk import _csrf_ok
+    from .planner import STUDENTS, _today
+
+    if not _admin():
+        return _refuse(403, "Only Insights admins clean up former students.")
+    if not _csrf_ok():
+        return _refuse(400, "Reload the page and try again.")
+    body = request.get_json(silent=True) or {}
+    sid = str(body.get("id") or "")
+    store = _store()
+    doc = store.get(STUDENTS, sid) if sid.isdigit() else None
+    if doc is None:
+        return _refuse(404, "That student isn't on the 4-year planner. Read every student from Canvas there first.")
+    me = (session.get("user") or {}).get("name", "")
+    if body.get("undo"):
+        def change(d):
+            d.pop("left_on", None)
+            d.pop("left_by", None)
+            return d
+        store.update(STUDENTS, sid, change)
+        settings_store.record("admins", f"{doc.get('name', 'A student')} is current again")
+    else:
+        on = str(body.get("on") or _today().isoformat())[:10]
+        try:
+            from datetime import date
+
+            date.fromisoformat(on)
+        except ValueError:
+            return _refuse(400, "Choose the date they left.")
+
+        def change(d):
+            d["left_on"], d["left_by"] = on, me
+            return d
+        store.update(STUDENTS, sid, change)
+        settings_store.record("admins", f"Marked {doc.get('name', 'a student')} as left ({on})")
+    rows, info = former()
+    return jsonify({"students": rows, "parts": PARTS, **info})
 
 
 @bp.route("/api/cleanup/former")

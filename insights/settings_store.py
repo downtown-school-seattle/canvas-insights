@@ -212,6 +212,15 @@ def _features(v):
 # --- What can be changed, and how each is checked ------------------------------
 
 
+def _ids(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list of courses")
+    try:
+        return sorted({int(x) for x in v})
+    except (TypeError, ValueError):
+        raise Invalid("should be a list of courses")
+
+
 def _parts(v):
     if not isinstance(v, list):
         raise Invalid("should be a list")
@@ -434,6 +443,8 @@ FIELDS: dict[str, Field] = {
                                lambda v: tuple(_grades(v)), list),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
+    "not_current_courses": Field("planner", "Courses that don't make a student current", lambda v: _ids(v),
+                                 lambda v: tuple(_ids(v)), list),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),
     # Curriculum map
     "departments": Field("curriculum", "Departments from course codes", _departments,
