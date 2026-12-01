@@ -39,6 +39,7 @@ AREAS = {
     "evals": "Course evaluations",
     "recovery": "Work recovery",
     "counseling": "College counseling",
+    "eap": "Academic support",
 }
 # The parts of Insights an admin can switch off for the whole school.
 FEATURES = {
@@ -50,6 +51,7 @@ FEATURES = {
     "evals": "Course evaluations",
     "recovery": "Work recovery",
     "counseling": "College counseling",
+    "eap": "Academic support (EAP)",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year
@@ -397,6 +399,7 @@ FIELDS: dict[str, Field] = {
     "diff_tags_active_only": Field("support", "Tags only needed in active courses", _bool),
     "diff_tags_skip_pattern": Field("support", "Courses that never need tags", _pattern()),
     "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
+    "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),
     # Curriculum map

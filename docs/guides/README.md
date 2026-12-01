@@ -16,6 +16,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Admins: change settings and choose who can](admins-settings.md)
 - [Coordinators and teachers: work recovery](work-recovery.md)
 - [Counselors, students and teachers: college counseling](college-counseling.md)
+- [The academic support team, advisors, teachers and students: academic support plans](academic-support.md)
 
 "Insights" is the default name of the link in Canvas's left-hand menu; if
 your school renamed it, use your name.

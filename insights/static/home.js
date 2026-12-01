@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const view = $("view");
 
-  const AREA = { requests: "Requests", recovery: "Work recovery", counseling: "College counseling", evals: "Course evaluations", planner: "4-year plan" };
+  const AREA = { requests: "Requests", recovery: "Work recovery", counseling: "College counseling", eap: "Academic support", evals: "Course evaluations", planner: "4-year plan" };
 
   function draw(d) {
     const items = d.items;

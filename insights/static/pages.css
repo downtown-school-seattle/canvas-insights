@@ -171,3 +171,30 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .counseling .figure .value, .counseling .figure .label { display: block; }
 .counseling .figure .value { font-size: 22px; }
 .notes-list .muted { display: block; }
+
+/* --- Academic support (EAP) ------------------------------------------------- */
+.eap-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.kind-tag.eapk-warning { background: var(--amber-wash); color: var(--amber); }
+.kind-tag.eapk-dca { background: #efe8f6; color: #5b3a7a; }
+.state.eap-open { color: var(--red); background: var(--red-wash); }
+.state.eap-monitoring { color: var(--amber); background: var(--amber-wash); }
+.state.eap-closed { color: #2f6b3a; background: #e9f4ec; }
+.eap-trend { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eap-t td, .eap-t th { vertical-align: top; }
+.eap-t td.when.hot { color: var(--red); font-weight: 600; }
+.snap-t { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+.snap-t th, .snap-t td { padding: 4px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
+.snap-t .num { text-align: right; font-variant-numeric: tabular-nums; }
+.snap-t td.zero { color: var(--pencil); }
+.snap-t td.hot { color: var(--red); font-weight: 600; }
+.sub-h { font-size: 14px; font-weight: 600; margin: 16px 0 6px; color: var(--graphite); }
+.eap-actions > li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.eap-actions > li .todo-main { flex: 1; }
+.eap-actions input[type="checkbox"] { margin-top: 4px; }
+.is-done-text { text-decoration: line-through; color: var(--pencil); }
+.input-block { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.input-block textarea { width: 100%; margin-top: 6px; }
+.checkins > li { display: block; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.checkins p { margin: 0 0 4px; }
+.eap .sheet.pad textarea, .eap .sheet.pad input[type="text"] { width: 100%; }
+.eap .add-row input[type="text"] { flex: 1 1 240px; width: auto; }
