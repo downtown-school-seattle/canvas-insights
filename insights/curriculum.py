@@ -1200,7 +1200,7 @@ def _modules(client: CanvasClient, canvas_id: int, summatives: list[dict]) -> li
         name = (m.get("name") or "").strip()
         out.append({"id": m["id"], "name": name, "position": m.get("position") or 0,
                     "items": len(items or []), "summatives": sums,
-                    "unit_like": bool(name) and not NOT_A_UNIT.search(name)})
+                    "unit_like": bool(name) and bool(items) and not NOT_A_UNIT.search(name)})
     out.sort(key=lambda m: m["position"])
     return out
 

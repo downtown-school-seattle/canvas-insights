@@ -4,6 +4,19 @@
 (function () {
   "use strict";
 
+  // Pages build optional parts as `cond ? node : null`. The DOM's own
+  // append/replaceChildren would print those as the text "null", so leave
+  // empty parts out everywhere.
+  for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+    for (const name of ["append", "prepend", "replaceChildren", "after", "before"]) {
+      const orig = proto[name];
+      if (typeof orig !== "function" || orig.__keepsNull === false) continue;
+      const wrapped = function (...nodes) { return orig.apply(this, nodes.filter((n) => n !== null && n !== undefined && n !== false)); };
+      wrapped.__keepsNull = false;
+      proto[name] = wrapped;
+    }
+  }
+
   const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
   const user = (document.querySelector('meta[name="insights-user"]') || {}).content || "";
 
