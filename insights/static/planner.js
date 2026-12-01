@@ -153,6 +153,8 @@
     if (item.lab && item.subject === "science") tags.push("Lab");
     if (item.kind === "transfer") tags.push("Transfer" + (item.school ? ": " + item.school : ""));
     if (isGoa(item)) tags.push("Global Online Academy");
+    if (item.summer) tags.push("Over the summer" + (item.where ? ": " + item.where : ""));
+    if (item.kind === "summer") tags.push("Summer" + (item.school ? ": " + item.school : ""));
     if (item.source === "record" && item.hours) tags.push(fmt(item.hours) + " hours");
     if (tags.length) blk.append(el("span", { class: "blk-tag", text: tags.join(". ") }));
     if (item.note) blk.append(el("span", { class: "blk-note", text: item.note }));
@@ -168,7 +170,8 @@
     return blk;
   }
 
-  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits, provider: i.provider || "" }; }
+  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits, provider: i.provider || "", summer: !!i.summer, where: i.where || "" }; }
+  const summerLabel = (col) => "Summer before grade " + col.grade;
   const isGoa = (c) => c && c.provider === "goa";
   function studentUrl() { return "/api/planner/students/" + plan.student.id; }
 
@@ -249,8 +252,16 @@
     const list = el("ul", { class: "pick-list" });
     const msg = el("p", { class: "status", role: "status" });
     const planned = () => col.items.filter((i) => i.source === "plan").map(planCourse);
-    const add = (c) => act(msg, () => api(studentUrl() + "/plan", { year: col.year, courses: planned().concat([c]) }))
-      .then((o) => { if (o) announce((c.name || c.code) + " added to " + col.year + "."); });
+    // Over the summer before this year, for credit (and where).
+    const summer = el("input", { type: "checkbox", "aria-label": "Over the summer before grade " + col.grade });
+    const whereSummer = el("input", { type: "text", maxlength: "120", placeholder: "Where, e.g. a summer program", "aria-label": "Where over the summer", hidden: true });
+    summer.addEventListener("change", () => { whereSummer.hidden = !summer.checked; if (summer.checked) whereSummer.focus(); });
+    const add = (c) => {
+      const course = summer.checked ? { ...c, summer: true, where: whereSummer.value.trim() } : c;
+      return act(msg, () => api(studentUrl() + "/plan", { year: col.year, courses: planned().concat([course]) }))
+        .then((o) => { if (o) announce((c.name || c.code) + (summer.checked ? " added for the summer before " : " added to ") + col.year + "."); });
+    };
+    const summerRow = col.when === "future" ? el("div", { class: "summer-pick" }, [el("label", { class: "check" }, [summer, " " + summerLabel(col) + ", for credit"]), whereSummer]) : null;
     const taken = new Set(plan.columns.flatMap((c) => c.items).map((i) => (i.code || "").toLowerCase()).filter(Boolean));
     const draw = () => {
       const term = q.value.trim().toLowerCase();
@@ -283,7 +294,7 @@
     const other = el("details", { class: "other-course" }, [el("summary", { text: base.goa ? "A GOA course, or one not on the list?" : "Not on the list?" }), el("div", { class: "row wrap" }, [where, name, subj, cr,
       el("button", { class: "control", type: "button", text: "Add", on: { click: () => { if (name.value.trim()) add({ name: name.value.trim(), subject: subj.value, credits: cr.value, code: "", provider: where ? where.value : "" }); } } })].filter(Boolean))]);
 
-    d.append(el("summary", { class: "control add-btn", text: "Add a course" }), el("div", { class: "pick" }, [q, list, other, msg]));
+    d.append(el("summary", { class: "control add-btn", text: "Add a course" }), el("div", { class: "pick" }, [summerRow, q, list, other, msg].filter(Boolean)));
     return d;
   }
 
@@ -390,12 +401,14 @@
         transfer: ["title", "school", "subject", "credits", "year", "lab", "note"],
         credit: ["title", "subject", "credits", "year", "lab", "note"],
         goa: ["title", "subject", "credits", "year", "lab", "note"],
+        summer: ["title", "school", "subject", "credits", "year", "lab", "note"],
         pe: ["title", "hours", "year", "note"],
         service: ["title", "hours", "year", "note"],
         waiver: ["subject", "credits", "note"],
       }[k];
       for (const [name, w] of Object.entries(wrap)) w.hidden = !show.includes(name);
       wrap.note.querySelector("label").textContent = k === "waiver" ? "Why it's waived" : "Note";
+      wrap.school.querySelector("label").textContent = k === "summer" ? "Where" : "School";
       f.title.placeholder = k === "pe" ? "e.g. Cross-country, fall season" : k === "service" ? "e.g. Food bank" : k === "goa" ? "e.g. Astronomy" : "";
       if (k === "goa" && f.credits.value === "1") f.credits.value = "0.5";
       if (k === "transfer") f.year.value = years[0];
@@ -532,23 +545,35 @@
   function nextYear(p, col) {
     const can = p.can.plan;
     const items = p.columns.flatMap((c) => c.items);
-    const taken = new Set(items.filter((i) => i.status === "earned" || i.status === "current").map((i) => (i.code || "").toLowerCase()).filter(Boolean));
+    // A course planned for the summer counts as done when ranking what comes
+    // next: Algebra 2 over the summer puts Precalculus next.
+    const summerDone = items.filter((i) => i.source === "plan" && i.summer && i.year <= Number(col.year.slice(0, 4)));
+    const taken = new Set(items.filter((i) => i.status === "earned" || i.status === "current").concat(summerDone).map((i) => (i.code || "").toLowerCase()).filter(Boolean));
     const plannedAll = new Set(items.filter((i) => i.source === "plan").map((i) => (i.code || "").toLowerCase()).filter(Boolean));
     const nextItems = col.items.filter((i) => i.source === "plan");
+    const yearItems = nextItems.filter((i) => !i.summer);
+    const summerItems = nextItems.filter((i) => i.summer);
+    const mode = { summer: window.__plannerSummer === col.year };
+    const whereIn = el("input", { type: "text", maxlength: "120", placeholder: "Where, e.g. a summer program", "aria-label": "Where over the summer", value: window.__plannerWhere || "" });
+    whereIn.addEventListener("input", () => { window.__plannerWhere = whereIn.value; });
     const msg = el("p", { class: "status", role: "status" });
     const save = (courses, said) => act(msg, () => api(studentUrl() + "/plan", { year: col.year, courses })).then((o) => { if (o) announce(said); });
-    const add = (c) => save(nextItems.map(planCourse).concat([{ code: c.code, name: c.name, subject: c.subject, credits: c.credits }]), (c.name || c.code) + " added to " + col.year + ".");
+    const add = (c) => save(nextItems.map(planCourse).concat([{ code: c.code, name: c.name, subject: c.subject, credits: c.credits, provider: c.provider || "",
+      ...(mode.summer ? { summer: true, where: whereIn.value.trim() } : {}) }]),
+      (c.name || c.code) + (mode.summer ? " added for the summer before " : " added to ") + col.year + ".");
     const remove = (i) => save(nextItems.filter((x) => x.id !== i.id).map(planCourse), (i.name || i.code) + " taken off " + col.year + ".");
 
     const rows = [];
     for (const r of p.requirements) {
-      const history = items.filter((i) => i.subject === r.id && (i.status === "earned" || i.status === "current")).sort((a, b) => a.year - b.year);
-      const here = nextItems.filter((i) => i.subject === r.id);
+      const history = items.filter((i) => i.subject === r.id && (i.status === "earned" || i.status === "current")).sort((a, b) => a.year - b.year)
+        .concat(summerDone.filter((i) => i.subject === r.id));
+      const here = (mode.summer ? summerItems : yearItems).filter((i) => i.subject === r.id);
       const opts = can ? options(r.id, taken, plannedAll) : [];
       if (!history.length && !here.length && !opts.length) continue;
       const need = r.missing > 0;
-      const chips = history.map((i) => el("span", { class: "fchip " + (i.status === "current" ? "now" : "done") + " " + subjClass(i.subject), title: i.name, "data-end": "1" }, [
-        el("span", { class: "fchip-code", text: i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) })]));
+      const chips = history.map((i) => el("span", { class: "fchip " + (i.summer ? "summer" : i.status === "current" ? "now" : "done") + " " + subjClass(i.subject), title: i.summer ? i.name + ", planned over the summer" : i.name, "data-end": "1" }, [
+        el("span", { class: "fchip-code", text: i.summer ? "Summer" : i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) }),
+        i.summer && can && col.plan.status !== "approved" && i.year === Number(col.year.slice(0, 4)) ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off the summer", text: "×", on: { click: () => remove(i) } }) : null]));
       const optChip = (o) => {
         const chip = el("button", { type: "button", class: "fchip opt rank-" + o.rank + " " + subjClass(r.id), draggable: "true", "data-code": o.c.code,
           title: o.why || "Add to " + col.year, "aria-label": "Add " + o.c.name + " to " + col.year + (o.why ? " (" + o.why + ")" : ""),
@@ -579,7 +604,7 @@
         el("div", { class: "fsubj" }, [el("strong", { class: subjClass(r.id), text: r.name }),
           el("span", { class: need ? "fneed" : "muted", text: need ? fmt(r.missing) + " still needed" : "Met" })]),
         el("div", { class: "fpast" }, chips.length ? chips : [el("span", { class: "muted small", text: "Nothing yet" })]),
-        el("div", { class: "fnext" }, plannedHere.length ? [...plannedHere, another].filter(Boolean) : can ? [optBox] : [el("span", { class: "muted small", text: "Nothing planned" })]),
+        el("div", { class: "fnext" }, plannedHere.length ? [...plannedHere, another].filter(Boolean) : can ? [optBox] : [el("span", { class: "muted small", text: mode.summer ? "Nothing over the summer" : "Nothing planned" })]),
         (() => { const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "flines"); svg.setAttribute("aria-hidden", "true"); return svg; })(),
       ]));
     }
@@ -588,7 +613,12 @@
     const tray = el("aside", { class: "ftray", "aria-label": col.year + " plan" }, [
       el("h3", { text: "Grade " + col.grade + ", " + col.year }),
       el("p", { class: "muted", text: credits(total) + (can ? ". Click a course, or drag it here." : "") }),
-      el("ul", { class: "plain ftray-list" }, nextItems.length ? nextItems.map((i) => el("li", {}, [
+      summerItems.length ? el("p", { class: "ftray-sub", text: summerLabel(col) }) : null,
+      summerItems.length ? el("ul", { class: "plain ftray-list" }, summerItems.map((i) => el("li", {}, [
+        el("span", { class: "dot " + subjClass(i.subject), "aria-hidden": "true" }), el("span", { class: "ftray-name", text: canvasName(i) + (i.where ? " (" + i.where + ")" : "") }), el("span", { class: "muted", text: fmt(i.credits) }),
+        can && col.plan.status !== "approved" ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off", text: "×", on: { click: () => remove(i) } }) : null]))) : null,
+      summerItems.length ? el("p", { class: "ftray-sub", text: "During " + col.year }) : null,
+      el("ul", { class: "plain ftray-list" }, yearItems.length ? yearItems.map((i) => el("li", {}, [
         el("span", { class: "dot " + subjClass(i.subject), "aria-hidden": "true" }), el("span", { class: "ftray-name", text: canvasName(i) + (isGoa(i) ? " (GOA)" : "") }), el("span", { class: "muted", text: fmt(i.credits) }),
         can && col.plan.status !== "approved" ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off", text: "×", on: { click: () => remove(i) } }) : null,
       ])) : [el("li", { class: "muted", text: "Nothing yet." })]),
@@ -605,10 +635,20 @@
         if (c) add(c);
       });
     }
+    // Choose whether clicks add to the year or to the summer before it.
+    const modeBar = can && col.plan.status !== "approved" ? el("div", { class: "fmode" }, [
+      el("span", { class: "muted", text: "Adding to:" }),
+      el("div", { class: "seg", role: "group", "aria-label": "Adding to" }, [[false, col.year], [true, summerLabel(col)]].map(([s, t]) =>
+        el("button", { type: "button", class: "chip", "aria-pressed": String(mode.summer === s), text: t, on: { click: () => {
+          window.__plannerSummer = s ? col.year : null; window.Insights.keepScroll(drawPlan);
+        } } }))),
+      mode.summer ? whereIn : null,
+      mode.summer ? el("span", { class: "muted small", text: "For credit, so next year's options move up: Algebra 2 over the summer puts Precalculus next." }) : null,
+    ]) : null;
     const flow = el("div", { class: "flow" }, [
-      el("div", { class: "flow-head", "aria-hidden": "true" }, [el("span", { text: "Requirement" }), el("span", { text: "Taken and taking" }), el("span", { text: "Next year" })]),
+      el("div", { class: "flow-head", "aria-hidden": "true" }, [el("span", { text: "Requirement" }), el("span", { text: "Taken and taking" }), el("span", { text: mode.summer ? summerLabel(col) : "Next year" })]),
       ...rows]);
-    const box = el("div", { class: "nextyear" }, [flow, tray]);
+    const box = el("div", { class: "nextyear" }, [modeBar, flow, tray].filter(Boolean));
     // Lines from each subject's latest course to its options, drawn once laid out.
     const draw = () => {
       for (const row of flow.querySelectorAll(".frow")) {

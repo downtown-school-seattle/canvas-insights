@@ -441,6 +441,20 @@ in your student information system.
   open the plan (at most every 6 hours). Advisors see what was last read;
   a Canvas admin can read every student at once from the Students tab.
 
+### Summer courses
+
+A student who'll take a course for credit over the summer (Algebra 2, so
+they can take Precalculus next year) plans it in the year that follows it:
+
+- In **Plan next year**, switch **Adding to** to **Summer before grade N**,
+  say where if you know, and click the course. It shows as a dashed
+  "Summer" course after what they've taken, and next year's options move up
+  as if it's done. Switch back to the year to choose what comes next.
+- On the four-year view, **Add a course** in a future year has **Summer before
+  grade N, for credit**.
+- Once it's done, record it under **Summer course** in the student's records,
+  with where, what it counts toward and the credits.
+
 ### Global Online Academy
 
 If students take Global Online Academy courses, tick **Global Online Academy

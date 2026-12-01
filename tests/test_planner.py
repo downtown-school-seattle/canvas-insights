@@ -370,3 +370,21 @@ def test_global_online_academy_courses(papp, fake, admin, student):
     assert r.status_code == 200, r.get_json()
     rec = next(i for c in r.get_json()["columns"] for i in c["items"] if i.get("kind") == "goa")
     assert rec["provider"] == "goa" and rec["status"] == "earned"
+
+
+def test_a_course_over_the_summer_for_credit(papp, fake, admin, student):
+    assert student.get("/api/planner").status_code == 200
+    y = this_year()
+    r = student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(y + 1), "courses": [
+        {"name": "Algebra 2", "code": "", "subject": "math", "credits": 1, "summer": True, "where": "Summer school"},
+        {"name": "Precalculus", "code": "", "subject": "math", "credits": 1}]})
+    assert r.status_code == 200, r.get_json()
+    col = next(c for c in r.get_json()["columns"] if c["year"] == label(y + 1))
+    planned = [i for i in col["items"] if i["source"] == "plan"]
+    assert [(i["name"], i["summer"], i["where"]) for i in planned] == [("Algebra 2", True, "Summer school"),
+                                                                       ("Precalculus", False, "")]  # summer first
+    # Done: recorded as summer credit.
+    r = admin.post(f"/api/planner/students/{DEVON}/records", {"kind": "summer", "title": "Algebra 2", "school": "Summer school",
+                                                             "subject": "math", "credits": 1, "year": label(y)})
+    assert r.status_code == 200, r.get_json()
+    assert any(i.get("kind") == "summer" for c in r.get_json()["columns"] for i in c["items"])
