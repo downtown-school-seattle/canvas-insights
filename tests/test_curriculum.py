@@ -174,7 +174,7 @@ def test_earlier_years_are_read_only(teacher, cmap_app):
     resp = teacher.post("/api/curriculum/courses/MATH-ALG1/copy", {})
     assert resp.status_code == 200
     page = resp.get_json()["page"]
-    assert page["units"][0]["title"] == "Unit 1: Linear equations" and page["units"][0]["examples"] == []
+    assert page["units"][0]["title"] == "Unit 1: Linear equations" and page["units"][0]["examples"] == [7]  # still shown from last year
     assert teacher.post("/api/curriculum/courses/MATH-ALG1/copy", {}).status_code == 409
 
 
@@ -428,3 +428,25 @@ def test_students_cannot_add_earlier_courses(student, fake):
     old_course(fake)
     assert student.get("/api/curriculum/earlier").status_code == 403
     assert student.post("/api/curriculum/earlier", {"canvas_id": 777}).status_code == 403
+
+
+def test_earlier_years_of_the_same_course_code(admin, teacher, fake):
+    old_course(fake, cid=778, code="MATH-ALG1", name="Algebra 1")
+    admin.get("/api/curriculum")
+    d = admin.get("/api/curriculum/courses/MATH-ALG1").get_json()
+    assert d["earlier_years"] == [] and not d["earlier_read_at"]
+    out = admin.post("/api/curriculum/courses/MATH-ALG1/earlier-years", {}).get_json()
+    assert out["courses"] == 1
+    older = out["earlier_years"]
+    assert [e["canvas_id"] for e in older] == [778] and older[0]["year"] < year() and older[0]["summatives"]
+    assert older[0]["teachers"] == ["Taylor Teacher"]
+    # Its summatives can be a unit's examples this year.
+    sid = older[0]["summatives"][0]["id"]
+    assert teacher.post("/api/curriculum/courses/MATH-ALG1", {"description": "x", "units": [unit(examples=[sid])]}).status_code == 200
+    d = teacher.get("/api/curriculum/courses/MATH-ALG1").get_json()
+    assert d["earlier_read_at"] and d["earlier_years"][0]["canvas_id"] == 778
+    # It isn't a course on this year's map.
+    assert all(c["canvas_ids"] != [778] for c in admin.get("/api/curriculum").get_json()["courses"])
+    # Leads can read every course's earlier years at once; teachers can't.
+    assert teacher.post("/api/curriculum/earlier-years", {}).status_code == 403
+    assert admin.post("/api/curriculum/earlier-years", {}).get_json()["courses"] == 1

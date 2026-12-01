@@ -971,3 +971,9 @@ table.mix th[scope="row"] { font-weight: 400; }
 .earlier-list { margin: 0; }
 .earlier-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
 .earlier-row .muted { font-size: 13px; }
+.earlier-years > li { padding: 6px 0; border-top: 1px solid var(--rule); }
+.earlier-years summary { cursor: pointer; }
+.sums-mini { margin: 6px 0 4px 18px; font-size: 14px; }
+.sums-mini li { padding: 2px 0; }
+.ex-older { margin-top: 10px; }
+.ex-older > summary { cursor: pointer; color: var(--accent, #1f4e8c); font-size: 14px; }
