@@ -463,7 +463,7 @@
     } else if (p.student.fetched_at) {
       actions.append(el("span", { class: "updated", text: "From Canvas " + when(p.student.fetched_at) }));
     }
-    const back = !mine && base.me.advisor ? el("p", { class: "back" }, el("a", { href: "#students", text: "All students" })) : null;
+    const back = !mine && base.me.advisor ? el("p", { class: "back" }, [el("a", { href: "#students", text: "All students" }), "  ", el("a", { href: "/students#" + p.student.id, text: "Profile" })]) : null;
     const err = el("p", { class: "status error", id: "planError", role: "alert", hidden: true });
     const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
     const help = mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))

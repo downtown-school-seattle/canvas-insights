@@ -165,6 +165,9 @@ def tools() -> list[dict]:
     if on("eap") and (session.get("eap") or settings_store.can_edit("eap")):
         out.append({"key": "eap", "href": "/eap", "title": "Academic support",
                     "text": "Your plan with the academic support team." if student else "Extra Accountability Procedures: plans, check-ins and teacher input."})
+    if session.get("profiles") and not student:
+        out.append({"key": "students", "href": "/students", "title": "Students",
+                    "text": "One student at a glance: absences, plans, support and counseling, as far as you can see them."})
     if on("support") and canvas_admin:
         out.append({"key": "support", "href": "/support", "title": "Student support",
                     "text": "Every student's grades, missing work and flags across their courses. Takes a minute to read from Canvas."})
@@ -206,8 +209,12 @@ def data():
         except StoreError as e:  # one part failing never hides the rest
             current_app.logger.warning("home: %s", e)
     items.sort(key=lambda i: (not i.get("urgent"), i.get("due") or "9999"))
-    from . import notify
+    from . import notify, profile
 
+    try:
+        session["profiles"] = profile.sees_page()
+    except StoreError:
+        pass
     summary = None
     if not session.get("student") and notify.digest_running():
         summary = (current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}).get("digest") or "daily"

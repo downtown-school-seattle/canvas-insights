@@ -17,6 +17,8 @@
                                   #    /demo/counseling/teacher
                                   # or /demo/eap (the academic support team), /demo/eap/advisor,
                                   #    /demo/eap/teacher, /demo/eap/student
+                                  # or /demo/students (an admin), /demo/students/advisor,
+                                  #    /demo/students/teacher
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -46,6 +48,7 @@ app = create_app(
         api_client_id=API_CLIENT_ID,
         api_client_secret="api-secret",
         session_secret="demo-only-" + "x" * 40,
+        reminder_sender="insights@example.org",  # so Home shows the summary email choice (nothing is sent)
         tool_private_key_pem=pem(make_key()),
         school=SchoolSettings(name="Demo School", section_label_pattern=r"(Block ?\d+)",
                               departments=curriculum_demo.DEPARTMENTS),
@@ -151,6 +154,8 @@ def _seed_curriculum():
             flows_demo.seed_requests(app.extensions["request_store"], TEACHER_ID, today, now)
             flows_demo.seed_eap(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                 {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
+            flows_demo.seed_profile(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
+                                    {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                        planner.year_of(today) + 1, today, now, fake)
             from insights import settings_store
@@ -302,6 +307,22 @@ def demo_eap_teacher():
 @app.route("/demo/eap/student")
 def demo_eap_student():
     return _as(2003, "Jordan Ellis", "jordane28@example.org", student=True, to="/eap")
+
+
+@app.route("/demo/students")
+def demo_students():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", admin=True, to="/students#2003")
+
+
+@app.route("/demo/students/advisor")
+def demo_students_advisor():
+    p = flows_demo.ADVISOR
+    return _as(p["id"], p["name"], "riley@example.org", to="/students#2003")
+
+
+@app.route("/demo/students/teacher")
+def demo_students_teacher():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/students#2003")
 
 
 @app.route("/demo/counseling/student")

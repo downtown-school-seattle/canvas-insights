@@ -201,4 +201,24 @@ tr.late td, tr.late th { background: var(--red-wash); }
 
 /* Home: how often the summary email comes */
 .home-summary { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--pencil); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.home-summary select { font: inherit; }
+.home-summary select { font: inherit; width: auto; max-width: 100%; }
+
+/* --- Students: one student at a glance ------------------------------------- */
+.student-list { columns: 3 220px; column-gap: 24px; padding: 8px 16px 16px; }
+.student-list li { break-inside: avoid; padding: 4px 0; }
+.student-list a { text-decoration: none; color: var(--graphite); }
+.student-list a strong { color: var(--ink); font-weight: 600; }
+.student-list a:hover strong, .student-list a:focus-visible strong { text-decoration: underline; }
+.student-list .kind-tag { margin-left: 6px; }
+.pr-classes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.pr-classes .chip { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--sheet); border: 1px solid var(--rule); font-size: 13.5px; }
+.pr-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
+.pr-grid .sheet { margin: 0; }
+.pr-sec .sheet-h a { color: inherit; text-decoration: none; }
+.pr-sec .sheet-h a:hover { text-decoration: underline; }
+.pr-rows > li.pr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.pr-rows > li.pr-row:first-child { border-top: 0; }
+.pr-text { color: var(--ink); font-weight: 500; }
+.pr-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; flex: none; }
+.pr-side .state { white-space: nowrap; }
