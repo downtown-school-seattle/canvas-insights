@@ -18,6 +18,7 @@
   function flashNode() { if (!flash) return null; const n = status("ok", flash); flash = ""; return n; }
   function stagePill(s) { return el("span", { class: "stage stage-" + s.toLowerCase(), text: s }); }
   function recPill(s) { return el("span", { class: "state rec-" + s, text: base.rec_states[s] || s }); }
+  const on = (part) => !base.parts || base.parts.includes(part);
   function gradeYears() { const s = base.senior_class; return [s, s + 1, s + 2, s + 3]; }
   function yearLabel(y) { const g = 12 - (y - base.senior_class); return "Class of " + y + (g >= 9 && g <= 12 ? " (grade " + g + ")" : ""); }
   function download(name, rows) {
@@ -270,7 +271,7 @@
     const yearSel = el("select", { "aria-label": "Class year" }, [el("option", { value: "all", text: "Every class year" }), ...d.years.map((y) => el("option", { value: String(y), text: yearLabel(y) }))]);
     yearSel.value = caseState.cls;
     const q = el("input", { type: "search", placeholder: "Search students", "aria-label": "Search", value: caseState.q });
-    const sort = el("select", { "aria-label": "Sort" }, [["name", "Name"], ["deadline", "Next deadline"], ["forms", "Fewest questionnaires done"], ["recs", "Fewest letters"]].map(([v, t]) => el("option", { value: v, text: t })));
+    const sort = el("select", { "aria-label": "Sort" }, [["name", "Name"], ...(on("lists") ? [["deadline", "Next deadline"]] : []), ...(on("questionnaires") ? [["forms", "Fewest questionnaires done"]] : []), ...(on("letters") ? [["recs", "Fewest letters"]] : [])].map(([v, t]) => el("option", { value: v, text: t })));
     sort.value = caseState.sort;
     const body = el("div", { class: "table-wrap" });
     const count = el("p", { class: "req-count", role: "status" });
@@ -283,17 +284,18 @@
       rows.sort(by[caseState.sort]);
       count.textContent = plural(rows.length, "student");
       body.replaceChildren(rows.length ? el("table", { class: "case-t" }, [
-        el("thead", {}, el("tr", {}, ["Student", "Questionnaires", "Letters", "Colleges", "Next deadline", "Results"].map((t) => el("th", { scope: "col", text: t })))),
+        el("thead", {}, el("tr", {}, ["Student", ...(on("questionnaires") ? ["Questionnaires"] : []), ...(on("letters") ? ["Letters"] : []),
+          ...(on("lists") ? ["Colleges", "Next deadline", "Results"] : [])].map((t) => el("th", { scope: "col", text: t })))),
         el("tbody", {}, rows.map((s) => {
           const p = s.progress;
           return el("tr", {}, [
             el("th", { scope: "row" }, [el("a", { href: "#student/" + s.student_id, text: s.name }), caseState.cls === "all" && s.class_of ? el("span", { class: "muted", text: " · " + s.class_of }) : null]),
-            el("td", { class: p.forms_open && p.forms_done < p.forms_open ? "hot" : "" , text: p.forms_open ? p.forms_done + " of " + p.forms_open : "–" }),
-            el("td", { text: p.recs ? p.recs_writing + " writing" + (p.recs_sent ? ", " + p.recs_sent + " sent" : "") + (p.recs > p.recs_writing ? " (" + (p.recs - p.recs_writing) + " waiting)" : "") : "–" }),
-            el("td", { text: p.colleges ? p.colleges + (p.submitted ? " · " + p.submitted + " sent" : "") : "–" }),
-            el("td", { class: "when", text: p.next_deadline ? day(p.next_deadline) : "" }),
-            el("td", { text: p.enrolling ? "Enrolling: " + p.enrolling : p.admitted ? p.admitted + " admitted" : "" }),
-          ]);
+            on("questionnaires") ? el("td", { class: p.forms_open && p.forms_done < p.forms_open ? "hot" : "" , text: p.forms_open ? p.forms_done + " of " + p.forms_open : "–" }) : null,
+            on("letters") ? el("td", { text: p.recs ? p.recs_writing + " writing" + (p.recs_sent ? ", " + p.recs_sent + " sent" : "") + (p.recs > p.recs_writing ? " (" + (p.recs - p.recs_writing) + " waiting)" : "") : "–" }) : null,
+            on("lists") ? el("td", { text: p.colleges ? p.colleges + (p.submitted ? " · " + p.submitted + " sent" : "") : "–" }) : null,
+            on("lists") ? el("td", { class: "when", text: p.next_deadline ? day(p.next_deadline) : "" }) : null,
+            on("lists") ? el("td", { text: p.enrolling ? "Enrolling: " + p.enrolling : p.admitted ? p.admitted + " admitted" : "" }) : null,
+          ].filter(Boolean));
         })),
       ]) : el("p", { class: "empty", text: d.students.length ? "Nothing matches." : "No students yet. They appear once the 4-year planner has read every student from Canvas, or as students open College counseling." }));
     };
@@ -319,23 +321,23 @@
       if (!note.value.trim()) return note.focus();
       try { await api("/api/counseling/students/" + sid + "/notes", { text: note.value, kind: kind.value }); I.keepScroll(() => drawStudent(sid, routeSeq)); } catch (e) { nmsg.textContent = e.message; nmsg.className = "status error"; }
     } } });
-    view.replaceChildren(
+    view.replaceChildren(...[
       el("p", { class: "back" }, [el("a", { href: "#students", text: "← Students" }), " ", el("a", { href: "/students#" + sid, text: "Profile" }), " ", copy]),
       el("div", { class: "figures" }, [
-        figure(p.forms_open ? p.forms_done + "/" + p.forms_open : "–", "questionnaires sent"),
-        figure(String(p.recs_writing), "teachers writing"), figure(String(p.colleges), "colleges"),
-        figure(String(p.submitted), "applications sent"), figure(p.next_deadline ? day(p.next_deadline) : "–", "next deadline"),
-      ]),
-      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "College list" }), collegeEditor(s, "/api/counseling/students/" + sid + "/colleges", () => {}, "Save list")]),
-      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Letters of recommendation" }),
+        on("questionnaires") ? figure(p.forms_open ? p.forms_done + "/" + p.forms_open : "–", "questionnaires sent") : null,
+        on("letters") ? figure(String(p.recs_writing), "teachers writing") : null, on("lists") ? figure(String(p.colleges), "colleges") : null,
+        on("lists") ? figure(String(p.submitted), "applications sent") : null, on("lists") ? figure(p.next_deadline ? day(p.next_deadline) : "–", "next deadline") : null,
+      ].filter(Boolean)),
+      on("lists") ? el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "College list" }), collegeEditor(s, "/api/counseling/students/" + sid + "/colleges", () => {}, "Save list")]) : null,
+      !on("letters") ? null : el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Letters of recommendation" }),
         s.recs.length ? el("ul", { class: "plain rec-list" }, s.recs.map((r) => el("li", {}, [el("div", {}, [el("strong", { text: r.teacher_name }), el("span", { class: "muted", text: " · " + r.course + " · asked " + shortDate(r.requested_at) })]), recPill(r.status), r.teacher_note ? el("p", { class: "teacher-note", text: r.teacher_note }) : null])))
           : el("p", { class: "muted", text: "No requests yet." })]),
       ...forms.map((f) => el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h" }, [f.title, " ", el("span", { class: "state " + (f.mine.status === "submitted" ? "state-approved" : f.mine.status === "draft" ? "state-pending" : "state-none"), text: f.mine.status === "submitted" ? "Sent " + shortDate(f.mine.submitted_at) : f.mine.status === "draft" ? "Started" : "Not started" })]),
         el("dl", { class: "answers" }, f.questions.flatMap((q) => [el("dt", { text: q.label }), el("dd", {}, answerView(q, (f.mine.answers || {})[q.id]))]))])),
-      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Counselor notes" }), el("p", { class: "muted", text: "Only counselors see these." }),
+      !on("notes") ? null : el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Counselor notes" }), el("p", { class: "muted", text: "Only counselors see these." }),
         el("div", { class: "row wrap" }, [kind]), note, el("div", { class: "form-foot" }, addNote), nmsg,
         (s.notes || []).length ? el("ul", { class: "plain notes-list" }, s.notes.map((n) => el("li", {}, [el("span", { class: "muted small", text: shortDate(n.at) + " · " + n.by + (n.kind && n.kind !== "note" ? " · " + (n.kind === "meeting" ? "Meeting" : "Family contact") : "") }), el("p", { text: n.text })]))) : null]),
-    );
+    ].filter(Boolean));
   }
 
   function figure(value, label) { return el("div", { class: "figure" }, [el("span", { class: "value", text: value }), el("span", { class: "label", text: label })]); }
@@ -574,11 +576,16 @@
     const me = base.me;
     $("actions").replaceChildren();
     const tabs = [];
-    if (me.counselor) tabs.push(["students", "Students"], ["forms", "Questionnaires"], ["letters", "Letters"], ["deadlines", "Deadlines"], ["results", "Results"]);
-    else if (base.student) {
-      tabs.push(["forms", "To do"]);
-      if (base.student.keeps_list !== false) tabs.push(["colleges", "My colleges"]);
-      if (base.student.can_request || base.student.recs.length) tabs.push(["letters", "Letters"]);
+    if (me.counselor) {
+      tabs.push(["students", "Students"]);
+      if (on("questionnaires")) tabs.push(["forms", "Questionnaires"]);
+      if (on("letters")) tabs.push(["letters", "Letters"]);
+      if (on("lists")) tabs.push(["deadlines", "Deadlines"], ["results", "Results"]);
+    } else if (base.student) {
+      if (on("questionnaires")) tabs.push(["forms", "To do"]);
+      if (on("lists") && base.student.keeps_list !== false) tabs.push(["colleges", "My colleges"]);
+      if (on("letters") && (base.student.can_request || base.student.recs.length)) tabs.push(["letters", "Letters"]);
+      if (!tabs.length) tabs.push(["forms", "To do"]);
     } else tabs.push(["letters", "Letter requests"]);
     const head = h.split("/")[0];
     const cur = head === "student" ? "students" : head === "form" ? "forms" : (tabs.find((t) => t[0] === head) || tabs[0])[0];
@@ -592,16 +599,17 @@
       if (parts[0] === "form" && parts[1] === "new") return drawBuilder("", parts[2]);
       if (parts[0] === "form" && parts[2] === "edit") return drawBuilder(parts[1]);
       if (parts[0] === "form" && parts[2] === "responses") return drawResponses(parts[1], mine);
-      if (cur === "forms") return drawForms();
-      if (cur === "letters") return drawLetters(mine);
-      if (cur === "deadlines") return drawDeadlines(mine);
-      if (cur === "results") return drawResults(mine);
+      if (cur === "forms" && on("questionnaires")) return drawForms();
+      if (cur === "letters" && on("letters")) return drawLetters(mine);
+      if (cur === "deadlines" && on("lists")) return drawDeadlines(mine);
+      if (cur === "results" && on("lists")) return drawResults(mine);
       return drawCaseload(mine);
     }
     if (base.student) {
       if (parts[0] === "form" && parts[1]) return drawAnswer(parts[1]);
       if (cur === "colleges") return drawStudentColleges();
       if (cur === "letters") return drawStudentLetters();
+      if (!on("questionnaires")) { view.replaceChildren(status("", "Nothing from your counselor here right now.")); return; }
       return drawStudentForms();
     }
     return drawTeacherLetters();

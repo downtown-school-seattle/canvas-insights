@@ -281,9 +281,11 @@ def _profile(sid: int):
 
     # College counseling -------------------------------------------------------------
     if on.get("counseling"):
+        from .counseling import part_on
+
         cdoc = store.get("counsel_students", str(sid)) or {}
         rows = []
-        if v["counseling"]:
+        if v["counseling"] and part_on("lists"):
             cols = cdoc.get("colleges") or []
             if cols:
                 sent = sum(1 for c in cols if c.get("stage") not in ("Considering", "Applying", "Withdrawn", "", None))
@@ -295,11 +297,12 @@ def _profile(sid: int):
                              "detail": f"{sent} applied, {admitted} admitted" + (f" · enrolling at {enrolling}" if enrolling else "")
                                        + (f" · next deadline {nxt[0]}" if nxt else ""),
                              "state": "", "hot": False, "when": "", "href": "/counseling#student/" + str(sid)})
+        if v["counseling"] and part_on("questionnaires"):
             answered = len([a for a in (cdoc.get("answers") or {}).values() if (a or {}).get("status") == "submitted"])
             if answered:
                 rows.append({"text": f"{answered} questionnaire{'s' if answered != 1 else ''} answered", "detail": "",
                              "state": "", "hot": False, "when": "", "href": "/counseling#student/" + str(sid)})
-        for r in cdoc.get("recs") or []:
+        for r in (cdoc.get("recs") or []) if part_on("letters") else []:
             if r.get("status") == "withdrawn" or not (v["counseling"] or r.get("teacher_id") == me):
                 continue
             rows.append({"text": "Letter: " + r.get("teacher_name", ""), "detail": r.get("course", ""),

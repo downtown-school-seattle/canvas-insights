@@ -45,5 +45,11 @@ gender, race, grade level, students with learning support plans, etc. Collecting
 allows us to do this. Gathering this data will ensure that we are serving all students equitably to \
 the best of our ability. Feel free to connect with me directly if you have any questions. Thanks! Sue"""
 
+[counseling]
+# DTS uses Scoir for college lists, applications and letters, so College
+# counseling starts with just questionnaires and notes. Counselors can turn
+# the other parts on under Settings > College counseling.
+parts = ["questionnaires", "notes"]
+
 [planner.requirement_notes]
 electives = "Any department, Global Online Academy or Lakeside Summer"

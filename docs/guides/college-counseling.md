@@ -29,6 +29,10 @@ it** or **I can't** (with a short note), and **Mark it sent** when it's done.
 - **Letters**: each teacher's load, every request, and students with fewer
   than two teachers writing. Set who can ask and by when.
 - **Deadlines** for the next 45 days, and **Results** by college for any class.
+- **Parts in use**: on Settings → College counseling, switch off anything
+  Scoir already does (college lists, letter requests) and keep what helps.
+  Use **Notes for the Insights admins** there to say what to keep, change or
+  remove.
 - **Who sees it**: on Settings → College counseling, tick the grades that see
   College counseling and keep a college list (juniors and seniors to start).
   A questionnaire you open for another class shows to that class too, on its

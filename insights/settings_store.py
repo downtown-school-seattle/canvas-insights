@@ -212,6 +212,13 @@ def _features(v):
 # --- What can be changed, and how each is checked ------------------------------
 
 
+def _parts(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list")
+    known = ("questionnaires", "lists", "letters", "notes")
+    return [p for p in known if p in {str(x) for x in v}]
+
+
 def _grades(v):
     if not isinstance(v, list):
         raise Invalid("should be a list of grades")
@@ -421,6 +428,8 @@ FIELDS: dict[str, Field] = {
     "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
     "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
     "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
+    "counseling_parts": Field("counseling", "Parts in use", lambda v: _parts(v), lambda v: tuple(_parts(v)), list),
+    "counseling_feedback": Field("counseling", "Notes for the Insights admins", lambda v: _text(v, 4000)),
     "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),
                                lambda v: tuple(_grades(v)), list),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
