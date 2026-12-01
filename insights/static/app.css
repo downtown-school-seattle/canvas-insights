@@ -929,3 +929,4 @@ table.mix th[scope="row"] { font-weight: 400; }
 }
 .figure .value, .figure .label { display: block; }
 @media (min-width: 900px) { .app.settings > #views { margin-top: 24px; } }
+.advisee-table table { width: 100%; } .advisee-table .pick-cell { width: 40px; } .advisee-table th:nth-child(2) { width: 30%; }

@@ -361,7 +361,7 @@
         const list = shown();
         const all = el("input", { type: "checkbox", "aria-label": "Select every student shown", checked: list.length && list.every((s) => picked.has(s.id)) });
         all.addEventListener("change", () => { list.forEach((s) => all.checked ? picked.add(s.id) : picked.delete(s.id)); rows(); });
-        head.replaceChildren(el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Class" }), el("th", { text: "Advisor" })]));
+        head.replaceChildren(el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Class" }), el("th", { text: "Advisors" })]));
         tbody.replaceChildren(...list.map((s) => {
           const box2 = el("input", { type: "checkbox", "aria-label": "Select " + s.name, checked: picked.has(s.id), on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); bulkState(); } } });
           const others = d.advisors.filter((a) => !s.advisor_ids.includes(a.id));
