@@ -433,6 +433,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/assignments": lambda: self._paged(request, data["assignments"]),
             f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
             f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),
+            f"{c}/modules": lambda: self._paged(request, data.get("modules", [])),
         }
         q = parse_qs(urlparse(request.url).query)
         state = q.get("collaboration_state", ["collaborative"])[0]

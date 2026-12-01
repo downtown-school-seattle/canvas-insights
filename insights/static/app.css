@@ -977,3 +977,7 @@ table.mix th[scope="row"] { font-weight: 400; }
 .sums-mini li { padding: 2px 0; }
 .ex-older { margin-top: 10px; }
 .ex-older > summary { cursor: pointer; color: var(--accent, #1f4e8c); font-size: 14px; }
+.unit-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.modules-panel select { margin: 4px 0 8px; max-width: 100%; }
+.module-list li { padding: 5px 0; border-top: 1px solid var(--rule); }
+.module-list li:first-child { border-top: 0; }

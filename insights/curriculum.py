@@ -1169,6 +1169,76 @@ def read_all_earlier(access):
     return jsonify(read_earlier_years(access, keys))
 
 
+# --- Canvas modules, to start units from -----------------------------------------
+# Teachers who organize Canvas by unit can start their page from it: each
+# module they tick becomes a unit, in order, titled like the module, with the
+# summatives inside it as the unit's examples. Only module and item titles
+# are read. Modules named like weeks or resources aren't ticked to start.
+
+NOT_A_UNIT = re.compile(r"^\s*(week|wk|day)\b|start here|getting started|welcome|resources|syllabus|course info"
+                        r"|course materials|announcements|orientation|templates?\b|archive", re.I)
+
+
+def _norm_title(t: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", KIND_PREFIX.sub("", t or "").lower()).strip()
+
+
+def _modules(client: CanvasClient, canvas_id: int, summatives: list[dict]) -> list[dict]:
+    by_id = {s["id"]: s["id"] for s in summatives}
+    by_title = {_norm_title(s["name"]): s["id"] for s in summatives}
+    out = []
+    for m in client.get_all(f"/courses/{canvas_id}/modules", {"include[]": ["items"]}):
+        items = m.get("items")
+        if items is None:
+            items = client.get_all(f"/courses/{canvas_id}/modules/{m['id']}/items")
+        sums = []
+        for it in items or []:
+            sid = by_id.get(it.get("content_id")) if it.get("type") == "Assignment" else None
+            sid = sid or by_title.get(_norm_title(it.get("title") or ""))
+            if sid and sid not in sums:
+                sums.append(sid)
+        name = (m.get("name") or "").strip()
+        out.append({"id": m["id"], "name": name, "position": m.get("position") or 0,
+                    "items": len(items or []), "summatives": sums,
+                    "unit_like": bool(name) and not NOT_A_UNIT.search(name)})
+    out.sort(key=lambda m: m["position"])
+    return out
+
+
+@bp.route("/api/curriculum/courses/<key>/modules")
+@_guard
+def course_modules(access, key):
+    """This course's Canvas modules, this year's and earlier years', for
+    starting units from them. Courses Canvas won't show this person are
+    listed as skipped (a teacher can read only their own)."""
+    year = current_year()
+    lists = lists_doc(year)
+    manual = next((m for m in lists["manual"] if m["key"] == key), None)
+    if not _can_edit(access, key, year, None, manual):
+        raise Refusal(403, "Only this course's teachers and curriculum leads can change its page.")
+    course = _known_course(key, year, lists)
+    sources = [{"canvas_id": e["canvas_id"], "year": e["year"], "term": e.get("term") or "",
+                "teachers": e.get("teachers") or [], "summatives": e.get("summatives") or []}
+               for e in _store().query(EVIDENCE, "key", "==", key) if e.get("year") and e["year"] <= year]
+    if not sources and not course.get("canvas_ids"):
+        return jsonify({"sources": [], "skipped": []})
+    sources.sort(key=lambda s: (s["year"], s["term"]), reverse=True)
+    client = _client()
+    out, skipped = [], []
+    for s in sources[:12]:
+        label = f"{s['year']}" + (f", {s['term']}" if s["term"] else "") + (f" ({', '.join(s['teachers'])})" if s["teachers"] else "")
+        try:
+            mods = _modules(client, s["canvas_id"], s["summatives"])
+        except CanvasAuthError:
+            raise
+        except CanvasError:
+            skipped.append(label)
+            continue
+        if mods:
+            out.append({"canvas_id": s["canvas_id"], "year": s["year"], "label": label, "modules": mods})
+    return jsonify({"sources": out, "skipped": skipped})
+
+
 @bp.route("/api/curriculum/refresh", methods=["POST"])
 @_guard
 def refresh_now(access):

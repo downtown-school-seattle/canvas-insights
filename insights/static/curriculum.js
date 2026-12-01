@@ -565,10 +565,14 @@
         desc])]),
       el("h3", { class: "section-h", text: "Units" }),
       unitsBox,
-      el("p", {}, el("button", { class: "control", type: "button", text: "Add a unit", on: { click: () => {
+      el("p", { class: "unit-adds" }, [el("button", { class: "control", type: "button", text: "Add a unit", on: { click: () => {
         draft.units.push(Object.assign(blankUnit(), { _open: true })); drawUnits();
         const inputs = unitsBox.querySelectorAll(".unit-title"); if (inputs.length) inputs[inputs.length - 1].focus();
-      } } })),
+      } } }), c.source !== "manual" ? el("button", { class: "control", type: "button", text: "Start units from Canvas modules", on: { click: (e) => {
+        const next = e.target.closest("p").nextElementSibling;
+        if (next && next.classList.contains("modules-panel")) { next.remove(); return; }
+        e.target.closest("p").after(modulesPanel(c, draft, () => { drawUnits(); const p = view.querySelector(".modules-panel"); if (p) p.remove(); unitsBox.scrollIntoView({ block: "start" }); }));
+      } } }) : null]),
       c.source !== "manual" ? summativesTable(c, draft, (ids) => {
         draft.units.push(Object.assign(blankUnit(), { _open: true, examples: ids }));
         drawUnits();
@@ -580,6 +584,57 @@
         el("p", { class: "hint", text: "While it's a draft, only " + c.department + " teachers and curriculum leads can read this page. Mark it ready to share it with everyone." })]),
       bar,
     );
+  }
+
+  // For teachers who organize Canvas by unit: tick the modules that are
+  // units, and each becomes one, in order, with its summatives as examples.
+  function modulesPanel(c, draft, done) {
+    const box = el("section", { class: "sheet pad modules-panel" }, [el("h3", { class: "sheet-h", text: "Start units from Canvas modules" }), status("", "Reading modules from Canvas…")]);
+    (async () => {
+      let out;
+      try { out = await api("/api/curriculum/courses/" + encodeURIComponent(c.key) + "/modules"); }
+      catch (e) { box.replaceChildren(box.firstChild, status("error", e.message)); return; }
+      const head = box.firstChild;
+      if (!out.sources.length) {
+        box.replaceChildren(head, el("p", { class: "muted", text: "No modules found in this course's Canvas courses" + (out.skipped.length ? " that you can open" : "") + ". Add units by hand instead." }));
+        return;
+      }
+      const known = new Set(allSums(c).map((s) => s.id));
+      let src = out.sources[0];
+      const picked = new Set();
+      const listBox = el("div");
+      const addBtn = el("button", { class: "control primary", type: "button" });
+      const sync = () => { addBtn.disabled = !picked.size; addBtn.textContent = picked.size ? "Add " + plural(picked.size, "unit") : "Add units"; };
+      const draw = () => {
+        picked.clear();
+        src.modules.forEach((m) => { if (m.unit_like) picked.add(m.id); });
+        listBox.replaceChildren(el("ul", { class: "plain module-list" }, src.modules.map((m) => {
+          const cid = "mod" + m.id;
+          const n = m.summatives.filter((id) => known.has(id)).length;
+          return el("li", {}, el("label", { class: "check", for: cid }, [
+            el("input", { type: "checkbox", id: cid, checked: picked.has(m.id), on: { change: (e) => { e.target.checked ? picked.add(m.id) : picked.delete(m.id); sync(); } } }),
+            el("span", {}, [m.name || "Untitled module", el("span", { class: "muted", text: " · " + plural(m.items, "item") + (n ? ", " + plural(n, "summative") : "") })]),
+          ]));
+        })));
+        sync();
+      };
+      const pick = out.sources.length > 1 ? el("select", { "aria-label": "Which Canvas course", on: { change: (e) => { src = out.sources.find((s) => String(s.canvas_id) === e.target.value); draw(); } } },
+        out.sources.map((s) => el("option", { value: String(s.canvas_id), text: s.label }))) : el("p", { class: "muted", text: "From " + src.label + "." });
+      addBtn.addEventListener("click", () => {
+        const mods = src.modules.filter((m) => picked.has(m.id));
+        const empty = draft.units.length === 1 && !draft.units[0].title && !draft.units[0].description;
+        if (empty) draft.units = [];
+        mods.forEach((m, i) => draft.units.push(Object.assign(blankUnit(), { title: m.name.replace(/^\s*unit\s*\d+\s*[:.\-\u2013\u2014]\s*/i, "") || m.name, examples: m.summatives.filter((id) => known.has(id)), _open: i === 0 })));
+        done();
+      });
+      draw();
+      box.replaceChildren(head,
+        el("p", { class: "muted", text: "Tick the modules that are units. Each becomes a unit, in order, titled like the module, with the summatives inside it as examples. Modules named like weeks or resources start unticked. Nothing changes in Canvas, and nothing is saved until you choose Save." }),
+        pick, listBox,
+        out.skipped.length ? el("p", { class: "muted small", text: "Canvas wouldn't show you " + out.skipped.join("; ") + " (teachers can read only their own courses)." }) : null,
+        el("div", { class: "form-foot" }, [addBtn]));
+    })();
+    return box;
   }
 
   function unitEditor(c, draft, u, i, redraw) {

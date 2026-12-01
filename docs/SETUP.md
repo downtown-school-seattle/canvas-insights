@@ -351,6 +351,14 @@ course); admins also see it in Student support.
   unit's examples alongside this year's. Leads can read every course's
   earlier years at once on Progress (**Read earlier years of every course**).
   **Start from last year** keeps the examples last year's page chose.
+* **Start units from Canvas modules.** For teachers who organize Canvas by
+  unit: while editing a course page, **Start units from Canvas modules** lists
+  the modules of this course's Canvas courses (this year's and earlier
+  years'). Each ticked module becomes a unit, in order, titled like the module
+  (a leading "Unit 3:" is dropped), with the summatives inside it as the
+  unit's examples. Modules named like weeks or resources ("Week 4", "Start
+  here", "Resources") start unticked. Only module and item titles are read;
+  nothing changes in Canvas, and nothing is saved until the teacher saves.
 * **Courses from earlier years.** A course that isn't running this year
   (taught every other year, or last offered a while ago) can still go on the
   map: under **Add a course from an earlier year** at the bottom of the map,
