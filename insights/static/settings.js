@@ -399,7 +399,7 @@
         el("div", { class: "tools advisee-tools" }, [el("div", { class: "search" }, q), advSel, clsSel]),
         bulk,
         el("div", { class: "table-wrap advisee-table" }, el("table", {}, [head, tbody])), msg,
-        el("details", { class: "paste-box" }, [el("summary", { text: "Paste a list from Blackbaud or a spreadsheet" }),
+        el("details", { class: "paste-box" }, [el("summary", { text: "Paste a list from your student information system or a spreadsheet" }),
           el("p", { class: "hint", text: "Export advisees with the student's name or email and the advisor's name, copy the rows, and paste them here. A student with two advisors can be on two lines or have both in one line. Each student pasted gets exactly the advisors named. Advisors must be on the list above. You'll see what matched before anything is saved." }),
           paste, el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Check the list", on: { click: () => run(false) } })), pmsg]));
       rows();

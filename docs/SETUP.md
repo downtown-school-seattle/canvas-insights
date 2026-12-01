@@ -37,7 +37,11 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
 1. **+ Developer Key → + API Key.**
 2. **Key Name:** Insights. **Owner Email:** whoever maintains the tool.
 3. **Redirect URIs:** `TOOL/oauth/callback`
-4. **Enforce Scopes** (recommended): turn it on, and select:
+4. **Enforce Scopes** (recommended): turn it on, and select the scopes below.
+   `deploy/env.example.yaml` lists the same ones under `API_SCOPES`; a test
+   keeps both lists in step with the Canvas calls Insights makes.
+
+   Course views (every teacher):
    - `url:GET|/api/v1/courses/:id`
    - `url:GET|/api/v1/courses/:course_id/sections`
    - `url:GET|/api/v1/courses/:course_id/enrollments`
@@ -45,42 +49,43 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/students/submissions`
    - `url:GET|/api/v1/courses/:course_id/assignment_groups`
    - `url:GET|/api/v1/courses/:course_id/grading_periods`
+
+   Differentiation tags (reading them; leave out to skip tags):
    - `url:GET|/api/v1/courses/:course_id/group_categories`
    - `url:GET|/api/v1/courses/:course_id/groups`
    - `url:GET|/api/v1/group_categories/:group_category_id/groups`
    - `url:GET|/api/v1/groups/:group_id/users`
+
+   Student support, the curriculum map and the 4-year planner (lists courses
+   and people; earlier years of a course; its modules):
    - `url:GET|/api/v1/accounts/:account_id/courses`
+   - `url:GET|/api/v1/accounts/:account_id/users`
+   - `url:GET|/api/v1/courses`
+   - `url:GET|/api/v1/users/:user_id/courses`
+   - `url:GET|/api/v1/users/:user_id/profile`
+   - `url:GET|/api/v1/courses/:course_id/modules`
+   - `url:GET|/api/v1/courses/:course_id/modules/:module_id/items`
+
+   Requests, work recovery and messages (the only ones that change Canvas
+   besides tags): Canvas inbox messages, new due dates for an approved
+   absence, and excusing work in a recovery plan:
+   - `url:POST|/api/v1/conversations`
+   - `url:POST|/api/v1/courses/:course_id/assignments/:assignment_id/overrides`
+   - `url:PUT|/api/v1/courses/:course_id/assignments/:assignment_id/submissions/:user_id`
+
+   Managing differentiation tags from Student support (leave out to keep tags
+   read-only in Insights):
    - `url:POST|/api/v1/courses/:course_id/group_categories`
    - `url:POST|/api/v1/group_categories/:group_category_id/groups`
    - `url:POST|/api/v1/groups/:group_id/memberships`
    - `url:DELETE|/api/v1/groups/:group_id/users/:user_id`
-   - `url:GET|/api/v1/courses`
-   - `url:POST|/api/v1/conversations`
-   - `url:POST|/api/v1/courses/:course_id/assignments/:assignment_id/overrides`
-   - `url:GET|/api/v1/accounts/:account_id/users`
-   - `url:GET|/api/v1/users/:user_id/courses`
-   - `url:GET|/api/v1/users/:user_id/profile`
    - `url:PUT|/api/v1/groups/:group_id`
    - `url:DELETE|/api/v1/groups/:group_id`
    - `url:PUT|/api/v1/group_categories/:group_category_id`
    - `url:DELETE|/api/v1/group_categories/:group_category_id`
 
-   The last three are for Requests (below): listing a person's own courses,
-   sending Canvas inbox notifications, and giving a student new due dates when
-   a teacher approves a planned absence.
-
-   The four group scopes read differentiation tags. The account courses scope
-   is only for Student support (below), and the last four (the only ones that
-   change anything) are for managing differentiation tags there. Leave them
-   off if you don't want tags managed from Insights. Canvas only shows tags to
-   people allowed to see them; anyone else gets the page without tags.
-
-   Of the last seven: the account users scope finds people to name on the
-   Settings page and lists students for the 4-year planner; the two user
-   scopes read a student's own course history for the planner; the PUT and
-   DELETE group scopes rename and delete differentiation tags from Student
-   support (leave those four off to keep tag management to adding and
-   removing students).
+   After updating Insights, check the changelog for new scopes: a call Canvas
+   doesn't allow fails for that one feature.
 
    Also check **Allow Include Parameters**: the tool asks for submission
    comments, rubric assessments and section due dates, which are include
@@ -484,7 +489,7 @@ they can take Precalculus next year) plans it in the year that follows it:
 ### Global Online Academy
 
 If students take Global Online Academy courses, tick **Global Online Academy
-courses** on Settings → 4-year planner (on for DTS in its profile). Then:
+courses** on Settings → 4-year planner (or `goa = true` under `[planner]` in your profile). Then:
 
 - On the planner's **Setup** tab, paste this year's GOA courses under **Add
   Global Online Academy courses** (one per line: name, what it counts toward,
@@ -564,12 +569,21 @@ email (the form always has: "confidential, not anonymous").
 
 Choices that belong to your school rather than to Insights (the evaluation
 form's introduction, the note under test start times, notes on graduation
-requirements, accommodations and start times) can live in a file named after
-your Canvas address: `insights/profiles/<your-school>.instructure.com.toml`,
-in the same format as `school.example.toml`. Insights reads it automatically
-when it's connected to that Canvas, so a fork or a new deployment needs no
-extra settings. `SCHOOL_SETTINGS` in the deployment wins over the profile,
-and the Settings page wins over both.
+requirements, accommodations and start times, which college counseling
+parts you use) go in `SCHOOL_PROFILE` in `deploy/env.yaml`, as TOML in the
+same format as `school.example.toml`:
+
+```yaml
+SCHOOL_PROFILE: |
+  [requests]
+  time_note = "There's no testing during lunch."
+  accommodations = ["Time and a Half", "Double Time"]
+```
+
+`deploy/env.yaml` is kept out of git, so nothing about your school is in the
+shared code, and the nightly job reads the same file. `SCHOOL_SETTINGS` wins
+over the profile, and the Settings page wins over both. (A school running its
+own fork can instead keep the file in `insights/profiles/<canvas host>.toml`.)
 
 ## Home, and switching parts off
 
@@ -956,4 +970,7 @@ data.
 
 ## Updating
 
-Pull the latest version and run the same `gcloud run deploy` command.
+Read [CHANGELOG.md](../CHANGELOG.md) for the releases since yours, and do any
+**Upgrading** step it lists (new Canvas API scopes, re-saving the LTI key).
+Then pull the release (`git checkout v1.2.0`, say) and run the same
+`gcloud run deploy` commands for the service and the nightly job.

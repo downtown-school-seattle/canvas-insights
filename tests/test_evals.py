@@ -313,7 +313,7 @@ def test_faculty_view_is_counts_only_for_reviewers(running, student, teacher, re
 
 
 def test_reviewers_put_course_names_in_departments(running, student, teacher, reviewer, eapp):
-    """Earlier terms only have a course name (from the Cognito form)."""
+    """Earlier terms only have a course name (from the form used before Insights)."""
     student.post(f"/api/evals/windows/{running}/responses", full_answers())
     bq = FakeBigQuery()
     with eapp.app_context():

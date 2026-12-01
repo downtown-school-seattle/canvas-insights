@@ -692,7 +692,7 @@
     const breakdown = el("section", { class: "sheet pad" }, [
       el("h2", { class: "sheet-h", text: "Breakdown" }),
       el("div", { class: "row wrap fac-tools" }, [segGroup, sortSel]),
-      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" ? " Departments come from course codes (Settings → Curriculum map), or from Course departments below for courses without a code, like earlier terms from the Cognito form." : "") }),
+      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" ? " Departments come from course codes (Settings → Curriculum map), or from Course departments below for courses without a code, like earlier terms from the form used before Insights." : "") }),
       el("div", { class: "table-wrap" }, el("table", { class: "heat grouped fac" }, [
         el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: GROUPS.find((g) => g[0] === fac.group)[1] }), el("th", { scope: "col", class: "num", text: "Responses" }),
           ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
@@ -722,7 +722,7 @@
     ].filter(Boolean));
   }
 
-  // Earlier terms came from a Cognito form that has only course names, so
+  // Earlier terms imported from BigQuery may have only course names, so
   // reviewers put each name in a department once (several at a time).
   let deptOpen = false;
   function courseDepts() {
@@ -763,7 +763,7 @@
         ]);
       });
       body.replaceChildren(...[
-        el("p", { class: "muted", text: "Earlier terms came from a Cognito form that recorded only the course's name, so their department can't come from a course code. Type or pick a department for each course name (it's remembered for every term), or tick several and set them together. A department chosen here also overrides the code's. Clear the box to go back to the code's department." }),
+        el("p", { class: "muted", text: "Results from the form used before Insights may have only the course's name, so their department can't come from a course code. Type or pick a department for each course name (it's remembered for every term), or tick several and set them together. A department chosen here also overrides the code's. Clear the box to go back to the code's department." }),
         names,
         el("div", { class: "row wrap bulk-dept" }, [bulkIn, bulkBtn, msg]),
         el("div", { class: "table-wrap" }, el("table", { class: "review-t names-t" }, [

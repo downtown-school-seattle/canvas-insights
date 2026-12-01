@@ -273,11 +273,21 @@ def merge(base: dict, over: dict) -> dict:
 PROFILES = Path(__file__).resolve().parent / "profiles"
 
 
-def school_profile(canvas_base_url: str) -> dict:
-    """A school's own choices, kept with the code and picked by its Canvas
-    address: profiles/<canvas host>.toml. The deployment's SCHOOL_SETTINGS
-    still win over it, and the Settings page over both."""
+def school_profile(canvas_base_url: str, env: dict | None = None) -> dict:
+    """A school's own choices (accommodations, the evaluation introduction,
+    test times...), underneath SCHOOL_SETTINGS. Either SCHOOL_PROFILE in the
+    deployment (TOML text, kept with the school's other deploy settings, not
+    in the shared code), or a file named after the Canvas address,
+    profiles/<canvas host>.toml, for a school running its own fork.
+    SCHOOL_SETTINGS wins over the profile, and the Settings page over both."""
     from urllib.parse import urlparse
+
+    text = ((env or {}).get("SCHOOL_PROFILE") or "").strip()
+    if text:
+        try:
+            return tomllib.loads(text)
+        except tomllib.TOMLDecodeError as e:
+            raise ConfigError(f"SCHOOL_PROFILE is not valid TOML: {e}") from e
 
     host = urlparse(canvas_base_url or "").netloc.lower()
     path = PROFILES / f"{host}.toml"
@@ -395,7 +405,7 @@ class Settings:
                 else (Path(env["SCHOOL_SETTINGS_PATH"]).read_text() if env.get("SCHOOL_SETTINGS_PATH", "").strip()
                       and Path(env["SCHOOL_SETTINGS_PATH"]).exists()
                       else SchoolSettings._missing(env.get("SCHOOL_SETTINGS_PATH", ""))),
-                profile=school_profile(env.get("CANVAS_BASE_URL", "")),
+                profile=school_profile(env.get("CANVAS_BASE_URL", ""), env),
             ),
         )
 

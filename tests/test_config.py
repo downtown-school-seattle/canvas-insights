@@ -78,3 +78,16 @@ def test_the_shipped_profiles_parse():
     for path in config.PROFILES.glob("*.toml"):
         s = SchoolSettings.from_toml_text("", profile=config.school_profile("https://" + path.stem))
         assert s.evals_intro or s.test_time_note or s.accommodations
+
+
+def test_a_profile_can_come_from_the_deployment(tmp_path, monkeypatch):
+    from insights import config
+
+    monkeypatch.setattr(config, "PROFILES", tmp_path)
+    (tmp_path / "canvas.test.toml").write_text('[requests]\ntime_note = "From the file."\n')
+    s = Settings.from_env({**BASE, "SCHOOL_PROFILE": '[requests]\ntime_note = "From the deployment."\ntest_minutes = 60\n',
+                           "SCHOOL_SETTINGS": "[requests]\ntest_minutes = 75\n"})
+    assert s.school.test_time_note == "From the deployment."  # SCHOOL_PROFILE replaces the file
+    assert s.school.test_minutes == 75  # SCHOOL_SETTINGS still wins
+    with pytest.raises(config.ConfigError):
+        Settings.from_env({**BASE, "SCHOOL_PROFILE": "[requests"})
