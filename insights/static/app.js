@@ -719,7 +719,7 @@
     if (seq !== loadSeq) return; // a newer filter change is on its way
     $("refresh").disabled = false;
     $("app").classList.remove("busy");
-    if (resp.status === 401 && body.error === "reauth" && body.reauth_url) { window.location.assign(body.reauth_url); return; }
+    if (resp.status === 401 && body.error === "reauth" && body.reauth_url) { window.Insights.reauth(body.reauth_url); return; }
     if (!resp.ok) return showError(body.message || "Insights couldn't load this course (HTTP " + resp.status + "). Choose Refresh to try again.");
 
     state.data = body;

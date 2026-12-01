@@ -64,7 +64,7 @@
     let resp, out = {};
     try { resp = await fetch(path, init); } catch (e) { throw new Error("Couldn't reach Insights. Check your connection and try again."); }
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
-    if (resp.status === 401 && out.reauth_url) { location.assign(out.reauth_url); throw new Error("Signing you in to Canvas again…"); }
+    if (resp.status === 401 && out.reauth_url) { reauth(out.reauth_url); throw new Error("Signing you in to Canvas again…"); }
     if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
     if (body !== undefined) clearCache();
     else if (opts.cache) cacheWrite(path, out);
@@ -145,8 +145,95 @@
     input.addEventListener("blur", () => setTimeout(close, 150));
   }
 
+  // --- Staying put --------------------------------------------------------
+  // Reloading Canvas opens Insights afresh, on Home. Each page remembers
+  // where the person is (page, view and scroll), and a launch within half an
+  // hour of that takes them back there. The Refresh button in the menu gets
+  // the latest without leaving the page: it forgets this tab's copies and
+  // reloads just Insights, back at the same place.
+
+  const LAST = "insights-last:" + user;
+  const SPOT = "insights-spot";
+  const RESUME_MS = 30 * 60 * 1000;
+  const here = () => location.pathname + location.search.replace(/[?&]launch=1\b/, "").replace(/^&/, "?") + location.hash;
+  function remember() {
+    try { localStorage.setItem(LAST, JSON.stringify({ url: here(), y: Math.round(window.scrollY), at: Date.now() })); } catch (e) { /* blocked */ }
+  }
+  function readJSON(store, key) {
+    try { return JSON.parse(store.getItem(key) || "null"); } catch (e) { return null; }
+  }
+  // Scroll back once the page has drawn enough to scroll that far. Pages
+  // draw in steps (and some start at the top), so keep putting it back for a
+  // few seconds, until the reader scrolls themselves.
+  function scrollBack(y) {
+    if (!y) return;
+    let stop = false;
+    const quit = () => { stop = true; };
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach((ev) => window.addEventListener(ev, quit, { once: true, passive: true }));
+    const until = Date.now() + 3000;
+    const tick = () => {
+      if (stop || Date.now() > until) return;
+      if (Math.abs(window.scrollY - y) > 4 && document.documentElement.scrollHeight - window.innerHeight >= y - 4) window.scrollTo(0, y);
+      setTimeout(tick, 120);
+    };
+    setTimeout(tick, 60);
+  }
+  function resume() {
+    const params = new URLSearchParams(location.search);
+    if (location.pathname === "/home" && params.has("launch")) {
+      history.replaceState(null, "", "/home" + location.hash);
+      const last = readJSON(localStorage, LAST);
+      if (last && last.url && !last.url.startsWith("/home") && Date.now() - last.at < RESUME_MS) {
+        try { sessionStorage.setItem(SPOT, JSON.stringify({ url: last.url, y: last.y, resumed: true, at: Date.now() })); } catch (e) { /* blocked */ }
+        location.replace(last.url);
+        return true;
+      }
+    }
+    return false;
+  }
+  // Canvas sometimes needs someone to sign in again; afterwards they come
+  // back to the same page, but Canvas only knows the page, not the view in
+  // it, so put that back too.
+  function reauth(url) {
+    try { sessionStorage.setItem(SPOT, JSON.stringify({ url: here(), y: Math.round(window.scrollY), reauth: true, at: Date.now() })); } catch (e) { /* blocked */ }
+    location.assign(url);
+  }
+  function settle() {
+    const back = readJSON(sessionStorage, SPOT);
+    if (back && back.reauth && Date.now() - back.at < 5 * 60 * 1000 && back.url !== here()
+        && back.url.split("#")[0] === location.pathname + location.search && back.url.includes("#")) {
+      history.replaceState(null, "", back.url);
+    }
+    const spot = readJSON(sessionStorage, SPOT);
+    if (spot && spot.url === here() && Date.now() - spot.at < (spot.reauth ? 300000 : 30000)) {
+      try { sessionStorage.removeItem(SPOT); } catch (e) { /* blocked */ }
+      scrollBack(spot.y);
+      if (spot.resumed) {
+        const nav = document.querySelector(".app-nav");
+        const bar = el("p", { class: "resumed", role: "status" }, ["Back where you were. ", el("a", { href: "/home", text: "Go to Home" }),
+          el("button", { type: "button", class: "resumed-x", "aria-label": "Dismiss", text: "×", on: { click: () => bar.remove() } })]);
+        if (nav) nav.after(bar);
+      }
+    }
+    remember();
+    window.addEventListener("hashchange", remember);
+    let t = null;
+    window.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(remember, 400); }, { passive: true });
+    window.addEventListener("pagehide", remember);
+    const btn = document.getElementById("navRefresh");
+    if (!btn) return;
+    const own = document.getElementById("refresh");  // pages that re-read Canvas have their own
+    if (own) { btn.hidden = true; return; }
+    btn.addEventListener("click", () => {
+      clearCache();
+      try { sessionStorage.setItem(SPOT, JSON.stringify({ url: here(), y: Math.round(window.scrollY), at: Date.now() })); } catch (e) { /* blocked */ }
+      btn.disabled = true; btn.textContent = "Refreshing…";
+      location.reload();
+    });
+  }
+
   function prefetchNav() {
-    if (document.querySelector(".app-nav")) { navMenus(); navFind(); }
+    if (document.querySelector(".app-nav")) { if (resume()) return; settle(); navMenus(); navFind(); }
     const seen = new Set();
     for (const a of document.querySelectorAll(".app-nav a")) {
       const go = () => {
@@ -197,7 +284,7 @@
     else window.prompt("Copy:", text);
   }
 
-  window.Insights = { el, status, plural, api, cached, clearCache, busy, keepScroll, day, shortDate, field, copyText, csrf, user };
+  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", prefetchNav);
   else prefetchNav();
 })();

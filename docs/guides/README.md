@@ -21,3 +21,8 @@ is written for the person doing the task, in the words they'll see on screen.
 
 "Insights" is the default name of the link in Canvas's left-hand menu; if
 your school renamed it, use your name.
+
+**To see the latest, use Refresh in the Insights menu bar** rather than
+reloading the whole Canvas page: it stays on the page you're on. If you do
+reload Canvas, Insights takes you back to where you were (if you were there in
+the last half hour), with a link to Home.

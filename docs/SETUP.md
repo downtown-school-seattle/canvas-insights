@@ -554,6 +554,14 @@ part they can use. It reads only what Insights keeps, never Canvas, so it
 opens at once; Student support is one click away and reads Canvas only when
 opened.
 
+**Refresh** in the menu bar gets the latest without leaving the page: it
+reloads just Insights, on the same page and view. (Student support and course
+views have their own Refresh, which also reads Canvas again.) Reloading the
+whole Canvas page opens Insights afresh, so within half an hour of last using
+it, Insights takes the person back to the page and view they were on, with a
+**Go to Home** link. Signing in to Canvas again also comes back to the same
+view. Where someone was is kept in their own browser only.
+
 The first time someone opens Home, a short **New to Insights?** box explains
 what Waiting for you means, how they'll hear about new things, and where to
 find a student (students get their own version). **Got it** hides it for

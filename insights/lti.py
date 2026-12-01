@@ -338,7 +338,9 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
     remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
     session["student"] = student
     # Everyone lands on Home: quick, and it points to whatever is waiting.
-    target = url_for("home.page")
+    # launch=1 lets Home take someone back to the page they were just on when
+    # Canvas reloads (see common.js).
+    target = url_for("home.page", launch=1)
     if current_token() is None:
         target = url_for("oauth.start", next="home")
     return _continue(target)

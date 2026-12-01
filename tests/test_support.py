@@ -36,7 +36,7 @@ def sign_in(sflow):
     resp = sflow.client.get(target)
     state = re.search(r"state=([^&]+)", resp.headers["Location"]).group(1)
     resp = sflow.client.get(f"/oauth/callback?code=good-code&state={state}")
-    assert resp.status_code == 302 and resp.headers["Location"] == "/home"
+    assert resp.status_code == 302 and resp.headers["Location"] == "/home?launch=1"
 
 
 def test_support_team_member_reaches_the_page(sflow):
