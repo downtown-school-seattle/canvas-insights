@@ -87,8 +87,10 @@ RECORD_KINDS = {
     "pe": "PE activity",
     "service": "Service learning",
     "credit": "Other credit",
+    "goa": "Global Online Academy course",
     "waiver": "Waiver",
 }
+PROVIDERS = {"goa": "GOA"}  # courses taken outside the school's own Canvas
 
 
 class Refusal(Exception):
@@ -324,7 +326,7 @@ def catalog(cfg: dict) -> list[dict]:
         info = classify(code, e.get("name", ""), cfg)
         out[code.lower()] = {"code": code, "name": e.get("name") or code, "subject": info["subject"],
                              "credits": info["credits"] or term_credits(e.get("term", ""), None, None),
-                             "lab": info["lab"], "level": info["level"], "note": "", "after": []}
+                             "lab": info["lab"], "level": info["level"], "note": "", "after": [], "provider": ""}
     for c in cfg["catalog"]:
         if not c.get("code"):
             continue
@@ -334,7 +336,7 @@ def catalog(cfg: dict) -> list[dict]:
         out[c["code"].lower()] = {"code": c["code"], "name": c.get("name") or c["code"],
                                   "subject": c.get("subject") or "electives", "credits": float(c.get("credits") or 1),
                                   "lab": bool(c.get("lab")), "level": c.get("level"), "note": c.get("note", ""),
-                                  "after": c.get("after") or []}
+                                  "after": c.get("after") or [], "provider": c.get("provider") or ""}
     return sorted(out.values(), key=lambda c: (c["subject"], c["code"]))
 
 
@@ -536,7 +538,7 @@ def summarize(doc: dict, cfg: dict) -> dict:
                           "year": yr, "subject": p.get("subject") or info["subject"],
                           "lab": bool(p.get("lab", info["lab"])), "level": p.get("level", info["level"]),
                           "credits": float(p.get("credits") or info["credits"] or 1), "status": "planned",
-                          "source": "plan", "note": p.get("note", "")})
+                          "source": "plan", "note": p.get("note", ""), "provider": p.get("provider", "")})
     # Records: transfer and other credit, PE, service, waivers.
     service_by_year: dict[int, float] = {}
     pe_hours = 0.0
@@ -555,12 +557,13 @@ def summarize(doc: dict, cfg: dict) -> dict:
                           "hours": float(r.get("hours") or 0)})
         elif kind == "waiver":
             waived[r.get("subject")] = waived.get(r.get("subject"), 0) + float(r.get("credits") or 0)
-        elif kind in ("transfer", "credit"):
+        elif kind in ("transfer", "credit", "goa"):
             items.append({"id": r["id"], "code": r.get("code", ""), "name": r.get("title") or RECORD_KINDS[kind],
                           "year": int(yr) if yr else (first_year or this_year), "subject": r.get("subject") or "electives",
                           "lab": bool(r.get("lab")), "level": r.get("level"), "credits": float(r.get("credits") or 0),
                           "status": "earned", "source": "record", "record": True, "kind": kind,
-                          "note": r.get("note", ""), "school": r.get("school", "")})
+                          "note": r.get("note", ""), "school": r.get("school", ""),
+                          "provider": "goa" if kind == "goa" else ""})
 
     # Fill each requirement, earned first; extra credit becomes electives.
     fill = {r["id"]: {"earned": 0.0, "current": 0.0, "planned": 0.0} for r in reqs}
@@ -725,7 +728,8 @@ def overview(acc):
     out = {"me": {"id": me["id"], "name": me["name"], **{k: acc[k] for k in ("admin", "editor", "advisor", "all")},
                   "advisees": len(my_advisees(me["id"])) if acc["advisor"] else 0},
            "requirements": cfg["requirements"], "rules": cfg["rules"], "record_kinds": RECORD_KINDS,
-           "this_year": year_label(year_of(_today())), "catalog": catalog(cfg), "plan": None}
+           "this_year": year_label(year_of(_today())), "catalog": catalog(cfg), "plan": None,
+           "goa": bool(school_settings().planner_goa)}
     if acc["editor"]:
         out["own_catalog"] = cfg["catalog"]
     out["me"]["student"] = bool(session.get("student"))
@@ -808,13 +812,15 @@ def save_plan(acc, student_id):
         if code.lower() in known:
             c = known[code.lower()]
             courses.append({"id": _text(p.get("id"), 40) or new_id(), "code": c["code"], "name": c["name"],
-                            "subject": c["subject"], "credits": c["credits"], "lab": c["lab"], "level": c["level"]})
-        elif name:  # something not on the list yet: a GOA course, say
+                            "subject": c["subject"], "credits": c["credits"], "lab": c["lab"], "level": c["level"],
+                            "provider": c.get("provider", "")})
+        elif name:  # something not on the list yet: a GOA or summer course, say
             subject = _text(p.get("subject"), 40)
             courses.append({"id": _text(p.get("id"), 40) or new_id(), "code": code, "name": name,
                             "subject": subject if subject in {r["id"] for r in cfg["requirements"]} else "electives",
                             "credits": _num(p.get("credits") or 1, 0.25, 2, "Credits"), "lab": False, "level": None,
-                            "note": _text(p.get("note"), 200)})
+                            "note": _text(p.get("note"), 200),
+                            "provider": p.get("provider") if p.get("provider") in PROVIDERS else ""})
     _student_doc(student_id)
 
     def fn(doc):
@@ -1070,6 +1076,7 @@ def save_config(acc):
                         "lab": bool(c.get("lab")), "offered": c.get("offered") is not False,
                         "level": int(c["level"]) if str(c.get("level") or "").isdigit() else None,
                         "note": _text(c.get("note"), 200),
+                        "provider": c.get("provider") if c.get("provider") in PROVIDERS else "",
                         # Courses that usually come first, e.g. "M200, M210".
                         "after": [x for x in re.split(r"[,\s]+", _text(c.get("after") if isinstance(c.get("after"), str)
                                                                          else ", ".join(c.get("after") or []), 200)) if x][:8]})

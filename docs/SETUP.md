@@ -441,6 +441,22 @@ in your student information system.
   open the plan (at most every 6 hours). Advisors see what was last read;
   a Canvas admin can read every student at once from the Students tab.
 
+### Global Online Academy
+
+If students take Global Online Academy courses, tick **Global Online Academy
+courses** on Settings → 4-year planner (on for DTS in its profile). Then:
+
+- On the planner's **Setup** tab, paste this year's GOA courses under **Add
+  Global Online Academy courses** (one per line: name, what it counts toward,
+  credits; a bare name is a ½-credit elective), or tick **GOA** on any course
+  in the list. Save changes.
+- Students see a **Global Online Academy** group when they add a course, and
+  can type in a GOA course that isn't listed yet. GOA courses show as GOA on
+  the plan and in the next-year view.
+- GOA runs its own Canvas, so finished GOA courses aren't read from Canvas:
+  record them under **Global Online Academy course** in the student's
+  records, with what they count toward and the credits.
+
 ### Advisors and advisees
 
 Advisories usually live in the school's information system (Blackbaud, for

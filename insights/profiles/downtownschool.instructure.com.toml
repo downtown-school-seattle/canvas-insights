@@ -51,5 +51,9 @@ the best of our ability. Feel free to connect with me directly if you have any q
 # the other parts on under Settings > College counseling.
 parts = ["questionnaires", "notes"]
 
+[planner]
+# Students take Global Online Academy courses alongside DTS's own.
+goa = true
+
 [planner.requirement_notes]
 electives = "Any department, Global Online Academy or Lakeside Summer"

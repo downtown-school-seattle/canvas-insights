@@ -443,6 +443,7 @@ FIELDS: dict[str, Field] = {
                                lambda v: tuple(_grades(v)), list),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
+    "planner_goa": Field("planner", "Global Online Academy courses", _bool),
     "not_current_courses": Field("planner", "Courses that don't make a student current", lambda v: _ids(v),
                                  lambda v: tuple(_ids(v)), list),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),

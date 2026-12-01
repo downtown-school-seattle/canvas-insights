@@ -155,6 +155,7 @@ def _seed_curriculum():
             flows_demo.seed_eap(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                 {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_usage(app.extensions["request_store"], today)
+            flows_demo.seed_goa(app.extensions["request_store"])
             flows_demo.seed_profile(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                     {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",

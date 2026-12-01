@@ -341,3 +341,32 @@ def test_a_year_can_hold_several_courses_from_one_subject(papp, fake, student):
     assert r.status_code == 200, r.get_json()
     col = next(c for c in r.get_json()["columns"] if c["year"] == label(y + 1))
     assert sorted(i["code"] for i in col["items"] if i["source"] == "plan") == ["S300", "S400"]
+
+
+def test_global_online_academy_courses(papp, fake, admin, student):
+    from insights import settings_store
+
+    assert student.get("/api/planner").get_json()["goa"] is False  # off unless the school uses GOA
+    assert admin.post("/api/settings/planner", {"values": {"planner_goa": True}}).status_code == 200
+    with papp.app_context():
+        settings_store.forget()
+    # GOA's courses on the list, marked GOA.
+    r = admin.post("/api/planner/config", {"catalog": [{"code": "GOA-ASTRO", "name": "Astronomy", "subject": "science",
+                                                        "credits": 0.5, "provider": "goa"}]})
+    assert r.status_code == 200, r.get_json()
+    base = student.get("/api/planner").get_json()
+    assert base["goa"] is True
+    assert next(c for c in base["catalog"] if c["code"] == "GOA-ASTRO")["provider"] == "goa"
+    # Planned from the list, and one typed in.
+    y = this_year()
+    r = student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(y + 1), "courses": [
+        {"code": "GOA-ASTRO"}, {"name": "Game Theory", "subject": "math", "credits": 0.5, "provider": "goa"}]})
+    assert r.status_code == 200, r.get_json()
+    col = next(c for c in r.get_json()["columns"] if c["year"] == label(y + 1))
+    assert {i["name"]: i["provider"] for i in col["items"] if i["source"] == "plan"} == {"Astronomy": "goa", "Game Theory": "goa"}
+    # Credit once it's done: GOA runs its own Canvas, so it's recorded.
+    r = admin.post(f"/api/planner/students/{DEVON}/records", {"kind": "goa", "title": "Medical Problem Solving",
+                                                             "subject": "science", "credits": 0.5, "year": label(y - 1)})
+    assert r.status_code == 200, r.get_json()
+    rec = next(i for c in r.get_json()["columns"] for i in c["items"] if i.get("kind") == "goa")
+    assert rec["provider"] == "goa" and rec["status"] == "earned"

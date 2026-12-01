@@ -276,6 +276,12 @@ def seed_eap(store, teacher_id: int, teacher_name: str, courses: dict[int, str],
     })
 
 
+def _planned(code: str) -> dict:
+    from scripts.planner_demo import _p
+
+    return _p(code)
+
+
 def seed_profile(store, teacher_id: int, teacher_name: str, courses: dict[int, str], today: date, now: datetime) -> None:
     """A few more things about Jordan Ellis, so the Students page has a full profile to show."""
     (c1, n1), (c2, n2) = list(courses.items())[:2]
@@ -302,7 +308,7 @@ def seed_profile(store, teacher_id: int, teacher_name: str, courses: dict[int, s
     if doc is not None:
         plans = dict(doc.get("plans") or {})
         y = today.year + (1 if today.month >= 7 else 0)
-        plans.setdefault(f"{y}-{str(y + 1)[2:]}", {"courses": [{"code": "E410"}, {"code": "L401"}, {"code": "M400"}, {"code": "H300"}],
+        plans.setdefault(f"{y}-{str(y + 1)[2:]}", {"courses": [_planned(c) for c in ("E410", "L401", "M400", "H300")],
                                                    "status": "submitted", "submitted_at": _iso(now - timedelta(days=2)), "note": ""})
         doc["plans"] = plans
         store.put("planner_students", "2003", doc)
@@ -330,3 +336,18 @@ def seed_usage(store, today: date) -> None:
                     opens[role] = n * rnd.randint(2, 4)
             if opens:
                 store.put("usage_weekly", f"{week}-{area}", {"week": week, "area": area, "opens": opens, "people": people})
+
+
+def seed_goa(store) -> None:
+    """Global Online Academy: on, with a few GOA courses on the list."""
+    cfg = store.get("planner_meta", "config") or {}
+    cat = [c for c in cfg.get("catalog") or [] if c.get("provider") != "goa"]
+    for code, name, subject, cr in (("GOA-ASTRO", "Astronomy", "science", 0.5), ("GOA-GAMETH", "Game Theory", "math", 0.5),
+                                    ("GOA-GLOBHEALTH", "Global Health", "electives", 0.5),
+                                    ("GOA-MULTICALC", "Multivariable Calculus", "math", 1)):
+        cat.append({"code": code, "name": name, "subject": subject, "credits": cr, "lab": False, "level": None,
+                    "note": "Global Online Academy", "offered": True, "provider": "goa"})
+    store.put("planner_meta", "config", {**cfg, "catalog": cat})
+    doc = store.get("app_settings", "school") or {}
+    doc.setdefault("overrides", {})["planner_goa"] = True
+    store.put("app_settings", "school", doc)
