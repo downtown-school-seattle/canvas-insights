@@ -295,13 +295,28 @@ def _profile(sid: int):
                 enrolling = next((c.get("name", "") for c in cols if c.get("stage") == "Enrolling"), "")
                 rows.append({"text": f"College list: {len(cols)} college{'s' if len(cols) != 1 else ''}",
                              "detail": f"{sent} applied, {admitted} admitted" + (f" · enrolling at {enrolling}" if enrolling else "")
-                                       + (f" · next deadline {nxt[0]}" if nxt else ""),
+                                       + (f" · next deadline {_span(nxt[0], "")}" if nxt else ""),
                              "state": "", "hot": False, "when": "", "href": "/counseling#student/" + str(sid)})
         if v["counseling"] and part_on("questionnaires"):
-            answered = len([a for a in (cdoc.get("answers") or {}).values() if (a or {}).get("status") == "submitted"])
-            if answered:
-                rows.append({"text": f"{answered} questionnaire{'s' if answered != 1 else ''} answered", "detail": "",
-                             "state": "", "hot": False, "when": "", "href": "/counseling#student/" + str(sid)})
+            # Each questionnaire they've answered, with the answers to read here.
+            from .counseling import config as ccfg
+
+            given = cdoc.get("answers") or {}
+            for q in ccfg()["questionnaires"]:
+                a = given.get(q["id"]) or {}
+                if a.get("status") not in ("submitted", "draft"):
+                    continue
+                vals = a.get("answers") or {}
+                answers = []
+                for qq in q.get("questions") or []:
+                    val = vals.get(qq.get("id"))
+                    if isinstance(val, list):
+                        val = ", ".join(str(x) for x in val)
+                    answers.append({"label": qq.get("label", ""), "value": "" if val in (None, "") else str(val)})
+                rows.append({"text": q.get("title", "Questionnaire"),
+                             "detail": "Sent " + _span(a.get("submitted_at", ""), "") if a.get("status") == "submitted" else "Started, not sent yet",
+                             "state": "", "hot": False, "when": "", "href": "/counseling#student/" + str(sid),
+                             "answers": answers})
         for r in (cdoc.get("recs") or []) if part_on("letters") else []:
             if r.get("status") == "withdrawn" or not (v["counseling"] or r.get("teacher_id") == me):
                 continue

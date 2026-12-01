@@ -248,3 +248,10 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .eap-t td.small { max-width: 34ch; }
 .back .sep { color: var(--pencil); margin: 0 4px; }
 .eap .figures { margin-top: 14px; }
+.pr-answers { margin-top: 6px; }
+.pr-answers > summary { cursor: pointer; color: var(--link, #1f4e8c); font-size: 13.5px; }
+.pr-answers .answers { margin: 8px 0 4px; }
+.pr-answers dt { font-weight: 600; font-size: 13.5px; margin-top: 8px; }
+.pr-answers dd { margin: 2px 0 0; }
+.pr-answers .answer-text { margin: 0; white-space: pre-wrap; }
+.pr-answers dd p { margin: 0; }
