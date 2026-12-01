@@ -341,6 +341,16 @@ course); admins also see it in Student support.
   teachers can correct. Never grades or anything about students. Canvas only
   lets teachers read their own courses, so a copy of each course's summatives
   is kept with the map and refreshed when its teacher or an admin opens it.
+  The map covers every course that runs this school year, including a
+  semester that's already over.
+* **Courses from earlier years.** A course that isn't running this year
+  (taught every other year, or last offered a while ago) can still go on the
+  map: under **Add a course from an earlier year** at the bottom of the map,
+  find its Canvas course from an earlier year and add it. Its summatives come
+  from that course, and its Canvas teachers (and whoever added it) can write
+  its page. Curriculum leads and Canvas admins can add any course; teachers
+  can add their own. **Take off the map** removes it again (a page already
+  written is kept).
 * **Who sees what.** Every teacher can read the map, alignment and the
   across-departments view. A page that's still a draft, and the comments on a
   course, are visible only to that department's teachers and curriculum leads

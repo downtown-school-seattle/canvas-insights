@@ -371,3 +371,60 @@ def test_rules_on_real_titles():
         {"key": "M101", "summatives": [{"name": "Chapter 1 Test"}, {"name": "Norwich - Game Portfolio"}]},
     ]
     assert [r["keys"] for r in repeats(courses)] == [["E300", "E400"]]
+
+
+# --- Courses from earlier years -----------------------------------------------------
+
+
+def old_course(fake, cid=777, code="SCI-GEO", name="Geology"):
+    """A copy of Algebra 1 that ran two school years ago."""
+    import copy
+    from datetime import datetime, timedelta, timezone
+
+    d = copy.deepcopy(fake.courses[next(iter(fake.courses))])
+    d["course"] = {**d["course"], "id": cid, "name": name, "course_code": code}
+    then = datetime.now(timezone.utc) - timedelta(days=760)
+    d["term"] = {"name": "Old year", "start_at": then.isoformat(), "end_at": (then + timedelta(days=280)).isoformat()}
+    fake.courses[cid] = d
+    return d
+
+
+def test_semester_courses_that_ended_stay_on_the_map(admin, fake):
+    from datetime import datetime, timedelta, timezone
+
+    key = next(iter(fake.courses))
+    start = datetime.fromisoformat(fake.courses[key]["term"]["start_at"])
+    fake.courses[key]["term"] = {"name": "Fall", "start_at": start.isoformat(),
+                                 "end_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()}
+    data = admin.get("/api/curriculum").get_json()
+    assert {c["key"] for c in data["courses"]} == {"MATH-ALG1", "SCI-CHEM"}
+
+
+def test_courses_from_earlier_years_can_join_this_years_map(admin, teacher, fake):
+    old_course(fake)
+    admin.get("/api/curriculum")
+    found = admin.get("/api/curriculum/earlier?q=geo").get_json()["courses"]
+    assert [c["id"] for c in found] == [777] and found[0]["year"] < year() and not found[0]["added"]
+    # This year's courses aren't offered: they're on the map already.
+    assert all(c["id"] != next(iter(fake.courses)) for c in admin.get("/api/curriculum/earlier").get_json()["courses"])
+    out = admin.post("/api/curriculum/earlier", {"canvas_id": 777, "q": "geo"}).get_json()
+    assert out["key"] == "SCI-GEO" and out["summatives"] > 0
+    data = admin.get("/api/curriculum").get_json()
+    geo = next(c for c in data["courses"] if c["key"] == "SCI-GEO")
+    assert geo["earlier"] and geo["summatives"]
+    assert admin.get("/api/curriculum/earlier?q=geo").get_json()["courses"][0]["added"]
+    # Its Canvas teacher can write its page this year.
+    t = teacher.get("/api/curriculum").get_json()
+    assert next(c for c in t["courses"] if c["key"] == "SCI-GEO")["can_edit"]
+    assert teacher.post(f"/api/curriculum/courses/SCI-GEO", {"description": "Rocks.", "units": []}).status_code == 200
+    # Taking it off.
+    assert admin.post("/api/curriculum/earlier/remove", {"canvas_id": 777}).status_code == 200
+    data = admin.get("/api/curriculum").get_json()
+    geo = next((c for c in data["courses"] if c["key"] == "SCI-GEO"), None)
+    assert geo is None or not geo["summatives"]  # its written page stays
+
+
+def test_students_cannot_add_earlier_courses(student, fake):
+    old_course(fake)
+    assert student.get("/api/curriculum/earlier").status_code == 403
+    assert student.post("/api/curriculum/earlier", {"canvas_id": 777}).status_code == 403

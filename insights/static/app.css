@@ -967,3 +967,7 @@ table.mix th[scope="row"] { font-weight: 400; }
 .nav-refresh:disabled { cursor: default; text-decoration: none; }
 .resumed { display: flex; align-items: center; gap: 8px; margin: -6px 0 12px; padding: 6px 12px; font-size: 13.5px; background: #f3f7fc; border: 1px solid #cdd9ea; border-radius: var(--radius); }
 .resumed-x { margin-left: auto; background: none; border: 0; font-size: 18px; line-height: 1; color: var(--pencil); cursor: pointer; padding: 0 4px; }
+.earlier .search { margin: 8px 0 10px; max-width: 420px; }
+.earlier-list { margin: 0; }
+.earlier-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.earlier-row .muted { font-size: 13px; }
