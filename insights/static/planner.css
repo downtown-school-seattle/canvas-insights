@@ -112,7 +112,7 @@
 .add-course > summary::-webkit-details-marker { display: none; }
 .add-course > summary::before { content: "+ "; }
 .add-course[open] > summary { border-style: solid; background: var(--ink-wash); }
-.add-course .pick { display: grid; gap: 8px; margin-top: 8px; }
+.add-course .pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .add-course input[type="search"], .other-course input, .other-course select, .decide textarea {
   width: 100%; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 6px 8px; background: var(--sheet); font-size: 14px; min-width: 0;
 }
@@ -327,3 +327,6 @@ table.plans td.empty { color: var(--pencil); padding: 18px 14px; }
 .fchip.planned .chip-x { position: absolute; top: 4px; right: 4px; margin: 0; }
 .cat-row.with-goa { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 110px 56px 44px 80px; }
 .pick-h.goa-h { color: var(--ink); border-left: 3px solid var(--ink); padding-left: 8px; }
+button.pick .pick-note { display: block; border: 0; border-radius: 0; padding: 0 !important; width: auto; font-size: 12.5px !important; color: var(--pencil); }
+button.pick .pick-name { color: var(--ink); }
+.pick-h { z-index: 1; }

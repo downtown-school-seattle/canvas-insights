@@ -137,7 +137,8 @@
     const blk = el("li", { class: "blk " + subjClass(item.subject) + " st-" + item.status });
     blk.style.setProperty("--cr", String(Math.max(0.5, Math.min(2, item.credits || 0.5))));
     const sub = [];
-    if (item.code) sub.push(item.code);
+    if (isGoa(item)) sub.push("GOA");
+    else if (item.code) sub.push(item.code);
     sub.push(credits(item.credits));
     if (item.status === "current") sub.push("this year");
     if (item.status === "planned") sub.push("planned");
@@ -259,11 +260,11 @@
       rows.forEach((c) => { const g = isGoa(c) ? "goa" : c.subject; (groups[g] = groups[g] || []).push(c); });
       const order = Object.keys(groups).filter((g) => g !== "goa").concat(groups.goa ? ["goa"] : []);
       list.replaceChildren(...order.map((s) => el("li", { class: "pick-group" + (s === "goa" ? " pick-goa" : "") }, [
-        el("p", { class: "pick-h " + (s === "goa" ? "goa-h" : subjClass(s)), text: s === "goa" ? "Global Online Academy (online, outside our Canvas)" : reqName(s) }),
+        el("p", { class: "pick-h " + (s === "goa" ? "goa-h" : subjClass(s)), text: s === "goa" ? "Global Online Academy" : reqName(s) }),
         el("ul", {}, groups[s].slice(0, 40).map((c) => el("li", {}, el("button", { type: "button", class: "pick " + subjClass(c.subject), on: { click: () => add(c) } }, [
           el("span", { class: "pick-name", text: c.name }),
           el("span", { class: "muted", text: " " + (isGoa(c) ? "counts toward " + reqName(c.subject) : c.code) + ", " + credits(c.credits) + (c.lab ? ", lab" : "") }),
-          c.note ? el("span", { class: "pick-note", text: c.note }) : null,
+          c.note && !(isGoa(c) && c.note === "Global Online Academy") ? el("span", { class: "pick-note", text: c.note }) : null,
         ])))),
       ])));
       if (!rows.length) list.append(el("li", { class: "muted", text: base.catalog.length ? "Nothing matches. Add it below if it's not on the list." : "The course list is empty. Add your course below." }));
