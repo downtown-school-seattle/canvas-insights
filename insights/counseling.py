@@ -504,12 +504,14 @@ def overview():
         out["student"]["can_request"] = part_on("letters") and doc.get("class_of") in cfg["rec_classes"]
     elif part_on("letters"):
         rows = []
+        shared = [q for q in cfg["questionnaires"] if q.get("share_with_letters")] if part_on("questionnaires") else []
         for d in _store().query(STUDENTS, "rec_teacher_ids", "array-contains", me["id"]):
             for r in d.get("recs") or []:
                 if r.get("teacher_id") == me["id"] and r.get("status") != "withdrawn":
                     rows.append({**r, "student_id": d["student_id"], "student_name": d.get("name", ""),
                                  "class_of": d.get("class_of"), "colleges": len(d.get("colleges") or []),
-                                 "first_deadline": _progress(d, cfg)["next_deadline"]})
+                                 "first_deadline": _progress(d, cfg)["next_deadline"],
+                                 "shared": _shared_answers(d, shared)})
         out["letters"] = sorted(rows, key=lambda r: (r.get("status") != "requested", r.get("requested_at", "")))
         if rows:
             session["counseling"] = True
@@ -798,6 +800,18 @@ def add_note(student_id):
     return jsonify(_student_payload(saved, config(), "counselor"))
 
 
+def _shared_answers(doc: dict, shared: list[dict]) -> list[dict]:
+    """The questionnaires counselors share with letter writers, as this
+    student sent them (drafts stay private)."""
+    out = []
+    for q in shared:
+        a = (doc.get("answers") or {}).get(q["id"]) or {}
+        if a.get("status") == "submitted":
+            out.append({"title": q.get("title", ""), "questions": q.get("questions") or [],
+                        "answers": a.get("answers") or {}, "submitted_at": a.get("submitted_at", "")})
+    return out
+
+
 @bp.route("/api/counseling/questionnaires", methods=["POST"])
 @_guard
 def save_questionnaire():
@@ -811,7 +825,9 @@ def save_questionnaire():
     years = sorted({int(y) for y in body.get("class_of") or [] if str(y).isdigit()})
     item = {"title": title, "intro": _text(body.get("intro"), 4000), "due": _date(body.get("due")),
             "status": body.get("status") if body.get("status") in ("draft", "open", "closed") else "draft",
-            "class_of": years, "questions": _clean_questions(body.get("questions"))}
+            "class_of": years, "questions": _clean_questions(body.get("questions")),
+            # Teachers a student asks for a letter see the answers (an activities list, say).
+            "share_with_letters": bool(body.get("share_with_letters"))}
     now = _iso(_now())
 
     def change(d):

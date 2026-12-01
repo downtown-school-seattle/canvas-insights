@@ -15,7 +15,9 @@ Open **Insights** from Canvas's left-hand menu, then **College counseling**.
 ## Teachers
 
 When a student asks you for a letter, it's on **Home** and under **Letter
-requests**, with the student's answers to your questions. Choose **I'll write
+requests**, with the student's answers to your questions, and their
+answers to any questionnaire the counselors chose to share with letter
+writers (such as an activities list). Choose **I'll write
 it** or **I can't** (with a short note), and **Mark it sent** when it's done.
 
 ## Counselors

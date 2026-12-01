@@ -343,3 +343,5 @@ button.pick .pick-name { color: var(--ink); }
 .fchip.summer { position: relative; padding-right: 24px; }
 .fchip.summer .chip-x { position: absolute; top: 3px; right: 3px; margin: 0; }
 .nextyear > .fmode { padding: 4px 0 2px; }
+.bulk-approve { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 10px; padding: 8px 12px; background: #eef4ec; border: 1px solid #cfe0c9; border-radius: var(--radius); }
+.roster.plans .pick-cell { width: 36px; }

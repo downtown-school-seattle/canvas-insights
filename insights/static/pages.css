@@ -255,3 +255,7 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .pr-answers dd { margin: 2px 0 0; }
 .pr-answers .answer-text { margin: 0; white-space: pre-wrap; }
 .pr-answers dd p { margin: 0; }
+.home-guide { margin: 0 0 22px; padding: 16px 20px; border: 1px solid #cdd9ea; border-radius: var(--radius); background: #f3f7fc; }
+.home-guide .home-h { margin-top: 0; }
+.home-guide ul { margin: 6px 0 12px; padding-left: 18px; }
+.home-guide li { margin: 4px 0; line-height: 1.45; }

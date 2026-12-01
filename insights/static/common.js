@@ -111,8 +111,42 @@
     new MutationObserver(sync).observe(document.querySelector(".app-nav") || document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
   }
 
+  // Find a student from any page: their Insights profile, a click away.
+  function navFind() {
+    const input = document.getElementById("navFind");
+    const list = document.getElementById("navFindList");
+    if (!input || !list) return;
+    let students = null, active = -1, shown = [];
+    const go = (s) => { input.value = ""; close(); location.href = "/students#" + s.id; };
+    const close = () => { list.hidden = true; active = -1; input.setAttribute("aria-expanded", "false"); };
+    const draw = () => {
+      const q = input.value.trim().toLowerCase();
+      if (!students || q.length < 2) return close();
+      shown = students.filter((s) => (s.name || "").toLowerCase().includes(q) || (s.email || "").toLowerCase().includes(q)).slice(0, 8);
+      list.replaceChildren(...(shown.length ? shown.map((s, i) => el("li", { role: "option", id: "navFind" + i, class: i === active ? "active" : "", "aria-selected": String(i === active),
+        on: { mousedown: (e) => { e.preventDefault(); go(s); } } }, [el("strong", { text: s.name }), s.class_of ? el("span", { class: "muted", text: " · " + s.class_of }) : null]))
+        : [el("li", { class: "muted", text: "No student by that name" })]));
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      if (active >= 0) input.setAttribute("aria-activedescendant", "navFind" + active); else input.removeAttribute("aria-activedescendant");
+    };
+    input.setAttribute("aria-controls", "navFindList");
+    input.addEventListener("focus", () => {
+      if (students) return;
+      cached("/api/students", 120000).then((d) => { students = d.students || []; draw(); }).catch(() => { students = []; });
+    });
+    input.addEventListener("input", () => { active = -1; draw(); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(active + 1, shown.length - 1); draw(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(active - 1, 0); draw(); }
+      else if (e.key === "Enter") { const s = shown[active >= 0 ? active : 0]; if (s && !list.hidden) { e.preventDefault(); go(s); } }
+      else if (e.key === "Escape") { input.value = ""; close(); }
+    });
+    input.addEventListener("blur", () => setTimeout(close, 150));
+  }
+
   function prefetchNav() {
-    if (document.querySelector(".app-nav")) navMenus();
+    if (document.querySelector(".app-nav")) { navMenus(); navFind(); }
     const seen = new Set();
     for (const a of document.querySelectorAll(".app-nav a")) {
       const go = () => {

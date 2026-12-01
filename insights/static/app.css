@@ -952,3 +952,13 @@ table.mix th[scope="row"] { font-weight: 400; }
 .still-body .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .still-body .row input[type="search"] { flex: 1 1 320px; width: auto; }
 .still-body .wr-due { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+/* Find a student, in the menu */
+.nav-find { position: relative; }
+.nav-find input { width: 190px; font-size: 13.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--rule); background: var(--sheet); }
+.nav-find input:focus { width: 240px; }
+.nav-find-list { position: absolute; right: 0; top: calc(100% + 6px); min-width: 260px; margin: 0; padding: 6px; list-style: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 30, 50, .12); z-index: 30; }
+.nav-find-list li { padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; color: var(--graphite); }
+.nav-find-list li.active, .nav-find-list li:hover { background: #eef2f8; }
+.nav-find-list li.muted { cursor: default; }
+@media (max-width: 640px) { .nav-find { order: 99; flex-basis: 100%; } .nav-find input, .nav-find input:focus { width: 100%; } .nav-find-list { left: 0; right: auto; } }

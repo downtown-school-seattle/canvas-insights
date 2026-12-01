@@ -50,3 +50,11 @@ def test_outcomes_from_the_records(app):
     assert out[("eap", "Late and missing work down since the plan started")] == "1 of 1"
     assert out[("summary", "Turned the summary off")] == 1
     assert usage.week_of(date(2026, 12, 1)) == "2026-W49" and usage.week_of(date(2026, 12, 1) - timedelta(days=7)) == "2026-W48"
+
+
+def test_first_visit_guide_shows_until_dismissed(rapp, fake):  # noqa: F811
+    teacher = Person(rapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "taylor@school.test", "Taylor Teacher")
+    teacher.get("/home")
+    assert teacher.get("/api/home").get_json()["guide"] is True
+    assert teacher.post("/api/home/guide", {}).status_code == 200
+    assert teacher.get("/api/home").get_json()["guide"] is False

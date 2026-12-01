@@ -1,7 +1,8 @@
 # Students: one student at a glance
 
 Open **Students** from the Insights menu. Search by name or filter by class
-year (advisors can tick **My advisees**), then choose a student.
+year (advisors can tick **My advisees**), then choose a student. From any
+page, the **Find a student** box in the menu bar goes straight to one.
 
 A profile shows:
 

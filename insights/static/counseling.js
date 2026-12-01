@@ -253,6 +253,8 @@
       el("summary", { class: "letter-head" }, [el("strong", { text: r.student_name }), el("span", { class: "muted", text: (r.class_of ? " · Class of " + r.class_of : "") + " · " + r.course }), recPill(r.status),
         el("span", { class: "muted small", text: "Asked " + shortDate(r.requested_at) + (r.first_deadline ? " · first deadline " + day(r.first_deadline) : "") })]),
       el("dl", { class: "answers" }, (r.questions || []).flatMap((q) => [el("dt", { text: q.label }), el("dd", {}, answerView(q, (r.answers || {})[q.id]))])),
+      ...(r.shared || []).map((f) => el("details", { class: "shared-form" }, [el("summary", { text: f.title + " (shared by the counselor)" }),
+        el("dl", { class: "answers" }, f.questions.flatMap((q) => [el("dt", { text: q.label }), el("dd", {}, answerView(q, (f.answers || {})[q.id]))]))])),
       r.status === "requested" || r.status === "declined" ? note : null,
       el("div", { class: "form-foot" }, buttons), msg,
     ]);
@@ -366,7 +368,8 @@
     const src = existing || t || { title: "", intro: "", questions: [{ id: "", type: "long", label: "", help: "", required: true }] };
     const draft = { id: existing ? existing.id : "", title: src.title, intro: src.intro || "", due: (existing && existing.due) || "",
       status: (existing && existing.status) || "draft", class_of: (existing && existing.class_of.slice()) || [base.senior_class],
-      questions: JSON.parse(JSON.stringify(src.questions)) };
+      questions: JSON.parse(JSON.stringify(src.questions)),
+      share_with_letters: existing ? !!existing.share_with_letters : !!(t && t.key === "activities") };
     setHead(existing ? "Edit questionnaire" : "New questionnaire", "College counseling");
     const title = el("input", { type: "text", value: draft.title, maxlength: "200" });
     title.addEventListener("input", () => { draft.title = title.value; });
@@ -432,7 +435,9 @@
       el("p", { class: "back" }, el("a", { href: "#forms", text: "← Questionnaires" })),
       el("section", { class: "sheet pad" }, [field("Title", title), field("Introduction", intro, "Shown above the questions."),
         el("div", { class: "form-grid" }, [field("Due", due), field("Status", statusSel)]),
-        el("fieldset", { class: "field" }, [el("legend", { text: "Who answers" }), years, el("p", { class: "hint", text: "Leave all unticked for every class year." })])]),
+        el("fieldset", { class: "field" }, [el("legend", { text: "Who answers" }), years, el("p", { class: "hint", text: "Leave all unticked for every class year." })]),
+        on("letters") ? el("label", { class: "check" }, [el("input", { type: "checkbox", checked: draft.share_with_letters, on: { change: (e) => { draft.share_with_letters = e.target.checked; } } }),
+          " Teachers a student asks for a letter see that student's answers (once sent)"]) : null]),
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Questions" }), qbox,
         el("p", {}, el("button", { type: "button", class: "control", text: "Add a question", on: { click: () => { draft.questions.push({ id: "", type: "long", label: "", help: "", required: true }); drawQs(); } } }))]),
       el("div", { class: "form-foot" }, [del, save]), msg);

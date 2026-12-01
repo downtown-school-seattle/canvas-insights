@@ -228,6 +228,7 @@ def test_college_counseling(rapp, fake, chris, teacher):
                for q in tpl["questions"]}
     r = student.post(f"/api/counseling/answers/{qid}", {"answers": answers, "submit": True})
     assert r.get_json()["forms"][0]["mine"]["status"] == "submitted"
+    r_answers = r.get_json()["forms"][0]["mine"]["answers"]
     resp = chris.get(f"/api/counseling/questionnaires/{qid}/responses").get_json()
     assert len(resp["responses"]) == 1 and resp["summary"]["value"]["4"] == 1
     assert student.get(f"/api/counseling/questionnaires/{qid}/responses").status_code == 403
@@ -252,6 +253,11 @@ def test_college_counseling(rapp, fake, chris, teacher):
     assert student.post("/api/counseling/recs", {"teacher_id": TEACHER_ID, "answers": rq}).status_code == 400  # twice
     letters = teacher.get("/api/counseling").get_json()["letters"]
     assert letters[0]["student_name"] == "Devon Dogwood" and letters[0]["answers"]["topic"] == "An answer"
+    assert letters[0]["shared"] == []  # questionnaires stay with counselors unless shared
+    q = next(x for x in chris.get("/api/counseling").get_json()["questionnaires"] if x["id"] == qid)
+    chris.post("/api/counseling/questionnaires", {**q, "share_with_letters": True})
+    shared = teacher.get("/api/counseling").get_json()["letters"][0]["shared"]
+    assert [s["title"] for s in shared] == [tpl["title"]] and shared[0]["answers"] == r_answers
     r = teacher.post(f"/api/counseling/students/{DEVON}/recs/{letters[0]['id']}", {"status": "declined"})
     assert r.status_code == 400  # a note is needed
     r = teacher.post(f"/api/counseling/students/{DEVON}/recs/{letters[0]['id']}", {"status": "accepted"})
