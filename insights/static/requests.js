@@ -435,7 +435,7 @@
 
     const form = el("form", { class: "sheet req-form", novalidate: true }, [
       el("h2", { class: "sheet-h", text: "Book test accommodations" }),
-      el("p", { class: "muted pad", text: "For an in-class summative. Book at least " + o.notice_hours + " hours ahead; you'll test in your usual classroom." + (me.calendar ? " You and your teacher get a calendar invite." : "") }),
+      el("p", { class: "muted pad", text: "For an in-class summative. Book at least " + o.notice_hours + " hours ahead; you'll test in your usual classroom." + (me.calendar ? (me.student_invites ? " You and your teacher get a calendar invite." : " Your teacher gets a calendar invite.") : "") }),
       el("div", { class: "form-grid" }, [
         field("Class", course),
         el("div", { class: "field" }, [el("label", { for: "assess", text: "Test" }), assessment, otherName]),
