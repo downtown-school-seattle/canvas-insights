@@ -147,3 +147,30 @@ def seed_counseling(store, teacher_id: int, teacher_name: str, senior: int, toda
         for c in fake.histories[2002]:
             c["teachers"] = [{"id": teacher_id, "display_name": teacher_name}] if c.get("course_code", "").startswith(("M", "S")) \
                 else [{"id": SAM["id"], "display_name": SAM["name"]}]
+
+
+def seed_requests(store, teacher_id: int, today: date, now: datetime) -> None:
+    """A few invented absences and bookings, so the whole-school list has rows."""
+    people = [("Maya Okafor", "mayao28"), ("Theo Lindqvist", "theol27"), ("Rosa Delgado", "rosad27"),
+              ("Ben Okoro", "beno27"), ("Priya Raman", "priyar29"), ("Sam Whitaker", "samw30")]
+    reasons = ["College visit", "Family obligation", "Extracurricular (e.g. sports competition)", "Religious / spiritual observance"]
+    for i, (name, login) in enumerate(people):
+        start = today + timedelta(days=[-20, -3, 2, 6, 9, 15][i])
+        status = ["approved", "pending", "pending", "changes", "approved", "pending"][i]
+        store.put("absences", f"demo-a{i}", {
+            "student_id": 3000 + i, "student_name": name, "student_email": f"{login}@example.org",
+            "start": str(start), "end": str(start + timedelta(days=1 + i % 3)), "reasons": [reasons[i % 4]], "note": "",
+            "status": "active", "created_at": _iso(now - timedelta(days=10 - i)), "course_ids": [101],
+            "teacher_ids": [teacher_id],
+            "courses": {"101": {"name": "Algebra 1", "teacher_ids": [teacher_id], "teacher_names": ["Taylor Teacher"], "status": status,
+                                "plans": {}, "extra": [], "new_due": {}}, "102": {"name": "Chemistry", "teacher_ids": [teacher_id],
+                                "teacher_names": ["Taylor Teacher"], "status": "approved", "plans": {}, "extra": [], "new_due": {}}},
+        })
+        if i < 4:
+            store.put("bookings", f"demo-b{i}", {
+                "student_id": 3000 + i, "student_name": name, "student_email": f"{login}@example.org", "course_id": 102,
+                "course_name": "Chemistry", "teacher_names": ["Taylor Teacher"], "teacher_ids": [teacher_id],
+                "assessment": {"name": ["Unit 3 test", "Lab practical", "Quiz 4", "Unit 4 test"][i]},
+                "date": str(today + timedelta(days=i * 2 + 1)), "start": "08:25" if i != 2 else "", "second_start": "",
+                "status": "needs_time" if i == 2 else "scheduled", "accommodations": [["Double Time"], ["Time and a Half"], ["Cue Tool"], ["Time and a Half", "Low distraction setting"]][i],
+                "custom_request": "After my 10 AM appointment" if i == 2 else "", "note": "", "event_ids": [], "created_at": _iso(now)})

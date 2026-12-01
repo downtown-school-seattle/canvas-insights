@@ -106,6 +106,7 @@ def demo_student():
 
 @app.route("/demo/requests")
 def demo_requests():
+    _seed_curriculum()
     sign_in(TEACHER_ID, "Taylor Teacher", "taylor@example.org")
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
     session["support"] = {"account_id": str(ACCOUNT_ID)}
@@ -145,6 +146,7 @@ def _seed_curriculum():
             today = now.astimezone(planner_demo_tz()).date()
             flows_demo.seed_recovery(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                      {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
+            flows_demo.seed_requests(app.extensions["request_store"], TEACHER_ID, today, now)
             flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                        planner.year_of(today) + 1, today, now, fake)
             from insights import settings_store
