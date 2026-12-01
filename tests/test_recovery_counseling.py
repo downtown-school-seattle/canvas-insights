@@ -134,6 +134,9 @@ def test_reviewers_delete_test_evaluations(rapp, fake, admin):
 
 
 def test_work_recovery_from_start_to_finish(rapp, fake, noor, teacher):
+    from .test_desk import let_students_hear
+
+    let_students_hear(rapp)
     student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
     assert teacher.post("/api/recovery/plans", {}).status_code == 403
     found = noor.get("/api/recovery/students?q=dev").get_json()["students"]
@@ -261,3 +264,16 @@ def test_college_counseling(rapp, fake, chris, teacher):
     assert chris.get(f"/api/counseling/students/{DEVON}").get_json()["notes"][0]["text"] == "Called home."
     assert "notes" not in student.get(f"/api/counseling/students/{DEVON}").get_json()
     assert teacher.get(f"/api/counseling/students/{DEVON}").status_code == 403
+
+
+def test_messages_settings_and_each_teachers_summary_choice(rapp, fake, admin, teacher):
+    r = admin.post("/api/settings/admins", {"values": {"student_messages": True, "first_notice": "digest", "teacher_reminders": True}})
+    assert r.status_code == 200, r.get_json()
+    assert admin.post("/api/settings/admins", {"values": {"first_notice": "sometimes"}}).status_code == 400
+    with rapp.app_context():
+        settings_store.forget()
+        assert settings_store.school().student_messages and settings_store.school().first_notice == "digest"
+    # No sender is set up in tests, so there's no summary to choose, and first messages still go right away.
+    assert teacher.get("/api/home").get_json()["summary"] is None
+    assert teacher.post("/api/home/summary", {"digest": "weekly"}).get_json()["digest"] == "weekly"
+    assert teacher.post("/api/home/summary", {"digest": "hourly"}).status_code == 400

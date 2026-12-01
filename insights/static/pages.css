@@ -198,3 +198,7 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .checkins p { margin: 0 0 4px; }
 .eap .sheet.pad textarea, .eap .sheet.pad input[type="text"] { width: 100%; }
 .eap .add-row input[type="text"] { flex: 1 1 240px; width: auto; }
+
+/* Home: how often the summary email comes */
+.home-summary { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--pencil); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.home-summary select { font: inherit; }

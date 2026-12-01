@@ -83,8 +83,38 @@ def test_teachers_get_one_reminder_about_what_is_waiting(job_app):
     assert jobs.run(job_app, http=g, auth=g)
     (mail,) = g.mail  # teacher 8 has nothing waiting; the past absence is left out
     assert "To: taylor@school.test" in mail and "From: forms@school.test" in mail
-    assert "2 requests waiting for you" in mail
+    assert "2 things waiting for you" in mail and "[new]" in mail
     assert "Devon Dogwood, Algebra 1" in mail and "Unit 3 test" in mail and "Old" not in mail
+
+
+def test_the_summary_comes_when_something_is_new_or_due_soon(job_app):
+    store = job_app.extensions["request_store"]
+    tue = date(2026, 12, 1)
+    items = [{"key": "a", "area": "absences", "line": "x", "due": tue + timedelta(days=5)}]
+    assert jobs.should_send(items, {}, tue, "daily")  # new
+    assert not jobs.should_send(items, {"a": "2026-11-30"}, tue, "daily")  # nothing new, not due soon
+    assert jobs.should_send(items, {"a": "2026-11-30"}, tue + timedelta(days=3), "daily")  # due in two days
+    assert jobs.should_send(items, {"a": "2026-11-30"}, date(2026, 12, 7), "daily")  # Monday roundup
+    assert not jobs.should_send(items, {}, tue, "weekly") and jobs.should_send(items, {}, date(2026, 12, 7), "weekly")
+    assert not jobs.should_send(items, {}, date(2026, 12, 7), "off") and not jobs.should_send([], {}, date(2026, 12, 7), "daily")
+
+    # Everything that waits on a teacher is in it: recovery, plan input, letters, advisees' plans.
+    store.put("recovery_plans", "r1", {"student_name": "Ana", "status": "open", "respond_by": "",
+                                       "courses": {"101": {"name": "Algebra 1", "status": "waiting", "teacher_ids": [7]}}})
+    store.put("eap_cases", "e1", {"student_name": "Ben", "status": "open",
+                                  "input": {"101": {"name": "Algebra 1", "text": "", "teacher_ids": [7]}}})
+    store.put("counsel_students", "5", {"name": "Cy", "recs": [{"id": "x", "teacher_id": 7, "status": "requested"}]})
+    store.put("planner_meta", "advisees", {"map": {"6": {"id": 7, "name": "Taylor Teacher"}}})
+    store.put("planner_students", "6", {"student_id": 6, "name": "Di", "plans": {"2027-28": {"status": "submitted"}}})
+    store.put("people", "1003", {"name": "Devon", "email": "d@s.test", "student": True})
+    todo = jobs.waiting_by_teacher(store, date.today())
+    assert {i["area"] for i in todo[7]} == {"absences", "bookings", "recovery", "eap", "letters", "plans"}
+
+    # Someone who chose no summary gets none.
+    store.put("people_prefs", "7", {"digest": "off"})
+    g = FakeGoogle()
+    jobs.run(job_app, http=g, auth=g)
+    assert g.mail == []
 
 
 def test_reminders_can_be_turned_off(job_app):

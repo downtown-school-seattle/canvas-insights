@@ -119,7 +119,7 @@
     const draft = {
       test_minutes: f.test_minutes.value, min_gap_minutes: f.min_gap_minutes.value,
       booking_notice_hours: f.booking_notice_hours.value, absence_lookahead_days: f.absence_lookahead_days.value,
-      requests_keep_days: f.requests_keep_days.value, teacher_reminders: f.teacher_reminders.value,
+      requests_keep_days: f.requests_keep_days.value,
       test_time_note: f.test_time_note ? f.test_time_note.value : "",
       absence_reasons: copy(f.absence_reasons.value), test_start_times: copy(f.test_start_times.value),
     };
@@ -186,11 +186,7 @@
         textRows("Reasons", "What students choose from when they plan an absence.", draft.absence_reasons, "Reason"),
         el("div", { class: "num-grid" }, [numberField(f.absence_lookahead_days, draft, "absence_lookahead_days", "days", "Work due this soon after a student returns is listed too.")]),
       ]),
-      section("Reminders and records", "", [
-        el("div", { class: "field" }, [el("label", { class: "check", for: "reminders" }, [
-          el("input", { type: "checkbox", id: "reminders", checked: draft.teacher_reminders, on: { change: (e) => { draft.teacher_reminders = e.target.checked; } } }),
-          " Email teachers once a day about requests waiting for them"]),
-          el("p", { class: "hint", text: "One email per teacher, only on days something is waiting: absences to approve and accommodated tests that need a time. Sent by the nightly job." })]),
+      section("Records", "", [
         el("div", { class: "num-grid" }, [numberField(f.requests_keep_days, draft, "requests_keep_days", "days",
           "Absences and test bookings are deleted this long after they're over. 0 keeps them.")]),
       ]),
@@ -404,10 +400,27 @@
     const boxes = (area.features || []).map((f) => el("label", { class: "check" }, [
       el("input", { type: "checkbox", checked: !off.has(f.key), on: { change: (e) => { if (e.target.checked) off.delete(f.key); else off.add(f.key); } } }),
       " " + f.label]));
+    const f = area.fields;
+    const msgs = { student_messages: f.student_messages ? f.student_messages.value : false,
+      teacher_reminders: f.teacher_reminders ? f.teacher_reminders.value : true, first_notice: f.first_notice ? f.first_notice.value : "now" };
+    const radio = (v, label, hint) => el("label", { class: "check" }, [el("input", { type: "radio", name: "firstNotice", value: v, checked: msgs.first_notice === v,
+      on: { change: () => { msgs.first_notice = v; } } }), " " + label, hint ? el("span", { class: "hint", text: " " + hint }) : null]);
+    const messages = section("Messages and emails", "Insights sends Canvas messages from the person who did something, and a summary email from the nightly job.", [
+      el("label", { class: "check" }, [el("input", { type: "checkbox", checked: msgs.student_messages, on: { change: (e) => { msgs.student_messages = e.target.checked; } } }),
+        " Send messages and calendar invites to students"]),
+      el("p", { class: "hint", text: "Leave this off until you roll Insights out to students. Teachers' decisions still show on students' pages; students just aren't messaged or invited." }),
+      el("label", { class: "check" }, [el("input", { type: "checkbox", checked: msgs.teacher_reminders, on: { change: (e) => { msgs.teacher_reminders = e.target.checked; } } }),
+        " Send teachers and advisors a summary email of what's waiting for them"]),
+      el("p", { class: "hint", text: "Everything across Insights in one email: absences, test times, recovery plans, plan input, letters, plans to approve. Weekdays when something is new or due within two days, plus a Monday roundup. Each person can choose weekly or none on their Home page." }),
+      el("fieldset", { class: "field" }, [el("legend", { text: "When a teacher is first asked to do something" }),
+        radio("now", "Send a Canvas message right away", "(one per teacher, naming all their classes)"),
+        radio("digest", "Leave it to the next summary email", "(fewer messages; only while the summary is on)")]),
+      saveBar(area, () => msgs),
+    ]);
     const out = [section("What Insights does here", "Switch off anything your school doesn't use: it leaves the menu, and its pages and data stay put until it's switched back on.", [
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
-    ])];
+    ]), messages];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
       el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
     ]));

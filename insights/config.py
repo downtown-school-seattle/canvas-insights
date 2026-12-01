@@ -103,6 +103,13 @@ class SchoolSettings:
     # A daily email to teachers with requests waiting on them (needs the
     # nightly job and an email sender; see docs/SETUP.md).
     teacher_reminders: bool = True
+    # Canvas messages and calendar invites to students. Off until a school
+    # rolls Insights out to students; they still see their own pages.
+    student_messages: bool = False
+    # A teacher's first ask (an absence to approve, a plan to fill in...):
+    # "now" sends a Canvas message right away; "digest" leaves it to the
+    # daily summary email.
+    first_notice: str = "now"
     # --- Differentiation tags (Student support) ----------------------------
     # Tags are only expected in active courses: ones whose own start and end
     # dates (when a course has them) cover today. A semester course that has
@@ -179,6 +186,7 @@ class SchoolSettings:
         req = data.get("requests", {})
         cmap = data.get("curriculum", {})
         dtags = data.get("differentiation_tags", {})
+        notes = data.get("notifications", {})
         evals = data.get("evals", {})
         planner = data.get("planner", {})
         features = data.get("features", {})
@@ -215,7 +223,9 @@ class SchoolSettings:
             absence_lookahead_days=int(req.get("absence_lookahead_days", d.absence_lookahead_days)),
             menu_label=str(req.get("menu_label", d.menu_label)),
             requests_keep_days=int(req.get("keep_days", d.requests_keep_days)),
-            teacher_reminders=bool(req.get("teacher_reminders", d.teacher_reminders)),
+            teacher_reminders=bool(notes.get("teacher_summary", req.get("teacher_reminders", d.teacher_reminders))),
+            student_messages=bool(notes.get("students", d.student_messages)),
+            first_notice="digest" if notes.get("first_notice") == "digest" else d.first_notice,
             departments=tuple((str(k), str(v)) for k, v in cmap["departments"].items())
             if "departments" in cmap else d.departments,
             year_start_month=int(cmap.get("year_start_month", d.year_start_month)),

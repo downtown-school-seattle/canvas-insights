@@ -59,6 +59,18 @@ def desk_app(make_app):
     desk.forget_courses()
 
 
+def let_students_hear(app):
+    """Turn on messages and calendar invites to students (off by default)."""
+    from insights import settings_store
+
+    store = app.extensions["request_store"]
+    doc = store.get("app_settings", "school") or {}
+    doc.setdefault("overrides", {})["student_messages"] = True
+    store.put("app_settings", "school", doc)
+    with app.app_context():
+        settings_store.forget()
+
+
 class Person:
     """One browser, signed in through Canvas's left-hand menu link."""
 
@@ -151,7 +163,8 @@ def test_planning_an_absence_tells_the_teacher(student, fake):
     assert msg["context_code"] == "course_101" and "College visit".lower() in msg["body"].lower()
 
 
-def test_teacher_approves_and_sets_a_new_due_date_in_canvas(student, teacher, fake):
+def test_teacher_approves_and_sets_a_new_due_date_in_canvas(student, teacher, fake, desk_app):
+    let_students_hear(desk_app)
     resp, project = plan(student)
     doc_id = resp.get_json()["id"]
     teaching = teacher.get("/api/requests").get_json()["teaching"]
@@ -226,6 +239,16 @@ def test_people_only_see_absences_they_are_part_of(student, teacher, desk_app, f
                         {"decision": "approve"}).status_code == 403
 
 
+def test_students_hear_nothing_until_switched_on(student, teacher, fake, desk_app):
+    resp, _ = plan(student)
+    doc_id = resp.get_json()["id"]
+    teacher.post(f"/api/requests/absences/{doc_id}/courses/101/decision", {"decision": "approve"})
+    assert not any(m["recipients"] == [str(DEVON)] for m in fake.messages)
+    assert book(student).status_code == 201
+    event = list(desk_app.extensions["calendar"].events.values())[-1]
+    assert {a["email"] for a in event["attendees"]} == {"taylor@school.test"}
+
+
 def test_absence_checks(student):
     resp, _ = plan(student, reasons=[])
     assert resp.status_code == 400
@@ -246,6 +269,7 @@ def book(student, **overrides):
 
 
 def test_booking_creates_a_calendar_invite_for_student_and_teacher(student, teacher, desk_app):
+    let_students_hear(desk_app)
     resp = book(student)
     assert resp.status_code == 201, resp.data
     assert resp.get_json()["invited"]

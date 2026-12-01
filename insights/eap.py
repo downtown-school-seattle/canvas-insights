@@ -503,7 +503,7 @@ def ask_input(doc_id):
     doc, rel = _case(doc_id)
     if rel != "team":
         raise Refusal(403, "Only the team asks for teacher input.")
-    from .recovery import _message, _student_courses
+    from .recovery import _student_courses
 
     client = _client()
     wanted = {int(c) for c in (request.get_json(silent=True) or {}).get("course_ids") or [] if str(c).isdigit()}
@@ -525,12 +525,14 @@ def ask_input(doc_id):
         return d
 
     saved = _store().update(CASES, doc_id, change)
-    for c in courses:
-        if _message(client, [t["id"] for t in c["teachers"]], f"Your input: {doc.get('student_name', '')}, {c['name']}",
-                    f"The academic support team has started a plan for {doc.get('student_name', '')} and would like your "
-                    f"input on {c['name']}: what you're seeing, and what would help. It's in "
-                    f"{school_settings().menu_label} > Academic support.", c["id"]):
-            sent += 1
+    from . import notify
+
+    sent = notify.to_teachers(
+        client, [{"id": c["id"], "name": c["name"], "teacher_ids": [t["id"] for t in c["teachers"]]} for c in courses],
+        lambda names: f"Your input: {doc.get('student_name', '')}",
+        lambda names: f"The academic support team has started a plan for {doc.get('student_name', '')} and would like "
+                      f"your input on {names}: what you're seeing, and what would help. It's in "
+                      f"{school_settings().menu_label} > Academic support.", first=True)
     saved["id"] = doc_id
     out = _payload(saved, rel)
     out["messaged"] = sent

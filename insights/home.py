@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, current_app, jsonify, render_template, session
+from flask import Blueprint, current_app, jsonify, render_template, request, session
 
 from . import settings_store
 from .settings_store import school as school_settings
@@ -206,5 +206,30 @@ def data():
         except StoreError as e:  # one part failing never hides the rest
             current_app.logger.warning("home: %s", e)
     items.sort(key=lambda i: (not i.get("urgent"), i.get("due") or "9999"))
+    from . import notify
+
+    summary = None
+    if not session.get("student") and notify.digest_running():
+        summary = (current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}).get("digest") or "daily"
     return jsonify({"me": {"name": me["name"], "student": bool(session.get("student"))},
-                    "today": str(today), "items": items, "tools": tools()})
+                    "today": str(today), "items": items, "tools": tools(), "summary": summary})
+
+
+@bp.route("/api/home/summary", methods=["POST"])
+def summary_choice():
+    """Each staff member chooses how often the summary email comes."""
+    from .desk import _csrf_ok
+
+    if not (session.get("user") and session.get("desk")) or session.get("student"):
+        return jsonify({"error": "forbidden", "message": "Open Insights from Canvas first."}), 403
+    if not _csrf_ok():
+        return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
+    choice = (request.get_json(silent=True) or {}).get("digest")
+    if choice not in ("daily", "weekly", "off"):
+        return jsonify({"error": "bad", "message": "Choose daily, weekly or off."}), 400
+    me = _me()
+    try:
+        current_app.extensions["request_store"].put("people_prefs", str(me["id"]), {"digest": choice})
+    except StoreError:
+        return jsonify({"error": "store", "message": "Couldn't save just now. Try again in a minute."}), 503
+    return jsonify({"digest": choice})
