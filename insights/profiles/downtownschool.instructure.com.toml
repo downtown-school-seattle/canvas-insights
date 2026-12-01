@@ -1,0 +1,49 @@
+# The Downtown School's own choices, picked up automatically because
+# Insights is connected to downtownschool.instructure.com. Other schools add
+# a file named after their own Canvas address (see docs/SETUP.md).
+# The deployment's SCHOOL_SETTINGS and the Settings page both win over this.
+
+[requests]
+time_note = "There's no testing during Community Time."
+accommodations = [
+  "Time and a Half",
+  "Double Time",
+  "Lock screen for oral instructions",
+  "Lock screen for laptop-writing",
+  "Cue Tool",
+  "Low distraction setting (nc headphones, dividers, facing away from rest of class, etc.)",
+]
+start_times = [
+  { time = "08:25", label = "8:25 AM (blocks 1 / 4)" },
+  { time = "11:00", label = "11:00 AM (blocks 2 / 5)" },
+  { time = "13:00", label = "1:00 PM (blocks 3 / 6)" },
+]
+test_minutes = 70
+min_gap_minutes = 30
+absence_reasons = [
+  "Family obligation",
+  "Religious / spiritual observance",
+  "Extracurricular (e.g. sports competition)",
+  "College visit",
+  "Planned medical",
+]
+
+[requests.test_blocks]
+"Time and a Half" = [110]
+"Double Time" = [70, 70]
+
+[requests.accommodation_notes]
+"Cue Tool" = "Cue Tools must be approved by your teacher 24 hours before the test."
+"Double Time" = "Double time is two sittings of 70 minutes on the same day, at least 30 minutes apart."
+
+[evals]
+intro = """The Downtown School has a feedback oriented culture. Your time and effort in filling out this \
+survey honestly demonstrates a commitment to care for our community. Please know that your answers \
+are confidential, but not anonymous. Your teachers will not see names associated with answers, but \
+will be able to aggregate data from surveys to compare answers by various identity groupings like \
+gender, race, grade level, students with learning support plans, etc. Collecting email addresses \
+allows us to do this. Gathering this data will ensure that we are serving all students equitably to \
+the best of our ability. Feel free to connect with me directly if you have any questions. Thanks! Sue"""
+
+[planner.requirement_notes]
+electives = "Any department, Global Online Academy or Lakeside Summer"

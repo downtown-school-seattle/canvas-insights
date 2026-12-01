@@ -215,11 +215,16 @@ def _guard(fn):
 # --- The requirements and the course list ---------------------------------------------
 
 
+def _default_requirements() -> list[dict]:
+    notes = dict(school_settings().planner_notes)
+    return [{**r, "note": notes.get(r["id"], r.get("note", ""))} for r in DEFAULT_REQUIREMENTS]
+
+
 def config() -> dict:
     doc = _store().get(META, "config") or {}
     rules = {**DEFAULT_RULES, **(doc.get("rules") or {})}
     return {
-        "requirements": doc.get("requirements") or [dict(r) for r in DEFAULT_REQUIREMENTS],
+        "requirements": doc.get("requirements") or _default_requirements(),
         "catalog": doc.get("catalog") or [],   # {code, name, subject, credits, lab, level, offered, note}
         "rules": rules,
         "updated_by": doc.get("updated_by", ""),

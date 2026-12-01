@@ -55,9 +55,9 @@ accommodations = [
   "Low distraction setting (nc headphones, dividers, facing away from rest of class, etc.)",
 ]
 start_times = [
-  { time = "08:25", label = "8:25 AM (blocks 1 / 4)" },
-  { time = "11:00", label = "11:00 AM (blocks 2 / 5)" },
-  { time = "13:00", label = "1:00 PM (blocks 3 / 6)" },
+  { time = "08:25", label = "8:25 AM" },
+  { time = "11:00", label = "11:00 AM" },
+  { time = "13:00", label = "1:00 PM" },
 ]
 test_minutes = 70
 # Accommodations that change the sitting: one number is one longer sitting,
@@ -89,3 +89,13 @@ year_start_month = 7
 # show under "Other" until a curriculum lead assigns them. For example:
 # English = '^E\d'
 # Mathematics = '^M\d'
+
+# Shown under the start times when students book, e.g. a time with no testing.
+# [requests] time_note = "There's no testing during lunch."
+
+# [evals]
+# intro = "The introduction on the course evaluation form."
+# [planner.requirement_notes]
+# electives = "Any department"
+# [features]
+# off = ["counseling"]   # parts of Insights the school doesn't use

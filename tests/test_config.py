@@ -54,3 +54,27 @@ def test_example_file_parses():
 
     s = SchoolSettings.from_toml(Path(__file__).parents[1] / "school.example.toml")
     assert s == SchoolSettings()
+
+
+def test_a_schools_profile_is_picked_by_its_canvas_address(tmp_path, monkeypatch):
+    from insights import config
+
+    monkeypatch.setattr(config, "PROFILES", tmp_path)
+    (tmp_path / "canvas.test.toml").write_text(
+        '[requests]\ntime_note = "No tests at lunch."\ntest_minutes = 60\n'
+        '[evals]\nintro = "Hello"\n[planner.requirement_notes]\nelectives = "Any"\n[features]\noff = ["counseling"]\n')
+    s = Settings.from_env({**BASE, "SCHOOL_SETTINGS": "[requests]\ntest_minutes = 75\n"})
+    assert s.school.test_time_note == "No tests at lunch."
+    assert s.school.test_minutes == 75  # the deployment's own settings win
+    assert s.school.evals_intro == "Hello" and dict(s.school.planner_notes) == {"electives": "Any"}
+    assert s.school.features_off == ("counseling",)
+    other = Settings.from_env({**BASE, "CANVAS_BASE_URL": "https://other.test"})
+    assert other.school == SchoolSettings()
+
+
+def test_the_shipped_profiles_parse():
+    from insights import config
+
+    for path in config.PROFILES.glob("*.toml"):
+        s = SchoolSettings.from_toml_text("", profile=config.school_profile("https://" + path.stem))
+        assert s.evals_intro or s.test_time_note or s.accommodations
