@@ -78,7 +78,7 @@
     view.replaceChildren(...[flashNode(),
       el("p", { class: "lede" }, waiting.length ? [el("strong", { class: "attention", text: plural(waiting.length, "student") + " waiting for your part" }), ". The work from their time away is already listed from Canvas."] : "Nothing waiting for you."),
       el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Students in your classes" }),
-        rows.length ? el("ul", { class: "plain plan-list" }, rows.map((p) => planRow(p, p.my_waiting ? el("span", { class: "pill waiting", text: "Your part: " + p.my_courses.join(", ") }) : null)))
+        rows.length ? el("ul", { class: "plain plan-list" }, rows.map((p) => planRow(p, p.my_waiting ? el("span", { class: "pill waiting", text: "Your part: " + p.my_courses.join(", ") }) : p.advisee ? el("span", { class: "pill", text: "Your advisee" }) : null)))
           : el("p", { class: "empty", text: "No work recovery plans for students in your classes." })]),
     ].filter(Boolean));
   }
@@ -220,7 +220,7 @@
     const isStudent = p.relation === "student";
     setHead(isStudent ? "Your work recovery plan" : p.student_name, (p.kind === "transfer" ? "Joining mid-year · " : "Extended absence · ") + when(p));
     const parts = [];
-    const back = p.relation === "coordinator" ? "#all" : p.relation === "teacher" ? "#teaching" : null;
+    const back = p.relation === "coordinator" ? "#all" : p.relation === "teacher" || p.relation === "advisor" ? "#teaching" : null;
     if (back) parts.push(el("p", { class: "back" }, el("a", { href: back, text: "← All plans" })));
     const f = flashNode(); if (f) parts.push(f);
     if (p.status === "closed") parts.push(status("", "This plan is closed."));

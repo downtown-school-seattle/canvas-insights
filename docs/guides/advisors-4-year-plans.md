@@ -31,3 +31,9 @@ People named under **Who can change these** on the 4-year planner settings
 
 Canvas admins can also **Read every student from Canvas**, so plans appear
 before students open them.
+
+## Your advisees
+
+Your student list opens on **My advisees**. When one of them sends a plan,
+you get a Canvas message and it's on your Home page. Who advises whom is set
+by an Insights admin on Settings → 4-year planner.

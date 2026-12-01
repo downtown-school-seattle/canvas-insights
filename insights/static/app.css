@@ -868,3 +868,18 @@ table.mix th[scope="row"] { font-weight: 400; }
   .req-table td { border: 0; padding: 2px 4px; grid-column: 2; }
   .req-table td.pick-col { grid-column: 1; grid-row: 1 / span 4; }
 }
+
+/* Settings: advisees */
+.advisee-tools { padding-left: 0; padding-right: 0; border-bottom: 0; }
+.advisee-tools select { border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper); padding: 6px 8px; font-size: 14px; }
+.bulk-advisees { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; font-size: 14px; }
+.bulk-advisees select { border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 6px 8px; }
+.advisee-table { max-height: 520px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--radius); }
+.advisee-table th, .advisee-table td { padding: 6px 12px; }
+.advisee-table thead th { position: sticky; top: 0; background: var(--sheet); z-index: 1; }
+.advisee-table select { border: 1px solid var(--rule-strong); border-radius: 6px; padding: 4px 6px; font-size: 14px; max-width: 100%; }
+.advisee-table .pick-cell { width: 32px; }
+.paste-box { margin-top: 14px; }
+.paste-box summary { cursor: pointer; color: var(--ink); }
+.paste-box textarea { width: 100%; font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 8px 10px; margin-top: 6px; }
+.problems li { color: var(--red); }

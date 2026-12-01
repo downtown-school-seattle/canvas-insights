@@ -131,6 +131,8 @@ class SchoolSettings:
     # Notes shown with graduation requirements, by requirement id, until
     # the planner's requirements are saved on its setup page.
     planner_notes: tuple[tuple[str, str], ...] = ()
+    # Advisors see every student's plan (True), or only their own advisees.
+    advisors_see_all: bool = True
 
     def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         """Sitting lengths for a test with these accommodations: the longest

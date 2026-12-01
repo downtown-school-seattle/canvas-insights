@@ -174,11 +174,31 @@ def access() -> dict:
     me = _me()["id"]
     editor = admin or settings_store.can_edit("planner")
     advisor = editor or (me > 0 and me in settings_store.editor_ids("advisors"))
-    return {"admin": admin, "editor": editor, "advisor": advisor, "me": me}
+    # Advisors see every student unless the school limits them to their own.
+    all_students = editor or (advisor and school_settings().advisors_see_all)
+    return {"admin": admin, "editor": editor, "advisor": advisor, "me": me, "all": all_students}
+
+
+def advisees() -> dict[str, dict]:
+    """Who advises whom: {student id: {"id", "name"}}, set on the Settings
+    page (the school's information system is where advisories really live)."""
+    return (_store().get(META, "advisees") or {}).get("map") or {}
+
+
+def advisor_of(student_id: int) -> dict | None:
+    return advisees().get(str(student_id))
+
+
+def my_advisees(me: int) -> set[int]:
+    return {int(sid) for sid, a in advisees().items() if a.get("id") == me}
 
 
 def _can_see(acc: dict, student_id: int) -> bool:
-    return acc["advisor"] or (acc["me"] > 0 and acc["me"] == student_id)
+    if acc["me"] > 0 and acc["me"] == student_id:
+        return True
+    if acc["all"]:
+        return True
+    return acc["advisor"] and student_id in my_advisees(acc["me"])
 
 
 def _guard(fn):
@@ -616,6 +636,8 @@ def list_row(doc: dict, cfg: dict) -> dict:
             "next_year": nxt if col else "", "next_status": (col["plan"]["status"] if planned else "none") if col else "",
             "gap_names": [g["name"] for g in s["gaps"]],
             "id": s["student"]["id"], "name": s["student"]["name"], "class_of": s["student"]["class_of"],
+            "advisor": (advisor_of(s["student"]["id"]) or {}).get("name", ""),
+            "advisor_id": (advisor_of(s["student"]["id"]) or {}).get("id"),
             "totals": s["totals"], "gaps": len(s["gaps"]), "awaiting": s["awaiting"], "on_track": s["on_track"],
             "service": s["service"], "fetched_at": s["student"]["fetched_at"],
             "bricks": [{"id": r["id"], "earned": r["earned"], "current": r["current"], "planned": r["planned"],
@@ -644,6 +666,7 @@ def _student_doc(student_id: int) -> dict:
 
 def _payload(doc: dict, acc: dict, cfg: dict) -> dict:
     out = summarize(doc, cfg)
+    out["advisor"] = advisor_of(doc.get("student_id") or 0)
     mine = acc["me"] == doc.get("student_id")
     out["can"] = {"plan": mine, "approve": acc["advisor"] and not mine, "record": acc["editor"],
                   "refresh": acc["admin"] or mine, "note": mine or acc["advisor"]}
@@ -660,7 +683,8 @@ def overview(acc):
     """Who's asking and what they can do; a student's own plan comes with it."""
     me = _me()
     cfg = config()
-    out = {"me": {"id": me["id"], "name": me["name"], **{k: acc[k] for k in ("admin", "editor", "advisor")}},
+    out = {"me": {"id": me["id"], "name": me["name"], **{k: acc[k] for k in ("admin", "editor", "advisor", "all")},
+                  "advisees": len(my_advisees(me["id"])) if acc["advisor"] else 0},
            "requirements": cfg["requirements"], "rules": cfg["rules"], "record_kinds": RECORD_KINDS,
            "this_year": year_label(year_of(_today())), "catalog": catalog(cfg), "plan": None}
     if acc["editor"]:
@@ -690,10 +714,14 @@ def students(acc):
     # students who've graduated or left stay stored, and still open by link.
     today = _today()
     docs = [d for d in _store().all(STUDENTS) if d.get("history") or d.get("records")]
+    if not acc["all"]:
+        mine = my_advisees(acc["me"])
+        docs = [d for d in docs if d.get("student_id") in mine]
     current = [d for d in docs if is_current(d, today)]
     rows = [list_row(d, cfg) for d in current]
     rows.sort(key=lambda r: (r["class_of"] or 9999, (r["name"] or "").lower()))
-    return jsonify({"students": rows, "not_current": len(docs) - len(current)})
+    return jsonify({"students": rows, "not_current": len(docs) - len(current),
+                    "mine": sorted(my_advisees(acc["me"])), "all": acc["all"]})
 
 
 @bp.route("/api/planner/students/<int:student_id>")
@@ -775,14 +803,25 @@ def submit_plan(acc, student_id):
     def fn(d):
         d["plans"][label] = {**d["plans"][label], "status": "submitted", "submitted_at": _iso(_now()), "note": ""}
 
-    saved = _change(student_id, fn, f"Sent the {label} plan to an advisor")
+    adv = advisor_of(student_id)
+    saved = _change(student_id, fn, f"Sent the {label} plan to " + (adv["name"] if adv and adv.get("name") else "an advisor"))
+    if adv and adv.get("id"):
+        # Straight to the student's own advisor.
+        try:
+            _client().post("/conversations", {
+                "recipients[]": [str(adv["id"])], "subject": f"4-year plan: {doc.get('name', '')}, {label}",
+                "body": f"{doc.get('name', '')} sent their {label} plan for you to approve, in "
+                        f"{school_settings().menu_label} > 4-year plan.",
+                "force_new": "true", "group_conversation": "false"})
+        except CanvasError as e:
+            current_app.logger.info("plan message to advisor: %s", e)
     return jsonify(_payload(saved, acc, config()))
 
 
 @bp.route("/api/planner/students/<int:student_id>/plan/decision", methods=["POST"])
 @_guard
 def decide_plan(acc, student_id):
-    if not acc["advisor"] or acc["me"] == student_id:
+    if not acc["advisor"] or acc["me"] == student_id or not _can_see(acc, student_id):
         raise Refusal(403, "Only advisors can approve plans.")
     body = request.get_json(silent=True) or {}
     label = _text(body.get("year"), 7)
@@ -1021,3 +1060,153 @@ def save_config(acc):
     store.update(META, "config", lambda d: {**d, **changes, "updated_by": me["name"], "updated_at": _iso(_now())})
     current_app.logger.info("planner config changed by user %s: %s", me["id"], sorted(changes))
     return jsonify({"ok": True})
+
+
+# --- Advisees: who advises whom ------------------------------------------------------
+
+
+def _need_editor(acc):
+    if not acc["editor"]:
+        raise Refusal(403, "Only Insights admins and people named for the 4-year planner set advisees.")
+
+
+def _advisor_list() -> list[dict]:
+    return sorted(settings_store.editors("advisors"), key=lambda p: p["name"].lower())
+
+
+def _current_students() -> list[dict]:
+    today = _today()
+    cfg = config()
+    out = []
+    for d in _store().all(STUDENTS):
+        if not d.get("student_id") or not is_current(d, today):
+            continue
+        out.append({"id": int(d["student_id"]), "name": d.get("name", ""), "email": (d.get("email") or "").lower(),
+                    "class_of": d.get("class_of") or _class_of(d.get("email", ""), cfg)})
+    return sorted(out, key=lambda s: (s["name"] or "").lower())
+
+
+def _save_advisees(changes: dict[str, dict | None]) -> dict:
+    store = _store()
+    if store.get(META, "advisees") is None:
+        store.put(META, "advisees", {"map": {}})
+    me = _me()
+
+    def fn(d):
+        m = dict(d.get("map") or {})
+        for sid, a in changes.items():
+            if a:
+                m[sid] = {"id": int(a["id"]), "name": a.get("name", "")}
+            else:
+                m.pop(sid, None)
+        d["map"] = m
+        d["updated_by"] = me["name"]
+        d["updated_at"] = _iso(_now())
+        return d
+
+    return (store.update(META, "advisees", fn).get("map") or {})
+
+
+@bp.route("/api/planner/advisees")
+@_guard
+def advisee_list(acc):
+    _need_editor(acc)
+    m = advisees()
+    return jsonify({"students": [{**s, "advisor_id": (m.get(str(s["id"])) or {}).get("id")} for s in _current_students()],
+                    "advisors": _advisor_list(), "see_all": school_settings().advisors_see_all})
+
+
+@bp.route("/api/planner/advisees", methods=["POST"])
+@_guard
+def set_advisees(acc):
+    """{"set": {student id: advisor id or null}}"""
+    _need_editor(acc)
+    advisors = {p["id"]: p for p in _advisor_list()}
+    changes = {}
+    for sid, aid in ((request.get_json(silent=True) or {}).get("set") or {}).items():
+        if not str(sid).isdigit():
+            continue
+        if aid in (None, "", 0, "0"):
+            changes[str(sid)] = None
+        elif str(aid).isdigit() and int(aid) in advisors:
+            changes[str(sid)] = advisors[int(aid)]
+        else:
+            raise Refusal(400, "Choose an advisor from the Advisors list.")
+    _save_advisees(changes)
+    return advisee_list()
+
+
+def _norm(name: str) -> str:
+    """'Okafor, Maya' and 'Maya Okafor' both become 'maya okafor'."""
+    name = (name or "").strip().lower()
+    if "," in name:
+        last, first = [p.strip() for p in name.split(",", 1)]
+        name = f"{first} {last}"
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9@.' -]", " ", name)).strip()
+
+
+@bp.route("/api/planner/advisees/import", methods=["POST"])
+@_guard
+def import_advisees(acc):
+    """Pasted rows, as exported from the school's information system: each
+    line a student (email or name) and their advisor (email or name),
+    separated by a tab or a comma. `apply` saves; otherwise it's a preview."""
+    _need_editor(acc)
+    body = request.get_json(silent=True) or {}
+    text = str(body.get("text") or "")[:200000]
+    students = _current_students()
+    by_email = {s["email"]: s for s in students if s["email"]}
+    by_name: dict[str, list] = {}
+    for s in students:
+        by_name.setdefault(_norm(s["name"]), []).append(s)
+    advisors = _advisor_list()
+    emails = {}
+    for p in advisors:
+        person = _store().get("people", str(p["id"])) or {}
+        if person.get("email"):
+            emails[person["email"].lower()] = p
+    adv_by_name = {}
+    for p in advisors:
+        n = _norm(p["name"])
+        adv_by_name[n] = p
+        parts = n.split()
+        if len(parts) > 1:
+            adv_by_name.setdefault(parts[-1], p)  # a last name alone, if it's unique
+    matched, problems = {}, []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        cells = [c.strip().strip('"') for c in (line.split("\t") if "\t" in line else _csv_cells(line))]
+        cells = [c for c in cells if c]
+        if len(cells) < 2:
+            problems.append({"line": n, "text": line[:120], "why": "Needs a student and an advisor"})
+            continue
+        # A "Last, First" name split across two cells comes back together.
+        stu_cells, adv_cells = (cells[:-1], cells[-1:]) if len(cells) <= 3 else (cells[:2], cells[2:])
+        stu_key = ", ".join(stu_cells) if len(stu_cells) > 1 and "@" not in stu_cells[0] else stu_cells[0]
+        adv_key = ", ".join(adv_cells) if len(adv_cells) > 1 and "@" not in adv_cells[0] else adv_cells[0]
+        stu = by_email.get(stu_key.lower())
+        if not stu:
+            hits = by_name.get(_norm(stu_key)) or []
+            stu = hits[0] if len(hits) == 1 else None
+        adv = emails.get(adv_key.lower()) or adv_by_name.get(_norm(adv_key))
+        if not stu:
+            if n == 1:
+                continue  # a header row
+            problems.append({"line": n, "text": line[:120], "why": "Student not found among current students"})
+            continue
+        if not adv:
+            problems.append({"line": n, "text": line[:120], "why": f"“{adv_key}” isn't on the Advisors list"})
+            continue
+        matched[str(stu["id"])] = {"student": stu["name"], "advisor": adv}
+    if body.get("apply") and matched:
+        _save_advisees({sid: m["advisor"] for sid, m in matched.items()})
+    return jsonify({"matched": [{"student_id": int(sid), "student": m["student"], "advisor": m["advisor"]["name"]}
+                                for sid, m in matched.items()],
+                    "problems": problems, "applied": bool(body.get("apply") and matched)})
+
+
+def _csv_cells(line: str) -> list[str]:
+    import csv
+
+    return next(csv.reader([line]), [])

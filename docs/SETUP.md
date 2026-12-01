@@ -441,6 +441,22 @@ in your student information system.
   open the plan (at most every 6 hours). Advisors see what was last read;
   a Canvas admin can read every student at once from the Students tab.
 
+### Advisors and advisees
+
+Advisories usually live in the school's information system (Blackbaud, for
+example), not Canvas, so they're set on **Settings → 4-year planner**: add the
+advisors, then give each student an advisor in the **Advisees** table (one at
+a time, or tick several and assign them together). For the first setup, export
+advisees from your information system and paste the rows: each line a
+student (name, "Last, First" or school email) and an advisor (name or email);
+Insights shows what matched before saving. Insights only lists students it
+already knows, so read every student from Canvas on the planner first.
+
+Advisors' student list then opens on "My advisees", a sent plan goes to the
+student's own advisor as a Canvas message and onto their Home page, and
+advisors can read their advisees' work recovery plans. Untick "Advisors can
+open every student's plan" to limit advisors to their own advisees.
+
 ## Course evaluations
 
 Students evaluate their courses inside Canvas, from **Course evaluations**

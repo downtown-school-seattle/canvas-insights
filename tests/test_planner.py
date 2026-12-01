@@ -269,3 +269,48 @@ def test_only_admins_name_advisors(advisor, papp, fake):
     r = advisor.post("/api/settings/advisors/editors", {"people": [{"id": 5, "name": "x"}]})
     assert r.status_code in (403,)
     assert advisor.post("/api/planner/refresh").status_code == 403
+
+
+# --- Advisees ----------------------------------------------------------------------
+
+
+def test_advisees_are_set_pasted_and_followed(papp, fake, admin, advisor, student):
+    from insights import settings_store
+
+    assert admin.post("/api/planner/refresh").status_code == 200
+    d = admin.get("/api/planner/advisees").get_json()
+    assert [s["name"] for s in d["students"]] == ["Devon Dogwood", "Ola Other"]  # current students only
+    assert d["advisors"] == [{"id": ADVISOR, "name": "Riley Advisor"}]
+    assert advisor.get("/api/planner/advisees").status_code == 403  # advisors don't assign
+
+    # A paste from the school's system: a "Last, First" name, an unknown advisor, a header.
+    text = "Student,Advisor\nDogwood, Devon, Riley Advisor\nola" + "@nowhere.test,Riley Advisor\nOther, Ola, Pat Nobody\n"
+    out = admin.post("/api/planner/advisees/import", {"text": text}).get_json()
+    assert [m["student"] for m in out["matched"]] == ["Devon Dogwood"] and not out["applied"]
+    assert [p["line"] for p in out["problems"]] == [3, 4]
+    assert admin.post("/api/planner/advisees/import", {"text": text, "apply": True}).get_json()["applied"]
+    assert advisor.get("/api/planner/students").get_json()["mine"] == [DEVON]
+
+    # One at a time, and checked against the Advisors list.
+    assert admin.post("/api/planner/advisees", {"set": {str(OTHER_STUDENT): 777}}).status_code == 400
+    d = admin.post("/api/planner/advisees", {"set": {str(OTHER_STUDENT): ADVISOR}}).get_json()
+    assert {s["id"]: s["advisor_id"] for s in d["students"]} == {DEVON: ADVISOR, OTHER_STUDENT: ADVISOR}
+    admin.post("/api/planner/advisees", {"set": {str(OTHER_STUDENT): None}})
+
+    # A sent plan goes to the student's own advisor, and shows on their Home.
+    y = this_year()
+    student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(y + 1), "courses": [{"name": "Robotics", "subject": "electives", "credits": 1}]})
+    fake.messages.clear()
+    student.post(f"/api/planner/students/{DEVON}/plan/submit", {"year": label(y + 1)})
+    assert fake.messages[-1]["recipients"] == [str(ADVISOR)]
+    assert any(i["area"] == "planner" for i in advisor.get("/api/home").get_json()["items"])
+    assert advisor.get(f"/api/planner/students/{DEVON}").get_json()["advisor"]["name"] == "Riley Advisor"
+
+    # Limited to their own advisees.
+    r = admin.post("/api/settings/planner", {"values": {"advisors_see_all": False}})
+    assert r.status_code == 200, r.get_json()
+    with papp.app_context():
+        settings_store.forget()
+    assert [s["id"] for s in advisor.get("/api/planner/students").get_json()["students"]] == [DEVON]
+    assert advisor.get(f"/api/planner/students/{OTHER_STUDENT}").status_code == 403
+    assert advisor.post(f"/api/planner/students/{DEVON}/plan/decision", {"year": label(y + 1), "decision": "approve"}).status_code == 200

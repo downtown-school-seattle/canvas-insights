@@ -26,6 +26,7 @@
     }
     return node;
   }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   function status(kind, text) { return el("p", { class: "status" + (kind ? " " + kind : ""), role: "status", text }); }
   function when(iso) { return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
   const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -294,12 +295,107 @@
   }
 
   function plannerArea(area) {
+    const seeAll = { advisors_see_all: area.fields.advisors_see_all ? area.fields.advisors_see_all.value : true };
     return [
       section("4-year planner", "Graduation requirements, the course list, and the hours for service learning and PE are set on the planner itself, by the people below.", [
         el("p", {}, el("a", { class: "control", href: "/planner#setup", text: "Open planner setup" })),
       ]),
-      peopleBlock("advisors", "Advisors", "Advisors see every student's 4-year plan, approve plans and write notes. Students see only their own.", area.advisors || []),
+      peopleBlock("advisors", "Advisors", "Advisors approve plans and write notes. Add someone here first, then give them their advisees below. Students see only their own plan.", area.advisors || []),
+      adviseesBlock(),
+      section("What advisors see", "", [
+        el("label", { class: "check" }, [el("input", { type: "checkbox", checked: seeAll.advisors_see_all, on: { change: (e) => { seeAll.advisors_see_all = e.target.checked; } } }),
+          " Advisors can open every student's plan, not only their advisees'"]),
+        el("p", { class: "hint", text: "Either way, advisors' student list starts with their own advisees, and a student's plan goes to their own advisor." }),
+        saveBar(area, () => seeAll),
+      ]),
     ];
+  }
+
+  // Who advises whom: a table to change one at a time or several at once,
+  // and a paste box for a list exported from the school's information system.
+  function adviseesBlock() {
+    const box = el("section", { class: "sheet pad", id: "advisees" }, [el("h2", { class: "sheet-h", text: "Advisees" }), status("", "Loading students…")]);
+    let d = null;
+    const f = { q: "", adv: "", cls: "" };
+    const picked = new Set();
+    const msg = el("p", { class: "status", role: "status" });
+    const load = async () => {
+      try { d = await api("/api/planner/advisees"); draw(); } catch (e) { box.replaceChildren(el("h2", { class: "sheet-h", text: "Advisees" }), status("error", e.message)); }
+    };
+    const save = async (set, said) => {
+      msg.textContent = "Saving…"; msg.className = "status";
+      try { d = await api("/api/planner/advisees", { set }); picked.clear(); draw(); msg.textContent = said; msg.className = "status ok"; }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    const advName = (id) => ((d.advisors.find((a) => a.id === id) || {}).name || "");
+    function draw() {
+      if (!d.advisors.length) {
+        box.replaceChildren(el("h2", { class: "sheet-h", text: "Advisees" }), el("p", { class: "muted", text: "Add advisors above and save, then come back here to give each one their advisees." }));
+        return;
+      }
+      const counts = {};
+      d.students.forEach((s) => { counts[s.advisor_id || 0] = (counts[s.advisor_id || 0] || 0) + 1; });
+      const years = [...new Set(d.students.map((s) => s.class_of).filter(Boolean))].sort();
+      const q = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: f.q, on: { input: (e) => { f.q = e.target.value; rows(); } } });
+      const advSel = el("select", { "aria-label": "Advisor", on: { change: (e) => { f.adv = e.target.value; rows(); } } }, [
+        el("option", { value: "", text: "Every advisor" }), el("option", { value: "none", text: "No advisor yet (" + (counts[0] || 0) + ")" }),
+        ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name + " (" + (counts[a.id] || 0) + ")" }))]);
+      advSel.value = f.adv;
+      const clsSel = el("select", { "aria-label": "Class year", on: { change: (e) => { f.cls = e.target.value; rows(); } } }, [el("option", { value: "", text: "Every class" }), ...years.map((y) => el("option", { value: String(y), text: "Class of " + y }))]);
+      clsSel.value = f.cls;
+      const tbody = el("tbody");
+      const bulkSel = el("select", { "aria-label": "Advisor for the selected students" }, [el("option", { value: "", text: "Choose an advisor" }), ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name })), el("option", { value: "0", text: "No advisor" })]);
+      const bulk = el("div", { class: "row wrap bulk-advisees" }, [el("span", { class: "picked" }), bulkSel,
+        el("button", { type: "button", class: "control primary", text: "Assign", on: { click: () => {
+          if (!bulkSel.value || !picked.size) return;
+          const set = {}; picked.forEach((id) => { set[id] = bulkSel.value === "0" ? null : Number(bulkSel.value); });
+          save(set, plural(picked.size, "student") + (bulkSel.value === "0" ? " now have no advisor." : " now with " + advName(Number(bulkSel.value)) + "."));
+        } } })]);
+      const shown = () => d.students.filter((s) => (!f.q || s.name.toLowerCase().includes(f.q.toLowerCase())) &&
+        (!f.cls || String(s.class_of) === f.cls) && (!f.adv || (f.adv === "none" ? !s.advisor_id : String(s.advisor_id) === f.adv)));
+      function rows() {
+        const list = shown();
+        const all = el("input", { type: "checkbox", "aria-label": "Select every student shown", checked: list.length && list.every((s) => picked.has(s.id)) });
+        all.addEventListener("change", () => { list.forEach((s) => all.checked ? picked.add(s.id) : picked.delete(s.id)); rows(); });
+        head.replaceChildren(el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Class" }), el("th", { text: "Advisor" })]));
+        tbody.replaceChildren(...list.map((s) => {
+          const box2 = el("input", { type: "checkbox", "aria-label": "Select " + s.name, checked: picked.has(s.id), on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); bulkState(); } } });
+          const sel = el("select", { "aria-label": "Advisor for " + s.name, on: { change: (e) => save({ [s.id]: e.target.value ? Number(e.target.value) : null }, s.name + (e.target.value ? " now with " + advName(Number(e.target.value)) + "." : " has no advisor now.")) } },
+            [el("option", { value: "", text: "No advisor" }), ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name }))]);
+          sel.value = s.advisor_id ? String(s.advisor_id) : "";
+          return el("tr", {}, [el("td", { class: "pick-cell" }, box2), el("th", { scope: "row", text: s.name }), el("td", { text: s.class_of || "" }), el("td", {}, sel)]);
+        }));
+        if (!list.length) tbody.append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: d.students.length ? "No students match." : "No current students yet. An admin reads every student from Canvas on the 4-year planner's Students tab." })));
+        bulkState();
+      }
+      function bulkState() { bulk.querySelector(".picked").textContent = picked.size ? plural(picked.size, "student") + " selected:" : "Tick students to assign several at once."; }
+      const head = el("thead");
+      const paste = el("textarea", { rows: "6", placeholder: "One student per line: the student, then their advisor. Names or school emails, separated by a comma or tab.\nmaya.okafor@school.org, Riley Advisor\nLindqvist, Theo, Riley Advisor" });
+      const pmsg = el("div", { "aria-live": "polite" });
+      const run = async (apply) => {
+        pmsg.replaceChildren(status("", apply ? "Saving…" : "Checking…"));
+        try {
+          const out = await api("/api/planner/advisees/import", { text: paste.value, apply });
+          if (apply) await load();
+          pmsg.replaceChildren(...[
+            status(out.matched.length ? "ok" : "error", (apply ? "Saved " : "Ready to save ") + plural(out.matched.length, "student") + "." + (out.problems.length ? " " + plural(out.problems.length, "line") + " didn't match:" : "")),
+            out.problems.length ? el("ul", { class: "plain small problems" }, out.problems.slice(0, 30).map((p) => el("li", { text: "Line " + p.line + ": " + p.why + " · " + p.text }))) : null,
+            !apply && out.matched.length ? el("button", { type: "button", class: "control primary", text: "Save " + plural(out.matched.length, "student"), on: { click: () => run(true) } }) : null,
+          ].filter(Boolean));
+        } catch (e) { pmsg.replaceChildren(status("error", e.message)); }
+      };
+      box.replaceChildren(el("h2", { class: "sheet-h", text: "Advisees" }),
+        el("p", { class: "muted", text: (d.students.length - (counts[0] || 0)) + " of " + plural(d.students.length, "current student") + " have an advisor." + (counts[0] ? " " + counts[0] + " don't yet." : "") }),
+        el("div", { class: "tools advisee-tools" }, [el("div", { class: "search" }, q), advSel, clsSel]),
+        bulk,
+        el("div", { class: "table-wrap advisee-table" }, el("table", {}, [head, tbody])), msg,
+        el("details", { class: "paste-box" }, [el("summary", { text: "Paste a list from Blackbaud or a spreadsheet" }),
+          el("p", { class: "hint", text: "Export advisees with the student's name or email and the advisor's name, copy the rows, and paste them here. Advisors must be on the list above. You'll see what matched before anything is saved." }),
+          paste, el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Check the list", on: { click: () => run(false) } })), pmsg]));
+      rows();
+    }
+    load();
+    return box;
   }
 
   function adminsArea(area) {

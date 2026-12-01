@@ -120,9 +120,22 @@ def _evals(me: int) -> list[dict]:
 
 
 def _planner(me: int) -> list[dict]:
-    if not settings_store.feature_on("planner") or not session.get("student"):
+    if not settings_store.feature_on("planner"):
         return []
     from . import planner
+
+    if not session.get("student"):
+        # An advisor: plans their own advisees have sent.
+        waiting = []
+        for sid in sorted(planner.my_advisees(me)):
+            doc = _store().get(planner.STUDENTS, str(sid)) or {}
+            if any(p.get("status") == "submitted" for p in (doc.get("plans") or {}).values()):
+                waiting.append(doc.get("name", ""))
+        if not waiting:
+            return []
+        return [{"area": "planner", "kind": "advisor", "href": "/planner#students",
+                 "title": f"{len(waiting)} plan{'s' if len(waiting) != 1 else ''} from your advisees to approve",
+                 "detail": ", ".join(waiting[:4]) + ("…" if len(waiting) > 4 else ""), "urgent": True}]
 
     doc = _store().get(planner.STUDENTS, str(me)) or {}
     out = []
