@@ -606,15 +606,43 @@ starts one on its own.
 
 Stored in `eap_cases`.
 
+## Messages to teachers and students
+
+Insights sends Canvas inbox messages from the person who did something (a
+student planning an absence, a coordinator starting a recovery plan), and
+the nightly summary email below. Under Settings → Insights admins →
+**Messages and emails**:
+
+- **Messages and calendar invites to students** are off until you turn them
+  on, so you can roll Insights out to staff first. Students still see every
+  decision on their own pages.
+- **First asks** to teachers go out right away as one Canvas message per
+  teacher, naming all their classes involved. Or leave them to the next
+  summary email, for fewer messages (only while the summary is on).
+  Updates, cancellations and a coordinator's Remind button always go right
+  away.
+
+Teachers can also set Canvas's own notification preferences for
+conversation messages (right away, daily, weekly) under Account →
+Notifications in Canvas.
+
+In a school profile, the same live under `[notifications]`: `students`,
+`first_notice` ("now" or "digest") and `teacher_summary`.
+
 ## Nightly job: reminders, clean-up and dashboards
 
 One Cloud Run job, run once a day from the same code, does three things.
 Each is skipped until it's set up, and one failing doesn't stop the others.
 
-* **Reminders:** one email to each teacher with requests waiting on them
-  (absences to approve, accommodated tests that need a time), only on days
-  something is waiting, sent from `REMINDER_SENDER` (or the calendar
-  organizer) through Gmail. It can be turned off on the Settings page.
+* **The summary email:** one email to each teacher or advisor listing
+  everything waiting on them across Insights (absences to approve, tests
+  that need a time, work recovery parts, input on academic support plans,
+  letter requests, advisees' 4-year plans). It's sent on a weekday only when
+  something is new or due within two days, plus a roundup on Mondays, from
+  `REMINDER_SENDER` (or the calendar organizer) through Gmail. Each person
+  can choose weekly or none at the bottom of their Home page; admins can turn
+  it off for everyone under Settings → Insights admins → Messages and emails.
+  It never goes to students.
 * **Clean-up:** absences and bookings are deleted the number of days after
   they're over set on the Settings page ("How long requests are kept").
   0, the default, keeps them.

@@ -623,16 +623,14 @@ def request_letter():
         d["class_of"] = d.get("class_of") or cls
 
     saved = _update_student(me["id"], change)
-    try:
-        _client().post("/conversations", {
-            "recipients[]": [str(tid)], "subject": f"Recommendation letter request: {me['name']}",
-            "body": f"{me['name']} has asked you for a college recommendation letter"
+    from . import notify
+
+    if notify.first_right_away():
+        notify.send(_client(), [tid], f"Recommendation letter request: {me['name']}",
+                    f"{me['name']} has asked you for a college recommendation letter"
                     + (f" (due {cfg['rec_due']})" if cfg["rec_due"] else "")
                     + f". Their answers to your questions are in {school_settings().menu_label} > College counseling, "
-                      "where you can accept or decline.",
-            "force_new": "true", "group_conversation": "false"})
-    except CanvasError as e:
-        current_app.logger.info("letter request message: %s", e)
+                      "where you can accept or decline.")
     return jsonify(_student_payload(saved, cfg, "student")), 201
 
 

@@ -26,9 +26,22 @@
         el("strong", { text: t.title }), el("span", { text: t.text }),
       ])))),
     ]);
-    view.replaceChildren(waiting, tools);
+    view.replaceChildren(...[waiting, tools, d.summary ? summaryChoice(d.summary) : null].filter(Boolean));
     $("loading").hidden = true;
     view.hidden = false;
+  }
+
+  function summaryChoice(current) {
+    const sel = el("select", { id: "summaryPick" }, [["daily", "When something's new or due soon, and Mondays"], ["weekly", "Mondays only"], ["off", "Never"]]
+      .map(([v, t]) => el("option", { value: v, text: t })));
+    sel.value = current;
+    const msg = el("span", { class: "status", role: "status" });
+    sel.addEventListener("change", async () => {
+      msg.textContent = "Saving…"; msg.className = "status";
+      try { await I.api("/api/home/summary", { digest: sel.value }); msg.textContent = "Saved."; msg.className = "status ok"; }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    });
+    return el("section", { class: "home-summary" }, [el("label", { for: "summaryPick", text: "Summary email of what's waiting for you: " }), sel, " ", msg]);
   }
 
   I.cached("/api/home", 20000, draw).then(draw)

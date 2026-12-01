@@ -6,8 +6,11 @@ page.
 
 - **Requests:** the accommodations students can choose (with the note shown
   for each and their extended-time sittings), test start times and length,
-  notice needed, absence reasons, the daily reminder email to teachers, and
-  how long requests are kept.
+  notice needed, absence reasons, and how long requests are kept.
+- **Insights admins:** which parts of Insights are on, and **Messages and
+  emails**: whether students get messages and calendar invites (off until
+  you roll out to students), the summary email to teachers, and whether a
+  teacher's first ask goes out right away or waits for the summary.
 - **Student support and course views:** when students are flagged, which
   courses need differentiation tags (only active ones, and any to leave out
   such as advisory), and under Advanced, how summatives and formatives are

@@ -8,10 +8,14 @@ It does three things, each skipped if it isn't set up, and each failing on
 its own without stopping the others (the job exits non-zero if any failed,
 so Cloud Run and the alert in SETUP.md notice):
 
-1. **Reminders.** One email to each teacher with requests waiting on them:
-   planned absences to approve, and test bookings that need a time. Sent
-   from a Workspace account through the Gmail API, with the same
-   domain-wide delegation as calendar invites (one more scope).
+1. **The daily summary.** One email to each teacher or advisor with
+   anything waiting on them across Insights: absences to approve, tests
+   that need a time, work recovery parts, input on academic support plans,
+   letter requests and 4-year plans to approve. Sent when something is new
+   or due within two days, plus a roundup on Mondays; each person can
+   choose weekly or none on their Home page. Never to students. Sent from a
+   Workspace account through the Gmail API, with the same domain-wide
+   delegation as calendar invites (one more scope).
 2. **Clean-up.** Absences and bookings older than the "how long requests
    are kept" setting are deleted. 0 (the default) keeps everything.
 3. **Dashboards.** If BIGQUERY_DATASET is set, the requests are copied into
@@ -61,30 +65,76 @@ def _day(value: str) -> date | None:
 # --- 1. Reminders --------------------------------------------------------------------
 
 
-def waiting_by_teacher(store, today: date) -> dict[int, dict]:
-    """What each teacher still has to do, ignoring anything already over."""
-    out: dict[int, dict] = {}
+# What each person has waiting, as one list of items:
+#   {"key": stable id, "area": section, "line": text, "due": date | None}
+SECTIONS = [("absences", "Planned absences to approve"), ("bookings", "Accommodated tests that need a time"),
+            ("recovery", "Work recovery plans to fill in"), ("eap", "Input asked for on academic support plans"),
+            ("letters", "Letter requests to accept or decline"), ("plans", "4-year plans to approve")]
+DIGEST = "digest_state"   # per person: which items they've been told about, and when
+PREFS = "people_prefs"    # per person: {"digest": "daily" | "weekly" | "off"}
+SOON_DAYS = 2             # something due this soon sends a summary even if it isn't new
 
-    def slot(tid):
-        return out.setdefault(int(tid), {"absences": [], "bookings": []})
+
+def waiting_by_teacher(store, today: date) -> dict[int, list[dict]]:
+    """Everything each teacher or advisor still has to do, ignoring anything
+    already over. Only staff are listed: nothing here goes to students."""
+    out: dict[int, list[dict]] = {}
+
+    def add(tid, item):
+        if tid:
+            out.setdefault(int(tid), []).append(item)
 
     for a in store.all(ABSENCES):
         end = _day(a.get("end"))
         if a.get("status") == "cancelled" or (end and end < today):
             continue
-        for c in (a.get("courses") or {}).values():
+        for cid, c in (a.get("courses") or {}).items():
             if c.get("status") != "pending":
                 continue
             for tid in c.get("teacher_ids") or []:
-                slot(tid)["absences"].append({"student": a.get("student_name", ""), "course": c.get("name", ""),
-                                              "start": a.get("start", ""), "end": a.get("end", "")})
+                add(tid, {"key": f"absence:{a['id']}:{cid}", "area": "absences", "due": _day(a.get("start")),
+                          "line": f"{a.get('student_name', '')}, {c.get('name', '')}: {_when(a.get('start', ''), a.get('end', ''))}"})
     for b in store.all(BOOKINGS):
         day = _day(b.get("date"))
         if b.get("status") != "needs_time" or (day and day < today):
             continue
+        what = (b.get("assessment") or {}).get("name", "")
         for tid in b.get("teacher_ids") or []:
-            slot(tid)["bookings"].append({"student": b.get("student_name", ""), "course": b.get("course_name", ""),
-                                          "date": b.get("date", ""), "assessment": (b.get("assessment") or {}).get("name", "")})
+            add(tid, {"key": f"booking:{b['id']}", "area": "bookings", "due": day,
+                      "line": f"{b.get('student_name', '')}, {b.get('course_name', '')}" + (f" ({what})" if what else "")
+                              + f": {_when(b.get('date', ''), b.get('date', ''))}"})
+    for p in store.all("recovery_plans"):
+        if p.get("status") == "closed":
+            continue
+        for cid, c in (p.get("courses") or {}).items():
+            if c.get("status") != "waiting":
+                continue
+            for tid in c.get("teacher_ids") or []:
+                add(tid, {"key": f"recovery:{p['id']}:{cid}", "area": "recovery", "due": _day(p.get("respond_by")),
+                          "line": f"{p.get('student_name', '')}, {c.get('name', '')}"
+                                  + (f": by {_when(p['respond_by'], p['respond_by'])}" if p.get("respond_by") else "")})
+    for e in store.all("eap_cases"):
+        if e.get("status") == "closed":
+            continue
+        for cid, c in (e.get("input") or {}).items():
+            if c.get("text"):
+                continue
+            for tid in c.get("teacher_ids") or []:
+                add(tid, {"key": f"eap:{e['id']}:{cid}", "area": "eap", "due": None,
+                          "line": f"{e.get('student_name', '')}, {c.get('name', '')}"})
+    due = _day((store.get("counsel_meta", "config") or {}).get("rec_due"))
+    for s in store.all("counsel_students"):
+        for r in s.get("recs") or []:
+            if r.get("status") == "requested":
+                add(r.get("teacher_id"), {"key": f"letter:{s['id']}:{r.get('id')}", "area": "letters", "due": due,
+                                          "line": s.get("name", "") + (f" ({r['course']})" if r.get("course") else "")})
+    advisors = (store.get("planner_meta", "advisees") or {}).get("map") or {}
+    for s in store.all("planner_students"):
+        adv = advisors.get(str(s.get("student_id") or s["id"])) or {}
+        for label, plan in (s.get("plans") or {}).items():
+            if plan.get("status") == "submitted":
+                add(adv.get("id"), {"key": f"plan:{s['id']}:{label}", "area": "plans", "due": None,
+                                    "line": f"{s.get('name', '')}, {label}"})
     return out
 
 
@@ -96,21 +146,42 @@ def _when(start: str, end: str) -> str:
     return fmt(a) if not b or a == b else f"{fmt(a)} to {fmt(b)}"
 
 
-def reminder_text(name: str, todo: dict, menu: str, canvas_url: str) -> tuple[str, str]:
-    n = len(todo["absences"]) + len(todo["bookings"])
-    subject = f"{n} request{'s' if n != 1 else ''} waiting for you in {menu}"
+def should_send(items: list[dict], seen: dict, today: date, pref: str) -> bool:
+    """Weekly: Mondays only. Daily: when something is new or due within two
+    days, and a full roundup on Mondays. Never about nothing."""
+    if not items or pref == "off":
+        return False
+    if today.weekday() == 0:
+        return True
+    if pref == "weekly":
+        return False
+    soon = today + timedelta(days=SOON_DAYS)
+    return any(i["key"] not in seen or (i["due"] and today <= i["due"] <= soon) for i in items)
+
+
+def reminder_text(name: str, items: list[dict], seen: dict, today: date, menu: str, canvas_url: str) -> tuple[str, str]:
+    n = len(items)
+    subject = f"{n} thing{'s' if n != 1 else ''} waiting for you in {menu}"
     lines = [f"Hi {name.split(' ')[0] if name else 'there'},", ""]
-    if todo["absences"]:
-        lines.append("Planned absences to review:")
-        lines += [f"- {x['student']}, {x['course']}: {_when(x['start'], x['end'])}" for x in todo["absences"]]
-        lines.append("")
-    if todo["bookings"]:
-        lines.append("Accommodated tests that need a time:")
-        lines += [f"- {x['student']}, {x['course']}" + (f" ({x['assessment']})" if x["assessment"] else "")
-                  + f": {_when(x['date'], x['date'])}" for x in todo["bookings"]]
+    soon = today + timedelta(days=SOON_DAYS)
+    for area, title in SECTIONS:
+        mine = sorted((i for i in items if i["area"] == area), key=lambda i: (i["due"] or date.max, i["line"]))
+        if not mine:
+            continue
+        lines.append(title + ":")
+        for i in mine:
+            tags = []
+            if i["key"] not in seen:
+                tags.append("new")
+            if i["due"] and i["due"] < today:
+                tags.append("overdue")
+            elif i["due"] and i["due"] <= soon:
+                tags.append("soon")
+            lines.append(f"- {i['line']}" + (f" [{', '.join(tags)}]" if tags else ""))
         lines.append("")
     lines += [f"Open {menu} from the left-hand menu in Canvas: {canvas_url}", "",
-              "You get this once a day while something is waiting for you."]
+              "You get this on weekdays when something is new or due soon, and a roundup on Mondays. "
+              f"To get it weekly or not at all, use the setting at the bottom of {menu}'s Home page."]
     return subject, "\n".join(lines)
 
 
@@ -125,31 +196,40 @@ def send_reminders(app, http, auth) -> int:
         log.info("reminders: no REMINDER_SENDER or CALENDAR_ORGANIZER; skipped")
         return 0
     store = app.extensions["request_store"]
-    todo = waiting_by_teacher(store, _today(school))
-    if not todo:
-        return 0
-    token = auth.delegated_token(sender, GMAIL_SCOPE)
+    today = _today(school)
+    todo = waiting_by_teacher(store, today)
+    token = None
     sent = 0
     for tid, items in todo.items():
-        person = store.get(PEOPLE, str(tid)) or {}
-        if not person.get("email"):
-            log.warning("reminders: no email for teacher %s (they haven't opened Insights yet)", tid)
-            continue
-        subject, body = reminder_text(person.get("name", ""), items, school.menu_label, s.canvas_base_url)
-        msg = EmailMessage()
-        msg["To"], msg["From"], msg["Subject"] = person["email"], sender, subject
-        msg.set_content(body)
-        raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
-        resp = http.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-                         json={"raw": raw}, headers={"Authorization": f"Bearer {token}"}, timeout=20)
-        if resp.status_code >= 300:
-            raise GoogleError(f"Gmail returned HTTP {resp.status_code}: {resp.text[:200]}")
-        sent += 1
+        state = store.get(DIGEST, str(tid)) or {}
+        seen = state.get("seen") or {}
+        pref = (store.get(PREFS, str(tid)) or {}).get("digest") or "daily"
+        if should_send(items, seen, today, pref):
+            person = store.get(PEOPLE, str(tid)) or {}
+            if not person.get("email"):
+                log.warning("reminders: no email for %s (they haven't opened Insights yet)", tid)
+                continue
+            if person.get("student"):
+                continue  # never to students
+            subject, body = reminder_text(person.get("name", ""), items, seen, today, school.menu_label, s.canvas_base_url)
+            msg = EmailMessage()
+            msg["To"], msg["From"], msg["Subject"] = person["email"], sender, subject
+            msg.set_content(body)
+            raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+            token = token or auth.delegated_token(sender, GMAIL_SCOPE)
+            resp = http.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                             json={"raw": raw}, headers={"Authorization": f"Bearer {token}"}, timeout=20)
+            if resp.status_code >= 300:
+                raise GoogleError(f"Gmail returned HTTP {resp.status_code}: {resp.text[:200]}")
+            sent += 1
+            state["sent"] = str(today)
+        elif pref != "daily":
+            continue  # a weekly or no summary: tell them about it as new when they next get one
+        # Remember what they've now heard about (or saw nothing new about).
+        state["seen"] = {i["key"]: seen.get(i["key"], str(today)) for i in items}
+        store.put(DIGEST, str(tid), state)
     log.info("reminders: sent %s", sent)
     return sent
-
-
-# --- 2. Clean-up -----------------------------------------------------------------------
 
 
 def purge(app) -> int:

@@ -224,6 +224,14 @@ def _int(lo, hi):
     return check
 
 
+def _choice(*options):
+    def check(v):
+        if v not in options:
+            raise Invalid("should be one of " + ", ".join(options))
+        return v
+    return check
+
+
 def _bool(v):
     if isinstance(v, bool):
         return v
@@ -384,7 +392,6 @@ FIELDS: dict[str, Field] = {
                              lambda v: tuple(_names(v, 30)), list),
     "absence_lookahead_days": Field("requests", "Days of work shown after an absence", _int(0, 30)),
     "requests_keep_days": Field("requests", "How long requests are kept", _int(0, 3650)),
-    "teacher_reminders": Field("requests", "Daily reminder email to teachers", _bool),
     # Student support and course views
     "low_grade_threshold": Field("support", "Low grade", _num(0, 100)),
     "low_summative_threshold": Field("support", "Low summative average", _num(0, 100)),
@@ -399,6 +406,9 @@ FIELDS: dict[str, Field] = {
     "diff_tags_active_only": Field("support", "Tags only needed in active courses", _bool),
     "diff_tags_skip_pattern": Field("support", "Courses that never need tags", _pattern()),
     "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
+    "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
+    "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
+    "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),

@@ -245,20 +245,16 @@ def _course_work(client: CanvasClient, course_id: int, start: datetime, end: dat
 
 
 def _message(client: CanvasClient, recipients, subject: str, body: str, course_id: int) -> bool:
-    """A Canvas inbox message from the signed-in person. Best effort: a
-    request is saved and visible in Insights even if this fails."""
-    recipients = [str(r) for r in recipients if r]
-    if not recipients:
-        return False
-    try:
-        client.post("/conversations", {
-            "recipients[]": recipients, "subject": subject[:255], "body": body,
-            "context_code": f"course_{course_id}", "force_new": "true", "group_conversation": "false",
-        })
-        return True
-    except CanvasError as e:
-        current_app.logger.warning("couldn't send Canvas message: %s", e)
-        return False
+    """A Canvas message to teachers (see notify.py)."""
+    from . import notify
+
+    return notify.send(client, recipients, subject, body, course_id)
+
+
+def _tell_student(client: CanvasClient, student_id, subject: str, body: str, course_id: int) -> bool:
+    from . import notify
+
+    return notify.to_student(client, student_id, subject, body, course_id)
 
 
 def _menu() -> str:
@@ -406,11 +402,13 @@ def create_absence():
     }
     doc_id = _store().create(ABSENCES, doc)
     dates = _dates_text(doc)
-    for cid, c in courses.items():
-        _message(client, c["teacher_ids"], f"Planned absence: {me['name']}, {dates}",
-                 f"{me['name']} has planned an absence ({dates}; {', '.join(reasons).lower()}) and will miss "
-                 f"{c['name']}. Their plan for your class is waiting for your approval in "
-                 f"{_menu()} (Canvas's left-hand menu).", int(cid))
+    from . import notify
+
+    notify.to_teachers(client, [{"id": int(cid), **c} for cid, c in courses.items()],
+                       lambda names: f"Planned absence: {me['name']}, {dates}",
+                       lambda names: f"{me['name']} has planned an absence ({dates}; {', '.join(reasons).lower()}) and will "
+                                     f"miss {names}. Their plan is waiting for your approval in "
+                                     f"{_menu()} (Canvas's left-hand menu).", first=True)
     return jsonify({"id": doc_id}), 201
 
 
@@ -546,7 +544,7 @@ def add_item(doc_id: str, course_id: int):
 
     doc = _store().update(ABSENCES, doc_id, change)
     if relation != "student":
-        _message(client, [doc["student_id"]], f"Planned absence: {doc['courses'][str(course_id)]['name']}",
+        _tell_student(client, doc["student_id"], f"Planned absence: {doc['courses'][str(course_id)]['name']}",
                  f"{me['name']} added to your plan for {doc['courses'][str(course_id)]['name']}: {text}", course_id)
     return jsonify({"ok": True})
 
@@ -598,7 +596,7 @@ def decide(doc_id: str, course_id: int):
     doc = _store().update(ABSENCES, doc_id, change)
     c = doc["courses"][str(course_id)]
     verb = "approved your plan" if decision == "approve" else "asked you to change your plan"
-    _message(client, [doc["student_id"]], f"Planned absence: {c['name']}",
+    _tell_student(client, doc["student_id"], f"Planned absence: {c['name']}",
              f"{me['name']} {verb} for {c['name']} ({_dates_text(doc)})." + (f"\n\n{note}" if note else "")
              + (f"\n\nNew due dates were set for {len([n for n in new_due.values() if n['applied']])} "
                 "assignment(s) in Canvas." if any(n["applied"] for n in new_due.values()) else ""),
@@ -615,9 +613,12 @@ def cancel_absence(doc_id: str):
         raise Refusal(403, "Only the student can cancel their planned absence.")
     now = _iso(_now())
     _store().update(ABSENCES, doc_id, lambda d: d.update(status="cancelled", updated_at=now))
-    for cid, c in doc["courses"].items():
-        _message(client, c["teacher_ids"], f"Planned absence cancelled: {doc['student_name']}",
-                 f"{doc['student_name']} cancelled their planned absence ({_dates_text(doc)}).", int(cid))
+    from . import notify
+
+    notify.to_teachers(client, [{"id": int(cid), **c} for cid, c in doc["courses"].items()],
+                       lambda names: f"Planned absence cancelled: {doc['student_name']}",
+                       lambda names: f"{doc['student_name']} cancelled their planned absence ({_dates_text(doc)}), "
+                                     f"which would have missed {names}.")
     return jsonify({"ok": True})
 
 
@@ -650,7 +651,10 @@ def _event(doc: dict, start: datetime, minutes: int, part: str) -> dict:
     s = _settings()
     accs = ", ".join(doc["accommodations"])
     what = doc["assessment"]["name"] or "test"
-    attendees = [{"email": e} for e in [doc["student_email"], *doc["teacher_emails"]] if e]
+    from . import notify
+
+    student = [doc["student_email"]] if notify.students_on() else []
+    attendees = [{"email": e} for e in [*student, *doc["teacher_emails"]] if e]
     return {
         "summary": f"Test accommodations: {doc['student_name']} ({doc['course_name']}){part}",
         "description": f"{doc['student_name']} is taking {what} in {doc['course_name']} with: {accs}."
@@ -742,7 +746,9 @@ def create_booking():
         doc["event_ids"] = _schedule(doc, sittings)
     doc_id = _store().create(BOOKINGS, doc)
     when = day.strftime("%a %b ") + str(day.day)
-    if doc["status"] == "needs_time":
+    from . import notify
+
+    if doc["status"] == "needs_time" and notify.first_right_away():
         _message(client, teacher_ids, f"Test accommodations: {me['name']} needs a time",
                  f"{me['name']} needs test accommodations ({', '.join(accs)}) for "
                  f"{doc['assessment']['name'] or 'a test'} on {when}, but none of the standard start times "
@@ -799,7 +805,7 @@ def schedule_booking(doc_id: str):
         date=str(day), start=first, second_start=sittings[1][0].strftime("%H:%M") if len(sittings) > 1 else "",
         status="scheduled", event_ids=event_ids, teacher_emails=doc["teacher_emails"], updated_at=now))
     when = f"{day.strftime('%a %b ')}{day.day} at {start.strftime('%-I:%M %p')}"
-    _message(client, [doc["student_id"]], f"Test accommodations: {doc['course_name']}",
+    _tell_student(client, doc["student_id"], f"Test accommodations: {doc['course_name']}",
              f"Your accommodated test for {doc['course_name']} is set for {when}.", doc["course_id"])
     return jsonify({"ok": True})
 

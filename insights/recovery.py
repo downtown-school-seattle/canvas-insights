@@ -251,22 +251,6 @@ def _log(doc: dict, what: str) -> None:
 # --- Canvas -----------------------------------------------------------------------------
 
 
-def _message(client: CanvasClient, recipients, subject: str, body: str, course_id: int | None = None) -> bool:
-    recipients = [str(r) for r in recipients if r]
-    if not recipients:
-        return False
-    data = {"recipients[]": recipients, "subject": subject[:255], "body": body, "force_new": "true",
-            "group_conversation": "false"}
-    if course_id:
-        data["context_code"] = f"course_{course_id}"
-    try:
-        client.post("/conversations", data)
-        return True
-    except CanvasError as e:
-        current_app.logger.warning("recovery message: %s", e)
-        return False
-
-
 def _student_courses(client: CanvasClient, student_id: int) -> list[dict]:
     """The student's current courses with their teachers: from Canvas when
     the coordinator can read them, else from the 4-year planner's copy."""
@@ -493,15 +477,16 @@ def create():
     doc_id = _store().create(PLANS, doc)
     sent = 0
     if body.get("notify", True):
+        from . import notify
+
         label = "a long absence" if kind == "absence" else "joining mid-year"
-        for c in courses:
-            ids = [t["id"] for t in c["teachers"]]
-            if _message(client, ids, f"Work recovery: {name}, {c['name']}",
-                        f"{name} needs a work recovery plan after {label}. The work from that time is already listed "
-                        f"from Canvas: please sort what's required, modified or excused in "
-                        f"{school_settings().menu_label} > Work recovery"
-                        + (f" by {respond_by.strftime('%a %b')} {respond_by.day}" if respond_by else "") + ".", c["id"]):
-                sent += 1
+        by = f" by {respond_by.strftime('%a %b')} {respond_by.day}" if respond_by else ""
+        sent = notify.to_teachers(
+            client, [{"id": c["id"], "name": c["name"], "teacher_ids": [t["id"] for t in c["teachers"]]} for c in courses],
+            lambda names: f"Work recovery: {name}",
+            lambda names: f"{name} needs a work recovery plan after {label}, for {names}. The work from that time is "
+                          f"already listed from Canvas: please sort what's required, modified or excused in "
+                          f"{school_settings().menu_label} > Work recovery{by}.", first=True)
     current_app.logger.info("recovery plan %s started by user %s", doc_id, me["id"])
     return jsonify({"id": doc_id, "messaged": sent}), 201
 
@@ -626,7 +611,9 @@ def save_course(doc_id, course_id):
     if share and not not_needed:
         c = saved["courses"][cid]
         n = sum(1 for i in items if i["decision"] in ("required", "modified"))
-        _message(_client(), [saved["student_id"]], f"Work recovery: {c['name']}",
+        from . import notify
+
+        notify.to_student(_client(), saved["student_id"], f"Work recovery: {c['name']}",
                  f"Your work recovery plan for {c['name']} is ready: "
                  + (f"{n} thing{'s' if n != 1 else ''} to do" if n else "nothing to make up")
                  + f". See it in {school_settings().menu_label} > Work recovery, and talk to your teacher with any questions.",
@@ -668,19 +655,17 @@ def remind(doc_id):
     doc, rel = _plan(doc_id)
     if rel != "coordinator":
         raise Refusal(403, "Only coordinators send reminders.")
-    client = _client()
-    sent = 0
-    for cid, c in (doc.get("courses") or {}).items():
-        if c.get("status") != "waiting":
-            continue
-        if _message(client, c.get("teacher_ids") or [], f"Reminder: work recovery for {doc.get('student_name', '')}",
-                    f"{doc.get('student_name', '')}'s work recovery plan is still waiting for {c.get('name', '')}'s part. "
-                    f"It's in {school_settings().menu_label} > Work recovery, with the work already listed from Canvas.",
-                    int(cid)):
-            sent += 1
+    from . import notify
+
+    waiting = [{"id": int(cid), "name": c.get("name", ""), "teacher_ids": c.get("teacher_ids") or []}
+               for cid, c in (doc.get("courses") or {}).items() if c.get("status") == "waiting"]
+    sent = notify.to_teachers(_client(), waiting, lambda names: f"Reminder: work recovery for {doc.get('student_name', '')}",
+                              lambda names: f"{doc.get('student_name', '')}'s work recovery plan is still waiting for your "
+                                            f"part for {names}. It's in {school_settings().menu_label} > Work recovery, "
+                                            "with the work already listed from Canvas.")
 
     def change(d):
-        _log(d, f"Reminded {sent} class{'es' if sent != 1 else ''}' teachers")
+        _log(d, f"Reminded {sent} teacher{'s' if sent != 1 else ''}")
         return d
 
     _store().update(PLANS, doc_id, change)

@@ -805,16 +805,13 @@ def submit_plan(acc, student_id):
 
     adv = advisor_of(student_id)
     saved = _change(student_id, fn, f"Sent the {label} plan to " + (adv["name"] if adv and adv.get("name") else "an advisor"))
-    if adv and adv.get("id"):
+    from . import notify
+
+    if adv and adv.get("id") and notify.first_right_away():
         # Straight to the student's own advisor.
-        try:
-            _client().post("/conversations", {
-                "recipients[]": [str(adv["id"])], "subject": f"4-year plan: {doc.get('name', '')}, {label}",
-                "body": f"{doc.get('name', '')} sent their {label} plan for you to approve, in "
-                        f"{school_settings().menu_label} > 4-year plan.",
-                "force_new": "true", "group_conversation": "false"})
-        except CanvasError as e:
-            current_app.logger.info("plan message to advisor: %s", e)
+        notify.send(_client(), [adv["id"]], f"4-year plan: {doc.get('name', '')}, {label}",
+                    f"{doc.get('name', '')} sent their {label} plan for you to approve, in "
+                    f"{school_settings().menu_label} > 4-year plan.")
     return jsonify(_payload(saved, acc, config()))
 
 

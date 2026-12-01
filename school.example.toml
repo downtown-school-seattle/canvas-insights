@@ -71,8 +71,6 @@ menu_label = "Insights"
 # Delete absences and bookings this many days after they're over (0 keeps
 # them). Needs the nightly job.
 keep_days = 0
-# Email teachers once a day about requests waiting on them (nightly job).
-teacher_reminders = true
 
 [requests.accommodation_notes]
 "Cue Tool" = "Cue Tools must be approved by your teacher 24 hours before the test."
@@ -99,3 +97,13 @@ year_start_month = 7
 # electives = "Any department"
 # [features]
 # off = ["counseling"]   # parts of Insights the school doesn't use
+
+[notifications]
+# Canvas messages and calendar invites to students: off until you roll
+# Insights out to students.
+students = false
+# A teacher's first ask: "now" (a Canvas message right away) or "digest"
+# (left to the summary email).
+first_notice = "now"
+# The summary email to teachers and advisors of what's waiting (nightly job).
+teacher_summary = true
