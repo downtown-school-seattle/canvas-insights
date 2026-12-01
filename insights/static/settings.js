@@ -408,6 +408,76 @@
     return box;
   }
 
+  // Former students: graduated or left. Download what Insights keeps, then
+  // delete it for good.
+  function formerBlock() {
+    const box = el("section", { class: "sheet pad", id: "former" }, [el("h2", { class: "sheet-h", text: "Former students" }), status("", "Loading…")]);
+    const picked = new Set();
+    const parts = new Set();
+    let d = null;
+    const msg = el("p", { class: "status", role: "status" });
+    const load = async () => {
+      try { d = await api("/api/cleanup/former"); Object.keys(d.parts).forEach((k) => { if (k !== "counseling") parts.add(k); }); draw(); }
+      catch (e) { box.replaceChildren(el("h2", { class: "sheet-h", text: "Former students" }), status("error", e.message)); }
+    };
+    const download = async () => {
+      if (!picked.size) return;
+      msg.textContent = "Getting their records…"; msg.className = "status";
+      try {
+        const out = await api("/api/cleanup/former/export", { ids: [...picked], parts: [...parts] });
+        const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+        const a = el("a", { href: url, download: "former-students-" + new Date().toISOString().slice(0, 10) + ".json" });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+        msg.textContent = "Downloaded " + plural(picked.size, "student") + "'s records."; msg.className = "status ok";
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    const remove = async () => {
+      if (!picked.size || !parts.size) return;
+      const what = [...parts].map((k) => d.parts[k].split(" (")[0].toLowerCase()).join(", ");
+      if (!window.confirm("Delete " + what + " for " + plural(picked.size, "student") + " for good? This can't be undone. Download their records first if the school needs to keep them.")) return;
+      msg.textContent = "Deleting…"; msg.className = "status";
+      try {
+        const out = await api("/api/cleanup/former/delete", { ids: [...picked], parts: [...parts], confirm: true });
+        const n = picked.size; picked.clear(); d = out; draw();
+        msg.textContent = "Deleted " + plural(out.deleted, "record") + " for " + plural(n, "student") + "."; msg.className = "status ok";
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    function draw() {
+      const head = [el("h2", { class: "sheet-h", text: "Former students" }),
+        el("p", { class: "hint", text: "Students who've graduated or aren't in any active course, from the 4-year planner's last read of Canvas" + (d.read_at ? " (" + new Date(d.read_at).toLocaleDateString() + ")" : "") + ". Read every student from Canvas on the 4-year planner first if it's been a while. Between terms, when nobody is in a course, only graduates are listed." })];
+      if (!d.students.length) { box.replaceChildren(...head, el("p", { class: "empty", text: "No former students with records in Insights." }), msg); return; }
+      const years = [...new Set(d.students.map((s) => s.class_of).filter(Boolean))].sort();
+      const all = el("input", { type: "checkbox", "aria-label": "Select every former student", checked: d.students.every((s) => picked.has(s.id)),
+        on: { change: (e) => { d.students.forEach((s) => e.target.checked ? picked.add(s.id) : picked.delete(s.id)); draw(); } } });
+      const label = { planner: "4-year plan", requests: "requests", recovery: "recovery plans", eap: "support plans", counseling: "counseling records" };
+      const rows = d.students.map((s) => el("tr", {}, [
+        el("td", { class: "pick-cell" }, el("input", { type: "checkbox", checked: picked.has(s.id), "aria-label": "Select " + s.name, on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); bar(); } } })),
+        el("th", { scope: "row" }, [s.name, el("span", { class: "muted small block", text: s.email || "" })]),
+        el("td", { text: s.why }),
+        el("td", { class: "small", text: Object.entries(s.holds).filter(([, n]) => n).map(([k, n]) => (k === "planner" || k === "counseling") ? label[k] : n + " " + label[k]).join(", ") || "Nothing else" }),
+      ]));
+      const pickYear = years.length > 1 ? el("select", { "aria-label": "Select a class", on: { change: (e) => {
+        if (!e.target.value) return; d.students.filter((s) => String(s.class_of) === e.target.value).forEach((s) => picked.add(s.id)); draw();
+      } } }, [el("option", { value: "", text: "Select a class…" }), ...years.map((y) => el("option", { value: String(y), text: "Class of " + y }))]) : null;
+      const partBoxes = Object.entries(d.parts).map(([k, l]) => el("label", { class: "check" }, [el("input", { type: "checkbox", checked: parts.has(k),
+        on: { change: (e) => { e.target.checked ? parts.add(k) : parts.delete(k); } } }), " " + l]));
+      const count = el("span", { class: "picked" });
+      const bar = () => { count.textContent = picked.size ? plural(picked.size, "student") + " selected" : "Tick students to download or delete their records."; };
+      box.replaceChildren(...head,
+        el("div", { class: "table-wrap former-table" }, el("table", {}, [
+          el("thead", {}, el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Why" }), el("th", { text: "Insights still keeps" })])),
+          el("tbody", {}, rows)])),
+        el("div", { class: "row wrap bulk-advisees" }, [count, pickYear].filter(Boolean)),
+        el("fieldset", { class: "field" }, [el("legend", { text: "What to delete" }), el("div", { class: "checks stacked" }, partBoxes),
+          el("p", { class: "hint", text: "College counseling is left unticked so past classes stay in Results by college. Course evaluation answers are anonymous and aren't affected." })]),
+        el("div", { class: "form-foot" }, [el("button", { type: "button", class: "control", text: "Download their records", on: { click: download } }),
+          el("button", { type: "button", class: "control danger", text: "Delete for good", on: { click: remove } })]), msg);
+      bar();
+    }
+    load();
+    return box;
+  }
+
   function adminsArea(area) {
     const owners = area.owners || [];
     const off = new Set(area.fields.features_off ? area.fields.features_off.value : []);
@@ -435,7 +505,7 @@
       el("p", {}, el("a", { class: "control", href: "/usage", text: "See how Insights is used" })),
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
-    ]), messages];
+    ]), messages, formerBlock()];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
       el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
     ]));
