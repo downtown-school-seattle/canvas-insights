@@ -65,6 +65,12 @@ def _store():
     return current_app.extensions["request_store"]
 
 
+def _students_on() -> bool:
+    from . import notify
+
+    return notify.students_on()
+
+
 def _calendar():
     return current_app.extensions["calendar"]
 
@@ -294,6 +300,7 @@ def me():
         "teacher_courses": my_courses(client, "teacher"),
         "canvas_url": _settings().canvas_base_url,
         "calendar": bool(getattr(_calendar(), "enabled", False)),
+        "student_invites": _students_on(),
         "options": {
             "accommodations": list(s.accommodations),
             "accommodation_notes": dict(s.accommodation_notes),

@@ -12,7 +12,8 @@ in-class test or quiz coming up.
    Cue Tool to your teacher a day ahead.
 5. Choose the date and a start time. If none of the times work, explain what
    would, and your teacher will set one.
-6. Choose **Book**. You and your teacher get a calendar invite.
+6. Choose **Book**. Your teacher gets a calendar invite (and so do you, once
+   your school turns on messages to students).
 
 Book at least a day before the test. To cancel, open the booking under
 **My requests** and choose **Cancel**; the invite is cancelled too.
