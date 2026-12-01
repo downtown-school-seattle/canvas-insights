@@ -164,8 +164,9 @@
       student = s;
       results.replaceChildren();
       search.value = "";
+      search.hidden = true;
       chosen.replaceChildren(el("strong", { text: s.name }), el("span", { class: "muted", text: " " + (s.email || "") }),
-        el("button", { type: "button", class: "control quiet", text: "Change", on: { click: () => { student = null; chosen.replaceChildren(); courseBox.replaceChildren(el("p", { class: "muted", text: "Choose the student to see their classes." })); search.focus(); } } }));
+        el("button", { type: "button", class: "control quiet", text: "Change", on: { click: () => { student = null; search.hidden = false; chosen.replaceChildren(); courseBox.replaceChildren(el("p", { class: "muted", text: "Choose the student to see their classes." })); search.focus(); } } }));
       courseBox.replaceChildren(status("", "Reading their classes from Canvas…"));
       try {
         courses = (await api("/api/recovery/students/" + s.id + "/courses")).courses.map((c) => ({ ...c, box: el("input", { type: "checkbox", checked: true }) }));

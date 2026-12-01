@@ -221,7 +221,11 @@ def _need_reviewer():
 
 def current_form() -> dict:
     doc = _store().get(META, "form")
-    form = copy.deepcopy(doc["form"]) if doc and doc.get("form") else copy.deepcopy(DEFAULT_FORM)
+    if doc and doc.get("form"):
+        return copy.deepcopy(doc["form"])
+    form = copy.deepcopy(DEFAULT_FORM)
+    if school_settings().evals_intro:
+        form["intro"] = school_settings().evals_intro
     return form
 
 
@@ -1047,7 +1051,10 @@ def all_comments():
 @_guard
 def get_form():
     _need_reviewer()
-    return jsonify({"form": current_form(), "default": DEFAULT_FORM})
+    default = copy.deepcopy(DEFAULT_FORM)
+    if school_settings().evals_intro:
+        default["intro"] = school_settings().evals_intro
+    return jsonify({"form": current_form(), "default": default})
 
 
 @bp.route("/api/evals/form", methods=["POST"])

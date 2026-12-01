@@ -66,9 +66,9 @@ class SchoolSettings:
     )
     # Test start times ("HH:MM", 24-hour) and how they're shown.
     test_start_times: tuple[tuple[str, str], ...] = (
-        ("08:25", "8:25 AM (blocks 1 / 4)"),
-        ("11:00", "11:00 AM (blocks 2 / 5)"),
-        ("13:00", "1:00 PM (blocks 3 / 6)"),
+        ("08:25", "8:25 AM"),
+        ("11:00", "11:00 AM"),
+        ("13:00", "1:00 PM"),
     )
     # How long a test runs, in minutes. An accommodation listed in
     # test_blocks changes that: one number is one longer sitting, two
@@ -125,6 +125,12 @@ class SchoolSettings:
     # Shown under the start times when students book test accommodations,
     # e.g. "There's no testing during lunch." Empty: nothing.
     test_time_note: str = ""
+    # The introduction on the course evaluation form, until reviewers save
+    # their own form. Empty: the built-in one.
+    evals_intro: str = ""
+    # Notes shown with graduation requirements, by requirement id, until
+    # the planner's requirements are saved on its setup page.
+    planner_notes: tuple[tuple[str, str], ...] = ()
 
     def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         """Sitting lengths for a test with these accommodations: the longest
@@ -134,6 +140,12 @@ class SchoolSettings:
             if name in chosen and sum(blocks) > sum(best):
                 best = tuple(blocks)
         return best
+
+    @staticmethod
+    def _missing(path: str) -> str:
+        if path.strip():
+            raise ConfigError(f"SCHOOL_SETTINGS_PATH points to a missing file: {path}")
+        return ""
 
     @classmethod
     def from_toml(cls, path: str | os.PathLike | None) -> "SchoolSettings":
@@ -145,11 +157,15 @@ class SchoolSettings:
         return cls.from_toml_text(p.read_text())
 
     @classmethod
-    def from_toml_text(cls, text: str) -> "SchoolSettings":
+    def from_toml_text(cls, text: str, profile: dict | None = None) -> "SchoolSettings":
         try:
             data = tomllib.loads(text)
         except tomllib.TOMLDecodeError as e:
             raise ConfigError(f"School settings are not valid TOML: {e}") from e
+        return cls.from_dict(merge(profile or {}, data))
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "SchoolSettings":
         school = data.get("school", {})
         flags = data.get("flags", {})
         blind = data.get("blind_spots", {})
@@ -158,6 +174,9 @@ class SchoolSettings:
         req = data.get("requests", {})
         cmap = data.get("curriculum", {})
         dtags = data.get("differentiation_tags", {})
+        evals = data.get("evals", {})
+        planner = data.get("planner", {})
+        features = data.get("features", {})
         d = cls()
         return cls(
             name=school.get("name", d.name),
@@ -197,7 +216,38 @@ class SchoolSettings:
             year_start_month=int(cmap.get("year_start_month", d.year_start_month)),
             diff_tags_active_only=bool(dtags.get("active_courses_only", d.diff_tags_active_only)),
             diff_tags_skip_pattern=str(dtags.get("skip_courses", d.diff_tags_skip_pattern)),
+            test_time_note=str(req.get("time_note", d.test_time_note)),
+            evals_intro=str(evals.get("intro", d.evals_intro)).strip(),
+            planner_notes=tuple((str(k), str(v)) for k, v in (planner.get("requirement_notes") or {}).items()),
+            features_off=tuple(str(x) for x in features.get("off", d.features_off)),
         )
+
+
+def merge(base: dict, over: dict) -> dict:
+    """`over` on top of `base`, table by table."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+PROFILES = Path(__file__).resolve().parent / "profiles"
+
+
+def school_profile(canvas_base_url: str) -> dict:
+    """A school's own choices, kept with the code and picked by its Canvas
+    address: profiles/<canvas host>.toml. The deployment's SCHOOL_SETTINGS
+    still win over it, and the Settings page over both."""
+    from urllib.parse import urlparse
+
+    host = urlparse(canvas_base_url or "").netloc.lower()
+    path = PROFILES / f"{host}.toml"
+    if not host or "/" in host or not path.is_file():
+        return {}
+    try:
+        return tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"{path.name} is not valid TOML: {e}") from e
 
 
 @dataclass(frozen=True)
@@ -301,10 +351,12 @@ class Settings:
             evals_bigquery_table=env.get("EVALS_BIGQUERY_TABLE", "").strip(),
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
-            school=(
-                SchoolSettings.from_toml_text(env["SCHOOL_SETTINGS"])
-                if env.get("SCHOOL_SETTINGS", "").strip()
-                else SchoolSettings.from_toml(env.get("SCHOOL_SETTINGS_PATH"))
+            school=SchoolSettings.from_toml_text(
+                env["SCHOOL_SETTINGS"] if env.get("SCHOOL_SETTINGS", "").strip()
+                else (Path(env["SCHOOL_SETTINGS_PATH"]).read_text() if env.get("SCHOOL_SETTINGS_PATH", "").strip()
+                      and Path(env["SCHOOL_SETTINGS_PATH"]).exists()
+                      else SchoolSettings._missing(env.get("SCHOOL_SETTINGS_PATH", ""))),
+                profile=school_profile(env.get("CANVAS_BASE_URL", "")),
             ),
         )
 

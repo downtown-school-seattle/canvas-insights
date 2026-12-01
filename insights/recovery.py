@@ -396,9 +396,12 @@ def find_students():
     if len(q) < 2:
         return jsonify({"students": []})
     found: dict[int, dict] = {}
-    from .planner import STUDENTS
+    from .planner import STUDENTS, is_current
 
+    today = _today()
     for d in _store().all(STUDENTS):
+        if d.get("history") and not is_current(d, today):
+            continue  # graduated or left
         if q in (d.get("name") or "").lower() or q in (d.get("email") or "").lower():
             found[int(d["student_id"])] = {"id": int(d["student_id"]), "name": d.get("name", ""), "email": d.get("email", "")}
     for p in _store().all("people"):

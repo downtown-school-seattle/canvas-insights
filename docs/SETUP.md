@@ -485,6 +485,17 @@ Stored in Firestore: `evals_meta`, `evals_terms`, `evals_windows`,
 `evals_responses`, `evals_history`. Responses keep the student's name and
 email (the form always has: "confidential, not anonymous").
 
+## Your school's profile
+
+Choices that belong to your school rather than to Insights (the evaluation
+form's introduction, the note under test start times, notes on graduation
+requirements, accommodations and start times) can live in a file named after
+your Canvas address: `insights/profiles/<your-school>.instructure.com.toml`,
+in the same format as `school.example.toml`. Insights reads it automatically
+when it's connected to that Canvas, so a fork or a new deployment needs no
+extra settings. `SCHOOL_SETTINGS` in the deployment wins over the profile,
+and the Settings page wins over both.
+
 ## Home, and switching parts off
 
 Insights opens on **Home** from Canvas's left-hand menu: what's waiting for
