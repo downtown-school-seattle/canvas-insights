@@ -49,5 +49,6 @@
   {% endfor %}
   {% if nav.students %}<div class="nav-find nav-end" role="search"><input type="search" id="navFind" placeholder="Find a student" aria-label="Find a student" autocomplete="off"><ul id="navFindList" class="nav-find-list" role="listbox" hidden></ul></div>{% endif %}
   <button type="button" id="navRefresh" class="nav-refresh{% if not nav.students %} nav-end{% endif %}" title="Get the latest without leaving this page">Refresh</button>
+  {% if nav.share %}<button type="button" id="navShare" class="nav-refresh" data-canvas="{{ nav.share.canvas }}" data-launch="{{ nav.share.launch }}" title="Copy a link to this page that opens in Canvas">Copy link</button>{% endif %}
   <a id="settingsLink" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
 </nav>

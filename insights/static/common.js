@@ -220,6 +220,12 @@
     let t = null;
     window.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(remember, 400); }, { passive: true });
     window.addEventListener("pagehide", remember);
+    const share = document.getElementById("navShare");
+    if (share) share.addEventListener("click", () => {
+      // A link that opens this page inside Canvas (see share.py).
+      const url = share.dataset.canvas + encodeURIComponent(share.dataset.launch + encodeURIComponent(here()));
+      copyText(url, share);
+    });
     const btn = document.getElementById("navRefresh");
     if (!btn) return;
     const own = document.getElementById("refresh");  // pages that re-read Canvas have their own

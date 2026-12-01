@@ -76,7 +76,7 @@ def start():
     course = request.args.get("course", "")
     if request.args.get("next") == "support" and user and session.get("support"):
         course = "support"
-    elif request.args.get("next") in ("desk", "curriculum", "planner", "evals", "home", "recovery", "counseling", "eap") and user and session.get("desk"):
+    elif request.args.get("next") in ("desk", "curriculum", "planner", "evals", "home", "recovery", "counseling", "eap", "go") and user and session.get("desk"):
         course = request.args["next"]
     elif not user or course not in session.get("courses", {}):
         return render_template(
@@ -178,6 +178,10 @@ def callback():
         return redirect(url_for("curriculum.page"))
     if st["c"] == "planner":
         return redirect(url_for("planner.page"))
+    if st["c"] == "go":  # a shared link, after signing in
+        from .share import safe_path
+
+        return redirect(safe_path(session.pop("go", "")) or url_for("home.page"))
     if st["c"] == "home":  # only a launch signs in on its way Home
         return redirect(url_for("home.page", launch=1))
     if st["c"] in ("recovery", "counseling", "eap"):

@@ -180,6 +180,15 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return True
 
+        def share():
+            try:
+                from . import share as sh
+
+                staff = session.get("user") and session.get("desk") and not session.get("student")
+                return sh.link_parts() if staff else None
+            except Exception:  # noqa: BLE001
+                return None
+
         launched = bool(session.get("user") and session.get("desk"))
         admin = bool((session.get("desk") or {}).get("admin"))
         return {"nav": {"admin": admin and on("support"), "staff": (admin or bool(session.get("staff"))) and on("curriculum"),
@@ -189,7 +198,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                         "recovery": launched and on("recovery") and sees_recovery(),
                         "counseling": launched and on("counseling") and sees_counseling(),
                         "eap": launched and on("eap") and sees_eap(),
-                        "students": launched and sees_profiles()}}
+                        "students": launched and sees_profiles(), "share": share()}}
 
     @app.after_request
     def count_page_opens(resp):

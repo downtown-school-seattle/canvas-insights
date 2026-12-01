@@ -63,6 +63,9 @@ CUSTOM_FIELDS = {
     "canvas_user_id": "$Canvas.user.id",
     "canvas_root_account_id": "$Canvas.root_account.id",
     "canvas_api_domain": "$Canvas.api.domain",
+    # Which installed tool this is, to build links to Insights pages that
+    # open in Canvas (share.py).
+    "canvas_tool_id": "$Canvas.externalTool.global_id",
 }
 # The support view launches with this in its target link.
 SUPPORT_VIEW = "view=support"
@@ -337,6 +340,15 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
         and not any(r.endswith(("#Instructor", "#Faculty", "#Staff", "#TeachingAssistant")) for r in roles)
     remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
     session["student"] = student
+    from . import share
+
+    share.remember_tool(custom)
+    go = share.destination(claims.get(CLAIM + "target_link_uri") or "")
+    if go:  # a link someone shared to a page in Insights
+        if current_token() is None:
+            session["go"] = go
+            return _continue(url_for("oauth.start", next="go"))
+        return _continue(go)
     # Everyone lands on Home: quick, and it points to whatever is waiting.
     # launch=1 lets Home take someone back to the page they were just on when
     # Canvas reloads (see common.js).

@@ -552,11 +552,19 @@
         radio("digest", "Leave it to the next summary email", "(fewer messages; only while the summary is on)")]),
       saveBar(area, () => msgs),
     ]);
+    const link = { canvas_link: f.canvas_link ? f.canvas_link.value || "" : "" };
+    const linkIn = el("input", { type: "url", value: link.canvas_link, placeholder: "https://…/accounts/1/external_tools/123?launch_type=global_navigation",
+      "aria-label": "Insights' link in Canvas", on: { input: (e) => { link.canvas_link = e.target.value.trim(); } } });
+    const sharing = section("Links to pages", "Copy link, at the top of every page, copies a link to that page that opens inside Canvas, to send to a colleague. They see the page only if they could already open it.", [
+      (() => { const id = fid("clink"); linkIn.id = id; return el("div", { class: "field" }, [el("label", { for: id, text: "Insights' link in Canvas (usually found on its own)" }),
+        el("p", { class: "hint", text: "Insights learns this the first time someone opens it from Canvas's left-hand menu. If Copy link doesn't appear, open Insights from that menu, copy the address from the browser's address bar, and paste it here." }), linkIn]); })(),
+      saveBar(area, () => link),
+    ]);
     const out = [section("What Insights does here", "Switch off anything your school doesn't use: it leaves the menu, and its pages and data stay put until it's switched back on.", [
       el("p", {}, el("a", { class: "control", href: "/usage", text: "See how Insights is used" })),
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
-    ]), messages, formerBlock()];
+    ]), messages, sharing, formerBlock()];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
       el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
     ]));
