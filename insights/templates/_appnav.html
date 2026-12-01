@@ -1,17 +1,51 @@
 {# The same links on every page; `current` names this one. Links someone
    can't use, or parts of Insights the school has switched off, aren't
    shown; the page script reveals Curriculum map and Settings once it
-   learns the person teaches or can change settings. #}
+   learns the person teaches or can change settings.
+
+   With more than six links, related ones fold into two menus (Support and
+   Academics), so the bar stays on one line. A menu with a single link left
+   in it shows as that link. #}
+{% set links = [
+  {"key": "home", "group": "", "href": url_for('home.page'), "text": "Home", "show": nav.home or current == 'home'},
+  {"key": "requests", "group": "", "href": url_for('desk.page'), "text": "Requests", "show": nav.requests or current == 'requests'},
+  {"key": "students", "group": "", "href": url_for('profile.page'), "text": "Students", "show": nav.students or current == 'students'},
+  {"key": "support", "group": "support", "href": url_for('support.page'), "text": "Student support", "show": nav.admin or current == 'support'},
+  {"key": "recovery", "group": "support", "href": url_for('recovery.page'), "text": "Work recovery", "show": nav.recovery or current == 'recovery'},
+  {"key": "eap", "group": "support", "href": url_for('eap.page'), "text": "Academic support", "show": nav.eap or current == 'eap'},
+  {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
+  {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Curriculum map", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
+  {"key": "evals", "group": "academics", "href": url_for('evals.page'), "text": "Course evaluations", "show": nav.evals or current == 'evals'},
+  {"key": "counseling", "group": "", "href": url_for('counseling.page'), "text": "College counseling", "show": nav.counseling or current == 'counseling'},
+] %}
+{% set shown = links | selectattr("show") | list %}
+{% set fold = shown | length > 6 %}
+{% set groups = {"support": "Support", "academics": "Academics"} %}
+{% macro link(l, hide=False) -%}
+<a href="{{ l.href }}"{% if l.id %} id="{{ l.id }}"{% endif %}{% if current == l.key %} aria-current="page"{% endif %}{% if hide %} hidden{% endif %}>{{ l.text }}</a>
+{%- endmacro %}
 <nav class="app-nav" aria-label="Insights">
-  {% if nav.home or current == 'home' %}<a href="{{ url_for('home.page') }}"{% if current == 'home' %} aria-current="page"{% endif %}>Home</a>{% endif %}
-  {% if nav.requests or current == 'requests' %}<a href="{{ url_for('desk.page') }}"{% if current == 'requests' %} aria-current="page"{% endif %}>Requests</a>{% endif %}
-  {% if nav.recovery or current == 'recovery' %}<a href="{{ url_for('recovery.page') }}"{% if current == 'recovery' %} aria-current="page"{% endif %}>Work recovery</a>{% endif %}
-  {% if nav.eap or current == 'eap' %}<a href="{{ url_for('eap.page') }}"{% if current == 'eap' %} aria-current="page"{% endif %}>Academic support</a>{% endif %}
-  {% if nav.students or current == 'students' %}<a href="{{ url_for('profile.page') }}"{% if current == 'students' %} aria-current="page"{% endif %}>Students</a>{% endif %}
-  {% if nav.admin %}<a href="{{ url_for('support.page') }}"{% if current == 'support' %} aria-current="page"{% endif %}>Student support</a>{% endif %}
-  <a id="cmapLink" href="{{ url_for('curriculum.page') }}"{% if current == 'curriculum' %} aria-current="page"{% endif %}{% if not (nav.staff or current == 'curriculum') %} hidden{% endif %}>Curriculum map</a>
-  {% if nav.planner or current == 'planner' %}<a href="{{ url_for('planner.page') }}"{% if current == 'planner' %} aria-current="page"{% endif %}>4-year plan</a>{% endif %}
-  {% if nav.counseling or current == 'counseling' %}<a href="{{ url_for('counseling.page') }}"{% if current == 'counseling' %} aria-current="page"{% endif %}>College counseling</a>{% endif %}
-  {% if nav.evals or current == 'evals' %}<a href="{{ url_for('evals.page') }}"{% if current == 'evals' %} aria-current="page"{% endif %}>Course evaluations</a>{% endif %}
-  <a id="settingsLink" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
+  {% set done = [] %}
+  {% for l in links %}
+    {% if fold and l.group %}
+      {% if l.group not in done %}
+        {% set _ = done.append(l.group) %}
+        {% set members = links | selectattr("group", "equalto", l.group) | list %}
+        {% set visible = members | selectattr("show") | list %}
+        {% if visible | length > 1 or (visible and members | selectattr("late") | list) %}
+          <details class="nav-menu{% if members | selectattr('key', 'equalto', current) | list %} is-current{% endif %}">
+            <summary>{{ groups[l.group] }}</summary>
+            <div class="nav-menu-list">
+              {% for m in members %}{% if m.show or m.late %}{{ link(m, not m.show) }}{% endif %}{% endfor %}
+            </div>
+          </details>
+        {% elif visible %}
+          {{ link(visible[0]) }}
+        {% endif %}
+      {% endif %}
+    {% elif l.show or l.late %}
+      {{ link(l, not l.show) }}
+    {% endif %}
+  {% endfor %}
+  <a id="settingsLink" class="nav-end" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
 </nav>

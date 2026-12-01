@@ -92,7 +92,27 @@
     "/home": "/api/home", "/requests": "/api/requests/me", "/planner": "/api/planner", "/evals": "/api/evals",
     "/recovery": "/api/recovery", "/counseling": "/api/counseling",
   };
+  // The nav's Support and Academics menus: one open at a time; a click
+  // elsewhere or Escape closes them; a link revealed later shows its menu.
+  function navMenus() {
+    const menus = [...document.querySelectorAll(".app-nav .nav-menu")];
+    menus.forEach((m) => m.addEventListener("toggle", () => { if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; }); }));
+    document.addEventListener("click", (e) => { menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      menus.forEach((m) => { if (m.open) { m.open = false; m.querySelector("summary").focus(); } });
+    });
+    // A menu whose links are all hidden stays hidden until one is revealed.
+    const sync = () => menus.forEach((m) => {
+      const hide = ![...m.querySelectorAll("a")].some((a) => !a.hidden);
+      if (m.hidden !== hide) m.hidden = hide;
+    });
+    sync();
+    new MutationObserver(sync).observe(document.querySelector(".app-nav") || document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  }
+
   function prefetchNav() {
+    if (document.querySelector(".app-nav")) navMenus();
     const seen = new Set();
     for (const a of document.querySelectorAll(".app-nav a")) {
       const go = () => {

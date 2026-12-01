@@ -322,7 +322,7 @@
       try { await api("/api/counseling/students/" + sid + "/notes", { text: note.value, kind: kind.value }); I.keepScroll(() => drawStudent(sid, routeSeq)); } catch (e) { nmsg.textContent = e.message; nmsg.className = "status error"; }
     } } });
     view.replaceChildren(...[
-      el("p", { class: "back" }, [el("a", { href: "#students", text: "← Students" }), " ", el("a", { href: "/students#" + sid, text: "Profile" }), " ", copy]),
+      el("p", { class: "back" }, [el("a", { href: "#students", text: "← Students" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + sid, text: "Profile" }), " ", copy]),
       el("div", { class: "figures" }, [
         on("questionnaires") ? figure(p.forms_open ? p.forms_done + "/" + p.forms_open : "–", "questionnaires sent") : null,
         on("letters") ? figure(String(p.recs_writing), "teachers writing") : null, on("lists") ? figure(String(p.colleges), "colleges") : null,

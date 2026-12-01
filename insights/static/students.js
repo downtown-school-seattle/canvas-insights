@@ -41,7 +41,7 @@
   function row(r) {
     const main = [el("a", { href: r.href, class: "pr-text", text: r.text }), r.detail ? el("span", { class: "muted small", text: r.detail }) : null];
     return el("li", { class: "pr-row" }, [el("div", { class: "todo-main" }, main),
-      el("div", { class: "pr-side" }, [r.state ? el("span", { class: "state" + (r.hot ? " st-waiting" : ""), text: r.state }) : null,
+      el("div", { class: "pr-side" }, [r.state ? el("span", { class: "state" + (r.hot ? " st-waiting" : ""), text: r.state.charAt(0).toUpperCase() + r.state.slice(1) }) : null,
         r.when ? el("span", { class: "muted small", text: day(r.when) }) : null])]);
   }
 
@@ -51,7 +51,7 @@
     try { d = await I.cached("/api/students/" + encodeURIComponent(id), 30000); } catch (e) { if (mine === seq) view.replaceChildren(status("error", e.message)); return; }
     if (mine !== seq) return;
     const s = d.student;
-    setHead(s.name || "Student " + s.id, [s.class_of ? "Class of " + s.class_of : "", s.advisor ? "Advisor: " + s.advisor : "", d.you === "advisor" ? "Your advisee" : ""].filter(Boolean).join(" · ") || SCHOOL);
+    setHead(s.name || "Student " + s.id, [s.class_of ? "Class of " + s.class_of : "", s.advisor ? (s.advisors > 1 ? "Advisors: " : "Advisor: ") + s.advisor : "", d.you === "advisor" ? "Your advisee" : ""].filter(Boolean).join(" · ") || SCHOOL);
     const parts = [el("p", { class: "back" }, el("a", { href: "#", text: "← Students" }))];
     if (d.classes.length) parts.push(el("div", { class: "pr-classes" }, [el("span", { class: "muted small", text: "Now taking" }), ...d.classes.map((c) => el("span", { class: "chip", text: c.name }))]));
     if (d.links.length) parts.push(el("p", { class: "pr-links" }, d.links.map((l) => el("a", { class: "control", href: l.href, text: l.text }))));

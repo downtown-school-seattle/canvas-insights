@@ -149,9 +149,9 @@ def _relation(doc: dict) -> str:
         return "team"
     if doc.get("student_id") == me and doc.get("shared_with_student", True):
         return "student"
-    from .planner import advisor_of
+    from .planner import advises
 
-    if (advisor_of(doc.get("student_id") or 0) or {}).get("id") == me:
+    if advises(me, doc.get("student_id") or 0):
         return "advisor"
     if any(me in (t.get("teacher_ids") or []) for t in (doc.get("input") or {}).values()):
         return "teacher"
@@ -175,6 +175,13 @@ def _log(doc: dict, what: str) -> None:
     doc["log"] = log[-300:]
 
 
+def _advisors(doc: dict) -> str:
+    """The student's advisors now (advisories change), else as at the start."""
+    from .planner import advisor_of
+
+    return (advisor_of(doc.get("student_id") or 0) or {}).get("name") or doc.get("advisor_name", "")
+
+
 def summary(doc: dict) -> dict:
     actions = doc.get("actions") or []
     checkins = doc.get("checkins") or []
@@ -186,7 +193,7 @@ def summary(doc: dict) -> dict:
             "next_checkin": doc.get("next_checkin", ""), "actions": len(actions),
             "actions_done": sum(1 for a in actions if a.get("done")),
             "last_checkin": last.get("at", ""), "trend": [c.get("snapshot") for c in checkins if c.get("snapshot")][-6:],
-            "confirmed": bool(doc.get("confirmed_by")), "advisor": doc.get("advisor_name", ""),
+            "confirmed": bool(doc.get("confirmed_by")), "advisor": _advisors(doc),
             "input_waiting": sum(1 for t in (doc.get("input") or {}).values() if not t.get("text"))}
 
 

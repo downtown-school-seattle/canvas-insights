@@ -221,7 +221,7 @@
     setHead(isStudent ? "Your work recovery plan" : p.student_name, (p.kind === "transfer" ? "Joining mid-year · " : "Extended absence · ") + when(p));
     const parts = [];
     const back = p.relation === "coordinator" ? "#all" : p.relation === "teacher" || p.relation === "advisor" ? "#teaching" : null;
-    if (back) parts.push(el("p", { class: "back" }, [el("a", { href: back, text: "← All plans" }), "  ", el("a", { href: "/students#" + p.student_id, text: "Profile" })]));
+    if (back) parts.push(el("p", { class: "back" }, [el("a", { href: back, text: "← All plans" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + p.student_id, text: "Profile" })]));
     const f = flashNode(); if (f) parts.push(f);
     if (p.status === "closed") parts.push(status("", "This plan is closed."));
     if (p.note && !isStudent) parts.push(el("blockquote", { class: "note-in-margin" }, [el("p", { text: p.note }), el("cite", { text: p.created_by })]));

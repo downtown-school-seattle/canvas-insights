@@ -321,3 +321,7 @@ table.plans td.empty { color: var(--pencil); padding: 18px 14px; }
 }
 /* spacing below the next-year view */
 .nextyear { margin-bottom: 18px; }
+.fchip.planned .chip-x { margin-left: 2px; font-size: 15px; }
+.fanother { flex-basis: 100%; }
+.fchip.planned { position: relative; padding-right: 26px; }
+.fchip.planned .chip-x { position: absolute; top: 4px; right: 4px; margin: 0; }

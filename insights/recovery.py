@@ -167,9 +167,9 @@ def _relation(doc: dict, teaching: set[int] | None = None) -> str:
     teaching = _teaching_ids() if teaching is None else teaching
     if teaching & {int(c) for c in (doc.get("courses") or {})}:
         return "teacher"
-    from .planner import advisor_of
+    from .planner import advises
 
-    if (advisor_of(doc.get("student_id") or 0) or {}).get("id") == me:
+    if advises(me, doc.get("student_id") or 0):
         return "advisor"  # reads their advisee's plan
     return ""
 

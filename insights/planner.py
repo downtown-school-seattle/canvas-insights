@@ -179,18 +179,43 @@ def access() -> dict:
     return {"admin": admin, "editor": editor, "advisor": advisor, "me": me, "all": all_students}
 
 
-def advisees() -> dict[str, dict]:
-    """Who advises whom: {student id: {"id", "name"}}, set on the Settings
-    page (the school's information system is where advisories really live)."""
-    return (_store().get(META, "advisees") or {}).get("map") or {}
+def _people(v) -> list[dict]:
+    """A student's advisors as a list (one advisor was once saved on its own)."""
+    if isinstance(v, dict):
+        v = [v]
+    return [{"id": int(a["id"]), "name": a.get("name", "")} for a in v or [] if isinstance(a, dict) and a.get("id")]
+
+
+def advisees() -> dict[str, list[dict]]:
+    """Who advises whom: {student id: [{"id", "name"}, ...]}, set on the
+    Settings page (the school's information system is where advisories
+    really live). A student can have more than one advisor."""
+    m = (_store().get(META, "advisees") or {}).get("map") or {}
+    return {sid: _people(v) for sid, v in m.items() if _people(v)}
+
+
+def advisors_of(student_id: int) -> list[dict]:
+    return advisees().get(str(student_id)) or []
 
 
 def advisor_of(student_id: int) -> dict | None:
-    return advisees().get(str(student_id))
+    """All of a student's advisors in one: "name" reads "Riley Advisor and
+    Sam Rivera"; "ids" lists them all."""
+    people = advisors_of(student_id)
+    if not people:
+        return None
+    from .notify import join
+
+    return {"id": people[0]["id"], "ids": [a["id"] for a in people], "name": join([a["name"] for a in people]),
+            "people": people}
+
+
+def advises(me: int, student_id: int) -> bool:
+    return any(a["id"] == me for a in advisors_of(student_id))
 
 
 def my_advisees(me: int) -> set[int]:
-    return {int(sid) for sid, a in advisees().items() if a.get("id") == me}
+    return {int(sid) for sid, people in advisees().items() if any(a["id"] == me for a in people)}
 
 
 def _can_see(acc: dict, student_id: int) -> bool:
@@ -637,7 +662,7 @@ def list_row(doc: dict, cfg: dict) -> dict:
             "gap_names": [g["name"] for g in s["gaps"]],
             "id": s["student"]["id"], "name": s["student"]["name"], "class_of": s["student"]["class_of"],
             "advisor": (advisor_of(s["student"]["id"]) or {}).get("name", ""),
-            "advisor_id": (advisor_of(s["student"]["id"]) or {}).get("id"),
+            "advisor_ids": (advisor_of(s["student"]["id"]) or {}).get("ids", []),
             "totals": s["totals"], "gaps": len(s["gaps"]), "awaiting": s["awaiting"], "on_track": s["on_track"],
             "service": s["service"], "fetched_at": s["student"]["fetched_at"],
             "bricks": [{"id": r["id"], "earned": r["earned"], "current": r["current"], "planned": r["planned"],
@@ -807,9 +832,9 @@ def submit_plan(acc, student_id):
     saved = _change(student_id, fn, f"Sent the {label} plan to " + (adv["name"] if adv and adv.get("name") else "an advisor"))
     from . import notify
 
-    if adv and adv.get("id") and notify.first_right_away():
-        # Straight to the student's own advisor.
-        notify.send(_client(), [adv["id"]], f"4-year plan: {doc.get('name', '')}, {label}",
+    if adv and notify.first_right_away():
+        # Straight to the student's own advisors.
+        notify.send(_client(), adv["ids"], f"4-year plan: {doc.get('name', '')}, {label}",
                     f"{doc.get('name', '')} sent their {label} plan for you to approve, in "
                     f"{school_settings().menu_label} > 4-year plan.")
     return jsonify(_payload(saved, acc, config()))
@@ -1083,7 +1108,8 @@ def _current_students() -> list[dict]:
     return sorted(out, key=lambda s: (s["name"] or "").lower())
 
 
-def _save_advisees(changes: dict[str, dict | None]) -> dict:
+def _save_advisees(changes: dict[str, list[dict] | None]) -> dict:
+    """Each student's full list of advisors (None or [] for none)."""
     store = _store()
     if store.get(META, "advisees") is None:
         store.put(META, "advisees", {"map": {}})
@@ -1091,9 +1117,10 @@ def _save_advisees(changes: dict[str, dict | None]) -> dict:
 
     def fn(d):
         m = dict(d.get("map") or {})
-        for sid, a in changes.items():
-            if a:
-                m[sid] = {"id": int(a["id"]), "name": a.get("name", "")}
+        for sid, people in changes.items():
+            people = _people(people)
+            if people:
+                m[sid] = people
             else:
                 m.pop(sid, None)
         d["map"] = m
@@ -1109,26 +1136,42 @@ def _save_advisees(changes: dict[str, dict | None]) -> dict:
 def advisee_list(acc):
     _need_editor(acc)
     m = advisees()
-    return jsonify({"students": [{**s, "advisor_id": (m.get(str(s["id"])) or {}).get("id")} for s in _current_students()],
+    return jsonify({"students": [{**s, "advisor_ids": [a["id"] for a in m.get(str(s["id"])) or []],
+                                  "advisor_names": {str(a["id"]): a["name"] for a in m.get(str(s["id"])) or []}}
+                                 for s in _current_students()],
                     "advisors": _advisor_list(), "see_all": school_settings().advisors_see_all})
 
 
 @bp.route("/api/planner/advisees", methods=["POST"])
 @_guard
 def set_advisees(acc):
-    """{"set": {student id: advisor id or null}}"""
+    """{"set": {student id: [advisor ids] (or one id, or null)}} replaces a
+    student's advisors; {"add": {student id: advisor id}} and {"remove":
+    {...}} change one advisor and leave the others."""
     _need_editor(acc)
     advisors = {p["id"]: p for p in _advisor_list()}
-    changes = {}
-    for sid, aid in ((request.get_json(silent=True) or {}).get("set") or {}).items():
-        if not str(sid).isdigit():
-            continue
-        if aid in (None, "", 0, "0"):
-            changes[str(sid)] = None
-        elif str(aid).isdigit() and int(aid) in advisors:
-            changes[str(sid)] = advisors[int(aid)]
-        else:
-            raise Refusal(400, "Choose an advisor from the Advisors list.")
+    body = request.get_json(silent=True) or {}
+    current = advisees()
+
+    def person(aid):
+        if str(aid).isdigit() and int(aid) in advisors:
+            return {"id": int(aid), "name": advisors[int(aid)]["name"]}
+        raise Refusal(400, "Choose an advisor from the Advisors list.")
+
+    changes: dict[str, list] = {}
+    for sid, ids in (body.get("set") or {}).items():
+        if str(sid).isdigit():
+            ids = [] if ids in (None, "", 0, "0") else ids if isinstance(ids, list) else [ids]
+            changes[str(sid)] = [person(a) for a in ids]
+    for sid, aid in (body.get("add") or {}).items():
+        if str(sid).isdigit():
+            have = changes.get(str(sid), current.get(str(sid), []))
+            new = person(aid)
+            changes[str(sid)] = have + ([new] if all(a["id"] != new["id"] for a in have) else [])
+    for sid, aid in (body.get("remove") or {}).items():
+        if str(sid).isdigit():
+            have = changes.get(str(sid), current.get(str(sid), []))
+            changes[str(sid)] = [a for a in have if str(a["id"]) != str(aid)]
     _save_advisees(changes)
     return advisee_list()
 
@@ -1178,27 +1221,54 @@ def import_advisees(acc):
         if len(cells) < 2:
             problems.append({"line": n, "text": line[:120], "why": "Needs a student and an advisor"})
             continue
-        # A "Last, First" name split across two cells comes back together.
-        stu_cells, adv_cells = (cells[:-1], cells[-1:]) if len(cells) <= 3 else (cells[:2], cells[2:])
-        stu_key = ", ".join(stu_cells) if len(stu_cells) > 1 and "@" not in stu_cells[0] else stu_cells[0]
-        adv_key = ", ".join(adv_cells) if len(adv_cells) > 1 and "@" not in adv_cells[0] else adv_cells[0]
+
+        def find_adv(key):
+            return emails.get(key.lower()) or adv_by_name.get(_norm(key))
+
+        # Advisors from the right: one per cell (or several in a cell, split by
+        # ";" or "/"), and a "Last, First" advisor split across two cells.
+        found, unknown = [], []
+        while len(cells) > 1:
+            last = cells[-1]
+            parts = [x.strip() for x in re.split(r"[;/]", last) if x.strip()]
+            hits = [find_adv(x) for x in parts]
+            if parts and all(hits):
+                found = hits + found
+                cells.pop()
+                continue
+            if len(cells) > 2 and "@" not in last and find_adv(f"{cells[-2]}, {last}"):
+                found = [find_adv(f"{cells[-2]}, {last}")] + found
+                del cells[-2:]
+                continue
+            break
+        if not found:
+            unknown.append(cells[-1])
+            cells = cells[:-1]
+        # What's left is the student, a "Last, First" name split across two cells too.
+        stu_key = ", ".join(cells[:2]) if len(cells) > 1 and "@" not in cells[0] else cells[0]
         stu = by_email.get(stu_key.lower())
         if not stu:
             hits = by_name.get(_norm(stu_key)) or []
             stu = hits[0] if len(hits) == 1 else None
-        adv = emails.get(adv_key.lower()) or adv_by_name.get(_norm(adv_key))
         if not stu:
             if n == 1:
                 continue  # a header row
             problems.append({"line": n, "text": line[:120], "why": "Student not found among current students"})
             continue
-        if not adv:
-            problems.append({"line": n, "text": line[:120], "why": f"“{adv_key}” isn't on the Advisors list"})
+        if not found:
+            problems.append({"line": n, "text": line[:120], "why": f"“{unknown[0]}” isn't on the Advisors list"})
             continue
-        matched[str(stu["id"])] = {"student": stu["name"], "advisor": adv}
+        # A student on several lines gets every advisor named.
+        m = matched.setdefault(str(stu["id"]), {"student": stu["name"], "advisors": []})
+        for a in found:
+            if all(x["id"] != a["id"] for x in m["advisors"]):
+                m["advisors"].append(a)
     if body.get("apply") and matched:
-        _save_advisees({sid: m["advisor"] for sid, m in matched.items()})
-    return jsonify({"matched": [{"student_id": int(sid), "student": m["student"], "advisor": m["advisor"]["name"]}
+        _save_advisees({sid: m["advisors"] for sid, m in matched.items()})
+    from .notify import join
+
+    return jsonify({"matched": [{"student_id": int(sid), "student": m["student"],
+                                 "advisor": join([a["name"] for a in m["advisors"]])}
                                 for sid, m in matched.items()],
                     "problems": problems, "applied": bool(body.get("apply") and matched)})
 
