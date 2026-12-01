@@ -343,6 +343,14 @@ course); admins also see it in Student support.
   is kept with the map and refreshed when its teacher or an admin opens it.
   The map covers every course that runs this school year, including a
   semester that's already over.
+* **Earlier years of the same course.** A course code (M500) is the same
+  course whoever taught it. On a course page, **Earlier years of M500** →
+  **Look for earlier years in Canvas** reads the Canvas courses with that
+  code from the last eight years (every teacher's for curriculum leads and
+  admins, a teacher's own otherwise), and their summatives can be chosen as a
+  unit's examples alongside this year's. Leads can read every course's
+  earlier years at once on Progress (**Read earlier years of every course**).
+  **Start from last year** keeps the examples last year's page chose.
 * **Courses from earlier years.** A course that isn't running this year
   (taught every other year, or last offered a while ago) can still go on the
   map: under **Add a course from an earlier year** at the bottom of the map,

@@ -32,3 +32,10 @@ the leads.
 map, open **Add a course from an earlier year**, find your Canvas course from
 the last year it ran, and choose **Add**. Its summatives come with it, and you
 can write its page like any other.
+
+**Taught it before?** Open **Earlier years** on your course page and choose
+**Look for earlier years in Canvas**: your earlier Canvas courses with the
+same code are read, and their summatives show under **From earlier years of
+this course** when you choose a unit's examples. (Curriculum leads can read
+every teacher's earlier sections, so a course others have taught shows those
+too.)

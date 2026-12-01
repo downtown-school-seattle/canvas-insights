@@ -68,6 +68,11 @@ def _demo_earlier_course():
     then = datetime.now(timezone.utc) - timedelta(days=760)
     d["term"] = {"name": "Fall semester", "start_at": then.isoformat(), "end_at": (then + timedelta(days=120)).isoformat()}
     fake.courses[777] = d
+    # And the same course code as a current course, taught two years ago.
+    d = copy.deepcopy(fake.courses[COURSE_ID])
+    d["course"] = {**d["course"], "id": 778, "name": "Chemistry", "course_code": "S200"}
+    d["term"] = {"name": "Full year", "start_at": then.isoformat(), "end_at": (then + timedelta(days=280)).isoformat()}
+    fake.courses[778] = d
 
 
 _demo_earlier_course()

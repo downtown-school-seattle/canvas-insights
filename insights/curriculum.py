@@ -671,6 +671,8 @@ def course_detail(access, key):
         "history": list(reversed(doc.get("history") or []))[:30] if inside else [],
         "types": doc.get("types") or {},
         "last_year": {"year": last, "units": len(prior.get("units") or [])} if prior else None,
+        "earlier_years": earlier_years(key, year),
+        "earlier_read_at": (_store().get(META, EARLIER_READ) or {}).get(key, ""),
     })
 
 
@@ -794,7 +796,7 @@ def copy_last_year(access, key):
     prior = store.get(PAGES, f"{_last_year(year)}_{key}")
     if not prior:
         raise Refusal(404, "There's no page for this course last year.")
-    units = [{**u, "examples": []} for u in prior.get("units") or []]  # last year's assignments
+    units = [dict(u) for u in prior.get("units") or []]  # examples stay: last year's summatives are still shown
     doc = {"kind": "page", "key": key, "year": year, "code": course["code"], "name": course["name"],
            "description": prior.get("description") or "", "units": units, "status": "draft", "types": {},
            "comments": [], "updated_at": _iso(_now()), "updated_by": _me()["name"]}
@@ -1093,6 +1095,80 @@ def remove_earlier(access):
     return jsonify({"ok": True})
 
 
+# --- Earlier years of the same course -------------------------------------------------
+# A course code (M500) that ran before, with whichever teacher, is the same
+# course. Its earlier Canvas courses are read on request and kept like any
+# year's evidence, so a course page can pick example summatives from any year.
+
+EARLIER_YEARS = 8   # how far back to look
+EARLIER_READ = "earlier-read"  # META doc: course key -> when its earlier years were read
+
+
+def _past_same_code(client: CanvasClient, access: dict, keys: set[str], search: str = "") -> list[dict]:
+    year = current_year()
+    oldest = f"{int(year[:4]) - EARLIER_YEARS}"
+    rows = None
+    if access["admin"] or access["lead"]:
+        try:
+            rows = _account_courses(client, {"search_term": search} if len(search) >= 3 else None)
+        except CanvasPermissionError:
+            rows = None  # a lead whose Canvas role can't list every course: their own
+    if rows is None:
+        rows = _my_canvas_courses(client)
+    return [c for c in rows if c["code"] and c["year"] and oldest <= c["year"] < year
+            and course_key(c["code"], c["id"]) in keys]
+
+
+def read_earlier_years(access: dict, keys: set[str], search: str = "") -> dict:
+    client = _client()
+    found = _past_same_code(client, access, keys, search)
+    by_year: dict[str, list[dict]] = {}
+    for c in found:
+        by_year.setdefault(c["year"], []).append(c)
+    skipped = []
+    for y, courses in by_year.items():
+        skipped += _save_evidence(courses, y)
+    stamp = _iso(_now())
+    store = _store()
+    if store.get(META, EARLIER_READ) is None:
+        store.put(META, EARLIER_READ, {})
+    store.update(META, EARLIER_READ, lambda d: {**d, **{k: stamp for k in keys}})
+    return {"courses": len(found) - len(skipped), "skipped": skipped}
+
+
+def earlier_years(key: str, before: str) -> list[dict]:
+    """This course's Canvas courses from years before `before`, newest first."""
+    out = [{"year": e["year"], "term": e.get("term") or "", "teachers": e.get("teachers") or [],
+            "canvas_id": e["canvas_id"], "fetched_at": e.get("fetched_at") or "",
+            "summatives": e.get("summatives") or []}
+           for e in _store().query(EVIDENCE, "key", "==", key)
+           if e.get("year") and e["year"] < before and not e.get("earlier")]
+    out.sort(key=lambda e: (e["year"], e["term"]), reverse=True)
+    return out
+
+
+@bp.route("/api/curriculum/courses/<key>/earlier-years", methods=["POST"])
+@_guard
+def read_course_earlier(access, key):
+    """Read this course code's Canvas courses from earlier years: every one
+    for admins and leads, a teacher's own otherwise."""
+    if not access["staff"]:
+        raise Refusal(403, "Only teachers and curriculum leads can read courses from Canvas.")
+    course = _known_course(key, current_year(), lists_doc())
+    out = read_earlier_years(access, {key}, course.get("code") or "")
+    return jsonify({**out, "earlier_years": earlier_years(key, current_year())})
+
+
+@bp.route("/api/curriculum/earlier-years", methods=["POST"])
+@_guard
+def read_all_earlier(access):
+    """Leads: read earlier years for every course on this year's map."""
+    if not access["lead"]:
+        raise Refusal(403, "Only curriculum leads can read every course's earlier years.")
+    keys = {c["key"] for c in build_map(current_year(), lists_doc(), include_hidden=True)["courses"] if c.get("code")}
+    return jsonify(read_earlier_years(access, keys))
+
+
 @bp.route("/api/curriculum/refresh", methods=["POST"])
 @_guard
 def refresh_now(access):
@@ -1113,8 +1189,12 @@ def export(access, doc):
         raise Refusal(404, "No such document.")
     lists = lists_doc(year)
     built = build_map(year, lists)
+    older: dict[str, dict] = {}
+    for e in _store().all(EVIDENCE):
+        if e.get("year") and e["year"] < year:
+            older.setdefault(e.get("key") or "", {}).update({it["id"]: it["name"] for it in e.get("summatives") or []})
     for c in built["courses"]:
-        names = {it["id"]: it["name"] for it in c["summatives"]}
+        names = {**older.get(c["key"], {}), **{it["id"]: it["name"] for it in c["summatives"]}}
         for u in c["page"]["units"]:
             u["example_names"] = [names[i] for i in u.get("examples") or [] if i in names]
     s = school_settings()

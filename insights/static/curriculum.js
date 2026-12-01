@@ -303,6 +303,7 @@
       view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Curriculum map" })), status("error", e.message));
       return;
     }
+    c.earlierSums = (detail.earlier_years || []).flatMap((e) => e.summatives.map((s) => Object.assign({}, s, { from: e.year, by: e.teachers.join(", ") })));
     if (editing && editing.key === key) return renderEditor(c, detail);
     renderCourseView(c, detail);
   }
@@ -354,6 +355,7 @@
     parts.push(unitsSection);
 
     if (c.source !== "manual") parts.push(summativesTable(c, null));
+    if (c.code) parts.push(earlierYearsBlock(c, detail, false));
     if (detail.comments) parts.push(commentsBlock(c, detail));
     if (detail.history.length) {
       parts.push(el("details", { class: "sheet pad history" }, [
@@ -362,6 +364,34 @@
       ]));
     }
     view.replaceChildren(...parts);
+  }
+
+  // This year's summatives, then the same course's from earlier years.
+  function allSums(c) { return c.summatives.concat(c.earlierSums || []); }
+
+  // The same course code in earlier years, with whichever teacher.
+  function earlierYearsBlock(c, detail, open) {
+    const years = detail.earlier_years || [];
+    const can = editable() && (detail.can_edit || data.me.lead);
+    const msg = el("span", { class: "status", role: "status" });
+    const btn = can ? el("button", { type: "button", class: "control", text: years.length ? "Look again in Canvas" : "Look for earlier years in Canvas" }) : null;
+    if (btn) btn.addEventListener("click", async () => {
+      btn.disabled = true; msg.textContent = "Reading Canvas…"; msg.className = "status";
+      try {
+        const out = await api("/api/curriculum/courses/" + encodeURIComponent(c.key) + "/earlier-years", {});
+        msg.textContent = "Found " + plural(out.courses, "earlier course") + "."; msg.className = "status ok";
+        renderCourse(c.key);
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
+    });
+    const body = years.length ? el("ul", { class: "plain earlier-years" }, years.map((e) => el("li", {}, [
+      el("details", {}, [el("summary", {}, [el("strong", { text: e.year }), el("span", { class: "muted", text: " · " + [e.term, e.teachers.join(", "), plural(e.summatives.length, "summative")].filter(Boolean).join(" · ") })]),
+        el("ul", { class: "plain sums-mini" }, e.summatives.map((s) => el("li", {}, [link(s.name, s.url), el("span", { class: "muted", text: " · " + data.types[s.type] + ", " + shortDate(s.due_at) })])))]),
+    ]))) : el("p", { class: "muted", text: detail.earlier_read_at ? "No earlier Canvas courses with " + (c.code || "this code") + " were found." : "Not looked for yet." });
+    return el("details", { class: "sheet pad earlier-wrap", open: open || null }, [
+      el("summary", { class: "sheet-h", text: "Earlier years of " + (c.code || "this course") + (years.length ? " (" + years.length + ")" : "") }),
+      el("p", { class: "muted", text: "Canvas courses with the same code from earlier years, whoever taught them. Their summatives can be a unit's examples." + (data.me.lead ? "" : " You'll find the ones you taught; curriculum leads find every teacher's.") }),
+      body, btn ? el("div", { class: "form-foot" }, [btn, msg]) : null,
+    ]);
   }
 
   function unitCard(c, u, i) {
@@ -381,8 +411,9 @@
       row(k.name, checked.length ? el("ul", { class: "noted" }, checked.map((s) =>
         el("li", {}, [el("span", { class: ki === 0 ? "skill-chip" : "theme-chip", text: itemName(s.id) }), s.note ? " " + s.note : el("span", { class: "muted", text: " No sentence yet" })]))) : missing("None checked"));
     });
-    const examples = (u.examples || []).map((id) => c.summatives.find((s) => s.id === id)).filter(Boolean);
-    row("Example summatives", examples.length ? el("ul", { class: "plain" }, examples.map((s) => el("li", {}, [link(s.name, s.url), el("span", { class: "muted", text: " · " + data.types[s.type] + ", " + shortDate(s.due_at) })]))) : missing("None chosen"));
+    const examples = (u.examples || []).map((id) => allSums(c).find((s) => s.id === id)).filter(Boolean);
+    row("Example summatives", examples.length ? el("ul", { class: "plain" }, examples.map((s) => el("li", {}, [link(s.name, s.url),
+      el("span", { class: "muted", text: " · " + data.types[s.type] + ", " + (s.from ? s.from + (s.by ? " (" + s.by + ")" : "") : shortDate(s.due_at)) })]))) : missing("None chosen"));
     row("Materials and texts", u.materials ? el("p", { class: "prose", text: u.materials }) : missing("Not listed"));
     const links = (u.links || []).map(byKey).filter(Boolean);
     if (links.length) {
@@ -544,6 +575,7 @@
         const inputs = unitsBox.querySelectorAll(".unit-title");
         if (inputs.length) { inputs[inputs.length - 1].scrollIntoView({ block: "center" }); inputs[inputs.length - 1].focus(); }
       }) : null,
+      c.code ? earlierYearsBlock(c, detail, !(detail.earlier_years || []).length) : null,
       el("div", { class: "sheet ready-box" }, [el("label", { class: "check", for: "ready" }, [ready, " Ready for review"]),
         el("p", { class: "hint", text: "While it's a draft, only " + c.department + " teachers and curriculum leads can read this page. Mark it ready to share it with everyone." })]),
       bar,
@@ -607,6 +639,23 @@
         ]));
       }
     } else exBox.append(el("p", { class: "muted", text: c.source === "manual" ? "This course isn't in Canvas; describe its assessments in the unit description." : "No summatives in Canvas yet." }));
+    const older = {};
+    for (const s of c.earlierSums || []) (older[s.from + (s.by ? " (" + s.by + ")" : "")] = older[s.from + (s.by ? " (" + s.by + ")" : "")] || []).push(s);
+    const olderKeys = Object.keys(older);
+    if (olderKeys.length) {
+      exBox.append(el("details", { class: "ex-older", open: (u.examples || []).some((x) => (c.earlierSums || []).some((s) => s.id === x)) || !c.summatives.length || null }, [
+        el("summary", { text: "From earlier years of this course (" + olderKeys.length + ")" }),
+        ...olderKeys.map((label) => el("div", {}, [el("p", { class: "hint", text: label }), el("div", { class: "ex-grid" }, older[label].map((s) => {
+          const cid = id("ex" + s.id);
+          return el("label", { class: "check", for: cid }, [
+            el("input", { type: "checkbox", id: cid, checked: u.examples.includes(s.id), on: { change: (e) => {
+              u.examples = e.target.checked ? u.examples.concat(s.id) : u.examples.filter((x) => x !== s.id);
+            } } }),
+            el("span", {}, [s.name, el("span", { class: "muted", text: " · " + shortDate(s.due_at) })]),
+          ]);
+        }))])),
+      ]));
+    }
 
     // Connections to other courses.
     const others = data.courses.filter((o) => o.key !== c.key);
@@ -836,6 +885,16 @@
         $("view").prepend(status("ok", "Read " + plural(out.courses, "course") + " from Canvas." + (out.skipped.length ? " Canvas wouldn't show " + out.skipped.join(", ") + "." : "")));
       } catch (e) { rmsg.textContent = e.message; rmsg.className = "status error"; refresh.disabled = false; }
     });
+    const older = el("button", { class: "control", type: "button", text: "Read earlier years of every course" });
+    older.addEventListener("click", async () => {
+      older.disabled = true; rmsg.textContent = "Reading earlier years from Canvas. This can take a minute…"; rmsg.className = "status";
+      try {
+        const out = await api("/api/curriculum/earlier-years", {});
+        rmsg.textContent = "Read " + plural(out.courses, "earlier course") + " with the same codes as this year's." + (out.skipped.length ? " Canvas wouldn't show " + out.skipped.join(", ") + "." : "");
+        rmsg.className = "status ok";
+      } catch (e) { rmsg.textContent = e.message; rmsg.className = "status error"; }
+      older.disabled = false;
+    });
     const lastRead = data.courses.map((c) => c.fetched_at).filter(Boolean).sort().pop();
     view.replaceChildren(
       el("section", { class: "sheet" }, [el("h3", { class: "sheet-h", text: "Scope and sequence, " + data.year }), el("div", { class: "table-wrap" }, t),
@@ -852,7 +911,8 @@
         el("section", { class: "sheet pad" }, [
           el("h3", { class: "sheet-h", text: "Canvas" }),
           el("p", { class: "muted", text: lastRead ? "Summatives last read " + ago(lastRead) + ". They're read again automatically when teachers open the map." : "Not read yet." }),
-          editable() ? el("div", { class: "form-foot" }, [refresh, rmsg]) : null,
+          editable() ? el("div", { class: "form-foot" }, [refresh, older, rmsg]) : null,
+          editable() ? el("p", { class: "muted", text: "Earlier years: Canvas courses with the same codes from the last eight years, whoever taught them, so course pages can use their summatives as examples." }) : null,
         ]),
       ]),
     );
