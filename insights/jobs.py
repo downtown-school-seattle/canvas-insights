@@ -123,7 +123,11 @@ def waiting_by_teacher(store, today: date) -> dict[int, list[dict]]:
                 add(tid, {"key": f"eap:{e['id']}:{cid}", "area": "eap", "due": None,
                           "line": f"{e.get('student_name', '')}, {c.get('name', '')}"})
     due = _day((store.get("counsel_meta", "config") or {}).get("rec_due"))
-    for s in store.all("counsel_students"):
+    try:
+        letters_on = "letters" in settings_store.school().counseling_parts and settings_store.feature_on("counseling")
+    except RuntimeError:  # outside the app (a script or a test): count letters
+        letters_on = True
+    for s in store.all("counsel_students") if letters_on else []:
         for r in s.get("recs") or []:
             if r.get("status") == "requested":
                 add(r.get("teacher_id"), {"key": f"letter:{s['id']}:{r.get('id')}", "area": "letters", "due": due,

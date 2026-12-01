@@ -883,3 +883,8 @@ table.mix th[scope="row"] { font-weight: 400; }
 .paste-box summary { cursor: pointer; color: var(--ink); }
 .paste-box textarea { width: 100%; font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 8px 10px; margin-top: 6px; }
 .problems li { color: var(--red); }
+
+/* Settings: a part to switch on, with what it does */
+.checks.stacked { display: flex; flex-direction: column; gap: 8px; }
+.check.part-check { display: flex; gap: 8px; align-items: flex-start; }
+.check.part-check .hint { display: inline; }

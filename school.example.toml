@@ -111,3 +111,7 @@ teacher_summary = true
 [counseling]
 # Grades whose students see College counseling and keep a college list.
 grades = [11, 12]
+# The parts in use: "questionnaires", "lists" (college lists, deadlines,
+# results), "letters" (requests to teachers), "notes". Leave out the ones
+# Scoir or Naviance already handles.
+parts = ["questionnaires", "lists", "letters", "notes"]

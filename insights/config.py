@@ -146,6 +146,12 @@ class SchoolSettings:
     # College counseling: the grades whose students see it in the menu (and
     # keep a college list). A class sent a questionnaire sees it too.
     counseling_grades: tuple[int, ...] = (11, 12)
+    # The parts of College counseling in use: questionnaires, lists (college
+    # lists, deadlines, results), letters (requests to teachers), notes. A
+    # school using Scoir or Naviance may keep only questionnaires.
+    counseling_parts: tuple[str, ...] = ("questionnaires", "lists", "letters", "notes")
+    # What counselors tell the Insights admins about College counseling.
+    counseling_feedback: str = ""
 
     def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         """Sitting lengths for a test with these accommodations: the longest
@@ -237,6 +243,8 @@ class SchoolSettings:
             diff_tags_skip_pattern=str(dtags.get("skip_courses", d.diff_tags_skip_pattern)),
             test_time_note=str(req.get("time_note", d.test_time_note)),
             evals_intro=str(evals.get("intro", d.evals_intro)).strip(),
+            counseling_parts=tuple(p for p in ("questionnaires", "lists", "letters", "notes") if p in counsel["parts"])
+            if "parts" in counsel else d.counseling_parts,
             counseling_grades=tuple(sorted({int(g) for g in counsel["grades"]})) if "grades" in counsel else d.counseling_grades,
             planner_notes=tuple((str(k), str(v)) for k, v in (planner.get("requirement_notes") or {}).items()),
             features_off=tuple(str(x) for x in features.get("off", d.features_off)),

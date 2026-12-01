@@ -441,11 +441,28 @@
     const chosen = new Set(f ? f.value : [11, 12]);
     const boxes = [9, 10, 11, 12].map((g) => el("label", { class: "check" }, [
       el("input", { type: "checkbox", checked: chosen.has(g), on: { change: (e) => { if (e.target.checked) chosen.add(g); else chosen.delete(g); } } }), " Grade " + g]));
+    const pf = area.fields.counseling_parts;
+    const parts = new Set(pf ? pf.value : ["questionnaires", "lists", "letters", "notes"]);
+    const fb = area.fields.counseling_feedback;
+    const PARTS = [
+      ["questionnaires", "Questionnaires", "Build forms for a class year (activities, post-conference, senior checklist…), see who hasn't answered, every answer and a CSV."],
+      ["lists", "College lists, deadlines and results", "Each student keeps their list, plan and where each application stands; counselors see deadlines and results by college. Leave off if Scoir or Naviance does this."],
+      ["letters", "Letter requests to teachers", "Students ask teachers they've had, answer the teacher's questions, and teachers accept or decline. Leave off if letters go through Scoir or Naviance."],
+      ["notes", "Counselor notes", "Private notes on each student, seen only by counselors."]];
+    const partBoxes = PARTS.map(([k, label, hint]) => el("label", { class: "check part-check" }, [
+      el("input", { type: "checkbox", checked: parts.has(k), on: { change: (e) => { if (e.target.checked) parts.add(k); else parts.delete(k); } } }),
+      el("span", {}, [el("strong", { text: label }), el("span", { class: "hint", text: " " + hint })])]));
+    const feedback = el("textarea", { rows: "4", maxlength: "4000", placeholder: "What's useful, what could go, what's missing, what Scoir already does better…" });
+    feedback.value = fb ? fb.value || "" : "";
     return [section("College counseling", "Counselors build questionnaires for each class year, follow every student's college list and recommendation letters, and see each student's answers in one place.", [
       el("p", {}, el("a", { class: "control", href: "/counseling", text: "Open college counseling" })),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Parts in use" }), el("div", { class: "checks stacked" }, partBoxes),
+        el("p", { class: "hint", text: "Anything switched off leaves College counseling for students, teachers and counselors. What was saved stays put if it's switched back on." })]),
+      el("div", { class: "field" }, [el("label", { for: "cFeedback", text: "Notes for the Insights admins" }), Object.assign(feedback, { id: "cFeedback" }),
+        el("p", { class: "hint", text: "Tell whoever runs Insights what to keep, change or remove. Saved here with your name in the history below." })]),
       el("fieldset", { class: "field" }, [el("legend", { text: "Students who see College counseling" }), el("div", { class: "checks" }, boxes),
         el("p", { class: "hint", text: "These grades see it in the menu and keep a college list. Any other class sees it only while a questionnaire is open for them, and then only the questionnaire. Which classes can ask for letters is set on the Letters page in College counseling." })]),
-      saveBar(area, () => ({ counseling_grades: [...chosen].sort((a, b) => a - b) })),
+      saveBar(area, () => ({ counseling_grades: [...chosen].sort((a, b) => a - b), counseling_parts: [...parts], counseling_feedback: feedback.value })),
     ])];
   }
 

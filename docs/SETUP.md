@@ -563,6 +563,14 @@ while a questionnaire is open for them. Which classes can ask for letters is
 set on the Letters page. Teachers see it once a student asks them for a
 letter.
 
+Counselors also choose the **parts in use**: questionnaires, college lists
+(with deadlines and results), letter requests to teachers, and counselor
+notes. A school that uses Scoir or Naviance for lists and letters can keep
+just the questionnaires; anything switched off disappears for everyone and
+its saved data stays put. A **Notes for the Insights admins** box on the same
+page lets counselors say what to keep, change or remove; it's saved with
+their name in the settings history.
+
 - **Questionnaires.** Counselors build them (or start from the activities
   reflection, the post-conference survey or the senior checklist), choose the
   class years and a due date, and open them. Students save as they go and send

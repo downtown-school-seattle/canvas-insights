@@ -304,3 +304,38 @@ def test_counselors_choose_which_grades_see_college_counseling(rapp, fake, chris
     assert r.status_code in (200, 201), r.get_json()
     assert "/counseling" in soph.get("/home").get_data(as_text=True)
     assert soph.get("/api/counseling").get_json()["student"]["keeps_list"] is False
+
+
+def test_counselors_keep_only_the_parts_they_use(rapp, fake, chris, teacher):
+    email, senior = senior_email()
+    fake.histories[DEVON] = [{"id": COURSE_ID, "course_code": "M100", "name": "Algebra 1", "term": {"name": "2026-27"},
+                              "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}]}]
+    student = Person(rapp, fake, DEVON, STUDENT_ROLE, email, "Devon Dogwood")
+    # A letter request while letters are on.
+    tid = student.get("/api/counseling/teachers").get_json()["teachers"][0]["id"]
+    assert student.post("/api/counseling/recs", {"teacher_id": tid, "answers": {}}).status_code in (200, 201, 400)
+
+    r = chris.post("/api/settings/counseling", {"values": {"counseling_parts": ["questionnaires", "nonsense"],
+                                                           "counseling_feedback": "Scoir does lists and letters."}})
+    assert r.status_code == 200, r.get_json()
+    with rapp.app_context():
+        settings_store.forget()
+        assert settings_store.school().counseling_parts == ("questionnaires",)
+        assert "Scoir" in settings_store.school().counseling_feedback
+
+    base = student.get("/api/counseling").get_json()
+    assert base["parts"] == ["questionnaires"] and base["student"]["colleges"] == [] and base["student"]["recs"] == []
+    assert not base["student"]["can_request"] and base["student"]["keeps_list"] is False
+    assert student.post(f"/api/counseling/students/{DEVON}/colleges", {"colleges": []}).status_code == 404
+    assert student.post("/api/counseling/recs", {"teacher_id": tid, "answers": {}}).status_code == 404
+    assert chris.get("/api/counseling/deadlines").status_code == 404
+    assert chris.get("/api/counseling/letters").status_code == 404
+    assert teacher.get("/api/counseling").get_json()["letters"] == []
+    assert not any(i["area"] == "counseling" for i in teacher.get("/api/home").get_json()["items"])
+    assert "/counseling" in student.get("/home").get_data(as_text=True)  # questionnaires still there for seniors
+
+    # Nothing student-facing on: seniors no longer see it.
+    chris.post("/api/settings/counseling", {"values": {"counseling_parts": ["notes"]}})
+    with rapp.app_context():
+        settings_store.forget()
+    assert "/counseling" not in student.get("/home").get_data(as_text=True)

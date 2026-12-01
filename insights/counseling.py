@@ -255,14 +255,15 @@ def sees_page() -> bool:
     with an open questionnaire."""
     if not (session.get("user") and session.get("desk")):
         return False
-    if counselor() or session.get("counseling"):
+    if counselor():
         return True
     if session.get("student"):
         cls = class_of((session.get("user") or {}).get("email", ""))
-        if grade_of(cls) in school_settings().counseling_grades:
+        if grade_of(cls) in school_settings().counseling_grades and any(part_on(p) for p in ("questionnaires", "lists", "letters")):
             return True
-        return any(q.get("status") == "open" and cls in (q.get("class_of") or []) for q in config()["questionnaires"])
-    return False
+        return part_on("questionnaires") and any(q.get("status") == "open" and cls in (q.get("class_of") or [])
+                                                 for q in config()["questionnaires"])
+    return bool(session.get("counseling")) and part_on("letters")
 
 
 # --- Stored data ------------------------------------------------------------------
@@ -458,12 +459,14 @@ def _student_payload(doc: dict, cfg: dict, viewer: str) -> dict:
         if viewer == "student" and q.get("status") == "draft":
             continue
         forms.append({**_q_public(q), "mine": a or {"status": "none", "answers": {}}})
+    lists = part_on("lists")
     out = {"student_id": doc.get("student_id"), "name": doc.get("name", ""), "email": doc.get("email", ""),
-           "class_of": cls, "grade": grade_of(cls), "forms": forms, "colleges": doc.get("colleges") or [],
-           "recs": doc.get("recs") or [],
-           "keeps_list": grade_of(cls) in school_settings().counseling_grades or bool(doc.get("colleges")),
+           "class_of": cls, "grade": grade_of(cls), "forms": forms if part_on("questionnaires") else [],
+           "colleges": (doc.get("colleges") or []) if lists else [],
+           "recs": (doc.get("recs") or []) if part_on("letters") else [],
+           "keeps_list": lists and (grade_of(cls) in school_settings().counseling_grades or bool(doc.get("colleges"))),
            "progress": _progress(doc, cfg)}
-    if viewer == "counselor":
+    if viewer == "counselor" and part_on("notes"):
         out["notes"] = list(reversed(doc.get("notes") or []))
     return out
 
@@ -492,14 +495,14 @@ def overview():
            "senior_class": senior_class(), "today": str(_today()),
            "rec": {"questions": cfg["rec_questions"], "max": cfg["rec_max"], "due": cfg["rec_due"], "note": cfg["rec_note"],
                    "classes": cfg["rec_classes"]},
-           "student": None, "letters": []}
+           "student": None, "letters": [], "parts": [p for p in PARTS if part_on(p)]}
     if session.get("student"):
         doc = _store().get(STUDENTS, str(me["id"])) or _student_doc(me["id"], me["name"], me["email"])
         if not doc.get("class_of"):
             doc["class_of"] = class_of(me["email"])
         out["student"] = _student_payload(doc, cfg, "student")
-        out["student"]["can_request"] = doc.get("class_of") in cfg["rec_classes"]
-    else:
+        out["student"]["can_request"] = part_on("letters") and doc.get("class_of") in cfg["rec_classes"]
+    elif part_on("letters"):
         rows = []
         for d in _store().query(STUDENTS, "rec_teacher_ids", "array-contains", me["id"]):
             for r in d.get("recs") or []:
@@ -522,6 +525,7 @@ def overview():
 @bp.route("/api/counseling/answers/<qid>", methods=["POST"])
 @_guard
 def answer(qid):
+    _need_part("questionnaires")
     me = _me()
     if not session.get("student"):
         raise Refusal(403, "Questionnaires are for students.")
@@ -567,6 +571,7 @@ def _clean_colleges(raw) -> list[dict]:
 @bp.route("/api/counseling/students/<int:student_id>/colleges", methods=["POST"])
 @_guard
 def save_colleges(student_id):
+    _need_part("lists")
     me = _me()
     if student_id != me["id"] and not counselor():
         raise Refusal(403, "You can only change your own list.")
@@ -587,6 +592,7 @@ def save_colleges(student_id):
 @bp.route("/api/counseling/teachers")
 @_guard
 def teachers():
+    _need_part("letters")
     if not session.get("student"):
         raise Refusal(403, "For students asking for letters.")
     return jsonify({"teachers": my_teachers(force=request.args.get("fresh") == "1")})
@@ -595,6 +601,7 @@ def teachers():
 @bp.route("/api/counseling/recs", methods=["POST"])
 @_guard
 def request_letter():
+    _need_part("letters")
     me = _me()
     if not session.get("student"):
         raise Refusal(403, "Students ask for letters.")
@@ -642,6 +649,7 @@ def request_letter():
 @bp.route("/api/counseling/recs/<rid>/withdraw", methods=["POST"])
 @_guard
 def withdraw_letter(rid):
+    _need_part("letters")
     me = _me()
 
     def change(d):
@@ -658,6 +666,7 @@ def withdraw_letter(rid):
 @_guard
 def letter_decision(student_id, rid):
     """The teacher answers: writing it, can't, or sent."""
+    _need_part("letters")
     me = _me()
     body = request.get_json(silent=True) or {}
     new = body.get("status")
@@ -689,6 +698,22 @@ def letter_decision(student_id, rid):
 
 
 # --- Counselors -------------------------------------------------------------------------
+
+
+PARTS = {"questionnaires": "Questionnaires", "lists": "College lists, deadlines and results",
+         "letters": "Letter requests to teachers", "notes": "Counselor notes on each student"}
+
+
+def part_on(name: str) -> bool:
+    """Counselors switch parts on and off (Settings > College counseling), so
+    a school using Scoir or Naviance for lists and letters can keep just the
+    questionnaires. Data stays put when a part is off."""
+    return name in school_settings().counseling_parts
+
+
+def _need_part(name: str):
+    if not part_on(name):
+        raise Refusal(404, f"{PARTS[name]} are switched off for College counseling.")
 
 
 def _need_counselor():
@@ -756,6 +781,7 @@ def student(student_id):
 @bp.route("/api/counseling/students/<int:student_id>/notes", methods=["POST"])
 @_guard
 def add_note(student_id):
+    _need_part("notes")
     _need_counselor()
     text = _text((request.get_json(silent=True) or {}).get("text"), 4000)
     if not text:
@@ -775,6 +801,7 @@ def add_note(student_id):
 @bp.route("/api/counseling/questionnaires", methods=["POST"])
 @_guard
 def save_questionnaire():
+    _need_part("questionnaires")
     _need_counselor()
     body = request.get_json(silent=True) or {}
     qid = _text(body.get("id"), 40)
@@ -804,6 +831,7 @@ def save_questionnaire():
 @_guard
 def delete_questionnaire(qid):
     """Delete a questionnaire; students' answers to it are deleted too."""
+    _need_part("questionnaires")
     _need_counselor()
     _save_config(lambda d: d.update(questionnaires=[q for q in d.get("questionnaires") or [] if q["id"] != qid]))
     def drop(x):
@@ -821,6 +849,7 @@ def delete_questionnaire(qid):
 def responses(qid):
     """Every answer, who hasn't answered (with emails), and counts for the
     multiple-choice questions."""
+    _need_part("questionnaires")
     _need_counselor()
     cfg = config()
     q = next((x for x in cfg["questionnaires"] if x["id"] == qid), None)
@@ -857,6 +886,7 @@ def responses(qid):
 @_guard
 def letters():
     """Every letter request, and each teacher's load."""
+    _need_part("letters")
     _need_counselor()
     rows, load = [], {}
     for d in _store().all(STUDENTS):
@@ -881,6 +911,7 @@ def letters():
 @bp.route("/api/counseling/letters/settings", methods=["POST"])
 @_guard
 def letter_settings():
+    _need_part("letters")
     _need_counselor()
     body = request.get_json(silent=True) or {}
     try:
@@ -908,6 +939,7 @@ def letter_settings():
 @_guard
 def deadlines():
     """Applications due soon (and overdue ones still not submitted)."""
+    _need_part("lists")
     _need_counselor()
     days = int(request.args.get("days") or 30)
     today = _today()
@@ -929,6 +961,7 @@ def deadlines():
 @_guard
 def results():
     """A class's applications and results, by college."""
+    _need_part("lists")
     _need_counselor()
     cls = request.args.get("class_of")
     cls = int(cls) if cls and cls.isdigit() else senior_class()
@@ -980,11 +1013,11 @@ def home_items() -> list[dict]:
     store = _store()
     if session.get("student"):
         cls = class_of(me["email"])
-        if grade_of(cls) not in (11, 12) and not counselor():
+        if not sees_page():
             return out
         cfg = config()
         doc = store.get(STUDENTS, str(me["id"])) or {}
-        for q in cfg["questionnaires"]:
+        for q in cfg["questionnaires"] if part_on("questionnaires") else []:
             if not _q_open(q) or not _for_class(q, cls):
                 continue
             a = (doc.get("answers") or {}).get(q["id"]) or {}
@@ -993,15 +1026,14 @@ def home_items() -> list[dict]:
             out.append({"area": "counseling", "kind": "student", "href": "/counseling#form/" + q["id"],
                         "title": q["title"], "detail": ("Started; finish and send it" if a else "For your counselor")
                         + (f", due {q['due']}" if q.get("due") else ""), "urgent": bool(q.get("due")), "due": q.get("due", "")})
-        for r in doc.get("recs") or []:
+        for r in doc.get("recs") or [] if part_on("letters") else []:
             if r.get("status") == "declined" and not r.get("seen"):
                 out.append({"area": "counseling", "kind": "student", "href": "/counseling#letters",
                             "title": f"{r.get('teacher_name', '')} can't write your letter",
                             "detail": "Ask someone else", "urgent": True})
-        session["counseling"] = True
         return out
     asked = 0
-    for d in store.query(STUDENTS, "rec_teacher_ids", "array-contains", me["id"]):
+    for d in store.query(STUDENTS, "rec_teacher_ids", "array-contains", me["id"]) if part_on("letters") else []:
         for r in d.get("recs") or []:
             if r.get("teacher_id") == me["id"] and r.get("status") == "requested":
                 asked += 1
@@ -1013,7 +1045,7 @@ def home_items() -> list[dict]:
     if counselor():
         session["counseling"] = True
         cfg = config()
-        open_forms = [q for q in cfg["questionnaires"] if _q_open(q)]
+        open_forms = [q for q in cfg["questionnaires"] if _q_open(q)] if part_on("questionnaires") else []
         if open_forms:
             out.append({"area": "counseling", "kind": "counselor", "href": "/counseling#forms",
                         "title": f"{len(open_forms)} questionnaire{'s' if len(open_forms) != 1 else ''} open",
