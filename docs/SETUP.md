@@ -562,6 +562,19 @@ it, Insights takes the person back to the page and view they were on, with a
 **Go to Home** link. Signing in to Canvas again also comes back to the same
 view. Where someone was is kept in their own browser only.
 
+**Copy link** in the menu bar (staff only) copies a link to the page and view
+someone is on, such as a student's profile, to send to a colleague. Insights
+runs inside Canvas, so the address bar only ever shows Canvas's link to the
+tool; the copied link is that Canvas link with the page added
+(`launch_url=…?go=/students#2003`). Opening it signs the colleague in through
+Canvas as usual, and they see the page only if they could already open it.
+Insights learns the Canvas link from launches, through the developer key's
+`canvas_tool_id` custom field (`$Canvas.externalTool.global_id`); after
+updating Insights, open the developer key in Canvas and save it again (or
+re-enter the config URL) so Canvas sends the new field. Until then, an admin
+can paste the link from the address bar under Settings → Insights admins →
+**Links to pages**.
+
 The first time someone opens Home, a short **New to Insights?** box explains
 what Waiting for you means, how they'll hear about new things, and where to
 find a student (students get their own version). **Got it** hides it for

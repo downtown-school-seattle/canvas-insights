@@ -110,6 +110,10 @@ class SchoolSettings:
     # "now" sends a Canvas message right away; "digest" leaves it to the
     # daily summary email.
     first_notice: str = "now"
+    # The link to Insights in Canvas's left-hand menu, as copied from the
+    # address bar (".../accounts/1/external_tools/123?launch_type=...").
+    # Insights usually learns it on its own (see share.py); this overrides.
+    canvas_link: str = ""
     # --- Differentiation tags (Student support) ----------------------------
     # Tags are only expected in active courses: ones whose own start and end
     # dates (when a course has them) cover today. A semester course that has

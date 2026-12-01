@@ -260,6 +260,16 @@ def _choice(*options):
     return check
 
 
+def _canvas_link(v):
+    from .share import parse_canvas_link
+
+    v = _text(v, 500).strip()
+    if v and not parse_canvas_link(v):
+        raise Invalid("should be the address Canvas shows when Insights is open from its left-hand menu, "
+                      "with /accounts/…/external_tools/… in it")
+    return v
+
+
 def _bool(v):
     if isinstance(v, bool):
         return v
@@ -437,6 +447,7 @@ FIELDS: dict[str, Field] = {
     "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
     "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
     "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
+    "canvas_link": Field("admins", "Insights' link in Canvas", lambda v: _canvas_link(v)),
     "counseling_parts": Field("counseling", "Parts in use", lambda v: _parts(v), lambda v: tuple(_parts(v)), list),
     "counseling_feedback": Field("counseling", "Notes for the Insights admins", lambda v: _text(v, 4000)),
     "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),
