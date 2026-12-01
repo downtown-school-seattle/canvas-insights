@@ -930,3 +930,13 @@ table.mix th[scope="row"] { font-weight: 400; }
 .figure .value, .figure .label { display: block; }
 @media (min-width: 900px) { .app.settings > #views { margin-top: 24px; } }
 .advisee-table table { width: 100%; table-layout: fixed; } .advisee-table thead th:nth-child(1) { width: 44px; } .advisee-table thead th:nth-child(2) { width: 34%; } .advisee-table thead th:nth-child(3) { width: 80px; }
+.former-table { max-height: 520px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--radius); margin-top: 10px; }
+.former-table table { width: 100%; }
+.former-table th, .former-table td { padding: 8px 12px; text-align: left; vertical-align: top; }
+.former-table thead th { position: sticky; top: 0; background: var(--sheet); z-index: 1; font-weight: 500; color: var(--pencil); }
+.former-table .pick-cell { width: 36px; }
+.former-table th[scope="row"] .small { font-weight: 400; }
+.former-table table { table-layout: fixed; }
+.former-table thead th:nth-child(1) { width: 44px; }
+.former-table thead th:nth-child(2) { width: 38%; }
+.former-table thead th:nth-child(3) { width: 30%; }

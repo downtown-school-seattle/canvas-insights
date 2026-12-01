@@ -551,5 +551,23 @@ def save_editors(area: str, people, who: str) -> list[dict]:
     return cleaned
 
 
+def record(area: str, what: str) -> None:
+    """Add a line to the Settings page's history (for actions that aren't a
+    setting, such as deleting former students' records)."""
+    store = current_app.extensions["request_store"]
+    me = session.get("user") or {}
+    entry = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "by": me.get("name", ""), "area": area,
+             "what": what}
+
+    def change(doc):
+        doc["history"] = (list(doc.get("history") or []) + [entry])[-HISTORY_KEEP:]
+        return doc
+
+    if store.get(COLLECTION, DOC) is None:
+        store.put(COLLECTION, DOC, {})
+    store.update(COLLECTION, DOC, change)
+    forget()
+
+
 def history(areas) -> list[dict]:
     return [h for h in reversed(_raw().get("history") or []) if h.get("area") in areas][:60]

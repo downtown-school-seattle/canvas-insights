@@ -643,6 +643,23 @@ College counseling) see that area's card for every student. A teacher with
 nothing tied to a student has no profile to open. Students don't use
 profiles: their Home page already shows everything about them.
 
+## Former students
+
+On **Settings → Insights admins → Former students**, admins see students who
+have graduated (their class year has passed) or aren't in any active course,
+from the 4-year planner's last read of Canvas (read every student again
+first). Between terms, when nobody is in a course, only graduates are listed,
+so a current student is never offered. For each, it shows what Insights still
+keeps.
+
+Tick students (or a whole class), choose what to delete (4-year plan and
+profile, absences and test bookings, work recovery, academic support, college
+counseling), **Download their records** as JSON if the school keeps them,
+then **Delete for good**. College counseling is unticked to start, so past
+classes stay in Results by college; delete it another year. Each deletion is
+logged in the settings history. Course evaluation answers are anonymous and
+aren't affected.
+
 ## Usage: is Insights helping?
 
 Insights admins open **Usage** from Home (or Settings → Insights admins) to
