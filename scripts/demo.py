@@ -73,6 +73,20 @@ def _demo_earlier_course():
     d["course"] = {**d["course"], "id": 778, "name": "Chemistry", "course_code": "S200"}
     d["term"] = {"name": "Full year", "start_at": then.isoformat(), "end_at": (then + timedelta(days=280)).isoformat()}
     fake.courses[778] = d
+    # Modules, for Start units from Canvas modules.
+    for cid, names in ((SECOND_COURSE_ID, ["Start here: lab safety", "Unit 1: Measuring matter", "Unit 2: Atoms and light",
+                                           "Unit 3: Bonding", "Week 12 practice"]),
+                       (778, ["Start here: course info", "Unit 1: Linear equations", "Unit 2: Systems", "Week 14 review"])):
+        a = [x for x in fake.courses[cid]["assignments"]]
+        chunk = max(1, len(a) // max(1, len([n for n in names if n.startswith("Unit")])))
+        mods, i = [], 0
+        for pos, name in enumerate(names, 1):
+            items = []
+            if name.startswith("Unit"):
+                items = [{"type": "Assignment", "content_id": x["id"], "title": x["name"]} for x in a[i:i + chunk]]
+                i += chunk
+            mods.append({"id": cid * 100 + pos, "name": name, "position": pos, "items": items + [{"type": "Page", "title": "Notes"}]})
+        fake.courses[cid]["modules"] = mods
 
 
 _demo_earlier_course()

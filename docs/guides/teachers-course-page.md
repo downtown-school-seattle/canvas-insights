@@ -39,3 +39,9 @@ same code are read, and their summatives show under **From earlier years of
 this course** when you choose a unit's examples. (Curriculum leads can read
 every teacher's earlier sections, so a course others have taught shows those
 too.)
+
+**Organize Canvas by unit?** While editing, choose **Start units from Canvas
+modules**, tick the modules that are units, and choose **Add units**. Each
+becomes a unit with its title and example summatives filled in; write the
+rest as usual, then **Save**. If you've taught the course before, you can
+pick an earlier year's modules too.

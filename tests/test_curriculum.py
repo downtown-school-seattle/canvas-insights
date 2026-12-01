@@ -450,3 +450,23 @@ def test_earlier_years_of_the_same_course_code(admin, teacher, fake):
     # Leads can read every course's earlier years at once; teachers can't.
     assert teacher.post("/api/curriculum/earlier-years", {}).status_code == 403
     assert admin.post("/api/curriculum/earlier-years", {}).get_json()["courses"] == 1
+
+
+def test_units_can_start_from_canvas_modules(teacher, student, fake):
+    data = teacher.get("/api/curriculum").get_json()
+    alg = next(c for c in data["courses"] if c["key"] == "MATH-ALG1")
+    s1, s2 = alg["summatives"][0], alg["summatives"][1]
+    cid = alg["canvas_ids"][0]
+    fake.courses[cid]["modules"] = [
+        {"id": 11, "name": "Week 1", "position": 1, "items": []},
+        {"id": 12, "name": "Unit 1: Linear equations", "position": 2, "items": [
+            {"type": "Assignment", "content_id": s1["id"], "title": "anything"},
+            {"type": "Quiz", "content_id": 999, "title": "(S) " + s2["name"]},
+            {"type": "Page", "title": "Notes"}]},
+    ]
+    out = teacher.get("/api/curriculum/courses/MATH-ALG1/modules").get_json()
+    mods = out["sources"][0]["modules"]
+    assert [m["name"] for m in mods] == ["Week 1", "Unit 1: Linear equations"]
+    assert [m["unit_like"] for m in mods] == [False, True]
+    assert mods[1]["summatives"] == [s1["id"], s2["id"]] and mods[1]["items"] == 3
+    assert student.get("/api/curriculum/courses/MATH-ALG1/modules").status_code in (401, 403)
