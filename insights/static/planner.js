@@ -151,6 +151,7 @@
     else if (item.subject !== "electives") tags.push(reqName(item.subject));
     if (item.lab && item.subject === "science") tags.push("Lab");
     if (item.kind === "transfer") tags.push("Transfer" + (item.school ? ": " + item.school : ""));
+    if (isGoa(item)) tags.push("Global Online Academy");
     if (item.source === "record" && item.hours) tags.push(fmt(item.hours) + " hours");
     if (tags.length) blk.append(el("span", { class: "blk-tag", text: tags.join(". ") }));
     if (item.note) blk.append(el("span", { class: "blk-note", text: item.note }));
@@ -166,7 +167,8 @@
     return blk;
   }
 
-  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits }; }
+  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits, provider: i.provider || "" }; }
+  const isGoa = (c) => c && c.provider === "goa";
   function studentUrl() { return "/api/planner/students/" + plan.student.id; }
 
   // How one Canvas course counts, for the people named for the planner.
@@ -254,12 +256,13 @@
       const rows = (base.catalog || []).filter((c) => !taken.has(c.code.toLowerCase()) &&
         (!term || (c.name + " " + c.code + " " + reqName(c.subject)).toLowerCase().includes(term)));
       const groups = {};
-      rows.forEach((c) => { (groups[c.subject] = groups[c.subject] || []).push(c); });
-      list.replaceChildren(...Object.keys(groups).map((s) => el("li", { class: "pick-group" }, [
-        el("p", { class: "pick-h " + subjClass(s), text: reqName(s) }),
+      rows.forEach((c) => { const g = isGoa(c) ? "goa" : c.subject; (groups[g] = groups[g] || []).push(c); });
+      const order = Object.keys(groups).filter((g) => g !== "goa").concat(groups.goa ? ["goa"] : []);
+      list.replaceChildren(...order.map((s) => el("li", { class: "pick-group" + (s === "goa" ? " pick-goa" : "") }, [
+        el("p", { class: "pick-h " + (s === "goa" ? "goa-h" : subjClass(s)), text: s === "goa" ? "Global Online Academy (online, outside our Canvas)" : reqName(s) }),
         el("ul", {}, groups[s].slice(0, 40).map((c) => el("li", {}, el("button", { type: "button", class: "pick " + subjClass(c.subject), on: { click: () => add(c) } }, [
           el("span", { class: "pick-name", text: c.name }),
-          el("span", { class: "muted", text: " " + c.code + ", " + credits(c.credits) + (c.lab ? ", lab" : "") }),
+          el("span", { class: "muted", text: " " + (isGoa(c) ? "counts toward " + reqName(c.subject) : c.code) + ", " + credits(c.credits) + (c.lab ? ", lab" : "") }),
           c.note ? el("span", { class: "pick-note", text: c.note }) : null,
         ])))),
       ])));
@@ -274,8 +277,10 @@
     subj.value = "electives";
     const cr = el("select", { "aria-label": "Credits" }, [["0.5", "½ credit"], ["1", "1 credit"]].map(([v, t]) => el("option", { value: v, text: t })));
     cr.value = "1";
-    const other = el("details", { class: "other-course" }, [el("summary", { text: "Not on the list?" }), el("div", { class: "row wrap" }, [name, subj, cr,
-      el("button", { class: "control", type: "button", text: "Add", on: { click: () => { if (name.value.trim()) add({ name: name.value.trim(), subject: subj.value, credits: cr.value, code: "" }); } } })])]);
+    cr.value = base.goa ? "0.5" : "1";
+    const where = base.goa ? el("select", { "aria-label": "Where", on: { change: () => { cr.value = where.value === "goa" ? "0.5" : "1"; } } }, [["goa", "Global Online Academy"], ["", "Somewhere else (a summer course…)"]].map(([v, t]) => el("option", { value: v, text: t }))) : null;
+    const other = el("details", { class: "other-course" }, [el("summary", { text: base.goa ? "A GOA course, or one not on the list?" : "Not on the list?" }), el("div", { class: "row wrap" }, [where, name, subj, cr,
+      el("button", { class: "control", type: "button", text: "Add", on: { click: () => { if (name.value.trim()) add({ name: name.value.trim(), subject: subj.value, credits: cr.value, code: "", provider: where ? where.value : "" }); } } })].filter(Boolean))]);
 
     d.append(el("summary", { class: "control add-btn", text: "Add a course" }), el("div", { class: "pick" }, [q, list, other, msg]));
     return d;
@@ -359,7 +364,7 @@
     const kinds = base.record_kinds;
     const years = p.columns.map((c) => c.year);
     const f = {
-      kind: el("select", { id: "rk" }, Object.entries(kinds).map(([k, v]) => el("option", { value: k, text: v }))),
+      kind: el("select", { id: "rk" }, Object.entries(kinds).filter(([k]) => k !== "goa" || base.goa).map(([k, v]) => el("option", { value: k, text: v }))),
       title: el("input", { type: "text", id: "rt", maxlength: "160" }),
       school: el("input", { type: "text", id: "rs", maxlength: "160", placeholder: "Optional" }),
       subject: el("select", { id: "rsub" }, base.requirements.map((r) => el("option", { value: r.id, text: r.name }))),
@@ -383,13 +388,15 @@
       const show = {
         transfer: ["title", "school", "subject", "credits", "year", "lab", "note"],
         credit: ["title", "subject", "credits", "year", "lab", "note"],
+        goa: ["title", "subject", "credits", "year", "lab", "note"],
         pe: ["title", "hours", "year", "note"],
         service: ["title", "hours", "year", "note"],
         waiver: ["subject", "credits", "note"],
       }[k];
       for (const [name, w] of Object.entries(wrap)) w.hidden = !show.includes(name);
       wrap.note.querySelector("label").textContent = k === "waiver" ? "Why it's waived" : "Note";
-      f.title.placeholder = k === "pe" ? "e.g. Cross-country, fall season" : k === "service" ? "e.g. Food bank" : "";
+      f.title.placeholder = k === "pe" ? "e.g. Cross-country, fall season" : k === "service" ? "e.g. Food bank" : k === "goa" ? "e.g. Astronomy" : "";
+      if (k === "goa" && f.credits.value === "1") f.credits.value = "0.5";
       if (k === "transfer") f.year.value = years[0];
     };
     f.kind.addEventListener("change", shape);
@@ -547,7 +554,7 @@
           on: { click: () => add(o.c), dragstart: (e) => { e.dataTransfer.setData("text/plain", o.c.code); e.dataTransfer.effectAllowed = "copy"; tray.classList.add("drop-ready"); },
                 dragend: () => tray.classList.remove("drop-ready", "drop-over") } }, [
           el("span", { class: "fchip-code", text: o.c.code }), el("span", { class: "fchip-name", text: o.c.name }),
-          o.why ? el("span", { class: "fchip-why", text: o.why }) : el("span", { class: "fchip-cr", text: credits(o.c.credits) })]);
+          o.why ? el("span", { class: "fchip-why", text: o.why }) : el("span", { class: "fchip-cr", text: (isGoa(o.c) ? "GOA · " : "") + credits(o.c.credits) })]);
         return chip;
       };
       const top = opts.filter((o) => o.rank === "next");
@@ -559,7 +566,7 @@
         const more = el("details", { class: "fmore" }, [el("summary", { text: plural(hidden.length, "other option") }), el("div", { class: "fopts" }, hidden.map(optChip))]);
         optBox.append(more);
       }
-      const plannedHere = here.map((i) => el("span", { class: "fchip planned " + subjClass(r.id), "data-code": i.code }, [el("span", { class: "fchip-code", text: i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) }),
+      const plannedHere = here.map((i) => el("span", { class: "fchip planned " + subjClass(r.id), "data-code": i.code }, [el("span", { class: "fchip-code", text: isGoa(i) ? "GOA" : i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) }),
         can && col.plan.status !== "approved" ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off", text: "×", on: { click: () => remove(i) } }) : null]));
       // A second (or third) course in the same subject: seniors often take two
       // sciences or two histories. The options stay a click away.
@@ -581,7 +588,7 @@
       el("h3", { text: "Grade " + col.grade + ", " + col.year }),
       el("p", { class: "muted", text: credits(total) + (can ? ". Click a course, or drag it here." : "") }),
       el("ul", { class: "plain ftray-list" }, nextItems.length ? nextItems.map((i) => el("li", {}, [
-        el("span", { class: "dot " + subjClass(i.subject), "aria-hidden": "true" }), el("span", { class: "ftray-name", text: canvasName(i) }), el("span", { class: "muted", text: fmt(i.credits) }),
+        el("span", { class: "dot " + subjClass(i.subject), "aria-hidden": "true" }), el("span", { class: "ftray-name", text: canvasName(i) + (isGoa(i) ? " (GOA)" : "") }), el("span", { class: "muted", text: fmt(i.credits) }),
         can && col.plan.status !== "approved" ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off", text: "×", on: { click: () => remove(i) } }) : null,
       ])) : [el("li", { class: "muted", text: "Nothing yet." })]),
       planStatus(col), columnActions(col), msg,
@@ -754,9 +761,9 @@
       el("input", { type: "number", id: "r-" + key, value: String(rules[key]), on: { input: (e) => { rules[key] = e.target.value; } } })]);
 
     const catBox = el("div", { class: "list-rows" });
-    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false, after: (c.after || []).join(", ") }));
-    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head", "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", ""].map((h) => el("span", { text: h }))),
-      ...cat.map((c, i) => el("div", { class: "cat-row" }, [
+    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false, after: (c.after || []).join(", "), provider: c.provider || "" }));
+    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head" + (base.goa ? " with-goa" : ""), "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", ...(base.goa ? ["GOA"] : []), ""].map((h) => el("span", { text: h }))),
+      ...cat.map((c, i) => el("div", { class: "cat-row" + (base.goa ? " with-goa" : "") }, [
         el("input", { type: "text", value: c.code, maxlength: "40", class: "mono", "aria-label": "Code", on: { input: (e) => { c.code = e.target.value; } } }),
         el("input", { type: "text", value: c.name, maxlength: "160", "aria-label": "Name", on: { input: (e) => { c.name = e.target.value; } } }),
         (() => { const s = el("select", { "aria-label": "Counts toward", on: { change: (e) => { c.subject = e.target.value; } } }, reqs.map((r) => el("option", { value: r.id || "", text: r.name }))); s.value = c.subject; return s; })(),
@@ -765,8 +772,27 @@
         el("input", { type: "number", value: String(c.level || ""), min: "1", max: "6", "aria-label": "Language level", on: { input: (e) => { c.level = e.target.value; } } }),
         el("input", { type: "text", value: c.after, maxlength: "200", class: "mono", placeholder: "e.g. M200", "aria-label": "Comes after these course codes", on: { input: (e) => { c.after = e.target.value; } } }),
         el("input", { type: "checkbox", checked: c.offered, "aria-label": "Offered", on: { change: (e) => { c.offered = e.target.checked; } } }),
+        base.goa ? el("input", { type: "checkbox", checked: c.provider === "goa", "aria-label": "A Global Online Academy course", on: { change: (e) => { c.provider = e.target.checked ? "goa" : ""; } } }) : null,
         el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { cat.splice(i, 1); drawCat(); } } }),
-      ])));
+      ].filter(Boolean))));
+    // GOA's catalog, pasted: "Course name, counts toward, credits" per line.
+    const goaPaste = el("textarea", { rows: "5", placeholder: "One GOA course per line: name, then what it counts toward and credits if not an elective worth ½.\nAstronomy, Science, 0.5\nMultivariable Calculus, Math, 1\nGlobal Health" });
+    const goaMsg = el("p", { class: "status", role: "status" });
+    const goaBox = base.goa ? el("details", { class: "paste-box" }, [el("summary", { text: "Add Global Online Academy courses" }),
+      el("p", { class: "hint", text: "Paste this year's GOA courses. Each becomes a course students can plan, marked GOA. Save changes afterwards." }), goaPaste,
+      el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Add to the list", on: { click: () => {
+        const byName = (s) => reqs.find((r) => r.name.toLowerCase() === s.toLowerCase() || (r.id || "") === s.toLowerCase());
+        let n = 0;
+        goaPaste.value.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+          const cells = line.split(/\t|,/).map((x) => x.trim()).filter(Boolean);
+          const nm = cells[0]; const req = cells[1] && byName(cells[1]); const credit = Number(cells[2] || cells[1]) || 0.5;
+          const code = "GOA-" + nm.toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 12);
+          if (cat.some((c) => c.code === code)) return;
+          cat.push({ code, name: nm, subject: req ? req.id : "electives", credits: credit, lab: false, level: "", note: "Global Online Academy", offered: true, after: "", provider: "goa" });
+          n += 1;
+        });
+        drawCat(); goaMsg.textContent = plural(n, "GOA course") + " added. Save changes to keep them."; goaMsg.className = "status ok";
+      } } })), goaMsg]) : null;
     drawCat();
 
     const save = async () => {
@@ -791,7 +817,7 @@
           el("input", { type: "text", id: "r-cy", class: "mono", value: rules.class_year_pattern || "", on: { input: (e) => { rules.class_year_pattern = e.target.value; } } })])]),
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Course list" }),
         el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200)." }),
-        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true, after: "" }); drawCat(); } } }))]),
+        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true, after: "", provider: "" }); drawCat(); } } })), goaBox].filter(Boolean)),
       el("div", { class: "save-bar" }, [el("button", { class: "control primary", type: "button", text: "Save changes", on: { click: save } }), msg]),
     );
     view.hidden = false;

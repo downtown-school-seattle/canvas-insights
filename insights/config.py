@@ -146,6 +146,9 @@ class SchoolSettings:
     # Canvas courses that don't make a student current: one that never ends
     # (a Health or advisory course students stay in after they leave).
     not_current_courses: tuple[int, ...] = ()
+    # Global Online Academy: students can plan GOA courses, and GOA credit
+    # can be recorded. GOA runs its own Canvas, so its courses aren't read.
+    planner_goa: bool = False
     # College counseling: the grades whose students see it in the menu (and
     # keep a college list). A class sent a questionnaire sees it too.
     counseling_grades: tuple[int, ...] = (11, 12)
@@ -249,6 +252,7 @@ class SchoolSettings:
             counseling_parts=tuple(p for p in ("questionnaires", "lists", "letters", "notes") if p in counsel["parts"])
             if "parts" in counsel else d.counseling_parts,
             counseling_grades=tuple(sorted({int(g) for g in counsel["grades"]})) if "grades" in counsel else d.counseling_grades,
+            planner_goa=bool(planner.get("goa", d.planner_goa)),
             planner_notes=tuple((str(k), str(v)) for k, v in (planner.get("requirement_notes") or {}).items()),
             features_off=tuple(str(x) for x in features.get("off", d.features_off)),
         )

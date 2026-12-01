@@ -330,3 +330,18 @@ def seed_usage(store, today: date) -> None:
                     opens[role] = n * rnd.randint(2, 4)
             if opens:
                 store.put("usage_weekly", f"{week}-{area}", {"week": week, "area": area, "opens": opens, "people": people})
+
+
+def seed_goa(store) -> None:
+    """Global Online Academy: on, with a few GOA courses on the list."""
+    cfg = store.get("planner_meta", "config") or {}
+    cat = [c for c in cfg.get("catalog") or [] if c.get("provider") != "goa"]
+    for code, name, subject, cr in (("GOA-ASTRO", "Astronomy", "science", 0.5), ("GOA-GAMETH", "Game Theory", "math", 0.5),
+                                    ("GOA-GLOBHEALTH", "Global Health", "electives", 0.5),
+                                    ("GOA-MULTICALC", "Multivariable Calculus", "math", 1)):
+        cat.append({"code": code, "name": name, "subject": subject, "credits": cr, "lab": False, "level": None,
+                    "note": "Global Online Academy", "offered": True, "provider": "goa"})
+    store.put("planner_meta", "config", {**cfg, "catalog": cat})
+    doc = store.get("app_settings", "school") or {}
+    doc.setdefault("overrides", {})["planner_goa"] = True
+    store.put("app_settings", "school", doc)

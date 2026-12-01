@@ -325,3 +325,5 @@ table.plans td.empty { color: var(--pencil); padding: 18px 14px; }
 .fanother { flex-basis: 100%; }
 .fchip.planned { position: relative; padding-right: 26px; }
 .fchip.planned .chip-x { position: absolute; top: 4px; right: 4px; margin: 0; }
+.cat-row.with-goa { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 110px 56px 44px 80px; }
+.pick-h.goa-h { color: var(--ink); border-left: 3px solid var(--ink); padding-left: 8px; }
