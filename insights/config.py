@@ -118,6 +118,13 @@ class SchoolSettings:
     departments: tuple[tuple[str, str], ...] = ()
     # The school year starts in this month (7 = July): "2026-27".
     year_start_month: int = 7
+    # --- Features -----------------------------------------------------------
+    # Parts of Insights that are switched off (see settings_store.FEATURES).
+    # Insights admins switch them on and off on the Settings page.
+    features_off: tuple[str, ...] = ()
+    # Shown under the start times when students book test accommodations,
+    # e.g. "There's no testing during lunch." Empty: nothing.
+    test_time_note: str = ""
 
     def blocks_for(self, chosen: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         """Sitting lengths for a test with these accommodations: the longest

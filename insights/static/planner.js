@@ -61,6 +61,7 @@
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
     if (resp.status === 401 && out.reauth_url) { location.href = out.reauth_url; throw new Error("Signing you in to Canvas…"); }
     if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    if (opts.method === "POST" && window.Insights) window.Insights.clearCache();
     return out;
   }
 
@@ -466,10 +467,164 @@
     const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
     const help = mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
       ? el("p", { class: "hint first-time", text: "Your courses so far come from Canvas. Plan the years ahead with “Add a course”, then send each year to your advisor." }) : null;
-    view.replaceChildren(...[back, err, awaiting, summaryLine(p), help, wall(p),
+    const next = p.columns.find((c) => c.when === "future" && !c.before_entry);
+    if (!next) planView = "years";
+    const toggle = next ? el("div", { class: "view-toggle", role: "group", "aria-label": "How to show the plan" }, [["years", "Four years"], ["next", "Plan " + next.year]].map(([k, t]) =>
+      el("button", { type: "button", class: "control" + (planView === k ? " on" : ""), "aria-pressed": planView === k ? "true" : "false", text: t, on: { click: () => { planView = k; drawPlan(); } } }))) : null;
+    view.replaceChildren(...[back, err, awaiting, summaryLine(p), help, toggle, planView === "next" ? nextYear(p, next) : wall(p),
       el("div", { class: "below" }, [requirementsPanel(p), servicePanel(p)]),
       recordsPanel(p), profilePanel(p), notesPanel(p), logPanel(p)].filter(Boolean));
     view.hidden = false;
+  }
+
+  // --- Next year: where each subject can go from here ------------------------------------
+  // One row per requirement: what the student has taken, then the courses that
+  // usually come next. Pick one (click, or drag it to next year's list).
+
+  let planView = "years";
+  const SVGNS = "http://www.w3.org/2000/svg";
+
+  function codeStep(code) {
+    const m = /^([A-Za-z]+)\s?(\d)/.exec(code || "");
+    return m ? { prefix: m[1].toUpperCase(), level: Number(m[2]) } : null;
+  }
+
+  // Sort a subject's courses for one student: "next" (the usual next step),
+  // "also" (open now), "later" (needs something first).
+  function options(subject, taken, planned) {
+    const cat = (base.catalog || []).filter((c) => c.subject === subject && !planned.has(c.code.toLowerCase()) && !taken.has(c.code.toLowerCase()));
+    const takenCodes = [...taken];
+    const steps = {};
+    for (const code of takenCodes) {
+      const st = codeStep(code);
+      if (st) steps[st.prefix] = Math.max(steps[st.prefix] || 0, st.level);
+    }
+    const lowest = {};
+    for (const c of cat) { const st = codeStep(c.code); if (st) lowest[st.prefix] = Math.min(lowest[st.prefix] || 99, st.level); }
+    const anyTaken = Object.keys(steps).length > 0;
+    return cat.map((c) => {
+      const after = (c.after || []).map((x) => x.toLowerCase());
+      if (after.length) {
+        const met = after.some((x) => taken.has(x));
+        return { c, rank: met ? "next" : "later", why: met ? "" : "After " + c.after.join(" or ") };
+      }
+      const st = codeStep(c.code);
+      if (st && steps[st.prefix] !== undefined) {
+        if (st.level === steps[st.prefix] + 1) return { c, rank: "next", why: "" };
+        if (st.level <= steps[st.prefix]) return { c, rank: "also", why: "" };
+        return { c, rank: "later", why: "After level " + (st.level - 1) };
+      }
+      if (st && !anyTaken && st.level === lowest[st.prefix]) return { c, rank: "next", why: "" };
+      if (st && anyTaken && lowest[st.prefix] === st.level) return { c, rank: "also", why: "" };
+      return { c, rank: st && st.level > (lowest[st.prefix] || 0) ? "later" : "also", why: "" };
+    }).sort((a, b) => ["next", "also", "later"].indexOf(a.rank) - ["next", "also", "later"].indexOf(b.rank) || a.c.code.localeCompare(b.c.code));
+  }
+
+  function nextYear(p, col) {
+    const can = p.can.plan;
+    const items = p.columns.flatMap((c) => c.items);
+    const taken = new Set(items.filter((i) => i.status === "earned" || i.status === "current").map((i) => (i.code || "").toLowerCase()).filter(Boolean));
+    const plannedAll = new Set(items.filter((i) => i.source === "plan").map((i) => (i.code || "").toLowerCase()).filter(Boolean));
+    const nextItems = col.items.filter((i) => i.source === "plan");
+    const msg = el("p", { class: "status", role: "status" });
+    const save = (courses, said) => act(msg, () => api(studentUrl() + "/plan", { year: col.year, courses })).then((o) => { if (o) announce(said); });
+    const add = (c) => save(nextItems.map(planCourse).concat([{ code: c.code, name: c.name, subject: c.subject, credits: c.credits }]), (c.name || c.code) + " added to " + col.year + ".");
+    const remove = (i) => save(nextItems.filter((x) => x.id !== i.id).map(planCourse), (i.name || i.code) + " taken off " + col.year + ".");
+
+    const rows = [];
+    for (const r of p.requirements) {
+      const history = items.filter((i) => i.subject === r.id && (i.status === "earned" || i.status === "current")).sort((a, b) => a.year - b.year);
+      const here = nextItems.filter((i) => i.subject === r.id);
+      const opts = can ? options(r.id, taken, plannedAll) : [];
+      if (!history.length && !here.length && !opts.length) continue;
+      const need = r.missing > 0;
+      const chips = history.map((i) => el("span", { class: "fchip " + (i.status === "current" ? "now" : "done") + " " + subjClass(i.subject), title: i.name, "data-end": "1" }, [
+        el("span", { class: "fchip-code", text: i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) })]));
+      const optChip = (o) => {
+        const chip = el("button", { type: "button", class: "fchip opt rank-" + o.rank + " " + subjClass(r.id), draggable: "true", "data-code": o.c.code,
+          title: o.why || "Add to " + col.year, "aria-label": "Add " + o.c.name + " to " + col.year + (o.why ? " (" + o.why + ")" : ""),
+          on: { click: () => add(o.c), dragstart: (e) => { e.dataTransfer.setData("text/plain", o.c.code); e.dataTransfer.effectAllowed = "copy"; tray.classList.add("drop-ready"); },
+                dragend: () => tray.classList.remove("drop-ready", "drop-over") } }, [
+          el("span", { class: "fchip-code", text: o.c.code }), el("span", { class: "fchip-name", text: o.c.name }),
+          o.why ? el("span", { class: "fchip-why", text: o.why }) : el("span", { class: "fchip-cr", text: credits(o.c.credits) })]);
+        return chip;
+      };
+      const top = opts.filter((o) => o.rank === "next");
+      const rest = opts.filter((o) => o.rank !== "next");
+      const shown = top.length ? top : rest.slice(0, 3);
+      const hidden = top.length ? rest : rest.slice(3);
+      const optBox = el("div", { class: "fopts" }, shown.map(optChip));
+      if (hidden.length) {
+        const more = el("details", { class: "fmore" }, [el("summary", { text: plural(hidden.length, "other option") }), el("div", { class: "fopts" }, hidden.map(optChip))]);
+        optBox.append(more);
+      }
+      const plannedHere = here.map((i) => el("span", { class: "fchip planned " + subjClass(r.id), "data-code": i.code }, [el("span", { class: "fchip-code", text: i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) })]));
+      rows.push(el("div", { class: "frow" + (need ? " needs" : ""), "data-subject": r.id }, [
+        el("div", { class: "fsubj" }, [el("strong", { class: subjClass(r.id), text: r.name }),
+          el("span", { class: need ? "fneed" : "muted", text: need ? fmt(r.missing) + " still needed" : "Met" })]),
+        el("div", { class: "fpast" }, chips.length ? chips : [el("span", { class: "muted small", text: "Nothing yet" })]),
+        el("div", { class: "fnext" }, plannedHere.length ? plannedHere : can ? [optBox] : [el("span", { class: "muted small", text: "Nothing planned" })]),
+        (() => { const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "flines"); svg.setAttribute("aria-hidden", "true"); return svg; })(),
+      ]));
+    }
+    // Next year's list: a drop target, with credits so far.
+    const total = nextItems.reduce((a, i) => a + i.credits, 0);
+    const tray = el("aside", { class: "ftray", "aria-label": col.year + " plan" }, [
+      el("h3", { text: "Grade " + col.grade + ", " + col.year }),
+      el("p", { class: "muted", text: credits(total) + (can ? ". Click a course, or drag it here." : "") }),
+      el("ul", { class: "plain ftray-list" }, nextItems.length ? nextItems.map((i) => el("li", {}, [
+        el("span", { class: "dot " + subjClass(i.subject), "aria-hidden": "true" }), el("span", { class: "ftray-name", text: canvasName(i) }), el("span", { class: "muted", text: fmt(i.credits) }),
+        can && col.plan.status !== "approved" ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off", text: "×", on: { click: () => remove(i) } }) : null,
+      ])) : [el("li", { class: "muted", text: "Nothing yet." })]),
+      planStatus(col), columnActions(col), msg,
+    ]);
+    if (can) {
+      tray.addEventListener("dragover", (e) => { e.preventDefault(); tray.classList.add("drop-over"); });
+      tray.addEventListener("dragleave", () => tray.classList.remove("drop-over"));
+      tray.addEventListener("drop", (e) => {
+        e.preventDefault();
+        tray.classList.remove("drop-ready", "drop-over");
+        const code = e.dataTransfer.getData("text/plain");
+        const c = (base.catalog || []).find((x) => x.code === code);
+        if (c) add(c);
+      });
+    }
+    const flow = el("div", { class: "flow" }, [
+      el("div", { class: "flow-head", "aria-hidden": "true" }, [el("span", { text: "Requirement" }), el("span", { text: "Taken and taking" }), el("span", { text: "Next year" })]),
+      ...rows]);
+    const box = el("div", { class: "nextyear" }, [flow, tray]);
+    // Lines from each subject's latest course to its options, drawn once laid out.
+    const draw = () => {
+      for (const row of flow.querySelectorAll(".frow")) {
+        const svg = row.querySelector("svg");
+        const from = [...row.querySelectorAll(".fpast .fchip")].pop();
+        const tos = row.querySelectorAll(".fnext > .fopts > .fchip, .fnext > .fchip");
+        while (svg.firstChild) svg.firstChild.remove();
+        if (!from || !tos.length) continue;
+        const rb = row.getBoundingClientRect();
+        svg.setAttribute("width", String(rb.width)); svg.setAttribute("height", String(rb.height));
+        const a = from.getBoundingClientRect();
+        const x1 = a.right - rb.left, y1 = a.top + a.height / 2 - rb.top;
+        for (const t of tos) {
+          const b = t.getBoundingClientRect();
+          const x2 = b.left - rb.left, y2 = b.top + b.height / 2 - rb.top;
+          if (x2 <= x1) continue;
+          const path = document.createElementNS(SVGNS, "path");
+          const mid = (x1 + x2) / 2;
+          path.setAttribute("d", "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2);
+          path.setAttribute("class", t.classList.contains("planned") ? "fline chosen" : "fline");
+          svg.append(path);
+        }
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(draw));
+    window.removeEventListener("resize", window.__plannerFlow || (() => {}));
+    window.__plannerFlow = () => requestAnimationFrame(draw);
+    window.addEventListener("resize", window.__plannerFlow);
+    flow.addEventListener("toggle", () => requestAnimationFrame(draw), true);
+    return el("div", {}, [
+      el("p", { class: "hint flow-hint", text: can ? "Each row starts with what you've taken. Highlighted courses are the usual next step; the rest are open to you too. Your advisor approves the final list." : "What this student has taken in each subject, and what's planned for " + col.year + "." }),
+      box]);
   }
 
   // --- Advisors: every student --------------------------------------------------------
@@ -589,8 +744,8 @@
       el("input", { type: "number", id: "r-" + key, value: String(rules[key]), on: { input: (e) => { rules[key] = e.target.value; } } })]);
 
     const catBox = el("div", { class: "list-rows" });
-    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false }));
-    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head", "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Offered", ""].map((h) => el("span", { text: h }))),
+    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false, after: (c.after || []).join(", ") }));
+    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head", "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", ""].map((h) => el("span", { text: h }))),
       ...cat.map((c, i) => el("div", { class: "cat-row" }, [
         el("input", { type: "text", value: c.code, maxlength: "40", class: "mono", "aria-label": "Code", on: { input: (e) => { c.code = e.target.value; } } }),
         el("input", { type: "text", value: c.name, maxlength: "160", "aria-label": "Name", on: { input: (e) => { c.name = e.target.value; } } }),
@@ -598,6 +753,7 @@
         el("input", { type: "number", value: String(c.credits), step: "0.25", min: "0.25", "aria-label": "Credits", on: { input: (e) => { c.credits = e.target.value; } } }),
         el("input", { type: "checkbox", checked: c.lab, "aria-label": "Lab science", on: { change: (e) => { c.lab = e.target.checked; } } }),
         el("input", { type: "number", value: String(c.level || ""), min: "1", max: "6", "aria-label": "Language level", on: { input: (e) => { c.level = e.target.value; } } }),
+        el("input", { type: "text", value: c.after, maxlength: "200", class: "mono", placeholder: "e.g. M200", "aria-label": "Comes after these course codes", on: { input: (e) => { c.after = e.target.value; } } }),
         el("input", { type: "checkbox", checked: c.offered, "aria-label": "Offered", on: { change: (e) => { c.offered = e.target.checked; } } }),
         el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { cat.splice(i, 1); drawCat(); } } }),
       ])));
@@ -624,8 +780,8 @@
           el("p", { class: "hint", text: "A pattern whose part in brackets is the class year: (\\d{2})@ reads 28 from name28@school.org." }),
           el("input", { type: "text", id: "r-cy", class: "mono", value: rules.class_year_pattern || "", on: { input: (e) => { rules.class_year_pattern = e.target.value; } } })])]),
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Course list" }),
-        el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one." }),
-        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true }); drawCat(); } } }))]),
+        el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200)." }),
+        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true, after: "" }); drawCat(); } } }))]),
       el("div", { class: "save-bar" }, [el("button", { class: "control primary", type: "button", text: "Save changes", on: { click: save } }), msg]),
     );
     view.hidden = false;
@@ -664,6 +820,6 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
-  api("/api/planner").then((out) => { base = out; route(); })
+  window.Insights.cached("/api/planner", 60000).then((out) => { base = out; route(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 })();

@@ -1,6 +1,6 @@
 """Curriculum map: scope and sequence, vertical alignment and themes.
 
-What DTS teaches, kept in one place for curriculum review and
+What the school teaches, kept in one place for curriculum review and
 accreditation. Two kinds of information:
 
 * **Written by teachers** (kept in Firestore, see store.py): for each course

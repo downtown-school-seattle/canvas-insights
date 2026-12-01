@@ -37,6 +37,19 @@ AREAS = {
     "curriculum": "Curriculum map",
     "planner": "4-year planner",
     "evals": "Course evaluations",
+    "recovery": "Work recovery",
+    "counseling": "College counseling",
+}
+# The parts of Insights an admin can switch off for the whole school.
+FEATURES = {
+    "absences": "Planned absences",
+    "bookings": "Test accommodation bookings",
+    "support": "Student support",
+    "curriculum": "Curriculum map",
+    "planner": "4-year planner",
+    "evals": "Course evaluations",
+    "recovery": "Work recovery",
+    "counseling": "College counseling",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year
@@ -177,7 +190,21 @@ def is_reviewer() -> bool:
 
 
 def my_areas() -> list[str]:
-    return [a for a in AREAS if can_edit(a)]
+    return [a for a in AREAS if can_edit(a) and (a not in FEATURES or feature_on(a))]
+
+
+def feature_on(name: str) -> bool:
+    """Whether a part of Insights is switched on for the school."""
+    try:
+        return name not in school().features_off
+    except RuntimeError:  # outside a request
+        return True
+
+
+def _features(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list")
+    return sorted({str(x) for x in v if str(x) in FEATURES})
 
 
 # --- What can be changed, and how each is checked ------------------------------
@@ -369,6 +396,8 @@ FIELDS: dict[str, Field] = {
     "section_label_pattern": Field("support", "Block labels from sections", _pattern(groups=1)),
     "diff_tags_active_only": Field("support", "Tags only needed in active courses", _bool),
     "diff_tags_skip_pattern": Field("support", "Courses that never need tags", _pattern()),
+    "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
+    "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),
     # Curriculum map
     "departments": Field("curriculum", "Departments from course codes", _departments,
                          lambda v: tuple((r["name"], r["pattern"]) for r in _departments(v)),

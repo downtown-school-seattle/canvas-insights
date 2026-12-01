@@ -358,6 +358,7 @@
     try { body = await resp.json(); } catch (e) { /* not JSON */ }
     if (resp.status === 401 && body.reauth_url) { location.assign(body.reauth_url); throw new Error("reauth"); }
     if (!resp.ok) throw new Error(body.message || "Canvas didn't respond as expected (HTTP " + resp.status + ").");
+    if (window.Insights) window.Insights.clearCache();
     state.dirty = true;
     state.catalog = null;
     return body;
@@ -374,6 +375,7 @@
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
     if (resp.status === 401 && out.reauth_url) { location.assign(out.reauth_url); throw new Error("reauth"); }
     if (!resp.ok) throw new Error(out.message || "Canvas didn't respond as expected (HTTP " + resp.status + ").");
+    if (window.Insights) window.Insights.clearCache();
     state.dirty = true;
     state.catalog = out;  // the reply carries the updated tag list
     return out;

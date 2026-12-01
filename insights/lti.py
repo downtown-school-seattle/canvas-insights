@@ -337,9 +337,10 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
         and not any(r.endswith(("#Instructor", "#Faculty", "#Staff", "#TeachingAssistant")) for r in roles)
     remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
     session["student"] = student
-    target = url_for("support.page") if admin else url_for("desk.page")
+    # Everyone lands on Home: quick, and it points to whatever is waiting.
+    target = url_for("home.page")
     if current_token() is None:
-        target = url_for("oauth.start", next="support" if admin else "desk")
+        target = url_for("oauth.start", next="home")
     return _continue(target)
 
 

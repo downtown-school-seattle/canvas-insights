@@ -64,6 +64,7 @@
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
     if (resp.status === 401 && out.reauth_url) { location.assign(out.reauth_url); throw new Error("Signing in to Canvas again…"); }
     if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    if (opts.method === "POST" && window.Insights) window.Insights.clearCache();
     return out;
   }
 

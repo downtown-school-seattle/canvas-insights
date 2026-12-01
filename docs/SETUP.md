@@ -462,8 +462,8 @@ in Insights.
   As on the old form, a section's comment is required when they disagree
   with something in it.
 
-**BigQuery.** Set `EVALS_BIGQUERY_TABLE` (for DTS,
-`CourseEvals24_25.Student_Responses`) and the nightly job appends new
+**BigQuery.** Set `EVALS_BIGQUERY_TABLE` (for example
+`CourseEvals.Student_Responses`) and the nightly job appends new
 responses to it in the same columns as before (teacher and course as named
 on each course's review page, `school_year` like `2026-2027`, the rating
 labels as text). A new question gets a new column; a reworded one keeps its
@@ -476,14 +476,81 @@ teachers see their earlier terms.
 The job's service account needs to write to that dataset:
 
 ```
-bq show --format=prettyjson $PROJECT:CourseEvals24_25 > /tmp/ds.json
+bq show --format=prettyjson $PROJECT:CourseEvals > /tmp/ds.json
 jq --arg sa "$JOB_SA" '.access += [{"role":"WRITER","userByEmail":$sa}]' /tmp/ds.json > /tmp/ds2.json
-bq update --source /tmp/ds2.json $PROJECT:CourseEvals24_25
+bq update --source /tmp/ds2.json $PROJECT:CourseEvals
 ```
 
 Stored in Firestore: `evals_meta`, `evals_terms`, `evals_windows`,
 `evals_responses`, `evals_history`. Responses keep the student's name and
 email (the form always has: "confidential, not anonymous").
+
+## Home, and switching parts off
+
+Insights opens on **Home** from Canvas's left-hand menu: what's waiting for
+the person (absence plans to approve, work recovery parts to fill in,
+questionnaires, letter requests, evaluations to review), then a link to each
+part they can use. It reads only what Insights keeps, never Canvas, so it
+opens at once; Student support is one click away and reads Canvas only when
+opened.
+
+Insights admins can switch off any part the school doesn't use on
+**Settings → Insights admins → What Insights does here**: planned absences,
+test bookings, Student support, the curriculum map, the 4-year planner,
+course evaluations, work recovery and college counseling. A switched-off part
+leaves the menu and its API refuses; its data stays until it's switched back on.
+
+Pages keep what they've read for a minute or two in the browser tab, so going
+back and forth doesn't wait on Canvas again; any change clears it.
+
+## Work recovery
+
+For a student coming back from a long absence (a hospital stay, a family
+crisis) or joining mid-year. Name the **coordinators** on Settings → Work
+recovery. A coordinator starts a plan: the student, the dates, and their
+classes (read from Canvas when the coordinator's role can list a student's
+courses, otherwise from the 4-year planner's copy; a course can also be added
+by its Canvas ID). Each class's teachers get a Canvas message.
+
+Teachers open the plan from Home or Work recovery. The work due in Canvas
+while the student was out (and for "Days of work shown after an absence"
+afterwards), or everything due before a new student joined, is listed with
+whether the student turned it in. They mark each piece required (with a date),
+modified, excused or already done, add anything Canvas doesn't list, and share
+it with the student. Optionally Insights excuses the excused items in the
+gradebook and gives the student the new due dates in Canvas, as that teacher
+(needs the submissions `PUT` scope and the overrides scope in the API key).
+
+Students see one list across their classes, soonest first, and tick items
+off. Coordinators see every plan, who hasn't filled in their part, send
+reminders, and close the plan when the student is caught up. Plans are kept in
+`recovery_plans`; no grades are stored.
+
+## College counseling
+
+Name the **counselors** on Settings → College counseling. Juniors and seniors
+(from the class year in their email, as the 4-year planner reads it) see
+College counseling in the menu; teachers see it once a student asks them for a
+letter.
+
+- **Questionnaires.** Counselors build them (or start from the activities
+  reflection, the post-conference survey or the senior checklist), choose the
+  class years and a due date, and open them. Students save as they go and send
+  when done. Counselors see who hasn't answered (copy their emails), every
+  answer, counts for multiple-choice questions, and a CSV.
+- **College lists.** Each student keeps theirs: plan (ED, EA, RD…), deadline
+  and where it stands. Counselors see every deadline in the next 45 days and,
+  for any class, results by college and by plan.
+- **Letters of recommendation.** Students pick from the teachers Canvas says
+  they've had and answer the teacher's questions once per teacher; the teacher
+  gets a Canvas message, reads the answers in Insights, accepts or declines,
+  and marks the letter sent. Counselors see each teacher's load and students
+  with fewer than two teachers writing.
+- **Each student's page** brings it all together, with private counselor
+  notes.
+
+File uploads (like a birth certificate for the diploma name) aren't part of
+it: keep those in a form tool. Stored in `counsel_meta` and `counsel_students`.
 
 ## Nightly job: reminders, clean-up and dashboards
 

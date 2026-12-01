@@ -378,6 +378,36 @@ def export_evals(app, http, auth) -> int:
     return len(ids)
 
 
+def delete_evals(app, http, auth) -> int:
+    """Responses a reviewer deleted after they'd been copied to BigQuery:
+    deleted there too (the school's table and course_eval_answers)."""
+    from .evals import META
+
+    s = app.config["SETTINGS"]
+    store = app.extensions["request_store"]
+    doc = store.get(META, "deleted") or {}
+    ids = [i for i in doc.get("response_ids") or [] if isinstance(i, str) and i.replace("-", "").replace("_", "").isalnum()]
+    if not ids or not s.evals_bigquery_table:
+        return 0
+    project = s.gcp_project or auth.project_id()
+    headers = {"Authorization": f"Bearer {auth.token()}"}
+    dataset, table = _table_ref(s.evals_bigquery_table)
+    targets = [(dataset, table)]
+    if s.bigquery_dataset:
+        targets.append((s.bigquery_dataset, ANSWERS_TABLE))
+    for ds, tb in targets:
+        q = f"DELETE FROM `{project}.{ds}.{tb}` WHERE response_id IN UNNEST(@ids)"
+        r = http.post(f"{BIGQUERY}/projects/{project}/queries", headers=headers, timeout=90, json={
+            "query": q, "useLegacySql": False, "timeoutMs": 60000, "parameterMode": "NAMED",
+            "queryParameters": [{"name": "ids", "parameterType": {"type": "ARRAY", "arrayType": {"type": "STRING"}},
+                                 "parameterValue": {"arrayValues": [{"value": i} for i in ids]}}]})
+        if r.status_code >= 300:
+            raise GoogleError(f"Couldn't delete responses from {ds}.{tb} (HTTP {r.status_code}: {r.text[:300]})")
+    store.put(META, "deleted", {"response_ids": []})
+    log.info("course evaluations: deleted %s responses from BigQuery", len(ids))
+    return len(ids)
+
+
 def import_eval_history(app, http, auth) -> int:
     """For each earlier term, teacher and course in the school's table:
     counts per question, and the comments without names. Teachers see the
@@ -455,6 +485,7 @@ def run(app, http=None, auth=None) -> bool:
                            ("clean-up", lambda: purge(app)),
                            ("dashboards", lambda: export_bigquery(app, http, auth)),
                            ("course evaluations", lambda: export_evals(app, http, auth)),
+                           ("deleted evaluations", lambda: delete_evals(app, http, auth)),
                            ("evaluation history", lambda: import_eval_history(app, http, auth))):
             try:
                 step()
