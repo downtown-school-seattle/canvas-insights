@@ -154,6 +154,7 @@ def _seed_curriculum():
             flows_demo.seed_requests(app.extensions["request_store"], TEACHER_ID, today, now)
             flows_demo.seed_eap(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                 {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
+            flows_demo.seed_usage(app.extensions["request_store"], today)
             flows_demo.seed_profile(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                     {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
@@ -323,6 +324,11 @@ def demo_students_advisor():
 @app.route("/demo/students/teacher")
 def demo_students_teacher():
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/students#2003")
+
+
+@app.route("/demo/usage")
+def demo_usage():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", admin=True, to="/usage")
 
 
 @app.route("/demo/counseling/student")

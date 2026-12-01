@@ -302,3 +302,27 @@ def seed_profile(store, teacher_id: int, teacher_name: str, courses: dict[int, s
                                                    "status": "submitted", "submitted_at": _iso(now - timedelta(days=2)), "note": ""})
         doc["plans"] = plans
         store.put("planner_students", "2003", doc)
+
+
+def seed_usage(store, today: date) -> None:
+    """Eight weeks of invented page-open counts, so the Usage page has something to show."""
+    import random
+
+    from insights.usage import week_of
+
+    rnd = random.Random(7)
+    staff = {"home": 34, "requests": 26, "recovery": 6, "eap": 4, "students": 12, "support": 5, "curriculum": 9,
+             "planner": 8, "counseling": 3, "evals": 14, "settings": 2}
+    students = {"home": 120, "requests": 45, "planner": 60, "counseling": 30, "evals": 20, "recovery": 3}
+    for i in range(8):
+        week = week_of(today - timedelta(weeks=7 - i))
+        grow = 0.45 + i * 0.08
+        for area in set(staff) | set(students):
+            opens, people = {}, {}
+            for role, base in (("staff", staff.get(area, 0)), ("student", students.get(area, 0))):
+                n = int(base * grow * rnd.uniform(0.8, 1.15))
+                if n:
+                    people[role] = [f"x{role[0]}{k:08d}" for k in range(n)]
+                    opens[role] = n * rnd.randint(2, 4)
+            if opens:
+                store.put("usage_weekly", f"{week}-{area}", {"week": week, "area": area, "opens": opens, "people": people})

@@ -352,7 +352,21 @@ def export_bigquery(app, http, auth) -> int:
         _load(http, headers, project, dataset, f"requests_{table}", data, TABLES[table])
         total += len(data)
         log.info("dashboards: %s rows in %s.requests_%s", len(data), dataset, table)
-    return total
+    # How Insights is used (counts only; see usage.py).
+    from . import usage
+
+    store, today = app.extensions["request_store"], _today(settings_store.school())
+    weeks = usage.weekly(store, 520, today)
+    _load(http, headers, project, dataset, "insights_usage", weeks, USAGE_SCHEMA)
+    outs = [{"as_of": str(today), **o, "value": None if o["value"] is None else str(o["value"])}
+            for o in usage.outcomes(store, today)]
+    _load(http, headers, project, dataset, "insights_outcomes", outs, OUTCOMES_SCHEMA, "WRITE_APPEND")
+    log.info("dashboards: %s usage rows, %s outcomes", len(weeks), len(outs))
+    return total + len(weeks) + len(outs)
+
+
+USAGE_SCHEMA = [("week", "STRING"), ("area", "STRING"), ("role", "STRING"), ("opens", "INT64"), ("people", "INT64")]
+OUTCOMES_SCHEMA = [("as_of", "DATE"), ("area", "STRING"), ("measure", "STRING"), ("value", "STRING"), ("note", "STRING")]
 
 
 # --- Course evaluations -----------------------------------------------------------------------

@@ -222,3 +222,21 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .pr-text { color: var(--ink); font-weight: 500; }
 .pr-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; flex: none; }
 .pr-side .state { white-space: nowrap; }
+
+/* --- Usage (admins) ------------------------------------------------------------ */
+.usage-head { justify-content: space-between; align-items: center; }
+.usage-head .sheet-h { margin: 0; }
+.seg { display: flex; gap: 6px; }
+.usage-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.usage-t th, .usage-t td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
+.usage-t .num { text-align: right; font-variant-numeric: tabular-nums; }
+.usage-t td.zero { color: var(--pencil); }
+.usage-t td.heat { font-weight: 600; }
+.usage-t td.h1 { background: #f1f5fb; }
+.usage-t td.h2 { background: #dfe8f5; }
+.usage-t td.h3 { background: #c7d7ee; }
+.usage-t td.h4 { background: #a9c2e4; }
+.outcomes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; margin: 0; }
+.outcomes dt { color: var(--graphite); }
+.outcomes dd { margin: 0; text-align: right; }
+.outcomes dd .small { display: block; }

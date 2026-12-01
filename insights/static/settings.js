@@ -418,6 +418,7 @@
       saveBar(area, () => msgs),
     ]);
     const out = [section("What Insights does here", "Switch off anything your school doesn't use: it leaves the menu, and its pages and data stay put until it's switched back on.", [
+      el("p", {}, el("a", { class: "control", href: "/usage", text: "See how Insights is used" })),
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
     ]), messages];

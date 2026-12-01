@@ -140,7 +140,7 @@ def test_old_requests_are_deleted_only_when_a_limit_is_set(job_app):
 def test_dashboard_copy_has_no_student_emails(job_app):
     g = FakeGoogle()
     jobs.run(job_app, http=g, auth=g)
-    assert set(g.loads) == {"requests_absences", "requests_absence_courses", "requests_bookings"}
+    assert set(g.loads) == {"requests_absences", "requests_absence_courses", "requests_bookings", "insights_usage", "insights_outcomes"}
     a1 = next(r for r in g.loads["requests_absences"] if r["id"] == "a1")
     assert a1["approved_count"] == 1 and a1["course_count"] == 2 and "student_email" not in a1
     assert "d@s.test" not in json.dumps(g.loads)
