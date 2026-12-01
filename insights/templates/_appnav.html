@@ -47,5 +47,6 @@
       {{ link(l, not l.show) }}
     {% endif %}
   {% endfor %}
-  <a id="settingsLink" class="nav-end" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
+  {% if nav.students %}<div class="nav-find nav-end" role="search"><input type="search" id="navFind" placeholder="Find a student" aria-label="Find a student" autocomplete="off"><ul id="navFindList" class="nav-find-list" role="listbox" hidden></ul></div>{% endif %}
+  <a id="settingsLink"{% if not nav.students %} class="nav-end"{% endif %} href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
 </nav>

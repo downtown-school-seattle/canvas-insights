@@ -897,6 +897,37 @@ def decide_plan(acc, student_id):
     return jsonify(_payload(saved, acc, config()))
 
 
+@bp.route("/api/planner/plans/approve", methods=["POST"])
+@_guard
+def approve_plans(acc):
+    """Approve several sent plans at once: {"plans": [{"student_id", "year"}]}.
+    Plans this advisor can't see, or that aren't waiting, are skipped."""
+    if not acc["advisor"]:
+        raise Refusal(403, "Only advisors can approve plans.")
+    want = (request.get_json(silent=True) or {}).get("plans") or []
+    if not isinstance(want, list) or not want:
+        raise Refusal(400, "Choose the plans to approve.")
+    me, approved, skipped = _me(), [], []
+    for w in want[:200]:
+        sid = w.get("student_id") if isinstance(w, dict) else None
+        label = _text((w or {}).get("year"), 7) if isinstance(w, dict) else ""
+        if not str(sid).isdigit() or int(sid) == acc["me"] or not _can_see(acc, int(sid)):
+            skipped.append(sid)
+            continue
+        doc = _student_doc(int(sid))
+        if ((doc.get("plans") or {}).get(label) or {}).get("status") != "submitted":
+            skipped.append(sid)
+            continue
+
+        def fn(d, label=label):
+            d["plans"][label] = {**d["plans"][label], "status": "approved", "note": "", "decided_by": me["name"],
+                                 "decided_at": _iso(_now())}
+
+        _change(int(sid), fn, f"Approved the {label} plan")
+        approved.append(int(sid))
+    return jsonify({"approved": approved, "skipped": skipped})
+
+
 @bp.route("/api/planner/students/<int:student_id>/records", methods=["POST"])
 @_guard
 def add_record(acc, student_id):

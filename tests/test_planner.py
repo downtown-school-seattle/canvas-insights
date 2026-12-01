@@ -388,3 +388,16 @@ def test_a_course_over_the_summer_for_credit(papp, fake, admin, student):
                                                              "subject": "math", "credits": 1, "year": label(y)})
     assert r.status_code == 200, r.get_json()
     assert any(i.get("kind") == "summer" for c in r.get_json()["columns"] for i in c["items"])
+
+
+def test_advisors_approve_several_plans_at_once(papp, fake, admin, advisor, student):
+    assert student.get("/api/planner").status_code == 200
+    y = this_year()
+    student.post(f"/api/planner/students/{DEVON}/plan", {"year": label(y + 1), "courses": [{"name": "Art", "subject": "art", "credits": 1}]})
+    assert student.post(f"/api/planner/students/{DEVON}/plan/submit", {"year": label(y + 1)}).status_code == 200
+    assert student.post("/api/planner/plans/approve", {"plans": [{"student_id": DEVON, "year": label(y + 1)}]}).status_code == 403
+    out = advisor.post("/api/planner/plans/approve", {"plans": [{"student_id": DEVON, "year": label(y + 1)},
+                                                                {"student_id": DEVON, "year": label(y + 2)}]}).get_json()
+    assert out["approved"] == [DEVON] and out["skipped"] == [DEVON]  # no plan for the second year
+    col = next(c for c in advisor.get(f"/api/planner/students/{DEVON}").get_json()["columns"] if c["year"] == label(y + 1))
+    assert col["plan"]["status"] == "approved"

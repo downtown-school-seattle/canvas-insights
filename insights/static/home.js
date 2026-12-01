@@ -26,9 +26,32 @@
         el("strong", { text: t.title }), el("span", { text: t.text }),
       ])))),
     ]);
-    view.replaceChildren(...[waiting, tools, d.summary ? summaryChoice(d.summary) : null].filter(Boolean));
+    view.replaceChildren(...[d.guide && !guideGone ? guide(d) : null, waiting, tools, d.summary ? summaryChoice(d.summary) : null].filter(Boolean));
     $("loading").hidden = true;
     view.hidden = false;
+  }
+
+  // A first-visit guide: three lines on how Insights works for this person.
+  let guideGone = false;
+  function guide(d) {
+    const lines = d.me.student ? [
+      ["Anything a teacher, advisor or counselor needs from you", " shows up under Waiting for you."],
+      ["Requests", ": plan an absence ahead of time, or book a time for a test with accommodations."],
+      ["Your 4-year plan", ": see your credits, plan next year, and send it to your advisor to approve."],
+    ] : [
+      ["Waiting for you", " lists what needs you now: absences to approve, test times, work recovery, letters. Each one links straight to it."],
+      ["You hear about something new once", ", as a Canvas message, and in a summary email when something's new or due soon. Choose how often at the bottom of this page."],
+      ["Find a student", " with the search box at the top to see what Insights has about them that involves you."],
+    ];
+    const box = el("section", { class: "home-guide", "aria-labelledby": "guideH" }, [
+      el("h2", { id: "guideH", class: "home-h", text: "New to Insights?" }),
+      el("ul", {}, lines.map(([b, rest]) => el("li", {}, [el("strong", { text: b }), rest]))),
+      el("button", { type: "button", class: "control", text: "Got it", on: { click: () => {
+        guideGone = true; box.remove();
+        I.api("/api/home/guide", {}).catch(() => {});
+      } } }),
+    ]);
+    return box;
   }
 
   function summaryChoice(current) {

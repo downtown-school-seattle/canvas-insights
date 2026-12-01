@@ -221,8 +221,27 @@ def data():
     summary = None
     if not session.get("student") and notify.digest_running():
         summary = (current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}).get("digest") or "daily"
+    prefs = current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}
     return jsonify({"me": {"name": me["name"], "student": bool(session.get("student"))},
-                    "today": str(today), "items": items, "tools": tools(), "summary": summary})
+                    "today": str(today), "items": items, "tools": tools(), "summary": summary,
+                    "guide": not prefs.get("guide_seen")})
+
+
+@bp.route("/api/home/guide", methods=["POST"])
+def guide_seen():
+    """The first-visit guide, once dismissed, stays gone on every device."""
+    from .desk import _csrf_ok
+
+    if not (session.get("user") and session.get("desk")):
+        return jsonify({"error": "forbidden", "message": "Open Insights from Canvas first."}), 403
+    if not _csrf_ok():
+        return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
+    store, key = current_app.extensions["request_store"], str(_me()["id"])
+    try:
+        store.put("people_prefs", key, {**(store.get("people_prefs", key) or {}), "guide_seen": True})
+    except StoreError:
+        return jsonify({"error": "store", "message": "Couldn't save just now."}), 503
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/home/summary", methods=["POST"])
@@ -239,7 +258,8 @@ def summary_choice():
         return jsonify({"error": "bad", "message": "Choose daily, weekly or off."}), 400
     me = _me()
     try:
-        current_app.extensions["request_store"].put("people_prefs", str(me["id"]), {"digest": choice})
+        store = current_app.extensions["request_store"]
+        store.put("people_prefs", str(me["id"]), {**(store.get("people_prefs", str(me["id"])) or {}), "digest": choice})
     except StoreError:
         return jsonify({"error": "store", "message": "Couldn't save just now. Try again in a minute."}), 503
     return jsonify({"digest": choice})

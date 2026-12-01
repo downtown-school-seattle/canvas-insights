@@ -554,6 +554,11 @@ part they can use. It reads only what Insights keeps, never Canvas, so it
 opens at once; Student support is one click away and reads Canvas only when
 opened.
 
+The first time someone opens Home, a short **New to Insights?** box explains
+what Waiting for you means, how they'll hear about new things, and where to
+find a student (students get their own version). **Got it** hides it for
+good, on every device.
+
 Insights admins can switch off any part the school doesn't use on
 **Settings → Insights admins → What Insights does here**: planned absences,
 test bookings, Student support, the curriculum map, the 4-year planner,
@@ -595,6 +600,11 @@ student's email, as the 4-year planner reads it). Any other class sees it only
 while a questionnaire is open for them. Which classes can ask for letters is
 set on the Letters page. Teachers see it once a student asks them for a
 letter.
+
+A questionnaire can be **shared with letter writers**: once a student sends
+it, any teacher that student asks for a letter sees their answers on the
+letter request. The activities template is shared by default; switch it off
+on the questionnaire for anything meant only for counselors.
 
 Counselors also choose the **parts in use**: questionnaires, college lists
 (with deadlines and results), letter requests to teachers, and counselor
@@ -657,6 +667,9 @@ and opens a profile for each: current classes, advisor, and a card for each
 part of Insights that's switched on. Everything comes from what Insights
 keeps, so it opens at once; grades and missing work stay in Student support,
 which the profile links to for those who can open it.
+
+Staff who can open profiles also get a **Find a student** box in the menu
+bar on every page; it searches the same list.
 
 Each card shows only what that person would see in that part of Insights:
 

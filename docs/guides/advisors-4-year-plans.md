@@ -11,6 +11,8 @@ planner). Advisors see every student's plan; other staff don't.
    for next year**.
 3. Open a student. A year sent for approval says so at its top; approve it,
    or write what should change and choose **Ask for changes**.
+   To approve several at once, tick them in the **Students** list and
+   choose **Approve N plans**. Only plans sent for approval can be ticked.
 4. Use **Notes** to answer questions. The student and every advisor see
    them.
 

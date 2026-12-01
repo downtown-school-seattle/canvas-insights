@@ -93,7 +93,7 @@ def seed_counseling(store, teacher_id: int, teacher_name: str, senior: int, toda
     stamp = _iso(now)
     tpl = {t["key"]: t for t in TEMPLATES}
     questionnaires = [
-        {"id": "qact", **{k: tpl["activities"][k] for k in ("title", "intro", "questions")}, "status": "open",
+        {"id": "qact", **{k: tpl["activities"][k] for k in ("title", "intro", "questions")}, "status": "open", "share_with_letters": True,
          "class_of": [senior], "due": str(today + timedelta(days=9)), "created_at": stamp, "created_by": COUNSELOR["name"]},
         {"id": "qconf", **{k: tpl["conference"][k] for k in ("title", "intro", "questions")}, "status": "open",
          "class_of": [senior], "due": "", "created_at": stamp, "created_by": COUNSELOR["name"]},

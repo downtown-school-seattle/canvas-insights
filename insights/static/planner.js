@@ -710,6 +710,7 @@
     return r.on_track ? el("span", { class: "pill ok", text: "Covered" }) : el("span", { class: "pill gap", text: "Not covered: " + r.gap_names.join(", ") });
   }
 
+  let bulkNote = "";
   async function drawStudents() {
     $("title").textContent = "4-year plans";
     $("kicker").textContent = SCHOOL;
@@ -754,26 +755,54 @@
     const search = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: filters.q, on: { input: (e) => { filters.q = e.target.value; drawRows(); } } });
     const tbody = el("tbody");
     const caption = el("p", { class: "muted", role: "status" });
+    // Advisors approve several sent plans at once.
+    const canBulk = !!base.me.advisor;
+    const picked = new Map();  // student id -> year labels
+    const bulkMsg = el("span", { class: "status ok", role: "status", text: bulkNote, hidden: !bulkNote });
+    bulkNote = "";
+    const bulkBtn = el("button", { type: "button", class: "control primary", text: "Approve", disabled: true });
+    const bulkBar = canBulk ? el("div", { class: "bulk-approve", hidden: true }, [el("span", { class: "picked" }), bulkBtn, bulkMsg]) : null;
+    const syncBulk = () => {
+      if (!bulkBar) return;
+      const n = [...picked.values()].reduce((a, ys) => a + ys.length, 0);
+      bulkBar.hidden = !n && !bulkMsg.textContent;
+      bulkBar.querySelector(".picked").textContent = n ? plural(n, "plan") + " selected" : "";
+      bulkBtn.disabled = !n; bulkBtn.textContent = n ? "Approve " + plural(n, "plan") : "Approve";
+    };
+    bulkBtn.addEventListener("click", async () => {
+      const plans = [...picked.entries()].flatMap(([sid, ys]) => ys.map((y) => ({ student_id: sid, year: y })));
+      if (!plans.length || !window.confirm("Approve " + plural(plans.length, "plan") + "? Students see that they're approved.")) return;
+      const done = window.Insights.busy(bulkBtn, "Approving…");
+      try {
+        const out = await api("/api/planner/plans/approve", { plans });
+        picked.clear(); roster = null; done();
+        bulkNote = "Approved " + plural(out.approved.length, "plan") + (out.skipped.length ? "; " + out.skipped.length + " skipped (already decided, or not yours)" : "") + ".";
+        drawStudents();
+      } catch (e) { done(); bulkMsg.textContent = e.message; bulkMsg.className = "status error"; }
+    });
     function drawRows() {
       const rows = roster.filter((r) => (tests[filters.show] || tests.all)(r) &&
         (!filters.cls || String(r.class_of) === filters.cls) && (!filters.q || (r.name || "").toLowerCase().includes(filters.q.toLowerCase())));
       caption.textContent = (rows.length === roster.length ? plural(roster.length, "current student") : rows.length + " of " + plural(roster.length, "current student")) +
         " (in at least one active course)." + (hiddenCount ? " Not listed: " + plural(hiddenCount, "student") + " who " + (hiddenCount === 1 ? "isn't" : "aren't") + " in an active course (graduated or left)." : "");
       tbody.replaceChildren(...rows.map((r) => el("tr", {}, [
+        canBulk ? el("td", { class: "pick-cell" }, r.awaiting.length && r.id !== base.me.id ? el("input", { type: "checkbox", checked: picked.has(r.id), "aria-label": "Select " + (r.name || "student") + "'s plan to approve",
+          on: { change: (e) => { if (e.target.checked) picked.set(r.id, r.awaiting.slice()); else picked.delete(r.id); syncBulk(); } } }) : null) : null,
         el("th", { scope: "row" }, el("a", { href: "#student/" + r.id, text: r.name || "Student " + r.id })),
         el("td", { class: "num", text: r.class_of || "" }),
         el("td", {}, el("div", { class: "credits-cell" }, [miniBar(r), el("span", { class: "num", text: fmt(r.totals.earned) + " of " + fmt(r.totals.required) + (r.totals.current ? ", " + fmt(r.totals.current) + " now" : "") })])),
         el("td", { class: "num", text: fmt(r.service.done) + " of " + fmt(r.service.needed) + " h" }),
         el("td", {}, [planPill(r), r.advisor && !myAdvisees.has(r.id) ? el("span", { class: "muted adv-name", text: " " + r.advisor }) : null]),
-      ])));
-      if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: "5", class: "empty", text: roster.length ? "No students match." : (base.me.admin ? "No plans yet. Use “Read every student from Canvas”, or students' plans appear when they open them." : "No plans yet. Students' plans appear here once they open them, or a Canvas admin reads every student from Canvas.") })));
+      ].filter(Boolean))));
+      if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: canBulk ? "6" : "5", class: "empty", text: roster.length ? "No students match." : (base.me.admin ? "No plans yet. Use “Read every student from Canvas”, or students' plans appear when they open them." : "No plans yet. Students' plans appear here once they open them, or a Canvas admin reads every student from Canvas.") })));
     }
     drawRows();
+    syncBulk();
     view.replaceChildren(
       el("div", { class: "filters" }, [myAdvisees.size ? chip("mine", "My advisees") : null, chip("all", "All current"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
-      caption,
+      caption, bulkBar,
       el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans" }, [
-        el("thead", {}, el("tr", {}, ["Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => el("th", { scope: "col", text: h })))),
+        el("thead", {}, el("tr", {}, [...(canBulk ? [""] : []), "Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => el("th", { scope: "col", class: h ? null : "pick-cell", text: h })))),
         tbody])),
     );
     view.hidden = false;
