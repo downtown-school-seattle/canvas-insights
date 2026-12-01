@@ -57,6 +57,24 @@ app = create_app(
 )
 
 
+def _demo_earlier_course():
+    """A course that last ran two years ago, for Add a course from an earlier
+    year on the curriculum map."""
+    import copy
+    from datetime import datetime, timedelta, timezone
+
+    d = copy.deepcopy(fake.courses[COURSE_ID])
+    d["course"] = {**d["course"], "id": 777, "name": "Geology", "course_code": "SCI-GEO"}
+    then = datetime.now(timezone.utc) - timedelta(days=760)
+    d["term"] = {"name": "Fall semester", "start_at": then.isoformat(), "end_at": (then + timedelta(days=120)).isoformat()}
+    fake.courses[777] = d
+
+
+_demo_earlier_course()
+# So Copy link shows (Insights normally learns this from a Canvas launch).
+app.extensions["request_store"].put("app_meta", "canvas_link", {"account_id": str(ACCOUNT_ID), "tool_id": "42"})
+
+
 class DemoCalendar:
     """Prints invites instead of sending them."""
 
