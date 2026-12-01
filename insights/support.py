@@ -14,6 +14,7 @@ from .settings_store import school as school_settings
 from .analytics import FLAG_LABELS
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
+from .store import StoreError
 
 bp = Blueprint("support", __name__)
 
@@ -96,6 +97,56 @@ def _meta(data: school.SchoolData) -> dict:
     }
 
 
+def _former_ids() -> set[int]:
+    """Students the 4-year planner knows have left: marked as left by an
+    admin, or in a class year that has already graduated. Canvas can keep
+    them enrolled (a Health course nobody is taken out of), so Student
+    support asks Insights rather than trusting enrollments alone."""
+    from .planner import STUDENTS, _class_of, _today, config, year_of
+
+    today = _today()
+    graduated_by = year_of(today)
+    try:
+        docs = current_app.extensions["request_store"].all(STUDENTS)
+        cfg = config()
+    except StoreError:
+        return set()
+    out = set()
+    for d in docs:
+        sid = int(d.get("student_id") or d["id"])
+        if d.get("left_on") and d["left_on"] <= today.isoformat():
+            out.add(sid)
+            continue
+        cls = d.get("class_of") or _class_of(d.get("email", ""), cfg)
+        if cls and int(cls) <= graduated_by:
+            out.add(sid)
+    return out
+
+
+def current_only(recs) -> tuple[list[dict], int]:
+    """Drop former students and the courses that don't make anyone current.
+
+    - Courses an admin said don't count (Settings > Insights admins > Former
+      students) are left out of each student's list.
+    - Students the planner knows have graduated or left are left out.
+    - While classes are running, a student whose only courses have ended is
+      left out too (between terms, when every course has ended, nobody is)."""
+    ignored = set(school_settings().not_current_courses)
+    former = _former_ids()
+    kept, hidden = [], 0
+    for rec in recs:
+        courses = [c for c in rec["courses"] if int(c.get("course_id") or 0) not in ignored]
+        if not courses or rec["student_id"] in former:
+            hidden += 1
+            continue
+        kept.append({**rec, "courses": courses} if len(courses) != len(rec["courses"]) else rec)
+    if any(c.get("active", True) for r in kept for c in r["courses"]):
+        still = [r for r in kept if any(c.get("active", True) for c in r["courses"])]
+        hidden += len(kept) - len(still)
+        kept = still
+    return kept, hidden
+
+
 @bp.route("/api/support/students")
 def students():
     if not _allowed():
@@ -104,7 +155,8 @@ def students():
     if err:
         return err
     term = request.args.get("term") or None
-    picked = (school.in_term(rec, term) for rec in data.students.values())
+    current, hidden = current_only(list(data.students.values()))
+    picked = (school.in_term(rec, term) for rec in current)
     rows = [school.summary(rec) for rec in picked if rec]
     rows.sort(key=school.concern_order)
     s = school_settings()
@@ -112,6 +164,7 @@ def students():
         {
             **_meta(data),
             "students": rows,
+            "former_hidden": hidden,
             "term": term,
             "term_course_count": sum(1 for c in data.courses if not term or c["term"] == term),
             "tags": sorted({t for r in rows for t in r["tags"]}, key=str.lower),
@@ -137,6 +190,10 @@ def student(student_id: int):
     if err:
         return err
     rec = data.students.get(student_id)
+    if rec is not None:
+        ignored = set(school_settings().not_current_courses)
+        courses = [c for c in rec["courses"] if int(c.get("course_id") or 0) not in ignored]
+        rec = {**rec, "courses": courses} if courses else None
     if rec is None:
         return _error(404, "missing", "That student isn't in any current course.")
     s = school_settings()
