@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Usage · {{ school_name }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery usage" id="app">
+  {% set current = "usage" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">How Insights is used</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Usage" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Counts only, never who: each person becomes a code that changes every week, so nobody's activity can be looked up. Outcomes come from the records Insights already keeps, over the last few months.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='usage.js') }}" defer></script>
+{% endblock %}

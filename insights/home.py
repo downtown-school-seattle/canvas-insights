@@ -165,6 +165,9 @@ def tools() -> list[dict]:
     if on("eap") and (session.get("eap") or settings_store.can_edit("eap")):
         out.append({"key": "eap", "href": "/eap", "title": "Academic support",
                     "text": "Your plan with the academic support team." if student else "Extra Accountability Procedures: plans, check-ins and teacher input."})
+    if admin and not student:
+        out.append({"key": "usage", "href": "/usage", "title": "Usage",
+                    "text": "How many people open each part each week, and whether it's working. Counts only, never who."})
     if session.get("profiles") and not student:
         out.append({"key": "students", "href": "/students", "title": "Students",
                     "text": "One student at a glance: absences, plans, support and counseling, as far as you can see them."})

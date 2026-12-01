@@ -640,6 +640,28 @@ College counseling) see that area's card for every student. A teacher with
 nothing tied to a student has no profile to open. Students don't use
 profiles: their Home page already shows everything about them.
 
+## Usage: is Insights helping?
+
+Insights admins open **Usage** from Home (or Settings → Insights admins) to
+see two things:
+
+- **Who opens what:** how many different people opened each part of Insights
+  each week, staff and students separately. Only counts are kept: each
+  person becomes a code that changes every week, so no one's activity can be
+  looked up, and there's nothing per teacher.
+- **Is it working:** figures from the records Insights already keeps, over
+  the last 120 days. How long work recovery plans take to fill in and how
+  often a reminder was needed; how quickly absence plans are decided, and
+  whether before the absence; how many tests needed a teacher to choose a
+  time; whether late and missing work falls on academic support plans;
+  questionnaires answered; 4-year plans sent and approved; how many people
+  chose a weekly summary email or none.
+
+With `BIGQUERY_DATASET` set, the nightly job also copies these into
+`insights_usage` (replaced each night) and `insights_outcomes` (one set of
+rows a night, so you can chart the trend) for dashboards. Stored in
+`usage_weekly`.
+
 ## Messages to teachers and students
 
 Insights sends Canvas inbox messages from the person who did something (a

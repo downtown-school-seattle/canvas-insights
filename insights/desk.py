@@ -803,7 +803,8 @@ def schedule_booking(doc_id: str):
     now = _iso(_now())
     _store().update(BOOKINGS, doc_id, lambda d: d.update(
         date=str(day), start=first, second_start=sittings[1][0].strftime("%H:%M") if len(sittings) > 1 else "",
-        status="scheduled", event_ids=event_ids, teacher_emails=doc["teacher_emails"], updated_at=now))
+        status="scheduled", event_ids=event_ids, teacher_emails=doc["teacher_emails"], updated_at=now,
+        timed_by_teacher=True))
     when = f"{day.strftime('%a %b ')}{day.day} at {start.strftime('%-I:%M %p')}"
     _tell_student(client, doc["student_id"], f"Test accommodations: {doc['course_name']}",
              f"Your accommodated test for {doc['course_name']} is set for {when}.", doc["course_id"])
