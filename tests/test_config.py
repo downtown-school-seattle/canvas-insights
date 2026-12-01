@@ -34,12 +34,12 @@ def test_school_settings_from_env_text_and_lists():
         **BASE,
         "LTI_DEPLOYMENT_IDS": "1:a, 2:b",
         "API_SCOPES": "url:GET|/api/v1/courses/:id\nurl:GET|/api/v1/courses/:course_id/sections",
-        "SCHOOL_SETTINGS": '[school]\nname = "DTS"\n[flags]\nmissing_threshold = 4\n[sections]\nlabel_pattern = \'(Block ?\\d+)\'\n',
+        "SCHOOL_SETTINGS": '[school]\nname = "Demo School"\n[flags]\nmissing_threshold = 4\n[sections]\nlabel_pattern = \'(Block ?\\d+)\'\n',
     }
     s = Settings.from_env(env)
     assert s.lti_deployment_ids == ("1:a", "2:b")
     assert len(s.api_scopes) == 2
-    assert s.school.name == "DTS" and s.school.missing_flag_threshold == 4
+    assert s.school.name == "Demo School" and s.school.missing_flag_threshold == 4
     assert s.school.recent_window_days == 14
     assert s.school.section_label_pattern == r"(Block ?\d+)"
 

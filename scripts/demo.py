@@ -10,6 +10,11 @@
                                   #    /demo/planner/admin
                                   # or /demo/evals/student, /demo/evals/teacher,
                                   #    /demo/evals/reviewer
+                                  # or /demo/home, /demo/home/student
+                                  # or /demo/recovery (a coordinator), /demo/recovery/teacher,
+                                  #    /demo/recovery/student
+                                  # or /demo/counseling (a counselor), /demo/counseling/student,
+                                  #    /demo/counseling/teacher
 
 Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
@@ -25,7 +30,7 @@ from flask import redirect, request, session  # noqa: E402
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
-from scripts import curriculum_demo, evals_demo, planner_demo  # noqa: E402
+from scripts import curriculum_demo, evals_demo, flows_demo, planner_demo  # noqa: E402
 from insights import curriculum  # noqa: E402
 from tests.fake_canvas import SECOND_COURSE_ID  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
@@ -118,6 +123,12 @@ def demo_support():
 _seeded = []
 
 
+def planner_demo_tz():
+    from zoneinfo import ZoneInfo
+
+    return ZoneInfo("America/Los_Angeles")
+
+
 def _seed_curriculum():
     if not _seeded:
         with app.app_context():
@@ -131,6 +142,11 @@ def _seed_curriculum():
                               now.isoformat().replace("+00:00", "Z"), fake)
             evals_demo.seed(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                             {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, now)
+            today = now.astimezone(planner_demo_tz()).date()
+            flows_demo.seed_recovery(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
+                                     {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
+            flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
+                                       planner.year_of(today) + 1, today, now, fake)
             from insights import settings_store
 
             settings_store.forget()  # the seed wrote settings behind its back
@@ -214,6 +230,65 @@ def demo_evals_reviewer():
     sign_in(evals_demo.REVIEWER["id"], evals_demo.REVIEWER["name"], "sue@example.org")
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
     return redirect("/evals#review")
+
+
+def _as(user_id, name, email, admin=False, student=False, to="/home"):
+    _seed_curriculum()
+    sign_in(user_id, name, email)
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": admin}
+    if admin:
+        session["support"] = {"account_id": str(ACCOUNT_ID)}
+    session["student"] = student
+    if not student:
+        session["staff"] = True
+    return redirect(to)
+
+
+@app.route("/demo/home")
+def demo_home():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", admin=True)
+
+
+@app.route("/demo/home/student")
+def demo_home_student():
+    return _as(1003, "Devon Dogwood", "devon@example.org", student=True)
+
+
+@app.route("/demo/recovery")
+def demo_recovery():
+    p = flows_demo.COORDINATOR
+    return _as(p["id"], p["name"], "jamie@example.org", to="/recovery#all")
+
+
+@app.route("/demo/recovery/teacher")
+def demo_recovery_teacher():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/recovery#plan/demo-devon")
+
+
+@app.route("/demo/recovery/student")
+def demo_recovery_student():
+    return _as(1003, "Devon Dogwood", "devon@example.org", student=True, to="/recovery")
+
+
+@app.route("/demo/counseling")
+def demo_counseling():
+    p = flows_demo.COUNSELOR
+    return _as(p["id"], p["name"], "casey@example.org", to="/counseling#students")
+
+
+@app.route("/demo/counseling/student")
+def demo_counseling_student():
+    return _as(2002, "Theo Lindqvist", "theol27@example.org", student=True, to="/counseling")
+
+
+@app.route("/demo/counseling/teacher")
+def demo_counseling_teacher():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/counseling#letters")
+
+
+@app.route("/demo/planner/jordan")
+def demo_planner_jordan():
+    return _as(2003, "Jordan Ellis", "jordane28@example.org", student=True, to="/planner")
 
 
 if __name__ == "__main__":

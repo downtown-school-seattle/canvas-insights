@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Work recovery · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery" id="app">
+  {% set current = "recovery" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Work recovery</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Work recovery" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Work and due dates come from Canvas. Insights keeps each plan (what's required, modified or excused) and never stores grades. Please keep medical and family details out of notes.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='recovery.js') }}" defer></script>
+{% endblock %}

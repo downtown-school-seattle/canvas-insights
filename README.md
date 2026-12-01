@@ -52,7 +52,7 @@ summative or formative work (from "(S)" and "(F)"
 in assignment titles or group names, patterns configurable) or to one
 assignment group.
 
-Started at [The Downtown School](https://www.downtownschool.org/) in Seattle and
+Started at a small independent school in Seattle and
 built so any school can run its own copy.
 
 ## How it handles student data

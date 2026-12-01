@@ -22,7 +22,7 @@ def eapp(make_app):
 
     desk.forget_courses()
     school.forget_all()
-    app = make_app(bigquery_dataset="insights", evals_bigquery_table="CourseEvals24_25.Student_Responses")
+    app = make_app(bigquery_dataset="insights", evals_bigquery_table="CourseEvals.Student_Responses")
     app.extensions["calendar"] = FakeCalendar()
     yield app
     desk.forget_courses()

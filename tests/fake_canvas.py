@@ -276,6 +276,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.forbid_writes: set[int] = set()
         self.messages: list[dict] = []
         self.overrides: dict[tuple, str] = {}
+        self.excused: list[tuple] = []
         self.next_id = 5000
         self.throttle_next = 0
         self.forbid_path = ""
@@ -495,6 +496,11 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.messages.append({"from": self.token_user, **{k: v for k, v in form.items()},
                                   "recipients": parse_qs(request.body or "").get("recipients[]", [])})
             return self._response(request, 201, [{"id": len(self.messages)}])
+        if m := re.fullmatch(r"/api/v1/courses/(\d+)/assignments/(\d+)/submissions/(\d+)", path):
+            if self.token_user != TEACHER_ID:
+                return denied
+            self.excused.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+            return self._response(request, 200, {"excused": True})
         if m := re.fullmatch(r"/api/v1/courses/(\d+)/assignments/(\d+)/overrides", path):
             key = (int(m.group(1)), int(m.group(2)), form.get("assignment_override[student_ids][]"))
             if self.token_user != TEACHER_ID:

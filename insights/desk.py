@@ -309,6 +309,7 @@ def me():
             "reasons": list(s.absence_reasons),
             "lookahead_days": s.absence_lookahead_days,
             "timezone": s.timezone,
+            "test_time_note": s.test_time_note,
         },
     })
 
@@ -877,3 +878,91 @@ def overview():
         if _sees_all("bookings"):
             out["all"]["bookings"] = [_booking_summary(d) for d in store.all(BOOKINGS) if recent_booking(d)]
     return jsonify(out)
+
+
+# --- The whole school: every request, filtered on the page ------------------------
+
+
+def _class_year(email: str) -> int | None:
+    from .planner import _class_of, config as planner_config
+
+    try:
+        return _class_of(email or "", planner_config())
+    except Exception:  # noqa: BLE001 - a guess for filtering, never essential
+        return None
+
+
+@bp.route("/api/requests/all")
+@_guard
+def whole_school():
+    """Every absence and booking (for those who see them all), from a date
+    on: the page filters, sorts and searches them."""
+    if not (_sees_all("absences") or _sees_all("bookings")):
+        raise Refusal(403, "You can't see every student's requests. An Insights admin can add you on the Settings page.")
+    today = _now().astimezone(_tz()).date()
+    since = request.args.get("since") or ""
+    try:
+        since_day = date.fromisoformat(since) if since else today - timedelta(days=30)
+    except ValueError:
+        raise Refusal(400, "That isn't a date.")
+    store = _store()
+    years: dict[str, int | None] = {}
+
+    def year_of(doc):
+        email = doc.get("student_email") or ""
+        if email not in years:
+            years[email] = _class_year(email)
+        return years[email]
+
+    out = {"today": str(today), "since": str(since_day), "can_delete": _is_admin(), "absences": None, "bookings": None}
+    if _sees_all("absences"):
+        rows = []
+        for d in store.all(ABSENCES):
+            if d.get("end", "") < str(since_day):
+                continue
+            row = _absence_summary(d)
+            row["class_of"] = year_of(d)
+            rows.append(row)
+        out["absences"] = rows
+    if _sees_all("bookings"):
+        rows = []
+        for d in store.all(BOOKINGS):
+            if d.get("date", "") < str(since_day):
+                continue
+            row = _booking_summary(d)
+            row["class_of"] = year_of(d)
+            rows.append(row)
+        out["bookings"] = rows
+    return jsonify(out)
+
+
+@bp.route("/api/requests/delete", methods=["POST"])
+@_guard
+def delete_requests():
+    """Insights admins: delete absences and bookings for good (test entries,
+    duplicates). A booking's calendar invite is cancelled first."""
+    if not _is_admin():
+        raise Refusal(403, "Only Insights admins can delete requests.")
+    body = request.get_json(silent=True) or {}
+    absences = [str(x) for x in (body.get("absences") or [])][:500]
+    bookings = [str(x) for x in (body.get("bookings") or [])][:500]
+    store = _store()
+    done = 0
+    for doc_id in absences:
+        if store.get(ABSENCES, doc_id) is not None:
+            store.delete(ABSENCES, doc_id)
+            done += 1
+    for doc_id in bookings:
+        doc = store.get(BOOKINGS, doc_id)
+        if doc is None:
+            continue
+        if doc.get("status") != "cancelled":
+            for event_id in doc.get("event_ids") or []:
+                try:
+                    _calendar().cancel(event_id)
+                except Exception as e:  # noqa: BLE001 - the invite is a courtesy
+                    current_app.logger.warning("couldn't cancel invite %s: %s", event_id, e)
+        store.delete(BOOKINGS, doc_id)
+        done += 1
+    current_app.logger.warning("user %s deleted %s requests", _me()["id"], done)
+    return jsonify({"deleted": done})

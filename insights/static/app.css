@@ -847,3 +847,24 @@ table.mix th[scope="row"] { font-weight: 400; }
 @media (max-width: 680px) {
   .tools > .search, .tools > select, .tools > .term-select, .tools > .tag-filter, .tools > input { flex: 1 1 100%; width: 100%; max-width: none; }
 }
+
+/* --- Requests: the whole school ------------------------------------------- */
+.req-tools select { border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper); padding: 6px 8px; font-size: 14px; max-width: 100%; }
+.req-count { margin: 0; padding: 10px 16px 4px; color: var(--pencil); font-size: 13px; }
+.req-table td .sub { display: block; font-size: 13px; }
+.req-table td.when { min-width: 0; }
+.req-table th.pick-col, .req-table td.pick-col { width: 28px; padding-right: 0; min-width: 0; }
+.req-table tr.is-cancelled td { opacity: 0.6; }
+.type-tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; margin-right: 2px; }
+.type-absence { background: var(--ink-wash); color: var(--ink); }
+.type-booking { background: #efe8f6; color: #5b3a7a; }
+.more-row { padding: 8px 16px 14px; margin: 0; }
+.bulk-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--sheet); border-radius: 0 0 var(--radius) var(--radius); }
+.bulk-bar > span { font-weight: 600; margin-right: auto; }
+@media (max-width: 640px) {
+  .req-tools select { flex: 1 1 45%; }
+  .req-table thead { display: none; }
+  .req-table tr { display: grid; grid-template-columns: 28px 1fr; padding: 8px 12px; border-top: 1px solid var(--rule); }
+  .req-table td { border: 0; padding: 2px 4px; grid-column: 2; }
+  .req-table td.pick-col { grid-column: 1; grid-row: 1 / span 4; }
+}

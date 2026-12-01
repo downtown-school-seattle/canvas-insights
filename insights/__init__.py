@@ -15,7 +15,7 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, curriculum, desk, evals, lti, oauth, planner, settings_page, support, web
+from . import api, counseling, curriculum, desk, evals, home, lti, oauth, planner, recovery, settings_page, support, web
 from .google import make_calendar
 from .store import make_store
 from .config import Settings
@@ -63,8 +63,37 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         calendar=make_calendar(settings, http),
     )
 
-    for bp in (lti.bp, oauth.bp, api.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp, settings_page.bp, web.bp):
+    for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
+               recovery.bp, counseling.bp, settings_page.bp, web.bp):
         app.register_blueprint(bp)
+
+    # A switched-off part of Insights: its pages say so and its API refuses.
+    feature_paths = (
+        ("/api/requests/absence", "absences"), ("/api/requests/bookings", "bookings"),
+        ("/api/requests/assessments", "bookings"),
+        ("/support", "support"), ("/api/support", "support"), ("/curriculum", "curriculum"),
+        ("/api/curriculum", "curriculum"), ("/planner", "planner"), ("/api/planner", "planner"),
+        ("/evals", "evals"), ("/api/evals", "evals"), ("/recovery", "recovery"), ("/api/recovery", "recovery"),
+        ("/counseling", "counseling"), ("/api/counseling", "counseling"),
+    )
+
+    @app.before_request
+    def feature_switch():
+        from flask import jsonify, render_template
+
+        from . import settings_store
+
+        path = request.path
+        for prefix, name in feature_paths:
+            if path == prefix or path.startswith(prefix + "/") or (prefix.endswith("absence") and path.startswith(prefix)):
+                if settings_store.feature_on(name):
+                    return None
+                label = settings_store.FEATURES[name]
+                if path.startswith("/api/"):
+                    return jsonify({"error": "off", "message": f"{label} is switched off for the school."}), 404
+                return render_template("message.html", title=label,
+                                       message=f"{label} is switched off. An Insights admin can switch it on in Settings."), 404
+        return None
 
     @app.context_processor
     def app_nav():
@@ -91,6 +120,26 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return False
 
+        def sees_recovery():
+            # Coordinators, and anyone Home found a plan for.
+            try:
+                from . import settings_store
+
+                return bool(session.get("recovery")) or settings_store.can_edit("recovery")
+            except Exception:  # noqa: BLE001
+                return False
+
+        def sees_counseling():
+            # Counselors; students in the class years counseling works with
+            # (decided by the page, which hides itself if there's nothing);
+            # teachers asked for recommendation letters.
+            try:
+                from . import counseling
+
+                return counseling.sees_page()
+            except Exception:  # noqa: BLE001
+                return False
+
         def sees_evals():
             # Reviewers always; teachers (their results live there); students
             # while evaluations are running.
@@ -105,9 +154,22 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return False
 
+        def on(name):
+            from . import settings_store
+
+            try:
+                return settings_store.feature_on(name)
+            except Exception:  # noqa: BLE001
+                return True
+
+        launched = bool(session.get("user") and session.get("desk"))
         admin = bool((session.get("desk") or {}).get("admin"))
-        return {"nav": {"admin": admin, "staff": admin or bool(session.get("staff")),
-                        "settings": can_change_settings(), "planner": sees_planner(), "evals": sees_evals()}}
+        return {"nav": {"admin": admin and on("support"), "staff": (admin or bool(session.get("staff"))) and on("curriculum"),
+                        "settings": can_change_settings(), "planner": sees_planner() and on("planner"),
+                        "evals": sees_evals() and on("evals"), "home": launched,
+                        "requests": on("absences") or on("bookings"),
+                        "recovery": launched and on("recovery") and sees_recovery(),
+                        "counseling": launched and on("counseling") and sees_counseling()}}
 
     @app.after_request
     def security_headers(resp):
@@ -123,7 +185,8 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             if name in request.cookies:
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
-        if request.path.startswith(("/api/", "/courses/", "/support", "/requests", "/curriculum", "/evals", "/planner", "/settings", "/lti/launch", "/oauth/")):
+        if request.path.startswith(("/api/", "/courses/", "/home", "/support", "/requests", "/curriculum", "/evals", "/planner",
+                                     "/recovery", "/counseling", "/settings", "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

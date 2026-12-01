@@ -56,15 +56,12 @@ SMALL_CLASS = 5
 
 DEFAULT_SCALE = ["Strongly Disagree", "Disagree", "Neutral", "Agree", "Strongly Agree"]
 
-# The school's form as of 2025-26. Keys are the BigQuery column names.
+# A starting form; reviewers change it on the Questions tab. Keys are the BigQuery column names.
 DEFAULT_FORM = {
-    "intro": ("The Downtown School has a feedback oriented culture. Your time and effort in filling out this "
-              "survey honestly demonstrates a commitment to care for our community. Please know that your answers "
-              "are confidential, but not anonymous. Your teachers will not see names associated with answers, but "
-              "will be able to aggregate data from surveys to compare answers by various identity groupings like "
-              "gender, race, grade level, students with learning support plans, etc. Collecting email addresses "
-              "allows us to do this. Gathering this data will ensure that we are serving all students equitably to "
-              "the best of our ability. Feel free to connect with me directly if you have any questions. Thanks! Sue"),
+    "intro": ("Thank you for taking the time to answer honestly: your feedback helps your teachers and the "
+              "school. Your answers are confidential, but not anonymous. Teachers never see who wrote what, and "
+              "only see results after a reviewer has read them. The school can look at results across groups of "
+              "students, to make sure every student is served well."),
     "scale": DEFAULT_SCALE,
     "sections": [
         {"key": "balance", "title": "Balance", "comment_key": "balance_comment",
@@ -785,6 +782,73 @@ def close_window(wid):
             return d
         w = _store().update(WINDOWS, wid, change)
     return jsonify(_window_summary({**w, "id": wid}, now))
+
+
+def _forget_window(wid: str) -> int:
+    """Delete a course's evaluation and its responses. Responses already
+    copied to BigQuery are listed so the nightly job deletes them there too."""
+    store = _store()
+    gone, exported = 0, []
+    for r in _responses(wid):
+        if r.get("exported_at"):
+            exported.append(r["id"])
+        store.delete(RESPONSES, r["id"])
+        gone += 1
+    store.delete(WINDOWS, wid)
+    if exported:
+        def change(d):
+            d = d or {}
+            d["response_ids"] = sorted(set(d.get("response_ids") or []) | set(exported))
+            return d
+        if store.get(META, "deleted") is None:
+            store.put(META, "deleted", {"response_ids": []})
+        store.update(META, "deleted", change)
+    return gone
+
+
+@bp.route("/api/evals/windows/<wid>/cancel", methods=["POST"])
+@_guard
+def cancel_window(wid):
+    """A teacher takes back an evaluation opened by mistake, before anyone
+    has answered."""
+    w = _store().get(WINDOWS, wid)
+    if not w:
+        raise Refusal(404, "No such evaluation.")
+    if w["teacher_id"] != _me()["id"]:
+        _need_reviewer()
+    if _responses(wid):
+        raise Refusal(400, "Students have already answered, so a reviewer has to delete it.")
+    _forget_window(wid)
+    current_app.logger.info("evaluation %s cancelled by user %s", wid, _me()["id"])
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/evals/review/windows/<wid>/delete", methods=["POST"])
+@_guard
+def delete_window(wid):
+    """Reviewers: delete a course's evaluation and every response (a test
+    run, a course opened by mistake). Also removed from BigQuery overnight."""
+    _need_reviewer()
+    if not _store().get(WINDOWS, wid):
+        raise Refusal(404, "No such evaluation.")
+    n = _forget_window(wid)
+    current_app.logger.warning("evaluation %s and %s responses deleted by user %s", wid, n, _me()["id"])
+    return jsonify({"ok": True, "responses": n})
+
+
+@bp.route("/api/evals/terms/<tid>/delete", methods=["POST"])
+@_guard
+def delete_term(tid):
+    """Reviewers: delete a whole term, every course in it and every response."""
+    _need_reviewer()
+    if not _store().get(TERMS, tid):
+        raise Refusal(404, "No such term.")
+    n = 0
+    for w in _store().query(WINDOWS, "term", "==", tid):
+        n += _forget_window(w["id"])
+    _store().delete(TERMS, tid)
+    current_app.logger.warning("evaluation term %s and %s responses deleted by user %s", tid, n, _me()["id"])
+    return jsonify({"ok": True, "responses": n})
 
 
 @bp.route("/api/evals/results/<wid>")

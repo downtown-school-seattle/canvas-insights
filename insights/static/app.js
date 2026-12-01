@@ -102,7 +102,7 @@
   function inGroup(st) { return state.group === "all" || st.group_keys.includes(state.group); }
   // Each tag is a button: choosing it shows only students with that tag.
   // Differentiation tags, by key. Chips show the tag's own name (the set
-  // name, like "DTS Managed 1", repeats on every tag and is left to the
+  // name, like "School Managed 1", repeats on every tag and is left to the
   // picker); the full name is on hover. Each chip filters to its tag.
   function tagGroup(key) { return state.data.groups.find((g) => g.key === key); }
   function tagShort(key) { const g = tagGroup(key); return g ? g.short || g.label : ""; }

@@ -56,6 +56,7 @@
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
     if (resp.status === 401 && out.reauth_url) { location.href = out.reauth_url; throw new Error("Signing you in to Canvas…"); }
     if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    if (opts.method === "POST" && window.Insights) window.Insights.clearCache();
     return out;
   }
 
@@ -319,6 +320,13 @@
       state = el("span", {}, ["Closed. " + plural(w.responses, "response") + (w.enrolled ? " from " + w.enrolled + " students" : "") + ". ",
         w.approved ? el("strong", { text: "Results shared" }) : el("span", { class: "muted", text: "Waiting for a reviewer" })]);
       actions = w.approved ? [el("a", { class: "control primary", href: "#results/" + w.id, text: "See results" })] : [minutes, el("button", { type: "button", class: "control", text: "Open again", on: { click: () => go({ minutes: minutes.value }) } })];
+    }
+    if (w && w.state !== "not_opened" && !w.responses && !w.approved) {
+      // Opened by mistake and nobody answered: take it back completely.
+      actions.push(el("button", { type: "button", class: "control danger-quiet", text: "Remove", title: "Opened by mistake? Remove it; nobody has answered.", on: { click: async () => {
+        if (!confirm("Remove this evaluation? Nobody has answered it yet.")) return;
+        try { await api("/api/evals/windows/" + w.id + "/cancel", {}); base = await api("/api/evals"); route(); } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+      } } }));
     }
     return el("li", { class: w && w.state === "open" ? "is-open" : "" }, [
       el("div", { class: "ce-name" }, [el("strong", { text: c.course }), state]),
@@ -922,9 +930,16 @@
       if (!closing) return confirmRow.querySelector(".primary").click();
       ask.hidden = true; confirmRow.hidden = false;
     } } });
-    return el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: closing ? "Close this term" : "This term is closed" }),
+    const del = el("button", { type: "button", class: "control danger-quiet", text: "Delete " + term.label + " entirely", on: { click: async () => {
+      const typed = prompt("This deletes every course and every response in " + term.label + ", here and (overnight) in BigQuery. It can't be undone. Type DELETE to go ahead.");
+      if (typed !== "DELETE") return;
+      try { await api("/api/evals/terms/" + term.id + "/delete", {}); reviewTerm = ""; base = await api("/api/evals"); route(); }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    return el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: closing ? "Close or delete this term" : "This term is closed" }),
       el("p", { class: "muted", text: closing ? "When the term's evaluations are done. Results stay; you can still share them, and reopen the term later." : "Teachers can't open evaluations in it. Reopen it to let them." }),
-      ask, confirmRow, msg]);
+      ask, confirmRow, msg,
+      el("p", { class: "muted term-delete", text: "Started a term by mistake, or only for practice? Deleting it removes its courses and responses for good." }), del]);
   }
 
   function stateText(w) {
@@ -1016,8 +1031,17 @@
         try { await api("/api/evals/review/windows/" + wid + "/labels", { teacher_label: tl.value, course_label: cl.value }); lmsg.textContent = "Saved."; } catch (e) { lmsg.textContent = e.message; }
       } } }), lmsg])]);
 
+    const dmsg = el("p", { class: "status", role: "status" });
+    const danger = el("details", { class: "sheet pad danger-zone" }, [el("summary", { class: "sheet-h", text: "Delete this course's evaluation" }),
+      el("p", { class: "muted", text: "For a test run or a course opened by mistake. Deletes every response (" + w.responses + ") here and, overnight, from BigQuery. The teacher can open it again. This can't be undone." }),
+      el("button", { type: "button", class: "control danger", text: "Delete " + plural(w.responses, "response") + " and this evaluation", on: { click: async (e) => {
+        if (!confirm("Delete " + w.course_name + "'s evaluation and " + plural(w.responses, "response") + " for good?")) return;
+        e.target.disabled = true;
+        try { await api("/api/evals/review/windows/" + wid + "/delete", {}); location.hash = "#review"; }
+        catch (err) { e.target.disabled = false; dmsg.textContent = err.message; dmsg.className = "status error"; }
+      } } }), dmsg]);
     view.replaceChildren(...[el("p", { class: "back" }, el("a", { href: "#review", text: "All courses" })), decision, labels,
-      ...resultsView(r, opts), responsesBlock(r, wid), revealLog(r)].filter(Boolean));
+      ...resultsView(r, opts), responsesBlock(r, wid), revealLog(r), danger].filter(Boolean));
   }
 
   function responsesBlock(r, wid) {
@@ -1182,6 +1206,6 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
-  api("/api/evals").then((out) => { base = out; route(); })
+  window.Insights.cached("/api/evals", 30000, (d) => { base = d; if (location.hash.slice(1) === "") route(); }).then((out) => { base = out; route(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 })();

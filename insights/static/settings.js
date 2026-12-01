@@ -44,6 +44,7 @@
     try { resp = await fetch(path, opts); } catch (e) { throw new Error("Couldn't reach Insights. Check your connection and try again."); }
     try { out = await resp.json(); } catch (e) { /* not JSON */ }
     if (!resp.ok) throw new Error(out.message || "Something went wrong (HTTP " + resp.status + ").");
+    if (opts.method === "POST" && window.Insights) window.Insights.clearCache();
     return out;
   }
 
@@ -118,6 +119,7 @@
       test_minutes: f.test_minutes.value, min_gap_minutes: f.min_gap_minutes.value,
       booking_notice_hours: f.booking_notice_hours.value, absence_lookahead_days: f.absence_lookahead_days.value,
       requests_keep_days: f.requests_keep_days.value, teacher_reminders: f.teacher_reminders.value,
+      test_time_note: f.test_time_note ? f.test_time_note.value : "",
       absence_reasons: copy(f.absence_reasons.value), test_start_times: copy(f.test_start_times.value),
     };
     // One row per accommodation: its note and its sittings travel with it, so renaming keeps them.
@@ -175,6 +177,9 @@
           numberField(f.min_gap_minutes, draft, "min_gap_minutes", "minutes"),
           numberField(f.booking_notice_hours, draft, "booking_notice_hours", "hours"),
         ]),
+        (() => { const id = fid("ttn"); return el("div", { class: "field" }, [el("label", { for: id, text: "Note under the start times" }),
+          el("p", { class: "hint", text: "Optional. Shown to students when they book, e.g. “There's no testing during lunch.”" }),
+          el("input", { type: "text", id, value: draft.test_time_note, maxlength: "300", on: { input: (e) => { draft.test_time_note = e.target.value; } } })]); })(),
       ]),
       section("Planned absences", "", [
         textRows("Reasons", "What students choose from when they plan an absence.", draft.absence_reasons, "Reason"),
@@ -299,10 +304,22 @@
 
   function adminsArea(area) {
     const owners = area.owners || [];
-    if (!owners.length) return [];
-    return [section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
-      el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
+    const off = new Set(area.fields.features_off ? area.fields.features_off.value : []);
+    const boxes = (area.features || []).map((f) => el("label", { class: "check" }, [
+      el("input", { type: "checkbox", checked: !off.has(f.key), on: { change: (e) => { if (e.target.checked) off.delete(f.key); else off.add(f.key); } } }),
+      " " + f.label]));
+    const out = [section("What Insights does here", "Switch off anything your school doesn't use: it leaves the menu, and its pages and data stay put until it's switched back on.", [
+      el("div", { class: "checks feature-checks" }, boxes),
+      saveBar(area, () => ({ features_off: [...off] })),
     ])];
+    if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
+      el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
+    ]));
+    return out;
+  }
+
+  function roleArea(key, title, hint, link, linkText) {
+    return [section(title, hint, [el("p", {}, el("a", { class: "control", href: link, text: linkText }))])];
   }
 
   function evalsArea() {
@@ -335,8 +352,11 @@
   function editorsBlock(area) {
     const names = { requests: "Requests settings", support: "Student support settings", curriculum: "the curriculum map's shared lists, and every course page",
       evals: "nothing here on their own: only the people below see course evaluation responses",
+      recovery: "every work recovery plan", counseling: "every student's college counseling page",
       planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
     if (area.key === "admins") return peopleBlock("admins", "Insights admins", "Insights admins name the people for every other area here, change every setting, see every student's requests and run school-wide reads from Canvas. Once anyone is named, a Canvas admin role on its own (such as Advisor) isn't enough." + ((area.owners || []).length ? "" : " Keep at least one."), area.editors);
+    if (area.key === "recovery") return peopleBlock("recovery", "Coordinators", "Coordinators start work recovery plans, see every plan and remind teachers. Insights admins can too. Teachers see only their own students' plans; students see their own.", area.editors);
+    if (area.key === "counseling") return peopleBlock("counseling", "Counselors", "Counselors see every student's college counseling page: questionnaire answers, college lists and recommendation letters. Insights admins can too.", area.editors);
     if (area.key === "evals") return peopleBlock("evals", "Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here.", area.editors);
     return peopleBlock(area.key, "Who can change these", "Insights admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
   }
@@ -386,7 +406,10 @@
         peopleBlock("booking_viewers", "Can see every accommodation booking", "For learning support: they see every student's accommodated test bookings, read-only. Teachers always see bookings in their own classes.", area.booking_viewers || [])]
       : area.key === "support" ? supportArea(area)
       : area.key === "planner" ? plannerArea(area) : area.key === "evals" ? evalsArea()
-      : area.key === "admins" ? adminsArea(area) : curriculumArea(area);
+      : area.key === "admins" ? adminsArea(area)
+      : area.key === "recovery" ? roleArea("recovery", "Work recovery", "Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part.", "/recovery", "Open work recovery")
+      : area.key === "counseling" ? roleArea("counseling", "College counseling", "Counselors build questionnaires for each class year, follow every senior's college list and recommendation letters, and see each student's answers in one place.", "/counseling", "Open college counseling")
+      : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;
   }

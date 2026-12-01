@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Home · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app home" id="app">
+  {% set current = "home" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      <p class="school">{{ school_name }}</p>
+      <h1 id="title">{% if first %}Hi, {{ first }}{% else %}Insights{% endif %}</h1>
+    </div>
+  </header>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+</div>
+<script src="{{ url_for('static', filename='home.js') }}" defer></script>
+{% endblock %}

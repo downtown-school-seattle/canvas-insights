@@ -103,7 +103,7 @@ def seed(store, year):
     store.put("app_settings", "school", {"editors": {"curriculum": [{"id": 7, "name": "Taylor Teacher"}]},
                                          "overrides": {}, "history": []})
     for uid, name, email in ((7, "Taylor Teacher", "taylor@example.org"), (8, "Sam Rivera", "sam@example.org"),
-                             (9, "Casey Brooks", "casey@example.org"), (10, "Nance Support", "nance@example.org")):
+                             (9, "Casey Brooks", "casey@example.org"), (10, "Noor Support", "noor@example.org")):
         store.put("people", str(uid), {"name": name, "email": email, "student": False})
 
     def page(key, name, units, status="draft", description=""):

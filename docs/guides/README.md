@@ -14,6 +14,8 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Teachers: write your course's scope and sequence](teachers-course-page.md)
 - [Curriculum leads: keep the shared lists](leads-shared-lists.md)
 - [Admins: change settings and choose who can](admins-settings.md)
+- [Coordinators and teachers: work recovery](work-recovery.md)
+- [Counselors, students and teachers: college counseling](college-counseling.md)
 
 "Insights" is the default name of the link in Canvas's left-hand menu; if
 your school renamed it, use your name.

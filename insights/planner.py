@@ -3,7 +3,7 @@
 Students see what they've taken (read from their Canvas courses), what
 they're taking now, and plan the years ahead from the school's course list;
 advisors approve each year's plan. Course requests still happen in the SIS
-(at DTS, The Hub): this is the planning and tracking, not registration.
+(the school information system): this is the planning and tracking, not registration.
 
 Credits count toward the graduation requirements (set by curriculum leads,
 starting from the family handbook's): each course credit goes to its subject
@@ -51,7 +51,7 @@ PARALLEL = 6
 MAX_TEXT = 1000
 HISTORY_KEEP = 200
 
-# The 2026-27 family handbook's graduation requirements, as the starting point.
+# Typical graduation requirements, as a starting point; people named for the planner change them.
 DEFAULT_REQUIREMENTS = [
     {"id": "english", "name": "English", "credits": 4},
     {"id": "language", "name": "Language", "credits": 2, "note": "One credit at level 3 or higher",
@@ -63,7 +63,7 @@ DEFAULT_REQUIREMENTS = [
     {"id": "health", "name": "Health", "credits": 0.5},
     {"id": "pe", "name": "Physical education", "credits": 1.5, "note": "30 hours of a class or sport is half a credit"},
     {"id": "interdisciplinary", "name": "Interdisciplinary", "credits": 1, "note": "From intensives"},
-    {"id": "electives", "name": "Electives", "credits": 5, "note": "Any department, Global Online Academy or Lakeside Summer"},
+    {"id": "electives", "name": "Electives", "credits": 5, "note": "Any department, or approved outside courses"},
 ]
 DEFAULT_RULES = {
     "service_hours_per_year": 10,
@@ -274,7 +274,7 @@ def catalog(cfg: dict) -> list[dict]:
         info = classify(code, e.get("name", ""), cfg)
         out[code.lower()] = {"code": code, "name": e.get("name") or code, "subject": info["subject"],
                              "credits": info["credits"] or term_credits(e.get("term", ""), None, None),
-                             "lab": info["lab"], "level": info["level"], "note": ""}
+                             "lab": info["lab"], "level": info["level"], "note": "", "after": []}
     for c in cfg["catalog"]:
         if not c.get("code"):
             continue
@@ -283,7 +283,8 @@ def catalog(cfg: dict) -> list[dict]:
             continue
         out[c["code"].lower()] = {"code": c["code"], "name": c.get("name") or c["code"],
                                   "subject": c.get("subject") or "electives", "credits": float(c.get("credits") or 1),
-                                  "lab": bool(c.get("lab")), "level": c.get("level"), "note": c.get("note", "")}
+                                  "lab": bool(c.get("lab")), "level": c.get("level"), "note": c.get("note", ""),
+                                  "after": c.get("after") or []}
     return sorted(out.values(), key=lambda c: (c["subject"], c["code"]))
 
 
@@ -988,7 +989,10 @@ def save_config(acc):
                         "credits": _num(c.get("credits") or 1, 0.25, 4, f"Credits for {code}"),
                         "lab": bool(c.get("lab")), "offered": c.get("offered") is not False,
                         "level": int(c["level"]) if str(c.get("level") or "").isdigit() else None,
-                        "note": _text(c.get("note"), 200)})
+                        "note": _text(c.get("note"), 200),
+                        # Courses that usually come first, e.g. "M200, M210".
+                        "after": [x for x in re.split(r"[,\s]+", _text(c.get("after") if isinstance(c.get("after"), str)
+                                                                         else ", ".join(c.get("after") or []), 200)) if x][:8]})
         changes["catalog"] = cat
     if "rules" in body:
         r = body["rules"] or {}

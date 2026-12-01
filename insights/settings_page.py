@@ -54,6 +54,7 @@ def _area(key: str) -> dict:
         except StoreError:
             pass
         out["owners"] = [{"id": pid, "name": known.get(pid, f"Canvas user {pid}")} for pid in sorted(ss.owner_ids())]
+        out["features"] = [{"key": k, "label": v} for k, v in ss.FEATURES.items()]
     return out
 
 

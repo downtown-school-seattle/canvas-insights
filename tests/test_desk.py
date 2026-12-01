@@ -111,9 +111,9 @@ def school_day(at_least):
 # --- Launch ---------------------------------------------------------------------
 
 
-def test_students_land_on_requests_and_admins_on_student_support(student, teacher):
-    assert student.landing == "/requests"
-    assert teacher.landing == "/support"
+def test_everyone_lands_on_home(student, teacher):
+    assert student.landing == "/home"
+    assert teacher.landing == "/home"
     assert student.get("/support").status_code == 401  # not for students
     me = student.get("/api/requests/me").get_json()
     assert [c["name"] for c in me["student_courses"]] == ["Algebra 1", "Chemistry"]

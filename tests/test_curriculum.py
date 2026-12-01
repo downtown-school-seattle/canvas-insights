@@ -356,7 +356,7 @@ def test_rules_on_real_titles():
     from insights.analytics import assignment_kind
     from insights.config import SchoolSettings
 
-    # Titles like these are in DTS's Canvas this year.
+    # Titles like these are in a real school's Canvas this year.
     assert summative_type("Projectiles & Inertia Quest") == "test"  # not a "project"
     assert summative_type("Proyecto: Altar") == "project"
     assert summative_type("Examen oral: Mi lugar favorito") == "oral"

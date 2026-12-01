@@ -8,7 +8,7 @@ from .test_desk import ADMIN_ROLE, DEVON, STUDENT_ROLE, FakeCalendar, Person, bo
 from .fake_canvas import TEACHER_ID
 
 INSTRUCTOR_ROLE = "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
-NANCE = 2001
+NOOR = 2001
 
 
 @pytest.fixture
@@ -29,8 +29,8 @@ def admin(desk_app, fake):
 
 
 @pytest.fixture
-def nance(desk_app, fake):
-    return Person(desk_app, fake, NANCE, INSTRUCTOR_ROLE, "nance@school.test", "Nance Support")
+def noor(desk_app, fake):
+    return Person(desk_app, fake, NOOR, INSTRUCTOR_ROLE, "noor@school.test", "Noor Support")
 
 
 @pytest.fixture
@@ -42,24 +42,25 @@ def area(person, key):
     return next(a for a in person.get("/api/settings").get_json()["areas"] if a["key"] == key)
 
 
-def test_only_admins_and_named_people_see_settings(admin, nance, student):
+def test_only_admins_and_named_people_see_settings(admin, noor, student):
     assert student.get("/api/settings").status_code == 403
     assert student.get("/settings").status_code == 403
-    assert nance.get("/api/settings").status_code == 403
-    assert nance.get("/api/requests/me").get_json()["settings"] is False
+    assert noor.get("/api/settings").status_code == 403
+    assert noor.get("/api/requests/me").get_json()["settings"] is False
     data = admin.get("/api/settings").get_json()
-    assert [a["key"] for a in data["areas"]] == ["admins", "requests", "support", "curriculum", "planner", "evals"]
+    assert [a["key"] for a in data["areas"]] == ["admins", "requests", "support", "curriculum", "planner", "evals",
+                                                      "recovery", "counseling"]
     assert admin.get("/settings").status_code == 200
-    # An admin names Nance for Requests only.
-    found = admin.get("/api/people?q=nance").get_json()["people"]
-    assert found == [{"id": NANCE, "name": "Nance Support", "detail": "nance@school.test"}]
+    # An admin names Noor for Requests only.
+    found = admin.get("/api/people?q=noor").get_json()["people"]
+    assert found == [{"id": NOOR, "name": "Noor Support", "detail": "noor@school.test"}]
     assert admin.post("/api/settings/requests/editors", {"people": found}).status_code == 200
-    assert [a["key"] for a in nance.get("/api/settings").get_json()["areas"]] == ["requests"]
-    assert nance.get("/api/requests/me").get_json()["settings"] is True
-    assert nance.post("/api/settings/support", {"values": {"low_grade_threshold": 60}}).status_code == 403
-    assert nance.post("/api/settings/requests/editors", {"people": []}).status_code == 403
+    assert [a["key"] for a in noor.get("/api/settings").get_json()["areas"]] == ["requests"]
+    assert noor.get("/api/requests/me").get_json()["settings"] is True
+    assert noor.post("/api/settings/support", {"values": {"low_grade_threshold": 60}}).status_code == 403
+    assert noor.post("/api/settings/requests/editors", {"people": []}).status_code == 403
     # Only Canvas accounts, by id: an email address alone isn't accepted.
-    assert admin.post("/api/settings/requests/editors", {"people": ["nance@school.test"]}).status_code == 400
+    assert admin.post("/api/settings/requests/editors", {"people": ["noor@school.test"]}).status_code == 400
 
 
 def test_changing_accommodations_takes_effect_without_a_redeploy(admin, student, desk_app):
@@ -169,16 +170,16 @@ def test_pages_still_work_if_the_settings_store_fails(admin, desk_app):
 
 
 def test_people_are_matched_on_canvas_id_not_email(admin, desk_app, fake):
-    # Someone who sets their Canvas email to Nance's isn't Nance.
-    admin.post("/api/settings/requests/editors", {"people": [{"id": NANCE, "name": "Nance Support"}]})
-    impostor = Person(desk_app, fake, 2002, INSTRUCTOR_ROLE, "nance@school.test", "Not Nance")
+    # Someone who sets their Canvas email to Noor's isn't Noor.
+    admin.post("/api/settings/requests/editors", {"people": [{"id": NOOR, "name": "Noor Support"}]})
+    impostor = Person(desk_app, fake, 2002, INSTRUCTOR_ROLE, "noor@school.test", "Not Noor")
     assert impostor.get("/api/settings").status_code == 403
 
 
-def test_people_search_leaves_out_students_and_needs_permission(admin, nance, student):
-    assert [p["name"] for p in admin.get("/api/people?q=school").get_json()["people"]] == ["Avery Admin", "Nance Support"]
+def test_people_search_leaves_out_students_and_needs_permission(admin, noor, student):
+    assert [p["name"] for p in admin.get("/api/people?q=school").get_json()["people"]] == ["Avery Admin", "Noor Support"]
     assert student.get("/api/people?q=dev").status_code == 403
-    assert nance.get("/api/people?q=dev").status_code == 403
+    assert noor.get("/api/people?q=dev").status_code == 403
 
 
 def test_patterns_that_could_freeze_insights_are_refused(admin):
@@ -275,7 +276,7 @@ def test_named_people_see_every_request_read_only(make_app, fake):
     app = make_app(insights_admins=(TEACHER_ID,))
     app.extensions["calendar"] = FakeCalendar()
     head = Person(app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
-    nance = Person(app, fake, 31, INSTRUCTOR_ROLE, "nance@school.test", "Nance Support")
+    noor = Person(app, fake, 31, INSTRUCTOR_ROLE, "noor@school.test", "Noor Support")
     store = app.extensions["request_store"]
     store.put("absences", "a1", {"student_id": DEVON, "student_name": "Devon", "start": "2099-01-05", "end": "2099-01-06",
                                          "reasons": ["Family"], "status": "active", "created_at": "2098-12-01T00:00:00Z",
@@ -283,21 +284,21 @@ def test_named_people_see_every_request_read_only(make_app, fake):
     store.put("bookings", "b1", {"student_id": DEVON, "student_name": "Devon", "course_id": COURSE_ID, "course_name": "Algebra",
                                          "date": "2099-01-07", "start": "09:00", "status": "scheduled", "event_ids": [],
                                          "accommodations": ["Extended time"], "created_at": "2098-12-01T00:00:00Z"})
-    assert nance.get("/api/requests?scope=all").get_json().get("all") is None
-    assert nance.get("/api/requests/absences/a1").status_code == 404
-    assert nance.post("/api/settings/absence_viewers/editors", {"people": [{"id": 31, "name": "Nance"}]}).status_code == 403
-    assert head.post("/api/settings/absence_viewers/editors", {"people": [{"id": 31, "name": "Nance Support"}]}).status_code == 200
+    assert noor.get("/api/requests?scope=all").get_json().get("all") is None
+    assert noor.get("/api/requests/absences/a1").status_code == 404
+    assert noor.post("/api/settings/absence_viewers/editors", {"people": [{"id": 31, "name": "Noor"}]}).status_code == 403
+    assert head.post("/api/settings/absence_viewers/editors", {"people": [{"id": 31, "name": "Noor Support"}]}).status_code == 200
     with app.app_context():
         settings_store.forget()
-    me = nance.get("/api/requests/me").get_json()
+    me = noor.get("/api/requests/me").get_json()
     assert me["sees_all"] == {"absences": True, "bookings": False} and me["admin"] is False
-    all_ = nance.get("/api/requests?scope=all").get_json()["all"]
+    all_ = noor.get("/api/requests?scope=all").get_json()["all"]
     assert [a["id"] for a in all_["absences"]] == ["a1"] and "bookings" not in all_
-    assert nance.get("/api/requests/absences/a1").get_json()["relation"] == "viewer"
-    assert nance.post("/api/requests/absences/a1/cancel", {}).status_code == 403
-    assert nance.get("/api/settings").status_code == 403  # seeing requests isn't changing settings
-    head.post("/api/settings/booking_viewers/editors", {"people": [{"id": 31, "name": "Nance Support"}]})
+    assert noor.get("/api/requests/absences/a1").get_json()["relation"] == "viewer"
+    assert noor.post("/api/requests/absences/a1/cancel", {}).status_code == 403
+    assert noor.get("/api/settings").status_code == 403  # seeing requests isn't changing settings
+    head.post("/api/settings/booking_viewers/editors", {"people": [{"id": 31, "name": "Noor Support"}]})
     with app.app_context():
         settings_store.forget()
-    assert [b["id"] for b in nance.get("/api/requests?scope=all").get_json()["all"]["bookings"]] == ["b1"]
-    assert nance.post("/api/requests/bookings/b1/cancel", {}).status_code == 403
+    assert [b["id"] for b in noor.get("/api/requests?scope=all").get_json()["all"]["bookings"]] == ["b1"]
+    assert noor.post("/api/requests/bookings/b1/cancel", {}).status_code == 403
