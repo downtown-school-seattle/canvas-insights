@@ -270,3 +270,7 @@
 .filters .check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
 .evals .filters { align-items: center; }
 .quiet-link { color: inherit; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.course-depts td input[type="text"], .bulk-dept input[type="text"] { min-width: 180px; }
+.course-depts .pick-cell { width: 1%; min-width: 0; padding-right: 0; }
+.bulk-dept input[type="text"] { padding: 6px 10px; }
+.bulk-dept { gap: 8px; align-items: center; margin: 8px 0 10px; }

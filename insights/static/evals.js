@@ -692,7 +692,7 @@
     const breakdown = el("section", { class: "sheet pad" }, [
       el("h2", { class: "sheet-h", text: "Breakdown" }),
       el("div", { class: "row wrap fac-tools" }, [segGroup, sortSel]),
-      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" && !d.departments_set ? " Departments come from course codes set on the Settings page (Curriculum map)." : "") }),
+      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" ? " Departments come from course codes (Settings → Curriculum map), or from Course departments below for courses without a code, like earlier terms from the Cognito form." : "") }),
       el("div", { class: "table-wrap" }, el("table", { class: "heat grouped fac" }, [
         el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: GROUPS.find((g) => g[0] === fac.group)[1] }), el("th", { scope: "col", class: "num", text: "Responses" }),
           ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),
@@ -718,8 +718,60 @@
 
     view.replaceChildren(...[
       el("p", { class: "lede-quiet", text: "How the faculty does, all together. Narrow it with the menus, or click a row in the breakdown to look inside it. Earlier terms come from BigQuery; this year's from Insights. Comparisons by student groups (grade, learning support and so on) stay in BigQuery, which has the names." }),
-      el("div", { class: "filters" }, menus), chips, headline, over, secs, breakdown, statements,
+      el("div", { class: "filters" }, menus), chips, headline, over, secs, breakdown, statements, courseDepts(),
     ].filter(Boolean));
+  }
+
+  // Earlier terms came from a Cognito form that has only course names, so
+  // reviewers put each name in a department once (several at a time).
+  let deptOpen = false;
+  function courseDepts() {
+    const box = el("details", { class: "sheet pad names course-depts", open: deptOpen }, [el("summary", { class: "sheet-h", text: "Course departments" })]);
+    box.addEventListener("toggle", () => { deptOpen = box.open; });
+    const body = el("div", {}, status("", "Loading…"));
+    box.append(body);
+    (async () => {
+      let d;
+      try { d = await api("/api/evals/review/course-departments"); } catch (e) { body.replaceChildren(status("error", e.message)); return; }
+      const unset = d.courses.filter((c) => !c.department).length;
+      box.querySelector("summary").textContent = "Course departments" + (unset ? " (" + unset + " not set)" : " (all set)");
+      const listId = "deptNames";
+      const names = el("datalist", { id: listId }, d.departments.map((n) => el("option", { value: n })));
+      const picked = new Set();
+      const msg = el("span", { class: "status", role: "status" });
+      const save = async (courses, department) => {
+        msg.textContent = "Saving…"; msg.className = "status";
+        try {
+          await api("/api/evals/review/course-departments", { courses, department });
+          fac.data = null; deptOpen = true;
+          window.Insights.keepScroll(() => route());
+        } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+      };
+      const bulkIn = el("input", { type: "text", list: listId, placeholder: "Department", "aria-label": "Department for the ticked courses" });
+      const bulkBtn = el("button", { type: "button", class: "control", text: "Put ticked courses in it", disabled: true, on: { click: () => {
+        if (bulkIn.value.trim()) save([...picked], bulkIn.value.trim());
+      } } });
+      const sync = () => { bulkBtn.disabled = !picked.size; bulkBtn.textContent = picked.size ? "Put " + plural(picked.size, "course") + " in it" : "Put ticked courses in it"; };
+      const rows = d.courses.map((c) => {
+        const input = el("input", { type: "text", list: listId, value: c.chosen, placeholder: c.from_code || "Not set", "aria-label": "Department for " + c.course });
+        input.addEventListener("change", () => { if (input.value.trim() !== c.chosen) save([c.course], input.value.trim()); });
+        return el("tr", {}, [
+          el("td", { class: "pick-cell" }, el("input", { type: "checkbox", "aria-label": "Tick " + c.course, on: { change: (e) => { if (e.target.checked) picked.add(c.course); else picked.delete(c.course); sync(); } } })),
+          el("th", { scope: "row", text: c.course }),
+          el("td", { class: "muted", text: [c.earlier ? "earlier terms" : "", c.now ? "this year" : ""].filter(Boolean).join(", ") + " · " + plural(c.responses, "response") }),
+          el("td", {}, [input, c.from_code && !c.chosen ? el("span", { class: "muted small", text: " from its code" }) : null]),
+        ]);
+      });
+      body.replaceChildren(...[
+        el("p", { class: "muted", text: "Earlier terms came from a Cognito form that recorded only the course's name, so their department can't come from a course code. Type or pick a department for each course name (it's remembered for every term), or tick several and set them together. A department chosen here also overrides the code's. Clear the box to go back to the code's department." }),
+        names,
+        el("div", { class: "row wrap bulk-dept" }, [bulkIn, bulkBtn, msg]),
+        el("div", { class: "table-wrap" }, el("table", { class: "review-t names-t" }, [
+          el("thead", {}, el("tr", {}, ["", "Course name", "Where", "Department"].map((h) => el("th", { scope: "col", class: h ? null : "pick-cell", text: h })))),
+          el("tbody", {}, rows)])),
+      ]);
+    })();
+    return box;
   }
 
   // --- Reviewers: earlier terms -----------------------------------------------------

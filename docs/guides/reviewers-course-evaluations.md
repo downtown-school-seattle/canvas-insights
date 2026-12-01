@@ -42,7 +42,12 @@ the most room to grow and the strongest. Narrow it by school year, semester,
 department, teacher or course, or break it down by department, teacher,
 course or term and click a row to look inside it (a department opens its
 teachers, a teacher their courses, a course its terms). Departments come
-from course codes (Settings → Curriculum map).
+from course codes (Settings → Curriculum map). Earlier terms came from the
+Cognito form, which recorded only the course's name, so put those in a
+department under **Course departments** at the bottom of Faculty: type or
+pick a department for each course name, or tick several and set them
+together. It's remembered for every term, and a department chosen there also
+overrides the one from the code.
 
 **Earlier terms** lists results from the form used before Insights, copied
 from BigQuery each night without names. Teachers already see those terms'
