@@ -370,10 +370,21 @@ def _student_courses(client: CanvasClient, who: str) -> list[dict]:
     return sorted(seen.values(), key=lambda c: (c["start"] or c["end"], c["code"]))
 
 
+def _not_current_courses() -> set[int]:
+    """Courses an admin said don't count (Settings > Insights admins > Former
+    students), such as a Health course students are never taken out of."""
+    try:
+        return set(school_settings().not_current_courses)
+    except RuntimeError:  # outside the app
+        return set()
+
+
 def active_course(c: dict, today: date) -> bool:
     """A course the student is in right now: not concluded, and its term
     (and its own dates, if it has them) cover today."""
     if c.get("completed"):
+        return False
+    if c.get("course_id") and int(c["course_id"]) in _not_current_courses():
         return False
     for lo, hi in ((c.get("start"), c.get("end")), (c.get("course_start"), c.get("course_end"))):
         if lo and date.fromisoformat(lo) > today:
@@ -384,7 +395,10 @@ def active_course(c: dict, today: date) -> bool:
 
 
 def is_current(doc_or_courses, today: date) -> bool:
-    """A current student: in at least one active course."""
+    """A current student: in at least one active course, and not marked by an
+    admin as having left (for someone Canvas still has enrolled)."""
+    if isinstance(doc_or_courses, dict) and doc_or_courses.get("left_on") and doc_or_courses["left_on"] <= today.isoformat():
+        return False
     courses = doc_or_courses.get("history") if isinstance(doc_or_courses, dict) else doc_or_courses
     return any(active_course(c, today) for c in courses or [])
 

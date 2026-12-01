@@ -37,3 +37,35 @@ def test_former_students_are_listed_downloaded_and_deleted(papp, fake, admin, ad
     assert [(s["id"], s["holds"]["counseling"]) for s in d["students"]] == [(ALUM, 1)]
     assert admin.post("/api/cleanup/former/delete", {"ids": [ALUM], "confirm": True, "parts": ["counseling"]}).get_json()["deleted"] == 1
     assert admin.get("/api/cleanup/former").get_json()["students"] == []
+
+
+def test_a_course_students_stay_in_and_one_student_marked_as_left(papp, fake, admin, student):  # noqa: F811
+    from insights import settings_store
+
+    from .test_planner import OTHER_STUDENT
+
+    assert admin.post("/api/planner/refresh").status_code == 200
+    # Ola's only active course is course 20, say a Health course nobody is taken out of.
+    L = admin.get("/api/cleanup/lingering").get_json()
+    row = next(c for c in L["courses"] if c["id"] == 20)
+    assert row["only"] == 1 and row["names"] == ["Ola Other"]
+    r = admin.post("/api/settings/planner", {"values": {"not_current_courses": [20]}})
+    assert r.status_code == 200, r.get_json()
+    with papp.app_context():
+        settings_store.forget()
+    ids = [s["id"] for s in admin.get("/api/cleanup/former").get_json()["students"]]
+    assert OTHER_STUDENT in ids and DEVON not in ids
+    assert admin.get("/api/cleanup/lingering").get_json()["ignored"][0]["id"] == 20
+    admin.post("/api/settings/planner", {"values": {"not_current_courses": []}})
+    with papp.app_context():
+        settings_store.forget()
+
+    # One student Canvas still has enrolled: marked as left, then put back.
+    assert [s["id"] for s in admin.get("/api/cleanup/current?q=devon").get_json()["students"]] == [DEVON]
+    d = admin.post("/api/cleanup/left", {"id": DEVON, "on": "2026-01-05"}).get_json()
+    devon = next(s for s in d["students"] if s["id"] == DEVON)
+    assert devon["marked"] and devon["why"].startswith("Marked as left Jan 5, 2026")
+    assert DEVON not in {s["id"] for s in admin.get("/api/planner/students").get_json()["students"]}
+    d = admin.post("/api/cleanup/left", {"id": DEVON, "undo": True}).get_json()
+    assert DEVON not in {s["id"] for s in d["students"]}
+    assert student.post("/api/cleanup/left", {"id": DEVON}).status_code == 403

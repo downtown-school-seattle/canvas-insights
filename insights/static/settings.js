@@ -442,9 +442,57 @@
         msg.textContent = "Deleted " + plural(out.deleted, "record") + " for " + plural(n, "student") + "."; msg.className = "status ok";
       } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
     };
+    // Someone still listed as current: a course that never ends, or one student.
+    const stillBox = el("details", { class: "still-current" }, [el("summary", { text: "Someone who's left still shows as current?" })]);
+    let stillOpen = false;
+    stillBox.addEventListener("toggle", () => { stillOpen = stillBox.open; if (stillBox.open) drawStill(); });
+    async function drawStill() {
+      const body = el("div", { class: "still-body" }, status("", "Looking at courses…"));
+      stillBox.replaceChildren(stillBox.firstChild, body);
+      let L;
+      try { L = await api("/api/cleanup/lingering"); } catch (e) { body.replaceChildren(status("error", e.message)); return; }
+      const saveIgnored = async (ids, said) => {
+        try {
+          await api("/api/settings/planner", { values: { not_current_courses: ids } });
+          msg.textContent = said; msg.className = "status ok"; await load(); stillBox.open = true;
+        } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+      };
+      const ignoredIds = L.ignored.map((c) => c.id);
+      const courseLine = (c) => (c.code ? c.code + " " : "") + c.name + (c.term ? " (" + c.term + ")" : "");
+      const parts1 = [el("h3", { class: "sub-h", text: "A course students stay in" }),
+        el("p", { class: "hint", text: "Students are current while they're in any active course. If they stay enrolled in one that never ends (Health, an advisory) after they've left, it keeps them current. Courses that are the only one for some students:" })];
+      parts1.push(L.courses.length ? el("ul", { class: "plain still-list" }, L.courses.map((c) => el("li", {}, [
+        el("div", { class: "todo-main" }, [el("strong", { text: courseLine(c) }),
+          el("span", { class: "muted small", text: plural(c.only, "student") + " in only this course" + (c.names.length ? ": " + c.names.join(", ") + (c.only > c.names.length ? "…" : "") : "") + " · " + c.students + " in it in all" })]),
+        el("button", { type: "button", class: "control", text: "Doesn't count", on: { click: () => saveIgnored([...ignoredIds, c.id], courseLine(c) + " no longer makes anyone current.") } })]))) : el("p", { class: "muted", text: "No course is the only one keeping anyone current." }));
+      if (L.ignored.length) parts1.push(el("p", { class: "muted small", text: "Not counted:" }), el("ul", { class: "plain still-list" }, L.ignored.map((c) => el("li", {}, [
+        el("span", { class: "todo-main", text: courseLine(c) }),
+        el("button", { type: "button", class: "control quiet", text: "Count it again", on: { click: () => saveIgnored(ignoredIds.filter((i) => i !== c.id), courseLine(c) + " counts again.") } })]))));
+      const q = el("input", { type: "search", placeholder: "Find a current student", "aria-label": "Find a current student" });
+      const hits = el("ul", { class: "plain still-list" });
+      const day = el("input", { type: "date", value: new Date().toLocaleDateString("en-CA"), "aria-label": "Left on" });
+      let t = null;
+      q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(async () => {
+        if (q.value.trim().length < 2) return hits.replaceChildren();
+        try {
+          const r = await api("/api/cleanup/current?q=" + encodeURIComponent(q.value.trim()));
+          hits.replaceChildren(...(r.students.length ? r.students.map((s) => el("li", {}, [el("span", { class: "todo-main" }, [el("strong", { text: s.name }), el("span", { class: "muted small", text: " " + (s.email || "") })]),
+            el("button", { type: "button", class: "control", text: "Mark as left", on: { click: async () => {
+              try { d = await api("/api/cleanup/left", { id: s.id, on: day.value }); msg.textContent = s.name + " is now listed as a former student."; msg.className = "status ok"; draw(); }
+              catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+            } } })])) : [el("li", { class: "muted", text: "No current student by that name." })]));
+        } catch (e) { hits.replaceChildren(el("li", { class: "error", text: e.message })); }
+      }, 250); });
+      body.replaceChildren(...parts1, el("h3", { class: "sub-h", text: "One student" }),
+        el("p", { class: "hint", text: "Mark someone as left when Canvas still has them in a course. Insights treats them as a former student from that date; Canvas isn't changed, so remove them from the course there too." }),
+        el("div", { class: "row wrap" }, [q, el("label", { class: "wr-due" }, ["Left on ", day])]), hits);
+    }
+
     function draw() {
       const head = [el("h2", { class: "sheet-h", text: "Former students" }),
         el("p", { class: "hint", text: "Students who've graduated or aren't in any active course, from the 4-year planner's last read of Canvas" + (d.read_at ? " (" + new Date(d.read_at).toLocaleDateString() + ")" : "") + ". Read every student from Canvas on the 4-year planner first if it's been a while. Between terms, when nobody is in a course, only graduates are listed." })];
+      head.push(stillBox);
+      if (stillOpen && !stillBox.open) stillBox.open = true;
       if (!d.students.length) { box.replaceChildren(...head, el("p", { class: "empty", text: "No former students with records in Insights." }), msg); return; }
       const years = [...new Set(d.students.map((s) => s.class_of).filter(Boolean))].sort();
       const all = el("input", { type: "checkbox", "aria-label": "Select every former student", checked: d.students.every((s) => picked.has(s.id)),
@@ -453,7 +501,10 @@
       const rows = d.students.map((s) => el("tr", {}, [
         el("td", { class: "pick-cell" }, el("input", { type: "checkbox", checked: picked.has(s.id), "aria-label": "Select " + s.name, on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); bar(); } } })),
         el("th", { scope: "row" }, [s.name, el("span", { class: "muted small block", text: s.email || "" })]),
-        el("td", { text: s.why }),
+        el("td", {}, [s.why, s.marked ? el("button", { type: "button", class: "control quiet small", text: "Undo", on: { click: async () => {
+          try { d = await api("/api/cleanup/left", { id: s.id, undo: true }); picked.delete(s.id); msg.textContent = s.name + " is current again."; msg.className = "status ok"; draw(); }
+          catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+        } } }) : null]),
         el("td", { class: "small", text: Object.entries(s.holds).filter(([, n]) => n).map(([k, n]) => (k === "planner" || k === "counseling") ? label[k] : n + " " + label[k]).join(", ") || "Nothing else" }),
       ]));
       const pickYear = years.length > 1 ? el("select", { "aria-label": "Select a class", on: { change: (e) => {
