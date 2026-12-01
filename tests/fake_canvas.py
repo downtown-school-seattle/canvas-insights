@@ -468,7 +468,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             for gid, users in d["group_users"].items():
                 routes[f"/api/v1/groups/{gid}/users"] = (lambda u=users: self._paged(request, u))
         routes[f"/api/v1/accounts/{ACCOUNT_ID}/courses"] = lambda: self._paged(request, [
-            {**d["course"], "term": d.get("term", {}), "total_students": len(d["enrollments"])}
+            {**d["course"], "term": d.get("term", {}), "total_students": len(d["enrollments"]),
+             "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}]}
             for d in self.courses.values()
         ])
         if path in routes:

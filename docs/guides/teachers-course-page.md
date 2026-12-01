@@ -27,3 +27,8 @@ summatives so you don't retype them.
 Describe the course as it's taught now, not as it could be. Your department
 can leave comments on the page; they're only visible to your department and
 the leads.
+
+**Teaching a course that isn't running this year?** At the bottom of the
+map, open **Add a course from an earlier year**, find your Canvas course from
+the last year it ran, and choose **Add**. Its summatives come with it, and you
+can write its page like any other.

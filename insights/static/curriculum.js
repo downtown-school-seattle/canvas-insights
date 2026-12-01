@@ -198,8 +198,7 @@
       view.replaceChildren(...parts);
       return;
     }
-    const mine = data.me.keys || [];
-    if (mine.length) {
+    if (courses.some((c) => c.mine)) {
       const yours = courses.filter((c) => c.mine);
       parts.push(el("section", { class: "sheet yours" }, [
         el("h2", { class: "sheet-h", text: "Your courses" }),
@@ -220,8 +219,55 @@
         el("div", { class: "tiles" }, dc.map(tile)),
       ]));
     }
+    if (editable() && (data.me.lead || (data.me.keys || []).length)) parts.push(earlierBox());
     parts.push(el("p", { class: "fine", text: "Summatives are Canvas assignments marked (S) or in a summative group. Their type comes from keyword rules on the title, and teachers can correct it on the course page." }));
     view.replaceChildren(...parts);
+  }
+
+  // A course not running this school year (taught every other year, or
+  // last offered a while ago) can still go on the map, from its Canvas
+  // course in an earlier year.
+  function earlierBox() {
+    const box = el("details", { class: "sheet pad earlier" }, [el("summary", { class: "sheet-h", text: "Add a course from an earlier year" })]);
+    const q = el("input", { type: "search", placeholder: data.me.lead ? "Search Canvas by course name or code" : "Search your earlier courses", "aria-label": "Search earlier courses" });
+    const list = el("div");
+    const msg = el("p", { class: "status", role: "status" });
+    let seq = 0, loaded = false;
+    const search = async () => {
+      const mine = ++seq;
+      list.replaceChildren(status("", "Reading Canvas…"));
+      let out;
+      try { out = await api("/api/curriculum/earlier?q=" + encodeURIComponent(q.value.trim())); } catch (e) { if (mine === seq) list.replaceChildren(status("error", e.message)); return; }
+      if (mine !== seq) return;
+      list.replaceChildren(out.courses.length ? el("ul", { class: "plain earlier-list" }, out.courses.map((c) => {
+        const btn = el("button", { type: "button", class: "control" + (c.added ? " quiet" : ""), text: c.added ? "Take off the map" : "Add to " + data.year });
+        btn.addEventListener("click", async () => {
+          if (c.added) {
+            if (!confirm("Take " + c.name + " off the " + data.year + " map? A page already written for it is kept.")) return;
+            btn.disabled = true;
+            try { await api("/api/curriculum/earlier/remove", { canvas_id: c.id }); await load(year); renderMap(); }
+            catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
+            return;
+          }
+          btn.disabled = true; btn.textContent = "Reading its summatives…";
+          try {
+            const r = await api("/api/curriculum/earlier", { canvas_id: c.id, q: q.value.trim() });
+            await load(year);
+            location.hash = "#course/" + encodeURIComponent(r.key);
+          } catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; btn.textContent = "Add to " + data.year; }
+        });
+        return el("li", { class: "earlier-row" }, [
+          el("div", {}, [el("strong", { text: c.name }), el("span", { class: "muted", text: " " + [c.code, c.term, c.year, c.teachers.join(", ")].filter(Boolean).join(" · ") })]),
+          btn]);
+      })) : el("p", { class: "muted", text: q.value.trim() ? "No earlier course matches." : "No earlier courses found." }));
+    };
+    let t = null;
+    q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(search, 350); });
+    box.addEventListener("toggle", () => { if (box.open && !loaded) { loaded = true; search(); } });
+    box.append(
+      el("p", { class: "muted", text: "For a course that isn't running this year, like one taught every other year. Its summatives come from that year's Canvas course, and its Canvas teachers can write its page here." + (data.me.lead ? " Leads can add any course; teachers can add their own." : "") }),
+      el("div", { class: "search" }, q), msg, list);
+    return box;
   }
 
   function tile(c) {
@@ -229,7 +275,7 @@
     const { bar, total } = typeBar(c);
     return el("a", { class: "tile" + (c.mine ? " mine" : ""), href: "#course/" + encodeURIComponent(c.key) }, [
       el("span", { class: "tile-top" }, [
-        el("span", { class: "tile-code", text: c.code || (c.source === "manual" ? "Not in Canvas" : "") }),
+        el("span", { class: "tile-code", text: (c.code || (c.source === "manual" ? "Not in Canvas" : "")) + (typeof c.earlier === "string" ? " · from " + c.earlier : "") }),
         c.mine ? el("span", { class: "tile-mine", text: "Yours" }) : null,
       ]),
       el("span", { class: "tile-name", text: c.name }),

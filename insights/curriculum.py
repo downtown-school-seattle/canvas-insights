@@ -40,7 +40,6 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, current_app, jsonify, render_template, request, session, url_for
 
-from . import school as school_mod
 from . import settings_store
 from .settings_store import school as school_settings
 from .analytics import assignment_kind
@@ -205,6 +204,7 @@ def lists_doc(year: str | None = None) -> dict:
         "courses": doc.get("courses") or {},        # key -> {department, grades, order, hidden}
         "manual": doc.get("manual") or [],          # hand-entered courses
         "departments": doc.get("departments") or [],  # departments leads added
+        "earlier": doc.get("earlier") or [],        # Canvas courses from earlier years, added to this year
     }
 
 
@@ -309,7 +309,10 @@ def _can_edit(access: dict, key: str, year: str, page: dict | None, manual: dict
         return True
     if key in access["keys"]:
         return True
-    return bool(manual) and _me()["id"] in _editor_ids(manual)
+    me = _me()["id"]
+    if any(e.get("key") == key and me in _editor_ids(e) for e in lists_doc(year)["earlier"]):
+        return True  # a course from an earlier year, added by or taught by them
+    return bool(manual) and me in _editor_ids(manual)
 
 
 # --- Canvas evidence: each course's summatives -------------------------------------
@@ -375,31 +378,55 @@ def _save_evidence(courses: list[dict], year: str) -> list[str]:
     return skipped
 
 
-def _teacher_courses(client: CanvasClient) -> list[dict]:
+def course_year(c: dict) -> str:
+    """The school year a Canvas course ran in, from its term's dates (or its
+    own), or "" when it has none (the Default Term: sandboxes)."""
+    term = c.get("term") or {}
+    when = (parse_time(term.get("start_at")) or parse_time(c.get("start_at"))
+            or parse_time(term.get("end_at")) or parse_time(c.get("end_at")))
+    if when is None:
+        return ""
+    s = school_settings()
+    return school_year(when.astimezone(ZoneInfo(s.timezone)).date(), s.year_start_month)
+
+
+def _course_row(c: dict) -> dict:
+    return {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
+            "term": (c.get("term") or {}).get("name") or "", "year": course_year(c),
+            "teachers": [t.get("display_name") or "" for t in c.get("teachers") or []],
+            "teacher_ids": [int(t["id"]) for t in c.get("teachers") or [] if str(t.get("id", "")).isdigit()]}
+
+
+def _my_canvas_courses(client: CanvasClient) -> list[dict]:
+    """Every course the signed-in person teaches or taught, any year."""
     out = {}
     for kind in ("teacher", "ta"):
-        for c in client.get_all("/courses", {"enrollment_type": kind, "enrollment_state": "active",
-                                             "state[]": ["available"], "include[]": ["term", "teachers"]}):
-            end = parse_time((c.get("term") or {}).get("end_at"))
-            start = parse_time((c.get("term") or {}).get("start_at"))
-            if (end and end < _now()) or (start is None and end is None):
-                continue  # finished, or in the undated Default Term (sandboxes)
-            out[c["id"]] = {"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
-                            "term": (c.get("term") or {}).get("name") or "",
-                            "teachers": [t.get("display_name") or "" for t in c.get("teachers") or []]}
+        for state in ("active", "completed"):
+            for c in client.get_all("/courses", {"enrollment_type": kind, "enrollment_state": state,
+                                                 "state[]": ["available", "completed"],
+                                                 "include[]": ["term", "teachers"]}):
+                out[c["id"]] = _course_row(c)
     return list(out.values())
 
 
-def _all_courses(client: CanvasClient) -> list[dict]:
-    """Every current course (admins only), with its teachers."""
+def _teacher_courses(client: CanvasClient, year: str) -> list[dict]:
+    """The signed-in person's courses this school year, including a
+    semester that's already over."""
+    return [c for c in _my_canvas_courses(client) if c["year"] == year]
+
+
+def _account_courses(client: CanvasClient, extra: dict | None = None) -> list[dict]:
     account_id = session["desk"]["account_id"]
-    courses = school_mod.current_courses(client, account_id, _now())
-    teachers: dict[int, list[str]] = {}
-    for c in client.get_all(f"/accounts/{account_id}/courses", {
-            "with_enrollments": "true", "published": "true", "state[]": ["available"],
-            "include[]": ["teachers"]}):
-        teachers[c["id"]] = [t.get("display_name") or "" for t in c.get("teachers") or []]
-    return [{**c, "teachers": teachers.get(c["id"], [])} for c in courses]
+    rows = client.get_all(f"/accounts/{account_id}/courses", {
+        "with_enrollments": "true", "published": "true", "state[]": ["available", "completed"],
+        "include[]": ["term", "teachers", "total_students"], **(extra or {})})
+    return [_course_row(c) for c in rows if (c.get("total_students") or 0) > 0]
+
+
+def _all_courses(client: CanvasClient, year: str) -> list[dict]:
+    """Every course with students this school year (admins only), with its
+    teachers, including a semester that's already over."""
+    return [c for c in _account_courses(client) if c["year"] == year]
 
 
 def refresh(access: dict, everything: bool, year: str) -> dict:
@@ -407,11 +434,11 @@ def refresh(access: dict, everything: bool, year: str) -> dict:
     courses = None
     if everything and access["admin"]:
         try:
-            courses = _all_courses(client)
+            courses = _all_courses(client, year)
         except CanvasPermissionError as e:  # an admin role that can't list courses
             current_app.logger.warning("curriculum: can't list every course: %s", e)
     if courses is None:
-        courses = _teacher_courses(client)
+        courses = _teacher_courses(client, year)
     skipped = _save_evidence(courses, year)
     return {"courses": len(courses) - len(skipped), "skipped": skipped}
 
@@ -451,6 +478,13 @@ def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
                 c["teachers"].append(t)
         c["summatives"].extend({**it, "canvas_id": e["canvas_id"]} for it in e.get("summatives") or [])
         c["fetched_at"] = max(c["fetched_at"], e.get("fetched_at") or "")
+        if e.get("earlier"):
+            c["earlier"] = e.get("from_year") or True
+    for e in lists["earlier"]:  # who can write the page for a course from an earlier year
+        if e.get("key") in courses:
+            c = courses[e["key"]]
+            c["editors"] = (c.get("editors") or []) + [x for x in e.get("editors") or []
+                                                       if x not in (c.get("editors") or [])]
     for m in lists["manual"]:
         courses.setdefault(m["key"], {"key": m["key"], "code": "", "name": m.get("name") or "", "source": "manual",
                                       "terms": [], "teachers": m.get("teachers") or [], "canvas_ids": [],
@@ -579,7 +613,7 @@ def overview(access):
     lists = lists_doc(year)
     refreshed = None
     if year == current_year():
-        evidence = _store().query(EVIDENCE, "year", "==", year)
+        evidence = [e for e in _store().query(EVIDENCE, "year", "==", year) if not e.get("earlier")]
         if access["admin"] and (not evidence or _stale(evidence, [e["canvas_id"] for e in evidence], ADMIN_STALE)):
             refreshed = refresh(access, True, year)
         elif access["canvas_ids"] and _stale(evidence, access["canvas_ids"], TEACHER_STALE):
@@ -965,6 +999,98 @@ def merge_items(access):
     _save_lists(year, {"items": [i for i in lists["items"] if i["id"] not in gone]})
     current_app.logger.info("curriculum: user %s merged %s into %s", _me()["id"], sorted(gone), keep["id"])
     return jsonify({"ok": True, "units": changed_units, "message": f"Merged {names} into {keep['name']}."})
+
+
+# --- Courses from earlier years ----------------------------------------------------
+# A course that isn't running this school year (taught every other year, or
+# last offered a while ago) can still go on this year's map: its Canvas
+# course from an earlier year supplies the summatives, and its teachers (and
+# whoever added it) can write the page.
+
+
+def _earlier_choices(client: CanvasClient, access: dict, q: str) -> list[dict]:
+    year = current_year()
+    rows = None
+    if access["admin"] or access["lead"]:
+        try:
+            rows = _account_courses(client, {"search_term": q} if len(q) >= 3 else None)
+        except CanvasPermissionError:
+            rows = None  # a lead whose Canvas role can't list every course: their own
+    if rows is None:
+        rows = _my_canvas_courses(client)
+    ql = q.lower()
+    rows = [c for c in rows if c["year"] and c["year"] < year
+            and (not ql or ql in c["name"].lower() or ql in c["code"].lower())]
+    rows.sort(key=lambda c: (c["year"], c["term"]), reverse=True)
+    return rows
+
+
+@bp.route("/api/curriculum/earlier")
+@_guard
+def earlier_courses(access):
+    """Canvas courses from earlier school years to add to this year's map:
+    any course for admins and curriculum leads, a teacher's own for teachers."""
+    if not access["staff"]:
+        raise Refusal(403, "Only teachers and curriculum leads can add courses.")
+    q = _text(request.args.get("q"), 80).strip()
+    rows = _earlier_choices(_client(), access, q)[:40]
+    added = {e["canvas_id"] for e in lists_doc()["earlier"]}
+    return jsonify({"courses": [{**{k: c[k] for k in ("id", "name", "code", "term", "year", "teachers")},
+                                 "added": c["id"] in added} for c in rows]})
+
+
+@bp.route("/api/curriculum/earlier", methods=["POST"])
+@_guard
+def add_earlier(access):
+    """{"canvas_id", "q"}: put an earlier year's Canvas course on this year's map."""
+    if not access["staff"]:
+        raise Refusal(403, "Only teachers and curriculum leads can add courses.")
+    body = request.get_json(silent=True) or {}
+    cid = body.get("canvas_id")
+    if not str(cid).isdigit():
+        raise Refusal(400, "Choose a course.")
+    client = _client()
+    q = _text(body.get("q"), 80).strip()
+    course = next((c for c in _earlier_choices(client, access, q) if c["id"] == int(cid)), None)
+    if course is None and q:
+        course = next((c for c in _earlier_choices(client, access, "") if c["id"] == int(cid)), None)
+    if course is None:
+        raise Refusal(404, "That course isn't one you can add. Courses from this school year are on the map already.")
+    year = current_year()
+    me = _me()
+    ev = _course_evidence(client, course, year, me["name"], school_settings(), _now())
+    ev["earlier"] = True
+    ev["from_year"] = course["year"]
+    _store().put(EVIDENCE, f"{year}_{course['id']}", ev)
+    editors = [{"id": t, "name": n} for t, n in zip(course["teacher_ids"], course["teachers"])]
+    if not access["lead"] and me["id"] not in {e["id"] for e in editors}:
+        editors.append({"id": me["id"], "name": me["name"]})
+    entry = {"canvas_id": course["id"], "key": ev["key"], "name": course["name"], "code": course["code"],
+             "term": course["term"], "from_year": course["year"], "editors": editors,
+             "added_by": me["name"], "added_at": _iso(_now())}
+    rest = [e for e in lists_doc(year)["earlier"] if e["canvas_id"] != course["id"]]
+    _save_lists(year, {"earlier": rest + [entry]})
+    current_app.logger.info("curriculum: user %s added earlier course %s", me["id"], course["id"])
+    return jsonify({"ok": True, "key": ev["key"], "summatives": len(ev["summatives"])})
+
+
+@bp.route("/api/curriculum/earlier/remove", methods=["POST"])
+@_guard
+def remove_earlier(access):
+    """{"canvas_id"}: take an earlier year's course back off this year's map.
+    A page already written for it stays."""
+    year = current_year()
+    body = request.get_json(silent=True) or {}
+    cid = int(body["canvas_id"]) if str(body.get("canvas_id", "")).isdigit() else 0
+    entries = lists_doc(year)["earlier"]
+    entry = next((e for e in entries if e["canvas_id"] == cid), None)
+    if entry is None:
+        raise Refusal(404, "That course isn't on this year's map.")
+    if not (access["lead"] or _me()["id"] in _editor_ids(entry)):
+        raise Refusal(403, "Only curriculum leads, or the course's teachers, can take it off the map.")
+    _store().delete(EVIDENCE, f"{year}_{cid}")
+    _save_lists(year, {"earlier": [e for e in entries if e["canvas_id"] != cid]})
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/curriculum/refresh", methods=["POST"])
