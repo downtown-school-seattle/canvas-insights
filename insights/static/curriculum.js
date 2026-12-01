@@ -629,7 +629,7 @@
       });
       draw();
       box.replaceChildren(head,
-        el("p", { class: "muted", text: "Tick the modules that are units. Each becomes a unit, in order, titled like the module, with the summatives inside it as examples. Modules named like weeks or resources start unticked. Nothing changes in Canvas, and nothing is saved until you choose Save." }),
+        el("p", { class: "muted", text: "Tick the modules that are units. Each becomes a unit, in order, titled like the module, with the summatives inside it as examples. Empty modules, and ones named like weeks or resources, start unticked. Nothing changes in Canvas, and nothing is saved until you choose Save." }),
         pick, listBox,
         out.skipped.length ? el("p", { class: "muted small", text: "Canvas wouldn't show you " + out.skipped.join("; ") + " (teachers can read only their own courses)." }) : null,
         el("div", { class: "form-foot" }, [addBtn]));
