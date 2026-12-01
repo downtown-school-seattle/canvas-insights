@@ -40,6 +40,10 @@
 
   function row(r) {
     const main = [el("a", { href: r.href, class: "pr-text", text: r.text }), r.detail ? el("span", { class: "muted small", text: r.detail }) : null];
+    if (r.answers && r.answers.length) {
+      main.push(el("details", { class: "pr-answers" }, [el("summary", { text: "Read the answers" }),
+        el("dl", { class: "answers" }, r.answers.flatMap((a) => [el("dt", { text: a.label }), el("dd", {}, a.value ? el("p", { class: "answer-text", text: a.value }) : el("p", { class: "muted", text: "No answer" }))]))]));
+    }
     return el("li", { class: "pr-row" }, [el("div", { class: "todo-main" }, main),
       el("div", { class: "pr-side" }, [r.state ? el("span", { class: "state" + (r.hot ? " st-waiting" : ""), text: r.state.charAt(0).toUpperCase() + r.state.slice(1) }) : null,
         r.when ? el("span", { class: "muted small", text: day(r.when) }) : null])]);
