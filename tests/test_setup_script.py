@@ -1,0 +1,109 @@
+"""scripts/setup.py, run against a pretend gcloud that records each call."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+FAKE = r'''#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["GCLOUD_LOG"], "a") as f:
+    f.write(json.dumps(args) + "\n")
+state = os.environ["GCLOUD_STATE"]
+existing = set(open(state).read().split()) if os.path.exists(state) else set()
+def remember(x):
+    with open(state, "a") as f: f.write(x + "\n")
+a = " ".join(args)
+if a.startswith("config get-value project"): print("hill-insights")
+elif a.startswith("projects describe"): print("123456")
+elif a.startswith("firestore databases list"): print(os.environ.get("FAKE_DBS", ""))
+elif args[:3] == ["iam", "service-accounts", "describe"] or args[:2] == ["secrets", "describe"] or args[:3] == ["scheduler", "jobs", "describe"]:
+    sys.exit(0 if args[3 if args[0] != "secrets" else 2] in existing else 1)
+elif args[:3] == ["iam", "service-accounts", "create"]: remember(args[3] + "@hill-insights.iam.gserviceaccount.com")
+elif args[:2] == ["secrets", "create"]: remember(args[2]); sys.stdin.read()
+elif args[:3] == ["secrets", "versions", "add"]: sys.stdin.read()
+elif args[:3] == ["scheduler", "jobs", "create"]: remember(args[4])
+'''
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "gcloud").write_text(FAKE)
+    (bin_ / "gcloud").chmod(0o755)
+    repo = tmp_path / "repo"
+    (repo / "deploy").mkdir(parents=True)
+    (repo / "scripts").mkdir()
+    (repo / "insights").mkdir()
+    for p in ("scripts/setup.py", "deploy/env.example.yaml", "CHANGELOG.md", "insights/__init__.py"):
+        (repo / p).write_text((ROOT / p).read_text())
+    e = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "GCLOUD_LOG": str(tmp_path / "log"),
+         "GCLOUD_STATE": str(tmp_path / "state"), "INSIGHTS_CANVAS_BASE_URL": "https://hill.instructure.com"}
+    return repo, e, tmp_path
+
+
+def run(repo, e, *args, **extra):
+    r = subprocess.run([sys.executable, str(repo / "scripts/setup.py"), *args, "--yes"], env={**e, **extra},
+                       text=True, capture_output=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout
+
+
+def calls(tmp):
+    import json
+
+    return [json.loads(line) for line in (tmp / "log").read_text().splitlines()]
+
+
+def test_first_run_sets_up_everything_without_canvas_yet(env):
+    repo, e, tmp = env
+    out = run(repo, e)
+    c = [" ".join(x) for x in calls(tmp)]
+    assert any(x.startswith("services enable run.googleapis.com") for x in c)
+    assert any(x.startswith("firestore databases create --location=us-west1 --type=firestore-native") for x in c)
+    assert any(x.startswith("iam service-accounts create canvas-insights") for x in c)
+    assert any(x.startswith("secrets create insights-tool-key") for x in c)
+    deploy = next(x for x in calls(tmp) if x[:2] == ["run", "deploy"])
+    assert "--allow-unauthenticated" in deploy and "canvas-insights@hill-insights.iam.gserviceaccount.com" in deploy
+    assert any(x.startswith("scheduler jobs create http insights-nightly") for x in c)
+    text = (repo / "deploy/env.yaml").read_text()
+    assert 'TOOL_BASE_URL: "https://canvas-insights-123456.us-west1.run.app"' in text
+    assert 'LTI_CLIENT_ID: "pending-canvas-setup"' in text and "hill.instructure.com" in text
+    assert "python3 scripts/setup.py canvas" in out and "/lti/config.json" in out
+
+
+def test_canvas_keys_then_a_rerun_skips_whats_done(env):
+    repo, e, tmp = env
+    run(repo, e)
+    run(repo, e, "canvas", INSIGHTS_LTI_CLIENT_ID="10000000000011", INSIGHTS_API_CLIENT_ID="10000000000012",
+        INSIGHTS_API_CLIENT_SECRET="s3cret", INSIGHTS_ENFORCE_SCOPES="y")
+    text = (repo / "deploy/env.yaml").read_text()
+    assert 'LTI_CLIENT_ID: "10000000000011"' in text and 'API_CLIENT_ID: "10000000000012"' in text
+    assert "url:GET|/api/v1/courses/:course_id/modules" in text  # the scopes block
+    assert "s3cret" not in text and "s3cret" not in (tmp / "log").read_text()
+    (tmp / "log").write_text("")
+    run(repo, e)  # everything exists now
+    c = [" ".join(x) for x in calls(tmp)]
+    assert not any(x.startswith(("iam service-accounts create", "secrets create")) for x in c)
+    assert any(x.startswith("scheduler jobs update http") for x in c)
+
+
+def test_a_datastore_mode_project_gets_its_own_database(env):
+    repo, e, tmp = env
+    run(repo, e, FAKE_DBS="projects/p/databases/(default)\tDATASTORE_MODE")
+    c = [" ".join(x) for x in calls(tmp)]
+    assert any(x.startswith("firestore databases create --database=insights") for x in c)
+    assert 'FIRESTORE_DATABASE: "insights"' in (repo / "deploy/env.yaml").read_text()
+
+
+def test_dry_run_changes_nothing(env):
+    repo, e, tmp = env
+    out = subprocess.run([sys.executable, str(repo / "scripts/setup.py"), "--dry-run", "--yes"], env={**e, "INSIGHTS_PROJECT": "x"},
+                         text=True, capture_output=True, timeout=60).stdout
+    assert "gcloud run deploy canvas-insights" in out and not (repo / "deploy/env.yaml").exists()

@@ -78,8 +78,13 @@ Nothing in Insights is written or suggested by AI.
 
 ## Setting it up
 
-About an afternoon for a school's tech lead plus about 15 minutes for a Canvas
-admin: see **[docs/SETUP.md](docs/SETUP.md)**. It's written for Google Cloud
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https%3A%2F%2Fgithub.com%2Fdowntown-school-seattle%2Fcanvas-insights&cloudshell_git_branch=main&cloudshell_workspace=.&cloudshell_tutorial=docs%2Ftutorial.md&show=terminal)
+
+The button opens Google Cloud Shell in your browser with a step-by-step
+guide: one script (`scripts/setup.py`) turns on what Insights needs in your
+school's Google Cloud project, deploys it, and tells a Canvas admin exactly
+what to create. About 30 minutes, nothing to install. The full manual guide
+is **[docs/SETUP.md](docs/SETUP.md)**. It's written for Google Cloud
 Run with Firestore; any host that runs a Python container works for the core
 tool. Calendar invites, the summary email and BigQuery dashboards are
 optional.
@@ -93,8 +98,11 @@ that isn't right. Short guides for students and staff are in
 
 ## Updating
 
-Pull the latest release and deploy again. Read [CHANGELOG.md](CHANGELOG.md)
-first: some releases need a step in Canvas, such as a new API scope.
+In Cloud Shell, from the folder you set up from (the setup script prints
+it): `python3 scripts/setup.py update`.
+It shows what changed since your version (some releases need a step in
+Canvas, such as a new API scope; see [CHANGELOG.md](CHANGELOG.md)), then
+redeploys.
 
 ## How it works
 

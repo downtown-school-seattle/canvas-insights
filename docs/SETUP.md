@@ -1,5 +1,12 @@
 # Setting up Insights
 
+**The quick way:** open the repository in Google Cloud Shell (the button in
+the README) and run `python3 scripts/setup.py`. It does steps 1 to 5 below
+and the nightly job for you, prints what the Canvas admin needs, and is safe
+to run again. `python3 scripts/setup.py update` updates to the newest
+release. The rest of this guide is the same thing by hand, plus the optional
+extras.
+
 This guide deploys Insights on Google Cloud Run and connects it to Canvas.
 You need:
 
