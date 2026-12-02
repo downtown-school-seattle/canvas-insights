@@ -1,0 +1,589 @@
+# How Insights works, part by part
+
+For Insights admins and the people who run each part: what each part does,
+who sees what, what it stores, and the choices your school makes. Setting
+up is in [SETUP.md](SETUP.md); short how-to guides for students and staff
+are in [guides](guides/README.md).
+
+Most choices are made on Insights' **Settings** page; each part below says
+which.
+
+**Contents**
+
+- [Home and the menu](#home-and-the-menu)
+- [Settings and who can change what](#settings-and-who-can-change-what)
+- [Messages and emails](#messages-and-emails)
+- [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
+- [Student support](#student-support)
+- [Students: one student at a glance](#students-one-student-at-a-glance)
+- [Work recovery](#work-recovery)
+- [Academic support](#academic-support)
+- [4-year planner](#4-year-planner)
+- [College counseling](#college-counseling)
+- [Course evaluations](#course-evaluations)
+- [Curriculum map](#curriculum-map)
+- [Former students](#former-students)
+- [Usage: is Insights helping?](#usage-is-insights-helping)
+
+## Home and the menu
+
+Insights opens on **Home** from Canvas's left-hand menu: what's waiting for
+the person (absence plans to approve, work recovery parts to fill in,
+questionnaires, letter requests, evaluations to review), then a link to each
+part they can use. It reads only what Insights keeps, never Canvas, so it
+opens at once; Student support is one click away and reads Canvas only when
+opened.
+
+**Refresh** in the menu bar gets the latest without leaving the page: it
+reloads just Insights, on the same page and view. (Student support and course
+views have their own Refresh, which also reads Canvas again.) Reloading the
+whole Canvas page opens Insights afresh, so within half an hour of last using
+it, Insights takes the person back to the page and view they were on, with a
+**Go to Home** link. Signing in to Canvas again also comes back to the same
+view. Where someone was is kept in their own browser only.
+
+**Copy link** in the menu bar (staff only) copies a link to the page and view
+someone is on, such as a student's profile, to send to a colleague. Insights
+runs inside Canvas, so the address bar only ever shows Canvas's link to the
+tool; the copied link is that Canvas link with the page added
+(`launch_url=…?go=/students#2003`). Opening it signs the colleague in through
+Canvas as usual, and they see the page only if they could already open it.
+Insights learns the Canvas link from launches, through the developer key's
+`canvas_tool_id` custom field (`$Canvas.externalTool.global_id`); after
+updating Insights, open the developer key in Canvas and save it again (or
+re-enter the config URL) so Canvas sends the new field. Until then, an admin
+can paste the link from the address bar under Settings → Insights admins →
+**Links to pages**.
+
+The first time someone opens Home, a short **New to Insights?** box explains
+what Waiting for you means, how they'll hear about new things, and where to
+find a student (students get their own version). **Got it** hides it for
+good, on every device.
+
+Insights admins can switch off any part the school doesn't use on
+**Settings → Insights admins → What Insights does here**: planned absences,
+test bookings, Student support, the curriculum map, the 4-year planner,
+course evaluations, work recovery and college counseling. A switched-off part
+leaves the menu and its API refuses; its data stays until it's switched back on.
+
+Pages keep what they've read for a minute or two in the browser tab, so going
+back and forth doesn't wait on Canvas again; any change clears it.
+
+## Settings and who can change what
+
+**Insights admins.** On the Settings page, **Insights admins** names the
+people who run Insights. Only they can name people for the other areas,
+change every area, see every student's requests and run school-wide reads.
+Until anyone is named, every Canvas admin counts, including custom roles
+(an "Advisor" role given to teachers, say), and admins see a warning.
+Optionally, `INSIGHTS_ADMINS` in `deploy/env.yaml` lists Canvas user IDs
+who are always admins and can't be removed on the Settings page, so someone
+can always get back in. Changes apply on each person's next click. Course
+evaluation reviewers are always named separately.
+
+Day-to-day settings can be changed inside Insights, with no redeploy, on the
+**Settings** page (at the right of the Insights menu, for anyone allowed to change something):
+
+* **Requests:** accommodations, the note shown for each, extended-time
+  sittings, test start times and length, notice needed, absence reasons and
+  how many days of work after an absence are listed.
+* **Student support and course views:** the flag thresholds, and (under
+  Advanced) how summatives, formatives and block labels are recognized.
+* **Curriculum map:** departments from course codes. Its lists live on the
+  map itself.
+* **4-year planner:** who keeps the planner, the advisors and their
+  advisees, Global Online Academy courses, and courses that don't make a
+  student current. The requirements, subjects from course codes and the
+  course list live on the planner's Setup tab.
+* **Work recovery, Academic support, College counseling, Course
+  evaluations:** who runs each, plus each part's own choices (described in
+  its section below).
+* **Insights admins:** the school's name, time zone and school-year start,
+  which parts of Insights are in use, messages and emails, links to pages,
+  former students, and the [setup check](SETUP.md#setup-check).
+
+Canvas admins can change everything, and name other people for each area,
+picked by name from Canvas: for example the student support lead for
+Requests, and the curriculum leads for the curriculum map. People are matched
+on their Canvas user id, which they can't change themselves, never on an
+email address. Patterns that could make matching take forever (a repeated
+group that repeats, like `(a+)+`) are refused when saved. Changes are checked before they're
+saved, logged with who made them, and apply within about half a minute.
+Bookings and absences already made keep what was chosen at the time. A value set
+back to the deployment's (or Insights' default) goes back to following it.
+
+Choices can also start in the deployment's settings (see
+[Your school's choices](SETUP.md#your-schools-choices)); the Settings page
+wins over them, and the setup check offers to copy them into Insights.
+Deployment facts (the Canvas address, keys, calendar, Firestore) stay out of
+the Settings page on purpose. Settings are kept in the Firestore collection
+`app_settings`, with a history of every change.
+
+## Messages and emails
+
+Insights sends Canvas inbox messages from the person who did something (a
+student planning an absence, a coordinator starting a recovery plan), and
+a daily summary email for staff (sent by the nightly job; see
+[SETUP.md](SETUP.md#nightly-job-reminders-clean-up-and-dashboards)). Under Settings → Insights admins →
+**Messages and emails**:
+
+- **Messages and calendar invites to students** are off until you turn them
+  on, so you can roll Insights out to staff first. Students still see every
+  decision on their own pages.
+- **First asks** to teachers go out right away as one Canvas message per
+  teacher, naming all their classes involved. Or leave them to the next
+  summary email, for fewer messages (only while the summary is on).
+  Updates, cancellations and a coordinator's Remind button always go right
+  away.
+
+Teachers can also set Canvas's own notification preferences for
+conversation messages (right away, daily, weekly) under Account →
+Notifications in Canvas.
+
+In a school profile, the same live under `[notifications]`: `students`,
+`first_notice` ("now" or "digest") and `teacher_summary`.
+
+## Requests: test accommodations and planned absences
+
+Everyone opens **Requests** from the Insights menu. (Insights opens on Home
+from Canvas's left-hand menu.)
+
+- **Students** book accommodations for an in-class summative (the list on
+  Settings → Requests) at one of the standard start
+  times, with the notice set on Settings → Requests (24 hours by default). Split accommodations (double time) book two
+  sittings. If no standard time works, the request goes to the teacher, who
+  sets a time. Each booking sends a Google Calendar invite, if invites are set
+  up (SETUP.md, Optional extras), to the course's teachers, and to the student
+  once messages to students are on; cancelling cancels the invite.
+- **Students** plan absences: they choose dates and a reason, and see, for
+  each class, the Canvas work due while they're out and in the week after,
+  with space for their plan. The work list is read live from Canvas, so work
+  a teacher adds later appears, marked "New since planned".
+- **Teachers** see requests for their classes under "My classes". They
+  approve their class's part of an absence plan or ask for changes, can add
+  to the list, and can give the student new due dates, which Insights sets
+  in Canvas for that student only.
+- **Admins** also see the whole school.
+- Notifications go to the Canvas inbox, so they follow each person's Canvas
+  notification settings (see [Messages and emails](#messages-and-emails)).
+- Stored in `absences` and `bookings`; how long they're kept is set on
+  Settings → Requests.
+
+## Student support
+
+Student support is a school-wide page: every
+student in every current course, with the same support flags as the course
+view, combined across courses. Each student opens to a page with their grade,
+flags, missing work and recent teacher comments in each course, linked to the
+course and to SpeedGrader.
+
+- It's in the Insights menu (under Support) for Canvas account admins. There's no separate access list: it reads
+  Canvas as the signed-in person, so each person sees only the courses their
+  Canvas role can read.
+- To see the whole school, a person's account role must be able to list the
+  account's courses and read grades and submissions (read-only course access
+  is enough). Courses they can't read are listed as skipped.
+- It reads every current course (published, with students, in a term whose
+  dates cover today; never the Default Term or other undated terms), six at a
+  time. The first load takes a while (roughly 15 to 60
+  seconds for a school of a few hundred courses); it's then kept in memory for
+  ten minutes per person. Refresh reads Canvas again.
+
+### Managing differentiation tags
+
+Student support has a **Differentiation tags** view, and each student's page
+has a tag grid:
+
+- A tag is the same tag in every course when its tag set and name match
+  ("Accommodations: Extended time"). The tags view lists every tag in current
+  courses and the students who have it in some of their courses but not
+  others, with buttons to add it where it's missing.
+- On a student's page, check the courses where they should have each tag, or
+  add a tag (an existing one, or a new name), and save. Insights creates the
+  tag, and its tag set, in courses that don't have it yet.
+- **Managing a tag everywhere.** On the tags view, **New tag** makes a tag
+  (in a set, or on its own) in every course that needs tags. Each tag's
+  **Rename or delete this tag** renames it in every course (if a course
+  already has a tag with the new name, its students are moved into that one
+  and the old tag is deleted: a merge), renames its tag set, or deletes it
+  from every course after a confirmation.
+- **Which courses need tags.** By default only *active* courses count toward
+  gaps and get new tags: courses whose own Canvas start and end dates (when
+  they have them) cover today, so a fall semester course in a year-long term
+  stops counting when it ends. On the Settings page (Student support) this
+  can be turned off, and courses that never need tags (advisory, study hall)
+  can be left out with a pattern. Courses left out are listed on the tags
+  view, and marked on each student's tag grid.
+- Changes are made in Canvas as the signed-in person. Canvas only allows them
+  in courses where that person's role can manage differentiation tags; each
+  course reports whether it worked. Canvas records who made each change.
+- Nothing is stored outside Canvas.
+
+## Students: one student at a glance
+
+**Students** (in the menu for staff) lists the students someone works with
+and opens a profile for each: current classes, advisor, and a card for each
+part of Insights that's switched on. Everything comes from what Insights
+keeps, so it opens at once; grades and missing work stay in Student support,
+which the profile links to for those who can open it.
+
+Staff who can open profiles also get a **Find a student** box in the menu
+bar on every page; it searches the same list.
+
+Each card shows only what that person would see in that part of Insights:
+
+| | Admins | Student support editors | The student's advisor | A teacher |
+|---|---|---|---|---|
+| Absences and tests | all | all | all | their classes only |
+| Work recovery | all | all | all | plans with their classes |
+| Academic support | summary | (if on the team) | summary | only if asked for input |
+| 4-year plan | yes | yes | yes | no |
+| College counseling | yes | (if a counselor) | no | letters asked of them |
+
+Editors of an area (Requests, Work recovery, Academic support, 4-year plan,
+College counseling) see that area's card for every student. A teacher with
+nothing tied to a student has no profile to open. Students don't use
+profiles: their Home page already shows everything about them.
+
+## Work recovery
+
+For a student coming back from a long absence (a hospital stay, a family
+crisis) or joining mid-year. Name the **coordinators** on Settings → Work
+recovery. A coordinator starts a plan: the student, the dates, and their
+classes (read from Canvas when the coordinator's role can list a student's
+courses, otherwise from the 4-year planner's copy; a course can also be added
+by its Canvas ID). Each class's teachers get a Canvas message.
+
+Teachers open the plan from Home or Work recovery. The work due in Canvas
+while the student was out (and for "Days of work shown after an absence"
+afterwards), or everything due before a new student joined, is listed with
+whether the student turned it in. They mark each piece required (with a date),
+modified, excused or already done, add anything Canvas doesn't list, and share
+it with the student. Optionally Insights excuses the excused items in the
+gradebook and gives the student the new due dates in Canvas, as that teacher
+(needs the submissions `PUT` scope and the overrides scope in the API key).
+
+Students see one list across their classes, soonest first, and tick items
+off. Coordinators see every plan, who hasn't filled in their part, send
+reminders, and close the plan when the student is caught up. Plans are kept in
+`recovery_plans`; no grades are stored.
+
+## Academic support
+
+Name the **academic support team** (for example the Academic Dean and the
+Director of Student Support) on Settings → Academic support. Admins are on it
+too. Only the team starts a plan, and only by hand: Insights never flags or
+starts one on its own.
+
+- **Starting a plan.** Choose the student, the kind (Extra Accountability
+  Procedures, Academic Warning, or Delayed Course Advancement) and why. By
+  default Insights reads the student's grades and late, missing and low work
+  from Canvas as a starting point. "Low" means a score under the cut-off on
+  Settings → Academic support (73% by default, a C-).
+- **The plan.** Meeting notes, likely causes (team and advisor only), the
+  immediate steps with who does them and by when, the procedures that apply,
+  a longer-term plan, and the team's confirmation.
+- **Teacher input.** The team picks classes; their teachers get a Canvas
+  message and see only that student's plan's input box.
+- **Check-ins.** The team or the advisor adds a note and, by default, a fresh
+  Canvas snapshot, so the trend in late and missing work shows at a glance.
+- **Who sees what.** The student's advisor (from Settings → 4-year plan →
+  Advisees) reads the plan, ticks their own steps and checks in. The student
+  sees the reasons, steps, procedures and longer-term plan, writes a
+  reflection and ticks their steps; the team can hide a plan from the
+  student. Contact with the family is logged for the team only.
+
+Stored in `eap_cases`.
+
+## 4-year planner
+
+Students see their own path to graduation: every course they've been a
+student in on Canvas (by term: a year-long course is a credit, a semester
+half), what they're taking now, and the years ahead they plan from the
+course list. Advisors approve each year's plan. Course requests still happen
+in your student information system.
+
+* **Who sees what.** Students: only their own plan. Advisors list only current students (in at least one active course); plans of students who have graduated or left stay stored. **Advisors** (named on
+  the Settings page): every plan; they approve plans and write notes. People
+  named to **change** the planner: also record transfer credit, PE and
+  service hours and waivers, correct how a course counts, and keep the
+  requirements and course list. Canvas admins: everything, plus reading every
+  student's courses from Canvas at once. Other staff see nothing.
+* **Requirements.** Start from the defaults (a typical set: English
+  4, language 2 with one credit at level 3 or higher, math 3, science 3 with
+  two lab credits, history 3, art 1, health ½, PE 1½, interdisciplinary 1,
+  electives 5; 10 service hours a year; 30 PE hours is half a credit), then
+  change them on the planner's **Setup** tab. Credit beyond a requirement
+  counts as electives.
+* **Subjects from course codes.** By default E, L (the digit is the level),
+  M, S (lab), SHW or W, H, A or AD, ID; anything else is an elective. Change
+  the patterns on the planner's Setup tab to match your codes. A course on the
+  Setup course list overrides this, and one course for one student can be
+  corrected on their plan.
+* **Class year** comes from the school email (by default `name28@` is the
+  class of 2028; the pattern is on the Setup tab) unless it's set on the
+  student's plan.
+* **What's stored.** Firestore collections `planner_students` (one document
+  per student: course names, codes and terms from Canvas, plans, records,
+  notes and a change history) and `planner_meta`. No grades are read: a
+  course counts once its term is over, unless someone marks it no credit.
+* A student's courses are read from Canvas with their own sign-in when they
+  open the plan (at most every 6 hours). Advisors see what was last read;
+  a Canvas admin can read every student at once from the Students tab.
+
+### Summer courses
+
+A student who'll take a course for credit over the summer (Algebra 2, so
+they can take Precalculus next year) plans it in the year that follows it:
+
+- In **Plan next year**, switch **Adding to** to **Summer before grade N**,
+  say where if you know, and click the course. It shows as a dashed
+  "Summer" course after what they've taken, and next year's options move up
+  as if it's done. Switch back to the year to choose what comes next.
+- On the four-year view, **Add a course** in a future year has **Summer before
+  grade N, for credit**.
+- Once it's done, record it under **Summer course** in the student's records,
+  with where, what it counts toward and the credits.
+
+### Global Online Academy
+
+If students take Global Online Academy courses, tick **Global Online Academy
+courses** on Settings → 4-year planner (or `goa = true` under `[planner]` in your profile). Then:
+
+- On the planner's **Setup** tab, paste this year's GOA courses under **Add
+  Global Online Academy courses** (one per line: name, what it counts toward,
+  credits; a bare name is a ½-credit elective), or tick **GOA** on any course
+  in the list. Save changes.
+- Students see a **Global Online Academy** group when they add a course, and
+  can type in a GOA course that isn't listed yet. GOA courses show as GOA on
+  the plan and in the next-year view.
+- GOA runs its own Canvas, so finished GOA courses aren't read from Canvas:
+  record them under **Global Online Academy course** in the student's
+  records, with what they count toward and the credits.
+
+### Advisors and advisees
+
+Advisories usually live in the school's information system (Blackbaud, for
+example), not Canvas, so they're set on **Settings → 4-year planner**: add the
+advisors, then give each student their advisors in the **Advisees** table.
+A student can have more than one advisor: add or remove each one, or tick
+several students and add or remove an advisor for all of them. For the first
+setup, export advisees from your information system and paste the rows: each
+line a student (name, "Last, First" or school email) and their advisor or
+advisors (name or email, in more columns, separated by ";", or on another
+line for the same student). Each student pasted gets exactly the advisors
+named. Insights shows what matched before saving. Insights only lists students it
+already knows, so read every student from Canvas on the planner first.
+
+Advisors' student list then opens on "My advisees", a sent plan goes to
+each of the student's advisors as a Canvas message and onto their Home page, and
+advisors can read their advisees' work recovery plans. Untick "Advisors can
+open every student's plan" to limit advisors to their own advisees.
+
+## College counseling
+
+Name the **counselors** on Settings → College counseling. Counselors choose
+there which grades see College counseling in the menu and keep a college list
+(juniors and seniors to start; the grade comes from the class year in the
+student's email, as the 4-year planner reads it). Any other class sees it only
+while a questionnaire is open for them. Which classes can ask for letters is
+set on the Letters page. Teachers see it once a student asks them for a
+letter.
+
+A questionnaire can be **shared with letter writers**: once a student sends
+it, any teacher that student asks for a letter sees their answers on the
+letter request. The activities template is shared by default; switch it off
+on the questionnaire for anything meant only for counselors.
+
+Counselors also choose the **parts in use**: questionnaires, college lists
+(with deadlines and results), letter requests to teachers, and counselor
+notes. A school that uses Scoir or Naviance for lists and letters can keep
+just the questionnaires; anything switched off disappears for everyone and
+its saved data stays put. A **Notes for the Insights admins** box on the same
+page lets counselors say what to keep, change or remove; it's saved with
+their name in the settings history.
+
+- **Questionnaires.** Counselors build them (or start from the activities
+  reflection, the post-conference survey or the senior checklist), choose the
+  class years and a due date, and open them. Students save as they go and send
+  when done. Counselors see who hasn't answered (copy their emails), every
+  answer, counts for multiple-choice questions, and a CSV.
+- **College lists.** Each student keeps theirs: plan (ED, EA, RD…), deadline
+  and where it stands. Counselors see every deadline in the next 45 days and,
+  for any class, results by college and by plan.
+- **Letters of recommendation.** Students pick from the teachers Canvas says
+  they've had and answer the teacher's questions once per teacher; the teacher
+  gets a Canvas message, reads the answers in Insights, accepts or declines,
+  and marks the letter sent. Counselors see each teacher's load and students
+  with fewer than two teachers writing.
+- **Each student's page** brings it all together, with private counselor
+  notes.
+
+File uploads (like a birth certificate for the diploma name) aren't part of
+it: keep those in a form tool. Stored in `counsel_meta` and `counsel_students`.
+
+## Course evaluations
+
+Students evaluate their courses inside Canvas, from **Course evaluations**
+in Insights.
+
+* **Reviewers** (Settings → Course evaluations) are the only people who
+  see responses. Being a Canvas admin isn't enough: admins choose the
+  reviewers, and add themselves if they review. Reviewers start each term
+  (which fixes that term's questions), see every response without names,
+  can reveal a name when they need to follow up (logged with a reason), can
+  hide a comment from the teacher, and share each course's results with its
+  teacher. They can also change the questions for future terms.
+* **Teachers** open the evaluation for one of their courses now (for so many
+  minutes, in class) or at a set time, see how many students have answered,
+  and see their results once a reviewer shares them: averages, a bar for
+  each statement, comments (shuffled per question, never names), and their
+  earlier terms.
+* **Students** see open evaluations for their own courses and answer once.
+  A section's comment is required when they disagree
+  with something in it (how strongly is set on Questions).
+
+**BigQuery.** Set `EVALS_BIGQUERY_TABLE` (for example
+`CourseEvals.Student_Responses`) and the nightly job appends new
+responses to it, one column per question (teacher and course as named
+on each course's review page, `school_year` like `2026-2027`, the rating
+labels as text). A new question gets a new column; a reworded one keeps its
+column. A `response_id` column is added so rows can be traced. With
+`BIGQUERY_DATASET` set, one row per answer also goes to
+`course_eval_answers` there, with a 1–5 `answer_value`. The job also reads
+older results from the table (counts only, no names or comments) so
+teachers see their earlier terms.
+
+The job's service account needs to write to that dataset:
+
+```
+bq show --format=prettyjson $PROJECT:CourseEvals > /tmp/ds.json
+jq --arg sa "$JOB_SA" '.access += [{"role":"WRITER","userByEmail":$sa}]' /tmp/ds.json > /tmp/ds2.json
+bq update --source /tmp/ds2.json $PROJECT:CourseEvals
+```
+
+Stored in Firestore: `evals_meta`, `evals_terms`, `evals_windows`,
+`evals_responses`, `evals_history`. Responses keep the student's name and
+email (the form always has: "confidential, not anonymous").
+
+## Curriculum map
+
+Scope and sequence, vertical alignment and cross-cutting themes, for
+curriculum review and accreditation. Teachers open it from **Curriculum map** in the
+Insights menu (under Academics); it shows for anyone who teaches a course.
+
+* **Teachers** write a page for each course they teach: a description and
+  units, each with a description, about how many class sessions, essential
+  questions (or enduring understandings), example summatives, materials and
+  texts, links to other courses, and checks against the shared lists (skills,
+  themes, or any list the team adds), each with a sentence on how it shows up.
+* **Summatives come from Canvas** (assignments marked "(S)" or in a summative
+  group): title, due date and a type from keyword rules on the title, which
+  teachers can correct. Never grades or anything about students. Canvas only
+  lets teachers read their own courses, so a copy of each course's summatives
+  is kept with the map and refreshed when its teacher or an admin opens it.
+  The map covers every course that runs this school year, including a
+  semester that's already over.
+* **Earlier years of the same course.** A course code (M500) is the same
+  course whoever taught it. On a course page, **Earlier years of M500** →
+  **Look for earlier years in Canvas** reads the Canvas courses with that
+  code from the last eight years (every teacher's for curriculum leads and
+  admins, a teacher's own otherwise), and their summatives can be chosen as a
+  unit's examples alongside this year's. Leads can read every course's
+  earlier years at once on Progress (**Read earlier years of every course**).
+  **Start from last year** keeps the examples last year's page chose.
+* **Start units from Canvas modules.** For teachers who organize Canvas by
+  unit: while editing a course page, **Start units from Canvas modules** lists
+  the modules of this course's Canvas courses (this year's and earlier
+  years'). Each ticked module becomes a unit, in order, titled like the module
+  (a leading "Unit 3:" is dropped), with the summatives inside it as the
+  unit's examples. Modules named like weeks or resources ("Week 4", "Start
+  here", "Resources") start unticked. Only module and item titles are read;
+  nothing changes in Canvas, and nothing is saved until the teacher saves.
+* **Courses from earlier years.** A course that isn't running this year
+  (taught every other year, or last offered a while ago) can still go on the
+  map: under **Add a course from an earlier year** at the bottom of the map,
+  find its Canvas course from an earlier year and add it. Its summatives come
+  from that course, and its Canvas teachers (and whoever added it) can write
+  its page. Curriculum leads and Canvas admins can add any course; teachers
+  can add their own. **Take off the map** removes it again (a page already
+  written is kept).
+* **Who sees what.** Every teacher can read the map, alignment and the
+  across-departments view. A page that's still a draft, and the comments on a
+  course, are visible only to that department's teachers and curriculum leads
+  until the page is marked ready. Completion figures and the self-study
+  documents are for curriculum leads. Students can't open it. Earlier school
+  years are kept read-only.
+* **Curriculum leads** (and Canvas admins) keep the shared lists under
+  **Shared lists**: the lists themselves (Skills and Themes to start; add
+  Outcomes or anything else), their items, departments, and courses that
+  aren't in Canvas (intensives, PE, service). Items can be renamed (units
+  stay connected), retired (kept on the units that use them) or merged (every
+  unit moves to the one kept, sentences combined). Each school year keeps its
+  own copy of the lists, so later changes never rewrite an earlier year.
+  A Canvas admin names the leads on the **Settings** page, by picking them
+  from Canvas.
+* **Departments** come from course codes, set on the Settings page (or in the
+  school settings file as the starting point). A lead can move any single
+  course in Shared lists.
+
+It uses the same Firestore database as Requests (collections `cmap_meta`,
+`cmap_pages`, `cmap_evidence`) and no extra Canvas scopes. Nothing in it
+uses AI.
+
+## Former students
+
+On **Settings → Insights admins → Former students**, admins see students who
+have graduated (their class year has passed) or aren't in any active course,
+from the 4-year planner's last read of Canvas (read every student again
+first). Between terms, when nobody is in a course, only graduates are listed,
+so a current student is never offered. For each, it shows what Insights still
+keeps.
+
+Tick students (or a whole class), choose what to delete (4-year plan and
+profile, absences and test bookings, work recovery, academic support, college
+counseling), **Download their records** as JSON if the school keeps them,
+then **Delete for good**. College counseling is unticked to start, so past
+classes stay in Results by college; delete it another year. Each deletion is
+logged in the settings history. Course evaluation answers are anonymous and
+aren't affected.
+
+**Someone who's left still shows as current?** Students count as current
+while they're in any active Canvas course, so one they're never taken out of
+(Health, an advisory) keeps them current. Under the same heading, Insights
+lists courses that are the only active course for some students; choose
+**Doesn't count** and those students move to Former students (stored as
+`not_current_courses` on the 4-year planner's settings; **Count it again**
+undoes it). For a single student, find them and **Mark as left** with the
+date they left; **Undo** puts them back. Canvas isn't changed either way, so
+remove them from the course in Canvas too.
+
+Student support follows the same rules, so it doesn't list former students
+Canvas still has enrolled. It leaves out students marked as left, students
+in a class year that has already graduated (from the class year the 4-year
+planner read for them), and courses marked **Doesn't count**. While classes
+are running, it also leaves out a student whose only courses have ended. The
+page says how many it left out. Class years and "left" come from the 4-year
+planner, so read every student from Canvas there first.
+
+## Usage: is Insights helping?
+
+Insights admins open **Usage** from Home (or Settings → Insights admins) to
+see two things:
+
+- **Who opens what:** how many different people opened each part of Insights
+  each week, staff and students separately. Only counts are kept: each
+  person becomes a code that changes every week, so no one's activity can be
+  looked up, and there's nothing per teacher.
+- **Is it working:** figures from the records Insights already keeps, over
+  the last 120 days. How long work recovery plans take to fill in and how
+  often a reminder was needed; how quickly absence plans are decided, and
+  whether before the absence; how many tests needed a teacher to choose a
+  time; whether late and missing work falls on academic support plans;
+  questionnaires answered; 4-year plans sent and approved; how many people
+  chose a weekly summary email or none.
+
+With `BIGQUERY_DATASET` set, the nightly job also copies these into
+`insights_usage` (replaced each night) and `insights_outcomes` (one set of
+rows a night, so you can chart the trend) for dashboards. Stored in
+`usage_weekly`.

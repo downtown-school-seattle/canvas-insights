@@ -26,3 +26,7 @@ your school renamed it, use your name.
 reloading the whole Canvas page: it stays on the page you're on. If you do
 reload Canvas, Insights takes you back to where you were (if you were there in
 the last half hour), with a link to Home.
+
+For admins and the people who run each part, [How Insights works, part by
+part](../FEATURES.md) goes deeper: who sees what, what's stored, and the
+choices on the Settings page.

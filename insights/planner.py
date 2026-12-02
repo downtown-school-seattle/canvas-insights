@@ -1137,6 +1137,22 @@ def save_config(acc):
             except settings_store.Invalid as e:
                 raise Refusal(400, f"Class-year pattern {e}.")
             rules["class_year_pattern"] = p
+        if "subjects" in r:
+            subjects_ok = {x["id"] for x in changes.get("requirements", cfg["requirements"])}
+            rows = []
+            for row in (r["subjects"] or [])[:40]:
+                pat = _text((row or {}).get("pattern"), 100)
+                if not pat:
+                    continue
+                try:
+                    settings_store.safe_regex(pat)
+                except settings_store.Invalid as e:
+                    raise Refusal(400, f"Pattern “{pat}” {e}.")
+                subject = (row or {}).get("subject")
+                if subject not in subjects_ok:
+                    raise Refusal(400, f"Choose what “{pat}” counts toward.")
+                rows.append({"pattern": pat, "subject": subject, **({"lab": True} if row.get("lab") else {})})
+            rules["subjects"] = rows
         changes["rules"] = rules
     store = _store()
     if store.get(META, "config") is None:

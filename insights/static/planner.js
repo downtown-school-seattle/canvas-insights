@@ -830,6 +830,18 @@
     const num = (key, label, hint) => el("div", { class: "field" }, [el("label", { for: "r-" + key, text: label }), el("p", { class: "hint", text: hint }),
       el("input", { type: "number", id: "r-" + key, value: String(rules[key]), on: { input: (e) => { rules[key] = e.target.value; } } })]);
 
+    // Which requirement a course counts toward, from its code, tried in order.
+    rules.subjects = (rules.subjects || []).map((x) => Object.assign({}, x));
+    const subjBox = el("div", { class: "list-rows" });
+    const drawSubj = () => subjBox.replaceChildren(el("div", { class: "subj-row head", "aria-hidden": "true" }, ["Code pattern", "Counts toward", "Lab", ""].map((h) => el("span", { text: h }))),
+      ...rules.subjects.map((x, i) => el("div", { class: "subj-row" }, [
+        el("input", { type: "text", class: "mono", value: x.pattern, maxlength: "100", placeholder: "e.g. ^M\\d", "aria-label": "Course code pattern", on: { input: (e) => { x.pattern = e.target.value; } } }),
+        (() => { const s = el("select", { "aria-label": "Counts toward", on: { change: (e) => { x.subject = e.target.value; } } }, reqs.map((r) => el("option", { value: r.id || "", text: r.name }))); s.value = x.subject; return s; })(),
+        el("input", { type: "checkbox", checked: !!x.lab, "aria-label": "Lab science", on: { change: (e) => { x.lab = e.target.checked; } } }),
+        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { rules.subjects.splice(i, 1); drawSubj(); } } }),
+      ])));
+    drawSubj();
+
     const catBox = el("div", { class: "list-rows" });
     cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false, after: (c.after || []).join(", "), provider: c.provider || "" }));
     const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head" + (base.goa ? " with-goa" : ""), "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", ...(base.goa ? ["GOA"] : []), ""].map((h) => el("span", { text: h }))),
@@ -885,6 +897,9 @@
         el("div", { class: "field" }, [el("label", { for: "r-cy", text: "Class year from the school email" }),
           el("p", { class: "hint", text: "A pattern whose part in brackets is the class year: (\\d{2})@ reads 28 from name28@school.org." }),
           el("input", { type: "text", id: "r-cy", class: "mono", value: rules.class_year_pattern || "", on: { input: (e) => { rules.class_year_pattern = e.target.value; } } })])]),
+      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Subjects from course codes" }),
+        el("p", { class: "muted", text: "For courses read from Canvas that aren't on the course list: the first pattern that matches a course's code says what it counts toward. Anything that matches none is an elective. For a language, a digit in brackets is the level: ^L(\\d)." }),
+        subjBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a pattern", on: { click: () => { rules.subjects.push({ pattern: "", subject: "electives", lab: false }); drawSubj(); } } }))]),
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Course list" }),
         el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200)." }),
         catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true, after: "", provider: "" }); drawCat(); } } })), goaBox].filter(Boolean)),
