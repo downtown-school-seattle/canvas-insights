@@ -5,6 +5,13 @@ Each release lists what changed and any step needed after deploying
 
 ## Unreleased
 
+- Curriculum map: curriculum leads review course pages. A page marked ready
+  shows on leads' Home and at the top of Progress and documents; a lead marks
+  it **Reviewed** or sends it back with a comment. Changing a reviewed page
+  sends it back for review.
+- Curriculum map: the self-study Download buttons work inside Canvas, and say
+  what went wrong if a document can't be built.
+
 - The setup script gives Cloud Build's account the Cloud Run Builder role
   before the first deploy, so new projects no longer fail with "the default
   service account is missing required IAM permissions".

@@ -21,7 +21,11 @@ accreditation. Two kinds of information:
 Who sees what: every teacher can read the map, ready course pages and the
 alignment grid (the point is seeing across courses). A draft page, and the
 comments on a course, stay within its department (plus curriculum leads)
-until the teacher marks it ready. Completion figures and the self-study
+until the teacher marks it ready.
+
+Review: a page goes draft -> ready for review (its teacher) -> reviewed (a
+curriculum lead). A lead can instead send it back to draft with a comment.
+Changing a reviewed page sends it back to ready for review. Completion figures and the self-study
 documents are for curriculum leads. Students never see any of it.
 
 Nothing here is generated or guessed by AI: types come from simple keyword
@@ -540,8 +544,13 @@ def _public_page(page: dict) -> dict:
         "status": page.get("status") or "draft",
         "updated_at": page.get("updated_at") or "",
         "updated_by": page.get("updated_by") or "",
+        "reviewed_at": page.get("reviewed_at") or "",
+        "reviewed_by": page.get("reviewed_by") or "",
         "comment_count": len(page.get("comments") or []),
     }
+
+
+SHARED = ("ready", "reviewed")  # statuses everyone can read
 
 
 STOP_WORDS = set("""a an and the of to in on for from with by at as or is are be it its this that
@@ -626,7 +635,7 @@ def overview(access):
         c["can_edit"] = _can_edit(access, c["key"], year, None, manual)
         c["mine"] = c["key"] in access["keys"] or me["id"] in _editor_ids(c)
         c["in_department"] = access["lead"] or c["mine"] or c["department"] in mine
-        if not c["in_department"] and c["page"]["status"] != "ready":
+        if not c["in_department"] and c["page"]["status"] not in SHARED:
             # A draft is the department's until its teacher marks it ready.
             c["page"] = {**_public_page({}), "exists": c["page"]["exists"], "private": c["page"]["exists"],
                          "status": c["page"]["status"]}
@@ -758,7 +767,7 @@ def save_course(access, key):
         raise Refusal(403, "Only this course's teachers and curriculum leads can change its page.")
     units = _clean_units(body.get("units"), lists)
     description = _text(body.get("description"))
-    status = "ready" if body.get("status") == "ready" else "draft"
+    status = "ready" if body.get("status") in SHARED else "draft"
     ids = {it["id"] for it in course["summatives"]}
     types = {str(k): v for k, v in (body.get("types") or {}).items()
              if v in TYPES and str(k).isdigit() and int(k) in ids}
@@ -771,8 +780,24 @@ def save_course(access, key):
                                   "name": course["name"], "comments": [], "history": [], "status": "draft"})
 
     def change(doc):
-        what = "Marked ready for department review" if status == "ready" and doc.get("status") != "ready" else "Edited"
-        doc.update(fields)
+        before = doc.get("status") or "draft"
+        def bare(us):  # unit ids don't count as a change
+            return [{k: v for k, v in u.items() if k != "id"} for u in us]
+        same = (doc.get("description") or "") == description and bare(doc.get("units") or []) == bare(units) \
+            and (doc.get("types") or {}) == types
+        new = status
+        if status == "ready" and before == "reviewed" and same:
+            new = "reviewed"  # saved without changes: the review still stands
+        if status == "ready" and before == "reviewed" and not same:
+            what = "Edited after review, so it's back to ready for review"
+        elif status == "ready" and before not in SHARED:
+            what = "Marked ready for review"
+        else:
+            what = "Edited"
+        doc.update({**fields, "status": new})
+        if new != "reviewed":
+            doc.pop("reviewed_at", None)
+            doc.pop("reviewed_by", None)
         doc["history"] = _history(doc, what)
         return doc
 
@@ -803,6 +828,66 @@ def copy_last_year(access, key):
     doc["history"] = _history({}, f"Started from {_last_year(year)}")
     store.put(PAGES, f"{year}_{key}", doc)
     return jsonify({"page": _public_page(doc)})
+
+
+@bp.route("/api/curriculum/courses/<key>/review", methods=["POST"])
+@_guard
+def review(access, key):
+    """A curriculum lead marks a page reviewed, or sends it back with a comment."""
+    if not access["lead"]:
+        raise Refusal(403, "Curriculum leads review course pages.")
+    body = request.get_json(silent=True) or {}
+    action = body.get("action")
+    text = _text(body.get("comment"), 2000)
+    if action not in ("reviewed", "send_back"):
+        raise Refusal(400, "Mark it reviewed or send it back.")
+    if action == "send_back" and not text:
+        raise Refusal(400, "Say what to change, so the teacher knows.")
+    year = current_year()
+    store = _store()
+    doc_id = f"{year}_{key}"
+    page = store.get(PAGES, doc_id)
+    if not page or page.get("status") not in SHARED:
+        raise Refusal(409, "This page isn't ready for review. Its teacher marks it ready first.")
+    if action == "reviewed" and page.get("status") == "reviewed":
+        raise Refusal(409, "This page is already reviewed.")
+    me = _me()
+    now = _iso(_now())
+
+    def change(doc):
+        if action == "reviewed":
+            doc.update({"status": "reviewed", "reviewed_at": now, "reviewed_by": me["name"]})
+            doc["history"] = _history(doc, "Marked reviewed")
+        else:
+            doc["status"] = "draft"
+            doc.pop("reviewed_at", None)
+            doc.pop("reviewed_by", None)
+            doc["history"] = _history(doc, "Sent back to the teacher")
+        if text:
+            doc["comments"] = (doc.get("comments") or []) + [
+                {"id": new_id(), "at": now, "by": me["name"], "by_id": me["id"], "text": text}]
+        return doc
+
+    saved = store.update(PAGES, doc_id, change)
+    current_app.logger.info("curriculum page %s %s by user %s", doc_id, action, me["id"])
+    return jsonify({"page": _public_page(saved), "comments": saved.get("comments") or []})
+
+
+def home_items() -> list[dict]:
+    """For Home: course pages waiting for a curriculum lead. Store reads only."""
+    if not settings_store.feature_on("curriculum"):
+        return []
+    me = _me()
+    if not (_admin() or (me["id"] > 0 and me["id"] in settings_store.editor_ids("curriculum"))):
+        return []
+    waiting = [p for p in _store().query(PAGES, "year", "==", current_year()) if p.get("status") == "ready"]
+    if not waiting:
+        return []
+    n = len(waiting)
+    return [{"area": "curriculum", "kind": "lead", "href": "/curriculum#progress",
+             "title": f"{n} course page{'s' if n != 1 else ''} to review",
+             "detail": "Marked ready by " + ("its teacher" if n == 1 else "their teachers") + " for the curriculum map",
+             "urgent": False}]
 
 
 @bp.route("/api/curriculum/courses/<key>/comments", methods=["POST"])

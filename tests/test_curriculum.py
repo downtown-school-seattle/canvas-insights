@@ -133,7 +133,7 @@ def test_teacher_writes_their_course_page(teacher):
     assert alg["page"]["units"][0]["checks"] == {"skills": [{"id": "s1", "note": "Students reason <carefully>."}]}
     assert next(s for s in alg["summatives"] if s["id"] == 7)["type"] == "project"  # the teacher's correction
     detail = teacher.get("/api/curriculum/courses/MATH-ALG1").get_json()
-    assert detail["can_edit"] and detail["history"][0]["what"] == "Marked ready for department review"
+    assert detail["can_edit"] and detail["history"][0]["what"] == "Marked ready for review"
 
 
 def test_bad_units_are_refused(teacher):
@@ -470,3 +470,32 @@ def test_units_can_start_from_canvas_modules(teacher, student, fake):
     assert [m["unit_like"] for m in mods] == [False, True]
     assert mods[1]["summatives"] == [s1["id"], s2["id"]] and mods[1]["items"] == 3
     assert student.get("/api/curriculum/courses/MATH-ALG1/modules").status_code in (401, 403)
+
+
+def test_curriculum_leads_review_pages(cmap_app, fake):
+    teacher = Person(cmap_app, fake, TEACHER_ID, INSTRUCTOR_ROLE, "taylor@school.test", "Taylor Teacher")
+    lead = Person(cmap_app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+    teacher.get("/api/curriculum")
+    lead.get("/api/curriculum")
+    page = {"description": "Algebra.", "units": [unit()], "status": "draft", "types": {}}
+    assert teacher.post("/api/curriculum/courses/MATH-ALG1", page).status_code == 200
+    review = "/api/curriculum/courses/MATH-ALG1/review"
+    # Not ready yet, and teachers don't review.
+    assert lead.post(review, {"action": "reviewed"}).status_code == 409
+    teacher.post("/api/curriculum/courses/MATH-ALG1", {**page, "status": "ready"})
+    assert teacher.post(review, {"action": "reviewed"}).status_code == 403
+    assert lead.get("/api/home").get_json()["items"][0]["title"] == "1 course page to review"
+    out = lead.post(review, {"action": "reviewed"}).get_json()
+    assert out["page"]["status"] == "reviewed" and out["page"]["reviewed_by"] == "Avery Admin"
+    assert not [i for i in lead.get("/api/home").get_json()["items"] if i["area"] == "curriculum"]
+    # Saving with no changes keeps the review; a change sends it back for review.
+    assert teacher.post("/api/curriculum/courses/MATH-ALG1", {**page, "status": "reviewed"}).get_json()["page"]["status"] == "reviewed"
+    changed = teacher.post("/api/curriculum/courses/MATH-ALG1", {**page, "description": "Algebra 1.", "status": "reviewed"}).get_json()["page"]
+    assert changed["status"] == "ready" and changed["reviewed_by"] == ""
+    # Sending back needs a reason, which the teacher sees as a comment.
+    assert lead.post(review, {"action": "send_back"}).status_code == 400
+    out = lead.post(review, {"action": "send_back", "comment": "Add the unit on inequalities."}).get_json()
+    assert out["page"]["status"] == "draft" and out["comments"][-1]["text"] == "Add the unit on inequalities."
+    history = teacher.get("/api/curriculum/courses/MATH-ALG1").get_json()["history"]
+    assert [h["what"] for h in history[:4]] == ["Sent back to the teacher", "Edited after review, so it's back to ready for review",
+                                                 "Edited", "Marked reviewed"]

@@ -13,6 +13,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Teachers: review requests](teachers-review-requests.md)
 - [Teachers: write your course's scope and sequence](teachers-course-page.md)
 - [Curriculum leads: keep the shared lists](leads-shared-lists.md)
+- [Curriculum leads: review course pages](leads-review-course-pages.md)
 - [Admins: change settings and choose who can](admins-settings.md)
 - [Coordinators and teachers: work recovery](work-recovery.md)
 - [Counselors, students and teachers: college counseling](college-counseling.md)

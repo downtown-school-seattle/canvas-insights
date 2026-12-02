@@ -22,7 +22,10 @@ summatives so you don't retype them.
    is wrong.
 6. **Save** as often as you like. While it's a draft, only your department and
    the curriculum leads can read it. When it's ready, check **Ready for
-   review** and save; then everyone can read it.
+   review** and save; then everyone can read it, and the curriculum leads
+   review it. They'll mark it **Reviewed**, or send it back with a comment
+   saying what to change. If you change a reviewed page, it goes back to them
+   for review.
 
 Describe the course as it's taught now, not as it could be. Your department
 can leave comments on the page; they're only visible to your department and
