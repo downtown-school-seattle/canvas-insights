@@ -5,6 +5,10 @@ Each release lists what changed and any step needed after deploying
 
 ## Unreleased
 
+- Curriculum map: the course guide shows each department's pathway step by
+  step, with what each course comes after, instead of one straight line. It
+  uses the 4-year planner's "Comes after" codes, or the number in each code.
+
 - Curriculum map: curriculum leads review course pages. A page marked ready
   shows on leads' Home and at the top of Progress and documents; a lead marks
   it **Reviewed** or sends it back with a comment. Changing a reviewed page

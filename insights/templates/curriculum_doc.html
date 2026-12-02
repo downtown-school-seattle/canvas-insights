@@ -16,19 +16,28 @@
   th { background: #f1f1f1; width: 1.5in; font-weight: normal; color: #444; }
   .empty { color: #888; font-style: italic; }
   .pre { white-space: pre-line; }
+  ol.path { margin: 0 0 10pt; padding-left: 18pt; }
+  ol.path li { margin: 0 0 2pt; }
 </style>
 </head>
 <body>
 {% set labels = {"guide": "Course guide and pathways", "sequence": "Scope and sequence", "themes": "Skills and themes across courses"} %}
 <h1>{{ labels[doc] }}</h1>
-<p class="meta">{{ school_name }} · {{ year }} · Built from the curriculum map. Course pages are written by teachers; example summatives come from Canvas.</p>
+<p class="meta">{{ school_name }} · {{ year }} · Built from the curriculum map. Course pages are written by teachers; example summatives come from Canvas.{% if doc == "guide" %} Pathways follow the 4-year planner's “Comes after” codes, or else the number in each course code.{% endif %}</p>
 
 {% if doc == "guide" %}
   {% for dept in departments %}
     {% set dc = courses | selectattr("department", "equalto", dept) | list %}
     {% if dc %}
     <h2>{{ dept }}</h2>
-    <p class="meta">Pathway, in order: {% for c in dc %}{{ c.name }}{% if c.grades %} ({{ c.grades }}){% endif %}{% if not loop.last %} → {% endif %}{% endfor %}</p>
+    {% set path = paths[dept] %}
+    {% if path.steps %}
+    <p class="meta">Pathway{% if path.steps | length > 1 %}, step by step{% endif %}:</p>
+    <ol class="path">
+      {% for step in path.steps %}<li>{% for c in step %}{{ c.name }}{% if c.after %} <span class="meta">(after {{ c.after | join(" or ") }})</span>{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</li>{% endfor %}
+    </ol>
+    {% endif %}
+    {% if path.loose %}<p class="meta">Also offered: {{ path.loose | join(", ") }}</p>{% endif %}
     {% for c in dc %}
       <h3>{{ c.name }}{% if c.code %} <span class="meta">{{ c.code }}</span>{% endif %}</h3>
       <p class="meta">{% if c.grades %}Grades {{ c.grades }}{% endif %}{% if c.terms %}{% if c.grades %} · {% endif %}{{ c.terms | join(", ") }}{% endif %}</p>
