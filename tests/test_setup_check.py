@@ -1,0 +1,58 @@
+"""Settings > Setup check, and keeping the deployment's choices in Insights."""
+
+from insights import settings_store
+
+from .test_recovery_counseling import admin, rapp  # noqa: F401
+from .test_desk import Person, STUDENT_ROLE, DEVON
+
+
+def test_setup_check_lines(admin, rapp):  # noqa: F811
+    d = admin.get("/api/setup/check").get_json()
+    lines = {l["key"]: l for l in d["lines"]}
+    assert lines["version"]["status"] == "ok" and lines["storage"]["status"] == "ok"
+    assert lines["canvas"]["status"] == "ok"
+    assert lines["scopes"]["status"] in ("ok", "warn", "fail")
+    assert lines["writes"]["status"] == "skip"
+    assert lines["nightly"]["status"] == "warn"  # never ran
+    rapp.extensions["request_store"].put("app_meta", "nightly", {"at": "2099-01-01T00:00:00Z", "ok": True})
+    assert {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}["nightly"]["status"] == "ok"
+
+
+def test_only_admins(rapp, fake):  # noqa: F811
+    student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
+    assert student.get("/api/setup/check").status_code == 403
+    assert student.post("/api/setup/keep", {}).status_code == 403
+
+
+def test_deployment_choices_can_be_kept_in_insights(admin, rapp, monkeypatch):  # noqa: F811
+    import dataclasses
+
+    base = rapp.config["SETTINGS"].school
+    profiled = dataclasses.replace(base, name="Hill School", test_time_note="No tests at lunch.",
+                                   accommodations=("Extra time",), evals_intro="Hello from the school.")
+    rapp.config["SETTINGS"] = dataclasses.replace(rapp.config["SETTINGS"], school=profiled)
+    with rapp.app_context():
+        settings_store.forget()
+    pending = {c["name"] for c in admin.get("/api/setup/check").get_json()["pending"]}
+    assert {"name", "test_time_note", "accommodations", "evals_intro"} <= pending
+    kept = admin.post("/api/setup/keep", {}).get_json()["kept"]
+    assert "School name" in kept
+    # The deployment's choices are gone; Insights still has them.
+    rapp.config["SETTINGS"] = dataclasses.replace(rapp.config["SETTINGS"], school=base)
+    with rapp.app_context():
+        settings_store.forget()
+        s = settings_store.school()
+    assert s.name == "Hill School" and s.test_time_note == "No tests at lunch." and s.accommodations == ("Extra time",)
+    form = rapp.extensions["request_store"].get("evals_meta", "form")
+    assert form["form"]["intro"] == "Hello from the school."
+    assert admin.get("/api/setup/check").get_json()["pending"] == []
+
+
+def test_about_your_school_settings(admin, rapp):  # noqa: F811
+    assert admin.post("/api/settings/admins", {"values": {"timezone": "Mars/Base"}}).status_code == 400
+    assert admin.post("/api/settings/admins", {"values": {"name": "Hill School", "timezone": "America/New_York",
+                                                          "year_start_month": 8}}).status_code == 200
+    with rapp.app_context():
+        settings_store.forget()
+        s = settings_store.school()
+    assert (s.name, s.timezone, s.year_start_month) == ("Hill School", "America/New_York", 8)

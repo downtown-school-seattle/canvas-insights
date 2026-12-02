@@ -85,9 +85,10 @@ tool. Calendar invites, the summary email and BigQuery dashboards are
 optional.
 
 Your school's choices (thresholds, accommodations, test times, graduation
-requirements, which parts you use) are settings, not code: see
-[`school.example.toml`](school.example.toml) and "Your school's profile" in
-the setup guide. Short guides for students and staff are in
+requirements, which parts you use) are set on Insights' Settings page, not
+in code. After setting up, run **Settings → Insights admins → Setup check**:
+it tests Canvas, storage and the nightly job and says how to fix anything
+that isn't right. Short guides for students and staff are in
 [docs/guides](docs/guides).
 
 ## Updating

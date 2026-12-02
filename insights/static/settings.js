@@ -564,7 +564,7 @@
       el("p", {}, el("a", { class: "control", href: "/usage", text: "See how Insights is used" })),
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
-    ]), messages, sharing, formerBlock()];
+    ]), setupCheck(), aboutSchool(area), messages, sharing, formerBlock()];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
       el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
     ]));
@@ -618,6 +618,62 @@
     return [section("Course evaluations", "Questions, terms and results are on the Course evaluations page. Reviewers are the only people who see responses: being a Canvas admin isn't enough, so add yourself below if you review.", [
       el("p", {}, el("a", { class: "control", href: "/evals#review", text: "Open course evaluations" })),
     ])];
+  }
+
+  // The school's name, time zone and calendar, kept here rather than in the
+  // deployment's settings.
+  function aboutSchool(area) {
+    const f = area.fields;
+    const v = { name: f.name ? f.name.value : "", timezone: f.timezone ? f.timezone.value : "",
+      menu_label: f.menu_label ? f.menu_label.value : "Insights", year_start_month: f.year_start_month ? f.year_start_month.value : 7 };
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const text = (key, label, hint, attrs) => {
+      const id = fid(key);
+      return el("div", { class: "field" }, [el("label", { for: id, text: label }), hint ? el("p", { class: "hint", text: hint }) : null,
+        el("input", Object.assign({ id, type: "text", value: String(v[key] || ""), on: { input: (e) => { v[key] = e.target.value; } } }, attrs || {}))]);
+    };
+    const mid = fid("ysm");
+    return section("About your school", "Used in messages, emails, documents and school-year dates.", [
+      text("name", "School name"),
+      text("timezone", "Time zone", "As a time zone name, like America/Los_Angeles or America/New_York.", { spellcheck: "false" }),
+      text("menu_label", "What Insights is called", "Match the name of the link in Canvas's left-hand menu; messages say where to look."),
+      el("div", { class: "field" }, [el("label", { for: mid, text: "School year starts in" }),
+        el("select", { id: mid, on: { change: (e) => { v.year_start_month = Number(e.target.value); } } },
+          months.map((m, i) => el("option", { value: String(i + 1), text: m, selected: Number(v.year_start_month) === i + 1 })))]),
+      saveBar(area, () => v),
+    ]);
+  }
+
+  // Is this copy set up right? Each line says how to fix what isn't.
+  function setupCheck() {
+    const results = el("div");
+    const run = el("button", { type: "button", class: "control", text: "Run the setup check" });
+    const icon = { ok: "✓", warn: "!", fail: "✕", skip: "–" };
+    const draw = (out) => {
+      results.replaceChildren(el("ul", { class: "plain check-lines" }, out.lines.map((l) => el("li", { class: "check-line st-" + l.status }, [
+        el("span", { class: "check-icon", "aria-hidden": "true", text: icon[l.status] || "" }),
+        el("div", {}, [el("strong", { text: l.label }), el("span", { class: "visually-hidden", text: " (" + l.status + ")" }),
+          l.detail ? el("p", { class: "check-detail", text: l.detail }) : null,
+          l.fix && l.status !== "ok" ? el("p", { class: "hint", text: l.fix }) : null,
+          l.key === "choices" && out.pending.length ? keepButton() : null]),
+      ]))));
+    };
+    const keepButton = () => {
+      const b = el("button", { type: "button", class: "control", text: "Keep in Insights" });
+      b.addEventListener("click", async () => {
+        b.disabled = true; b.textContent = "Keeping…";
+        try { await api("/api/setup/keep", {}); go(); } catch (e) { b.disabled = false; b.textContent = e.message; }
+      });
+      return b;
+    };
+    const go = async () => {
+      run.disabled = true; results.replaceChildren(el("p", { class: "status", text: "Checking…" }));
+      try { draw(await api("/api/setup/check")); } catch (e) { results.replaceChildren(el("p", { class: "status error", text: e.message })); }
+      run.disabled = false;
+    };
+    run.addEventListener("click", go);
+    return section("Setup check", "Checks Canvas, storage, the nightly job and your settings, and says how to fix anything that isn't right. It never changes Canvas.", [
+      el("p", {}, run), results]);
   }
 
   function section(title, hint, children) {
