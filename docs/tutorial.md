@@ -24,7 +24,7 @@ python3 scripts/setup.py
 
 It asks for your project, region and Canvas address, then:
 1. turns on the Google services Insights needs and creates its database,
-2. creates its service accounts and secrets,
+2. creates its service accounts and secrets, and lets Cloud Build build it,
 3. deploys Insights (a few minutes the first time),
 4. shows your Canvas admin what to create (see the next step),
 5. deploys and schedules the nightly job.

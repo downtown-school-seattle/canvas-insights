@@ -233,7 +233,17 @@ environment, also set `LTI_ISSUER`, `LTI_AUTH_ENDPOINT` and
 
 ### 5. Deploy
 
-From the repository folder:
+Cloud Run builds the code with Cloud Build. In newer projects, Cloud Build
+runs as the Compute Engine default service account, which may start with no
+permissions. Give it the Cloud Run Builder role once:
+
+```
+BUILD_SA=$(gcloud builds get-default-service-account --format='value(serviceAccountEmail)' | sed 's|.*/||')
+gcloud projects add-iam-policy-binding PROJECT \
+  --member="serviceAccount:$BUILD_SA" --role=roles/run.builder --condition=None
+```
+
+Wait a minute for it to apply, then, from the repository folder:
 
 ```
 gcloud run deploy canvas-insights \
@@ -484,6 +494,7 @@ version, then redeploys the service and the nightly job.
 
 | What you see | Likely cause |
 | --- | --- |
+| Deploying fails with "the default service account is missing required IAM permissions" or "Caller does not have required permission to use project" | Cloud Build's account can't build yet. Run the two commands at the start of [step 5](#5-deploy) (the setup script does this for you), wait a minute or two, and deploy again. |
 | "Launch state is invalid or expired" | The launch took more than 10 minutes, or was replayed. Open the tool again. |
 | "The launch cookie is missing" or "Your browser blocked Insights' cookie" | The browser blocks cookies inside Canvas (Safari's default, or a strict privacy setting). Allow cookies for the tool's address, or regenerate the LTI key with `--new-tab`. |
 | "Insights doesn't recognize this Canvas installation" | Canvas launched it with a different LTI client ID (installing through Canvas Apps can create a new key). Add that ID to `LTI_CLIENT_ID`, comma separated, and redeploy. |

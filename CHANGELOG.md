@@ -3,6 +3,12 @@
 Each release lists what changed and any step needed after deploying
 (**Upgrading**). Releases are tagged `vMAJOR.MINOR.PATCH`.
 
+## Unreleased
+
+- The setup script gives Cloud Build's account the Cloud Run Builder role
+  before the first deploy, so new projects no longer fail with "the default
+  service account is missing required IAM permissions".
+
 ## v1.0.0 (2026-12-01)
 
 First release shared with other schools. Course views, Student support,

@@ -28,6 +28,10 @@ elif args[:3] == ["iam", "service-accounts", "create"]: remember(args[3] + "@hil
 elif args[:2] == ["secrets", "create"]: remember(args[2]); sys.stdin.read()
 elif args[:3] == ["secrets", "versions", "add"]: sys.stdin.read()
 elif args[:3] == ["scheduler", "jobs", "create"]: remember(args[4])
+elif args[:2] == ["builds", "get-default-service-account"]:
+    print("projects/hill-insights/serviceAccounts/123456-compute@developer.gserviceaccount.com")
+elif args[:2] == ["projects", "get-iam-policy"]: print("roles/run.builder" if "builder" in existing else "")
+elif args[:2] == ["projects", "add-iam-policy-binding"] and "--role=roles/run.builder" in args: remember("builder")
 '''
 
 
@@ -44,7 +48,8 @@ def env(tmp_path, monkeypatch):
     for p in ("scripts/setup.py", "deploy/env.example.yaml", "CHANGELOG.md", "insights/__init__.py"):
         (repo / p).write_text((ROOT / p).read_text())
     e = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "GCLOUD_LOG": str(tmp_path / "log"),
-         "GCLOUD_STATE": str(tmp_path / "state"), "INSIGHTS_CANVAS_BASE_URL": "https://hill.instructure.com"}
+         "GCLOUD_STATE": str(tmp_path / "state"), "INSIGHTS_CANVAS_BASE_URL": "https://hill.instructure.com",
+         "INSIGHTS_PERMISSION_WAIT": "0"}
     return repo, e, tmp_path
 
 
@@ -69,6 +74,9 @@ def test_first_run_sets_up_everything_without_canvas_yet(env):
     assert any(x.startswith("firestore databases create --location=us-west1 --type=firestore-native") for x in c)
     assert any(x.startswith("iam service-accounts create canvas-insights") for x in c)
     assert any(x.startswith("secrets create insights-tool-key") for x in c)
+    grant = "projects add-iam-policy-binding hill-insights --member=serviceAccount:123456-compute@developer.gserviceaccount.com --role=roles/run.builder"
+    assert any(x.startswith(grant) for x in c)
+    assert c.index(next(x for x in c if x.startswith(grant))) < c.index(next(x for x in c if x.startswith("run deploy")))
     deploy = next(x for x in calls(tmp) if x[:2] == ["run", "deploy"])
     assert "--allow-unauthenticated" in deploy and "canvas-insights@hill-insights.iam.gserviceaccount.com" in deploy
     assert any(x.startswith("scheduler jobs create http insights-nightly") for x in c)
@@ -91,6 +99,7 @@ def test_canvas_keys_then_a_rerun_skips_whats_done(env):
     run(repo, e)  # everything exists now
     c = [" ".join(x) for x in calls(tmp)]
     assert not any(x.startswith(("iam service-accounts create", "secrets create")) for x in c)
+    assert not any("roles/run.builder" in x and "add-iam-policy-binding" in x for x in c)  # already granted
     assert any(x.startswith("scheduler jobs update http") for x in c)
 
 
