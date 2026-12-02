@@ -398,8 +398,15 @@ def update(target: str | None) -> None:
     if not yes(f"Deploy {target} now?", True, env="CONFIRM"):
         return
     env = read_env()
-    deploy_app(project, region, f"{APP_SA}@{project}.iam.gserviceaccount.com")
-    deploy_job(project, region, f"{JOB_SA}@{project}.iam.gserviceaccount.com", env.get("SETUP_TIMEZONE", "America/Los_Angeles"))
+    # Keep whatever service accounts this copy already runs as (it may have
+    # been set up by hand, with other names).
+    app_sa = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
+                    "--format=value(spec.template.spec.serviceAccountName)"]).stdout.strip()
+    job_sa = quiet(["gcloud", "run", "jobs", "describe", "insights-nightly", "--region", region, "--project", project,
+                    "--format=value(spec.template.spec.template.spec.serviceAccountName)"]).stdout.strip()
+    deploy_app(project, region, app_sa or f"{APP_SA}@{project}.iam.gserviceaccount.com")
+    deploy_job(project, region, job_sa or f"{JOB_SA}@{project}.iam.gserviceaccount.com",
+               env.get("SETUP_TIMEZONE", "America/Los_Angeles"))
     say("\nUpdated. Run the setup check: Insights → Settings → Insights admins → Run the setup check.")
 
 
