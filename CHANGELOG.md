@@ -11,7 +11,8 @@ the 4-year planner, college counseling, course evaluations, the curriculum
 map, Settings, the nightly job (summary email, clean-up, BigQuery export),
 usage counts and former-student clean-up, and a setup check
 (Settings → Insights admins) that checks Canvas, storage and the nightly job
-and says how to fix what isn't right.
+and says how to fix what isn't right. `scripts/setup.py` (with an Open in
+Cloud Shell button and guide) sets up a new copy or updates one.
 
 **Upgrading** (from an earlier, unreleased copy):
 

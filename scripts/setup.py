@@ -1,0 +1,422 @@
+"""Set up, or update, Insights in a Google Cloud project. Made for Cloud Shell.
+
+    python3 scripts/setup.py            set up (safe to run again: it skips what's done)
+    python3 scripts/setup.py canvas     enter or change the Canvas keys
+    python3 scripts/setup.py update     update to the newest release (or: update v1.2.0)
+
+It runs gcloud for you, so the only things to have ready are a Google Cloud
+project with billing turned on, your Canvas address, and a Canvas admin for
+about 15 minutes (the script tells you what they need). Every command it
+runs is printed first. Only the standard library is used, so nothing needs
+installing.
+
+What it does, in order:
+ 1. Turns on the Google services Insights needs, and creates the Firestore
+    database (Native mode) if there isn't one.
+ 2. Creates two service accounts: one for the app, one for the nightly job.
+ 3. Creates the app's secrets in Secret Manager (generated for you).
+ 4. Writes deploy/env.yaml and deploys the app, so it has its address.
+ 5. Walks a Canvas admin through the two developer keys, then saves their
+    client IDs and the API key's secret.
+ 6. Deploys the nightly job and schedules it for weekday mornings.
+ 7. Tells you what's left: installing in Canvas and running the setup check.
+
+The optional extras (calendar invites, the summary email, BigQuery
+dashboards, backups) are in docs/SETUP.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import re
+import secrets
+import shlex
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV = ROOT / "deploy" / "env.yaml"
+EXAMPLE = ROOT / "deploy" / "env.example.yaml"
+APP_SA, JOB_SA = "canvas-insights", "insights-nightly"
+SECRETS = {"SESSION_SECRET": "insights-session-secret", "TOOL_PRIVATE_KEY": "insights-tool-key",
+           "API_CLIENT_SECRET": "insights-api-secret"}
+PENDING = "pending-canvas-setup"  # stands in for the Canvas IDs until a Canvas admin makes the keys
+APIS = ["run.googleapis.com", "cloudbuild.googleapis.com", "artifactregistry.googleapis.com",
+        "secretmanager.googleapis.com", "firestore.googleapis.com", "cloudscheduler.googleapis.com",
+        "iam.googleapis.com"]
+
+DRY = False
+ASSUME_YES = False
+
+
+# --- Talking to the person and to gcloud ------------------------------------------
+
+
+def say(text: str = "") -> None:
+    print(text, flush=True)
+
+
+def step(text: str) -> None:
+    say(f"\n== {text}")
+
+
+def ask(question: str, default: str = "", secret: bool = False, env: str = "") -> str:
+    """A question, answered from INSIGHTS_<env> when set (for scripted runs)."""
+    if env and os.environ.get(f"INSIGHTS_{env}"):
+        return os.environ[f"INSIGHTS_{env}"].strip()
+    if ASSUME_YES:
+        return default
+    prompt = f"{question}" + (f" [{default}]" if default and not secret else "") + ": "
+    answer = (getpass.getpass(prompt) if secret else input(prompt)).strip()
+    return answer or default
+
+
+def yes(question: str, default: bool = True, env: str = "") -> bool:
+    answer = ask(question + (" (Y/n)" if default else " (y/N)"), "y" if default else "n", env=env).lower()
+    return answer.startswith("y")
+
+
+def run(args: list[str], check: bool = True, capture: bool = False, data: str | None = None) -> subprocess.CompletedProcess:
+    shown = " ".join(shlex.quote(a) for a in args)
+    say(f"  $ {shown}")
+    if DRY:
+        return subprocess.CompletedProcess(args, 0, "", "")
+    result = subprocess.run(args, text=True, input=data, capture_output=capture)
+    if check and result.returncode != 0:
+        if capture:
+            sys.stderr.write(result.stderr or "")
+        sys.exit(f"\nThat command failed. Fix what it says above, then run this script again: "
+                 f"it picks up where it left off.")
+    return result
+
+
+def quiet(args: list[str]) -> subprocess.CompletedProcess:
+    """A gcloud question whose answer decides what to do next (not printed)."""
+    if DRY:
+        return subprocess.CompletedProcess(args, 1, "", "")
+    return subprocess.run(args, text=True, capture_output=True)
+
+
+def gcloud(*args: str, project: str, check: bool = True, capture: bool = False, data: str | None = None):
+    return run(["gcloud", *args, "--project", project, "--quiet"], check=check, capture=capture, data=data)
+
+
+# --- deploy/env.yaml ---------------------------------------------------------------
+
+
+def read_env() -> dict[str, str]:
+    """Top-level single-line values of deploy/env.yaml (blocks like
+    SCHOOL_SETTINGS are left as they are)."""
+    out = {}
+    if ENV.exists():
+        for line in ENV.read_text().splitlines():
+            m = re.match(r'^([A-Z][A-Z0-9_]*):\s*"?([^"|>]*?)"?\s*$', line)
+            if m:
+                out[m.group(1)] = m.group(2)
+    return out
+
+
+def write_env(values: dict[str, str]) -> None:
+    """Set top-level values in deploy/env.yaml, keeping everything else."""
+    lines = ENV.read_text().splitlines() if ENV.exists() else [
+        "# Insights' deployment settings, written by scripts/setup.py. Kept out of git.",
+        "# School choices (accommodations, thresholds...) are set on Insights' Settings page."]
+    for key, value in values.items():
+        new = f'{key}: "{value}"'
+        for i, line in enumerate(lines):
+            if re.match(rf"^{key}:", line):
+                if not re.match(rf"^{key}:\s*[|>]", line):
+                    lines[i] = new
+                break
+        else:
+            lines.append(new)
+    say(f"  (wrote {ENV.relative_to(ROOT)})")
+    if not DRY:
+        ENV.parent.mkdir(exist_ok=True)
+        ENV.write_text("\n".join(lines) + "\n")
+
+
+def set_scopes(enforced: bool) -> None:
+    """Copy (or remove) the API_SCOPES block from env.example.yaml."""
+    text = ENV.read_text() if ENV.exists() else ""
+    text = re.sub(r"(?ms)^API_SCOPES:.*?(?=^\S|\Z)", "", text)
+    if enforced:
+        block = re.search(r"(?ms)^API_SCOPES:.*?(?=^\S|\Z)", EXAMPLE.read_text()).group(0)
+        text = text.rstrip("\n") + "\n\n" + block.rstrip("\n") + "\n"
+    if not DRY:
+        ENV.write_text(text)
+
+
+def scopes() -> list[str]:
+    return re.findall(r"url:\S+", re.search(r"(?ms)^API_SCOPES:.*?(?=^\S|\Z)", EXAMPLE.read_text()).group(0))
+
+
+# --- The steps ---------------------------------------------------------------------
+
+
+def choose_project() -> tuple[str, str, str]:
+    step("Your Google Cloud project")
+    current = quiet(["gcloud", "config", "get-value", "project"]).stdout.strip()
+    project = ask("Google Cloud project ID", current, env="PROJECT")
+    if not project:
+        sys.exit("Choose a project: create one at console.cloud.google.com, with billing turned on.")
+    env = read_env()
+    region = ask("Region (where Insights runs; pick one near you)", env.get("SETUP_REGION", "us-west1"), env="REGION")
+    number = quiet(["gcloud", "projects", "describe", project, "--format=value(projectNumber)"]).stdout.strip()
+    if not number and not DRY:
+        sys.exit(f"Couldn't read project {project}. Check the ID, and that you're signed in (gcloud auth login).")
+    run(["gcloud", "config", "set", "project", project], check=False)
+    return project, region, number or "PROJECT_NUMBER"
+
+
+def enable_services(project: str) -> None:
+    step("1. Google services and storage")
+    gcloud("services", "enable", *APIS, project=project)
+
+
+def firestore(project: str, region: str) -> str:
+    """Returns the database to use ("" for the default)."""
+    found = quiet(["gcloud", "firestore", "databases", "list", "--project", project, "--format=value(name,type)"]).stdout
+    dbs = {line.split()[0].rsplit("/", 1)[-1]: (line.split() + [""])[1] for line in found.splitlines() if line.strip()}
+    if dbs.get("(default)") == "FIRESTORE_NATIVE":
+        say("  Firestore (default database) is ready.")
+        return ""
+    if "(default)" in dbs:  # Datastore mode, used by something else: leave it alone
+        if "insights" not in dbs:
+            gcloud("firestore", "databases", "create", "--database=insights", f"--location={region}",
+                   "--type=firestore-native", project=project)
+        return "insights"
+    gcloud("firestore", "databases", "create", f"--location={region}", "--type=firestore-native", project=project)
+    return ""
+
+
+def service_accounts(project: str) -> tuple[str, str]:
+    step("2. Service accounts")
+    out = []
+    for name, title in ((APP_SA, "Insights for Canvas"), (JOB_SA, "Insights nightly job")):
+        email = f"{name}@{project}.iam.gserviceaccount.com"
+        if quiet(["gcloud", "iam", "service-accounts", "describe", email, "--project", project]).returncode != 0:
+            gcloud("iam", "service-accounts", "create", name, f"--display-name={title}", project=project)
+        gcloud("projects", "add-iam-policy-binding", project, f"--member=serviceAccount:{email}",
+               "--role=roles/datastore.user", "--condition=None", "--format=none", project=project)
+        out.append(email)
+    app, job = out
+    gcloud("iam", "service-accounts", "add-iam-policy-binding", job, f"--member=serviceAccount:{job}",
+           "--role=roles/iam.serviceAccountTokenCreator", "--format=none", project=project)
+    return app, job
+
+
+def private_key() -> str:
+    if DRY:
+        return "-----BEGIN PRIVATE KEY-----\n(generated)\n-----END PRIVATE KEY-----\n"
+    result = subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"],
+                            text=True, capture_output=True, check=True)
+    return result.stdout
+
+
+def secret_exists(project: str, name: str) -> bool:
+    return quiet(["gcloud", "secrets", "describe", name, "--project", project]).returncode == 0
+
+
+def put_secret(project: str, name: str, value: str) -> None:
+    if secret_exists(project, name):
+        gcloud("secrets", "versions", "add", name, "--data-file=-", project=project, data=value)
+    else:
+        gcloud("secrets", "create", name, "--data-file=-", project=project, data=value)
+
+
+def make_secrets(project: str, app_sa: str) -> None:
+    step("3. Secrets")
+    for env, name in SECRETS.items():
+        if secret_exists(project, name):
+            say(f"  {name} already exists.")
+        elif env == "SESSION_SECRET":
+            put_secret(project, name, secrets.token_urlsafe(48))
+        elif env == "TOOL_PRIVATE_KEY":
+            put_secret(project, name, private_key())
+        else:  # the Canvas API key's secret, entered once the key exists
+            put_secret(project, name, PENDING)
+        gcloud("secrets", "add-iam-policy-binding", name, f"--member=serviceAccount:{app_sa}",
+               "--role=roles/secretmanager.secretAccessor", "--format=none", project=project)
+
+
+def deploy_app(project: str, region: str, app_sa: str) -> None:
+    gcloud("run", "deploy", "canvas-insights", "--source", str(ROOT), "--region", region,
+           "--allow-unauthenticated", "--service-account", app_sa, "--env-vars-file", str(ENV),
+           "--set-secrets", ",".join(f"{k}={v}:latest" for k, v in SECRETS.items()), project=project)
+
+
+def deploy_job(project: str, region: str, job_sa: str, timezone: str) -> None:
+    step("6. The nightly job")
+    gcloud("run", "jobs", "deploy", "insights-nightly", "--source", str(ROOT), "--region", region,
+           "--service-account", job_sa, "--env-vars-file", str(ENV), "--command", "python",
+           "--args=-m,insights.jobs", "--max-retries", "1", "--task-timeout", "15m", project=project)
+    gcloud("run", "jobs", "add-iam-policy-binding", "insights-nightly", "--region", region,
+           f"--member=serviceAccount:{job_sa}", "--role=roles/run.invoker", "--format=none", project=project)
+    uri = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/jobs/insights-nightly:run"
+    exists = quiet(["gcloud", "scheduler", "jobs", "describe", "insights-nightly", "--location", region,
+                    "--project", project]).returncode == 0
+    gcloud("scheduler", "jobs", "update" if exists else "create", "http", "insights-nightly", "--location", region,
+           "--schedule", "40 6 * * 1-5", "--time-zone", timezone, "--http-method", "POST", "--uri", uri,
+           "--oauth-service-account-email", job_sa, project=project)
+
+
+def healthy(tool: str) -> bool:
+    if DRY:
+        return True
+    try:
+        with urllib.request.urlopen(f"{tool}/health", timeout=20) as resp:
+            return json.loads(resp.read().decode()).get("ok") is True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def canvas_keys(project: str, region: str, tool: str) -> bool:
+    """Walk a Canvas admin through the two developer keys. Returns whether
+    the IDs were entered."""
+    step("5. Canvas developer keys (a Canvas admin, about 15 minutes)")
+    say(f"""
+In Canvas: Admin → (your root account) → Developer Keys.
+
+A. + Developer Key → + LTI Key
+   Key Name: Insights
+   Redirect URIs: {tool}/lti/launch
+   Method: Enter URL, and paste: {tool}/lti/config.json
+   Save, switch the key ON, and note its client ID (the number in Details).
+
+B. + Developer Key → + API Key
+   Key Name: Insights      Owner Email: whoever looks after Insights
+   Redirect URIs: {tool}/oauth/callback
+   Enforce Scopes (recommended): turn it on and tick each of these
+   (docs/SETUP.md, step 2, says which feature uses which):""")
+    for s in scopes():
+        say(f"     {s}")
+    say("""   Also tick Allow Include Parameters.
+   Save, switch the key ON, and note its client ID and its secret (Details → Show Key).
+""")
+    lti = ask("LTI key's client ID (leave blank to do this later)", env="LTI_CLIENT_ID")
+    if not lti:
+        say("  Later: run  python3 scripts/setup.py canvas")
+        return False
+    api = ask("API key's client ID", env="API_CLIENT_ID")
+    secret = ask("API key's secret (not shown as you type)", secret=True, env="API_CLIENT_SECRET")
+    if not (lti.isdigit() and api.isdigit() and secret):
+        sys.exit("Client IDs are numbers, and the secret can't be empty. Run  python3 scripts/setup.py canvas  to try again.")
+    enforced = yes("Did you turn on Enforce Scopes on the API key?", True, env="ENFORCE_SCOPES")
+    write_env({"LTI_CLIENT_ID": lti, "API_CLIENT_ID": api})
+    set_scopes(enforced)
+    put_secret(project, SECRETS["API_CLIENT_SECRET"], secret)
+    return True
+
+
+def setup(only_canvas: bool = False) -> None:
+    project, region, number = choose_project()
+    env = read_env()
+    tool = env.get("TOOL_BASE_URL") or f"https://canvas-insights-{number}.{region}.run.app"
+    if not only_canvas:
+        canvas_url = ask("Your Canvas address", env.get("CANVAS_BASE_URL", "https://yourschool.instructure.com"),
+                         env="CANVAS_BASE_URL").rstrip("/")
+        if not re.match(r"^https://[^/]+$", canvas_url):
+            sys.exit("Your Canvas address looks like https://yourschool.instructure.com")
+        timezone = ask("Your school's time zone (for the nightly job)", env.get("SETUP_TIMEZONE", "America/Los_Angeles"),
+                       env="TIMEZONE")
+        enable_services(project)
+        database = firestore(project, region)
+        app_sa, job_sa = service_accounts(project)
+        make_secrets(project, app_sa)
+        step("4. Deploying Insights (a few minutes the first time)")
+        values = {"TOOL_BASE_URL": tool, "CANVAS_BASE_URL": canvas_url, "SETUP_REGION": region, "SETUP_TIMEZONE": timezone,
+                  "LTI_CLIENT_ID": env.get("LTI_CLIENT_ID") or PENDING, "API_CLIENT_ID": env.get("API_CLIENT_ID") or PENDING}
+        if database:
+            values["FIRESTORE_DATABASE"] = database
+        write_env(values)
+        deploy_app(project, region, app_sa)
+        say(f"  Insights is at {tool}" + ("" if healthy(tool) else "  (it isn't answering yet; give it a minute)"))
+    else:
+        app_sa, job_sa = (f"{APP_SA}@{project}.iam.gserviceaccount.com", f"{JOB_SA}@{project}.iam.gserviceaccount.com")
+        timezone = env.get("SETUP_TIMEZONE", "America/Los_Angeles")
+    env = read_env()
+    entered = False
+    if only_canvas or env.get("LTI_CLIENT_ID") in ("", PENDING):
+        entered = canvas_keys(project, region, tool)
+        if entered:
+            step("Saving the Canvas keys")
+            deploy_app(project, region, app_sa)
+    if not only_canvas:
+        deploy_job(project, region, job_sa, timezone)
+    step("7. What's left")
+    if read_env().get("LTI_CLIENT_ID") in ("", PENDING):
+        say("  - Make the Canvas keys:  python3 scripts/setup.py canvas")
+    say(f"""  - Install it in Canvas: in an account or sub-account, Settings → Apps → View App Configurations
+    → + App → By Client ID, paste the LTI key's client ID, Submit, Install.
+  - Open Insights from Canvas's left-hand menu as a Canvas admin, then Settings → Insights admins
+    → Run the setup check. Set your school's name, time zone and choices on the Settings page.
+  - Optional (docs/SETUP.md): calendar invites, the summary email, BigQuery dashboards, backups.
+
+Insights: {tool}
+Your settings: {ENV}  (keep this folder; Cloud Shell keeps your home folder)
+To update later:  python3 {ROOT / "scripts" / "setup.py"} update""")
+
+
+def changelog_since(version: str) -> str:
+    text = (ROOT / "CHANGELOG.md").read_text()
+    parts = re.split(r"(?m)^## ", text)[1:]
+    out = []
+    for p in parts:
+        tag = p.split()[0]
+        if tag.lstrip("v") == version.lstrip("v"):
+            break
+        out.append("## " + p.strip())
+    return "\n\n".join(out)
+
+
+def current_version() -> str:
+    m = re.search(r'__version__ = "([^"]+)"', (ROOT / "insights" / "__init__.py").read_text())
+    return m.group(1) if m else "0"
+
+
+def update(target: str | None) -> None:
+    project, region, _ = choose_project()
+    before = current_version()
+    run(["git", "-C", str(ROOT), "fetch", "--tags", "--quiet"])
+    if not target:
+        tags = quiet(["git", "-C", str(ROOT), "tag", "--list", "v*", "--sort=-v:refname"]).stdout.split()
+        target = tags[0] if tags else "main"
+    run(["git", "-C", str(ROOT), "checkout", "--quiet", target])
+    if target == "main":
+        run(["git", "-C", str(ROOT), "pull", "--quiet"])
+    notes = changelog_since(before)
+    if notes:
+        step(f"What's changed since {before}")
+        say(notes)
+        say("\nDo any 'Upgrading' step above that applies (in Canvas, for example).")
+    if not yes(f"Deploy {target} now?", True, env="CONFIRM"):
+        return
+    env = read_env()
+    deploy_app(project, region, f"{APP_SA}@{project}.iam.gserviceaccount.com")
+    deploy_job(project, region, f"{JOB_SA}@{project}.iam.gserviceaccount.com", env.get("SETUP_TIMEZONE", "America/Los_Angeles"))
+    say("\nUpdated. Run the setup check: Insights → Settings → Insights admins → Run the setup check.")
+
+
+def main(argv: list[str] | None = None) -> None:
+    global DRY, ASSUME_YES
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update"])
+    parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
+    parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
+    parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
+    a = parser.parse_args(argv)
+    DRY, ASSUME_YES = a.dry_run, a.yes
+    if a.action == "update":
+        update(a.version)
+    else:
+        setup(only_canvas=a.action == "canvas")
+
+
+if __name__ == "__main__":
+    main()
