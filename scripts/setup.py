@@ -36,6 +36,7 @@ import secrets
 import shlex
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -211,6 +212,32 @@ def service_accounts(project: str) -> tuple[str, str]:
     return app, job
 
 
+def build_access(project: str, number: str) -> None:
+    """Let Cloud Build build Insights from source.
+
+    Newer projects build with the Compute Engine default service account, which
+    often starts with no roles, so the first deploy fails with "the default
+    service account is missing required IAM permissions". Give the project's
+    build account the Cloud Run Builder role once, then wait for it to apply.
+    """
+    found = quiet(["gcloud", "builds", "get-default-service-account", "--project", project,
+                   "--format=value(serviceAccountEmail)"]).stdout.strip()
+    email = found.rsplit("/", 1)[-1] or f"{number}-compute@developer.gserviceaccount.com"
+    has = quiet(["gcloud", "projects", "get-iam-policy", project, "--flatten=bindings[].members",
+                 f"--filter=bindings.role=roles/run.builder AND bindings.members=serviceAccount:{email}",
+                 "--format=value(bindings.role)"]).stdout.strip()
+    if has:
+        say(f"  The build account ({email}) can build Insights.")
+        return
+    gcloud("projects", "add-iam-policy-binding", project, f"--member=serviceAccount:{email}",
+           "--role=roles/run.builder", "--condition=None", "--format=none", project=project)
+    wait = int(os.environ.get("INSIGHTS_PERMISSION_WAIT", "60"))
+    if wait and not DRY:
+        say(f"  Gave the build account ({email}) the Cloud Run Builder role.")
+        say(f"  Waiting {wait} seconds for Google to apply it...")
+        time.sleep(wait)
+
+
 def private_key() -> str:
     if DRY:
         return "-----BEGIN PRIVATE KEY-----\n(generated)\n-----END PRIVATE KEY-----\n"
@@ -328,6 +355,7 @@ def setup(only_canvas: bool = False) -> None:
         enable_services(project)
         database = firestore(project, region)
         app_sa, job_sa = service_accounts(project)
+        build_access(project, number)
         make_secrets(project, app_sa)
         step("4. Deploying Insights (a few minutes the first time)")
         values = {"TOOL_BASE_URL": tool, "CANVAS_BASE_URL": canvas_url, "SETUP_REGION": region, "SETUP_TIMEZONE": timezone,
@@ -381,7 +409,7 @@ def current_version() -> str:
 
 
 def update(target: str | None) -> None:
-    project, region, _ = choose_project()
+    project, region, number = choose_project()
     before = current_version()
     run(["git", "-C", str(ROOT), "fetch", "--tags", "--quiet"])
     if not target:
@@ -398,6 +426,7 @@ def update(target: str | None) -> None:
     if not yes(f"Deploy {target} now?", True, env="CONFIRM"):
         return
     env = read_env()
+    build_access(project, number)
     # Keep whatever service accounts this copy already runs as (it may have
     # been set up by hand, with other names).
     app_sa = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
