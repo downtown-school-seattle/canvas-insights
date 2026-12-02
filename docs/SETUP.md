@@ -565,25 +565,37 @@ Stored in Firestore: `evals_meta`, `evals_terms`, `evals_windows`,
 `evals_responses`, `evals_history`. Responses keep the student's name and
 email (the form always has: "confidential, not anonymous").
 
-## Your school's profile
+## Your school's choices
 
-Choices that belong to your school rather than to Insights (the evaluation
-form's introduction, the note under test start times, notes on graduation
-requirements, accommodations and start times, which college counseling
-parts you use) go in `SCHOOL_PROFILE` in `deploy/env.yaml`, as TOML in the
-same format as `school.example.toml`:
+Set your school's choices in Insights itself, on the **Settings** page:
+the school's name, time zone and school-year start (Insights admins), the
+accommodations, test times and absence reasons (Requests), flag thresholds
+(Student support), departments (Curriculum map), which college counseling
+parts you use, and so on. They're stored with Insights' data, so a redeploy
+never loses them. The course evaluation introduction is edited on Course
+evaluations → Questions, and notes on graduation requirements on the 4-year
+planner's Setup tab.
 
-```yaml
-SCHOOL_PROFILE: |
-  [requests]
-  time_note = "There's no testing during lunch."
-  accommodations = ["Time and a Half", "Double Time"]
-```
+`SCHOOL_SETTINGS` and `SCHOOL_PROFILE` in `deploy/env.yaml` can also hold
+these choices, as TOML in the format of `school.example.toml`, which is handy
+for setting up a new copy in one go. If they do, **Settings → Insights admins
+→ Setup check** lists any choice kept only there; choose **Keep in Insights**
+to copy them into Insights, and then you can remove them from
+`deploy/env.yaml`. (Order, lowest first: Insights' defaults, a profile file
+in `insights/profiles/<canvas host>.toml` for forks, `SCHOOL_PROFILE`,
+`SCHOOL_SETTINGS`, the Settings page.)
 
-`deploy/env.yaml` is kept out of git, so nothing about your school is in the
-shared code, and the nightly job reads the same file. `SCHOOL_SETTINGS` wins
-over the profile, and the Settings page wins over both. (A school running its
-own fork can instead keep the file in `insights/profiles/<canvas host>.toml`.)
+## Setup check
+
+**Settings → Insights admins → Run the setup check** checks this copy of
+Insights and says how to fix anything that isn't right: the version, storage
+(Firestore), your Canvas sign-in, every Canvas API scope Insights reads with
+(tested live on one course), whether Copy link knows Insights' Canvas link,
+calendar invites and the summary email (both optional), when the nightly job
+last ran, and school choices kept only in the deployment. It never changes
+Canvas, so scopes that would (messages, new due dates, excusing work,
+managing tags) are listed but not tried. Run it as a Canvas admin after
+setting up and after each update.
 
 ## Home, and switching parts off
 
@@ -973,4 +985,5 @@ data.
 Read [CHANGELOG.md](../CHANGELOG.md) for the releases since yours, and do any
 **Upgrading** step it lists (new Canvas API scopes, re-saving the LTI key).
 Then pull the release (`git checkout v1.2.0`, say) and run the same
-`gcloud run deploy` commands for the service and the nightly job.
+`gcloud run deploy` commands for the service and the nightly job, and run
+the **Setup check** (Settings → Insights admins).

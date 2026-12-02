@@ -270,6 +270,26 @@ def _canvas_link(v):
     return v
 
 
+def _timezone(v):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    v = _text(v, 60).strip()
+    try:
+        ZoneInfo(v)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise Invalid("should be a time zone like America/Los_Angeles")
+    return v
+
+
+def _required_text(limit):
+    def check(v):
+        v = _text(v, limit).strip()
+        if not v:
+            raise Invalid("can't be empty")
+        return v
+    return check
+
+
 def _bool(v):
     if isinstance(v, bool):
         return v
@@ -448,6 +468,10 @@ FIELDS: dict[str, Field] = {
     "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
     "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
     "canvas_link": Field("admins", "Insights' link in Canvas", lambda v: _canvas_link(v)),
+    "name": Field("admins", "School name", _required_text(120)),
+    "timezone": Field("admins", "Time zone", _timezone),
+    "menu_label": Field("admins", "What Insights is called", _required_text(40)),
+    "year_start_month": Field("admins", "School year starts in", _int(1, 12)),
     "counseling_parts": Field("counseling", "Parts in use", lambda v: _parts(v), lambda v: tuple(_parts(v)), list),
     "counseling_feedback": Field("counseling", "Notes for the Insights admins", lambda v: _text(v, 4000)),
     "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),
@@ -539,6 +563,75 @@ def save(area: str, changes: dict, who: str) -> list[str]:
     store.update(COLLECTION, DOC, change)
     forget()
     return labels
+
+
+# --- Choices that only the deployment holds -----------------------------------------
+# SCHOOL_PROFILE / SCHOOL_SETTINGS in deploy/env.yaml (or a profile file) can
+# set choices the Settings page also edits. Kept only there, a redeploy
+# without them quietly loses them, so an admin can copy them into Insights.
+
+
+def deployment_choices() -> list[dict]:
+    """Settings whose value comes from the deployment, not the Settings page
+    or Insights' defaults: {name, label, area}."""
+    from .config import SchoolSettings
+
+    defaults, b = SchoolSettings(), base()
+    overrides = _raw().get("overrides") or {}
+    out = []
+    for name, f in FIELDS.items():
+        if name in overrides:
+            continue
+        if f.from_setting(getattr(b, name)) != f.from_setting(getattr(defaults, name)):
+            out.append({"name": name, "label": f.label, "area": f.area})
+    extra = []
+    if b.evals_intro and current_app.extensions["request_store"].get("evals_meta", "form") is None:
+        extra.append({"name": "evals_intro", "label": "Course evaluation introduction", "area": "evals"})
+    if b.planner_notes and not (current_app.extensions["request_store"].get("planner_meta", "config") or {}).get("requirements"):
+        extra.append({"name": "planner_notes", "label": "Notes on graduation requirements", "area": "planner"})
+    return out + extra
+
+
+def keep_in_insights(who: str) -> list[str]:
+    """Copy every choice the deployment holds into Insights' own settings, so
+    the deployment's TOML can be removed. Returns what was copied."""
+    from datetime import datetime as _dt
+
+    pending = deployment_choices()
+    if not pending:
+        return []
+    b = base()
+    store = current_app.extensions["request_store"]
+    now = _dt.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    names = [c["name"] for c in pending if c["name"] in FIELDS]
+
+    def change(doc):
+        overrides = dict(doc.get("overrides") or {})
+        for name in names:
+            overrides.setdefault(name, FIELDS[name].from_setting(getattr(b, name)))
+        doc["overrides"] = overrides
+        history = list(doc.get("history") or [])
+        history.append({"at": now, "by": who, "area": "admins",
+                        "what": "Kept in Insights: " + ", ".join(c["label"] for c in pending)})
+        doc["history"] = history[-HISTORY_KEEP:]
+        return doc
+
+    if store.get(COLLECTION, DOC) is None:
+        store.put(COLLECTION, DOC, {})
+    store.update(COLLECTION, DOC, change)
+    forget()
+    if any(c["name"] == "evals_intro" for c in pending):
+        from .evals import current_form
+
+        store.put("evals_meta", "form", {"form": current_form(), "updated_by": who, "updated_at": now})
+    if any(c["name"] == "planner_notes" for c in pending):
+        from .planner import _default_requirements
+
+        if store.get("planner_meta", "config") is None:
+            store.put("planner_meta", "config", {})
+        reqs = _default_requirements()
+        store.update("planner_meta", "config", lambda d: {**d, "requirements": reqs, "updated_by": who, "updated_at": now})
+    return [c["label"] for c in pending]
 
 
 def save_editors(area: str, people, who: str) -> list[dict]:

@@ -1,0 +1,155 @@
+"""Setup check: is this copy of Insights set up right? For Insights admins.
+
+Each line says what was checked, whether it's working, and how to fix it if
+not. Nothing here changes Canvas: calls that would change something (sending
+a message, new due dates, managing tags) aren't tried, only listed.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from flask import Blueprint, current_app, jsonify, session
+
+from . import __version__, settings_store
+from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
+from .oauth import current_token
+from .store import StoreError
+
+bp = Blueprint("setup_check", __name__)
+
+LAST_RUN = ("app_meta", "nightly")  # written by the nightly job (jobs.py)
+
+
+def _line(key, label, status, detail="", fix=""):
+    return {"key": key, "label": label, "status": status, "detail": detail, "fix": fix}
+
+
+def _storage() -> dict:
+    store = current_app.extensions["request_store"]
+    try:
+        stamp = datetime.now(timezone.utc).isoformat()
+        store.put("app_meta", "setup-check", {"at": stamp})
+        ok = (store.get("app_meta", "setup-check") or {}).get("at") == stamp
+        store.delete("app_meta", "setup-check")
+    except StoreError as e:
+        return _line("storage", "Storage (Firestore)", "fail", str(e),
+                     "Create the Firestore database in Native mode, and give the service's account the "
+                     "Cloud Datastore User role (docs/SETUP.md, Storage).")
+    return _line("storage", "Storage (Firestore)", "ok" if ok else "fail",
+                 "Saved and read back a test record." if ok else "A test record didn't read back.")
+
+
+def _canvas() -> list[dict]:
+    """Read-only calls covering each Canvas API scope Insights reads with."""
+    token = current_token()
+    if token is None:
+        return [_line("canvas", "Canvas sign-in", "fail", "You aren't signed in to Canvas through Insights.",
+                      "Open Insights from Canvas's left-hand menu, then run the check again.")]
+    s = current_app.config["SETTINGS"]
+    client = CanvasClient(s.canvas_base_url, token, current_app.extensions["http"], max_pages=1)
+    me = (session.get("user") or {}).get("canvas_user_id", "self")
+    account = (session.get("desk") or {}).get("account_id", "1")
+    out = [_line("canvas", "Canvas sign-in", "ok", "Insights can read Canvas as you.")]
+    refused, no_role = [], []
+
+    def try_(label, path, params=None):
+        try:
+            return client.get(path, {"per_page": 1, **(params or {})})
+        except CanvasAuthError:
+            refused.append(label)
+        except CanvasPermissionError:
+            no_role.append(label)
+        except CanvasError as e:
+            no_role.append(f"{label} ({e})")
+        return None
+
+    try_("your courses", "/courses")
+    courses = try_("every course in the account", f"/accounts/{account}/courses", {"with_enrollments": "true"})
+    try_("people in the account", f"/accounts/{account}/users")
+    try_("a person's courses", f"/users/{me}/courses")
+    try_("a person's profile", f"/users/{me}/profile")
+    course = (courses or [{}])[0].get("id") if isinstance(courses, list) else None
+    if course:
+        for label, path in (("a course", ""), ("sections", "/sections"), ("enrollments", "/enrollments"),
+                            ("assignments", "/assignments"), ("assignment groups", "/assignment_groups"),
+                            ("grading periods", "/grading_periods"), ("submissions", "/students/submissions"),
+                            ("differentiation tags", "/group_categories"), ("groups", "/groups"),
+                            ("modules", "/modules")):
+            try_(label, f"/courses/{course}{path}")
+    if refused:
+        out.append(_line("scopes", "Canvas API scopes", "fail", "Canvas refused: " + ", ".join(refused) + ".",
+                         "The API developer key enforces scopes and is missing some. Add the ones in "
+                         "docs/SETUP.md (step 2), save the key, then sign in again."))
+    elif course:
+        out.append(_line("scopes", "Canvas API scopes", "ok", "Every read Insights makes is allowed."))
+    else:
+        out.append(_line("scopes", "Canvas API scopes", "warn", "Couldn't find a course to test course reads on.",
+                         "Run the check again as a Canvas admin."))
+    if no_role:
+        out.append(_line("role", "Your Canvas role", "warn", "Your Canvas role can't read: " + ", ".join(no_role) + ".",
+                         "Fine for most people. Run the check as a Canvas admin to test everything."))
+    out.append(_line("writes", "Canvas changes", "skip",
+                     "Not tried, since they'd change Canvas: Canvas messages, new due dates, excusing work, managing tags.",
+                     "If one fails in use, check its scope in docs/SETUP.md."))
+    return out
+
+
+def _deployment() -> list[dict]:
+    s = current_app.config["SETTINGS"]
+    out = []
+    from .share import link_parts
+
+    out.append(_line("link", "Canvas link to Insights", "ok", "Copy link works.") if link_parts() else
+               _line("link", "Canvas link to Insights", "warn", "Copy link is hidden: Insights doesn't know its Canvas link yet.",
+                     "Re-save the LTI developer key in Canvas so it sends canvas_tool_id, open Insights from the "
+                     "left-hand menu, or paste the link under Links to pages."))
+    cal = bool(getattr(current_app.extensions.get("calendar"), "enabled", False))
+    out.append(_line("calendar", "Calendar invites", "ok" if cal else "skip",
+                     "Test bookings send Google Calendar invites." if cal else "Off. Test bookings work without invites.",
+                     "" if cal else "Optional: docs/SETUP.md, Calendar invites."))
+    out.append(_line("email", "Summary email", "ok" if s.reminder_sender else "skip",
+                     f"Sent from {s.reminder_sender}." if s.reminder_sender else "Off: no sender set.",
+                     "" if s.reminder_sender else "Optional: set REMINDER_SENDER (docs/SETUP.md, Nightly job)."))
+    store = current_app.extensions["request_store"]
+    try:
+        last = store.get(*LAST_RUN) or {}
+    except StoreError:
+        last = {}
+    when = last.get("at", "")
+    if not when:
+        out.append(_line("nightly", "Nightly job", "warn", "No run recorded yet.",
+                         "Deploy the nightly job and its schedule (docs/SETUP.md, Nightly job). Ignore this the day you set it up."))
+    else:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(when.replace("Z", "+00:00"))).total_seconds() / 3600
+        ok = last.get("ok", True) and age < 50
+        out.append(_line("nightly", "Nightly job", "ok" if ok else "warn",
+                         f"Last ran {when[:16].replace('T', ' ')} UTC" + ("" if last.get("ok", True) else ", with errors") + ".",
+                         "" if ok else "Check the job's logs in Cloud Run (Jobs → insights-nightly)."))
+    pending = settings_store.deployment_choices()
+    out.append(_line("choices", "School choices kept in Insights", "warn" if pending else "ok",
+                     ("Only in the deployment's settings: " + ", ".join(c["label"] for c in pending) + "."
+                      ) if pending else "Every choice is kept in Insights, so a redeploy can't lose one.",
+                     "Choose Keep in Insights, then you can remove SCHOOL_PROFILE (and choices in SCHOOL_SETTINGS) "
+                     "from deploy/env.yaml." if pending else ""))
+    return out
+
+
+@bp.route("/api/setup/check")
+def check():
+    if not (session.get("user") and session.get("desk")) or not settings_store.is_admin():
+        return jsonify({"error": "forbidden", "message": "Only Insights admins can run the setup check."}), 403
+    lines = [_line("version", "Version", "ok", f"Insights {__version__}.", "")] + [_storage()] + _canvas() + _deployment()
+    return jsonify({"lines": lines, "pending": settings_store.deployment_choices()})
+
+
+@bp.route("/api/setup/keep", methods=["POST"])
+def keep():
+    from .desk import _csrf_ok
+
+    if not (session.get("user") and session.get("desk")) or not settings_store.is_admin():
+        return jsonify({"error": "forbidden", "message": "Only Insights admins can do this."}), 403
+    if not _csrf_ok():
+        return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
+    who = (session.get("user") or {}).get("name", "")
+    return jsonify({"kept": settings_store.keep_in_insights(who)})

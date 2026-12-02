@@ -591,6 +591,11 @@ def run(app, http=None, auth=None) -> bool:
             except Exception as e:  # noqa: BLE001 - one failing step shouldn't stop the rest
                 ok = False
                 log.error("nightly %s failed: %s", name, e)
+        try:  # for Settings > Setup check
+            app.extensions["request_store"].put("app_meta", "nightly", {
+                "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "ok": ok})
+        except Exception as e:  # noqa: BLE001
+            log.warning("couldn't record the nightly run: %s", e)
     return ok
 
 

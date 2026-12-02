@@ -981,3 +981,13 @@ table.mix th[scope="row"] { font-weight: 400; }
 .modules-panel select { margin: 4px 0 8px; max-width: 100%; }
 .module-list li { padding: 5px 0; border-top: 1px solid var(--rule); }
 .module-list li:first-child { border-top: 0; }
+.check-lines > li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--rule); }
+.check-lines > li:first-child { border-top: 0; }
+.check-icon { flex: 0 0 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; background: #e8ecef; color: #45494f; }
+.st-ok .check-icon { background: #e3f1e5; color: #1d6b31; }
+.st-warn .check-icon { background: #fbf0d9; color: #8a5a00; }
+.st-fail .check-icon { background: #fbe3e1; color: #a1261b; }
+.check-detail { margin: 2px 0 0; }
+.check-lines .hint { margin: 4px 0 0; }
+.check-lines .control { margin-top: 8px; }
+.check-lines > li > div { flex: 1; min-width: 0; }
