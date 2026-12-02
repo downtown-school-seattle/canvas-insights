@@ -1,6 +1,7 @@
 """Run Insights locally against a fake Canvas with invented students.
 
-    python scripts/demo.py        # then open http://localhost:8000/demo
+    python scripts/demo.py        # then open http://localhost:8000 for the list of
+                                  # demo people and pages, or go straight to /demo
                                   # or /demo/support for Student support
                                   # or /demo/student, /demo/requests for Requests
                                   # or /demo/curriculum (a curriculum lead),
@@ -24,17 +25,18 @@ Skips the Canvas launch (covered by the tests) and signs you straight in as a
 teacher of the sample course. For trying the pages, never for production.
 """
 
+import os
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flask import redirect, request, session  # noqa: E402
+from flask import Response, redirect, render_template_string, request, session  # noqa: E402
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
-from scripts import curriculum_demo, evals_demo, flows_demo, planner_demo  # noqa: E402
+from scripts import curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo  # noqa: E402
 from insights import curriculum  # noqa: E402
 from tests.fake_canvas import SECOND_COURSE_ID  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
@@ -384,5 +386,60 @@ def demo_planner_jordan():
     return _as(2003, "Jordan Ellis", "jordane28@example.org", student=True, to="/planner")
 
 
+START = """{% extends "base.html" %}
+{% block title %}Insights demo{% endblock %}
+{% block head %}<link rel="stylesheet" href="/demo/start.css">{% endblock %}
+{% block body %}
+<main class="demo-start">
+  <h1>Try Insights</h1>
+  <p class="lede">Everything here is invented: a pretend Canvas with made-up students, courses and grades.
+  Nothing is sent anywhere, and your changes last until the demo restarts.
+  Pick someone to be. To come back to this list, go to the address without anything after it.</p>
+  {% for group, items in groups %}
+  <section>
+    <h2>{{ group }}</h2>
+    <ul>
+      {% for route, who, page, text, tour in items %}
+      <li><a href="{{ route }}">{{ page }}</a> <span class="who">as {{ who }}</span><p>{{ text }}</p></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  <p class="foot">Insights runs inside Canvas at a real school. To set it up, see docs/SETUP.md in the repository.</p>
+</main>
+{% endblock %}"""
+
+START_CSS = """
+.demo-start { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+.demo-start h1 { font: 600 34px/1.15 var(--serif); margin: 0 0 12px; }
+.demo-start .lede { max-width: 62ch; color: var(--pencil); margin: 0 0 32px; }
+.demo-start h2 { font: 600 19px/1.3 var(--serif); margin: 32px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.demo-start ul { list-style: none; margin: 0; padding: 0; }
+.demo-start li { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.demo-start li a { font-weight: 600; }
+.demo-start .who { color: var(--pencil); font-size: 14px; }
+.demo-start li p { margin: 2px 0 0; max-width: 64ch; }
+.demo-start .foot { margin-top: 32px; color: var(--pencil); font-size: 14px; }
+"""
+
+
+@app.route("/demo/start")
+def demo_start():
+    return render_template_string(START, groups=demo_tour.GROUPS)
+
+
+@app.route("/demo/start.css")
+def demo_start_css():
+    return Response(START_CSS, mimetype="text/css")
+
+
+@app.before_request
+def start_page():
+    # The real "/" says to open Insights from Canvas; the demo lists its people instead.
+    if request.path == "/":
+        return redirect("/demo/start")
+
+
 if __name__ == "__main__":
-    app.run(port=8000)
+    # DEMO_HOST=0.0.0.0 to reach it from another machine (GitHub Codespaces forwards localhost as is).
+    app.run(host=os.environ.get("DEMO_HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8000")))

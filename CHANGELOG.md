@@ -13,6 +13,8 @@ usage counts and former-student clean-up, and a setup check
 (Settings → Insights admins) that checks Canvas, storage and the nightly job
 and says how to fix what isn't right. `scripts/setup.py` (with an Open in
 Cloud Shell button and guide) sets up a new copy or updates one.
+To try it first: the demo, in GitHub Codespaces or on your own computer, and
+a screenshot tour ([Trying the demo](docs/DEMO.md)).
 
 **Upgrading** (from an earlier, unreleased copy):
 

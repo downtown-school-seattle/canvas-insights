@@ -1,0 +1,16 @@
+{
+  // Opens the Insights demo (invented people and a pretend Canvas) in GitHub Codespaces.
+  // Nothing here connects to a real Canvas or Google Cloud. See docs/DEMO.md.
+  "name": "Insights demo",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "hostRequirements": { "cpus": 2 },
+  "postCreateCommand": "pip install --user -r requirements.txt",
+  "postAttachCommand": { "demo": "python scripts/demo.py" },
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Insights demo", "onAutoForward": "openBrowser" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/DEMO.md"] }
+  }
+}

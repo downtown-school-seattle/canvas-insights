@@ -8,6 +8,11 @@ each school runs its own copy.
 Started at a small independent school in Seattle and shared as is (see
 [Support](#support)).
 
+**See it first:** the [screenshot tour](https://downtown-school-seattle.github.io/canvas-insights/),
+or [click around the demo in GitHub Codespaces](https://codespaces.new/downtown-school-seattle/canvas-insights?quickstart=1)
+(invented people and a pretend Canvas; runs on your own GitHub account's free
+hours). More in [Trying the demo](docs/DEMO.md).
+
 ## What it does
 
 **In each course (teachers):**
@@ -150,11 +155,13 @@ Code map:
 ```
 pip install -r requirements.txt pytest
 python -m pytest                # tests run against a fake Canvas
-python scripts/demo.py          # then open http://localhost:8000/demo
+python scripts/demo.py          # then open http://localhost:8000
 ```
 
-The demo signs you in with invented people and courses (see the routes at
-the top of `scripts/demo.py`), so you can try every page without Canvas.
+The demo signs you in as invented people with invented courses, so you can
+try every page without Canvas; its start page lists who you can be. See
+[Trying the demo](docs/DEMO.md), which also covers the Codespaces setup and
+the screenshot tour.
 
 ## Support
 

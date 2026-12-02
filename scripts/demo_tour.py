@@ -1,0 +1,92 @@
+"""The demo's people and pages, for the demo start page and the screenshot tour.
+
+Each stop: (route, who, page, what it shows, in the tour?). Routes are the
+/demo/... sign-ins in scripts/demo.py; tests check every route here exists.
+"""
+
+GROUPS = [
+    ("Teachers", [
+        ("/demo/home", "Taylor, a teacher", "Home",
+         "What's waiting for you: absences to approve, tests to schedule, work recovery and letters to write, "
+         "each linking to the page that handles it.", True),
+        ("/demo", "Taylor, a teacher", "Course insights",
+         "One Canvas course: who may need support and why, grading still to do, missing work and blind spots. "
+         "Open a student to see every grade and comment.", True),
+        ("/demo/requests", "Taylor, a teacher", "Requests",
+         "Planned absences to approve and accommodated tests to book, for your classes or the whole school.", True),
+        ("/demo/recovery/teacher", "Taylor, a teacher", "Work recovery",
+         "Fill in what a student needs to make up in your class after an absence.", False),
+        ("/demo/eap/teacher", "Taylor, a teacher", "Academic support",
+         "Give your input on a student's support plan.", False),
+        ("/demo/curriculum/teacher", "Sam, a teacher", "Curriculum map",
+         "Write your course's units, summatives and skills, starting from Canvas modules or an earlier year.", False),
+        ("/demo/evals/teacher", "Taylor, a teacher", "Course evaluations",
+         "Open an evaluation in class, see how many students have answered, and read results once a reviewer "
+         "shares them.", True),
+        ("/demo/students/teacher", "Taylor, a teacher", "A student",
+         "What Insights has about one of your students.", False),
+        ("/demo/counseling/teacher", "Taylor, a teacher", "College counseling",
+         "Recommendation letter requests from students.", False),
+    ]),
+    ("Students", [
+        ("/demo/home/student", "Devon, a student", "Home",
+         "What a teacher, advisor or counselor needs from you, and the parts of Insights you can use.", True),
+        ("/demo/student", "Devon, a student", "Requests",
+         "Plan an absence ahead of time, or book a time for a test with accommodations.", True),
+        ("/demo/recovery/student", "Devon, a student", "Work recovery",
+         "Your plan for catching up after an absence.", False),
+        ("/demo/planner", "Maya, a student", "4-year plan",
+         "Credits earned and in progress from Canvas, the courses planned for the years ahead, and "
+         "requirements not yet covered. Students send next year's plan to their advisor.", True),
+        ("/demo/planner/jordan", "Jordan, a student", "4-year plan",
+         "Another student's plan.", False),
+        ("/demo/evals/student", "Devon, a student", "Course evaluations",
+         "Answer an evaluation while a teacher has it open in class.", False),
+        ("/demo/counseling/student", "Theo, a senior", "College counseling",
+         "Questionnaires, college list and letter requests.", False),
+        ("/demo/eap/student", "Jordan, a student", "Academic support",
+         "Your support plan and check-ins.", False),
+    ]),
+    ("Advisors, counselors and leaders", [
+        ("/demo/support", "An administrator", "Student support",
+         "Every student with a support flag across current courses: lowest grade, missing work in the last "
+         "14 days, and differentiation tags.", True),
+        ("/demo/students", "An administrator", "A student",
+         "One student in one place: absences and tests, work recovery, academic support, their 4-year plan "
+         "and college counseling.", True),
+        ("/demo/recovery", "Jamie, a coordinator", "Work recovery",
+         "Every work recovery plan, how far teachers and the student have got, and who it's waiting on.", True),
+        ("/demo/eap", "Morgan, a dean", "Academic support",
+         "Support plans with their reasons, actions and check-ins. Late and missing work are read from Canvas at "
+         "each check-in.", True),
+        ("/demo/curriculum", "A curriculum lead", "Curriculum map",
+         "Every course's scope and sequence by department, with vertical alignment, progress and shared lists "
+         "of skills and themes.", True),
+        ("/demo/planner/advisor", "Riley, an advisor", "4-year plans",
+         "Your advisees' plans and the ones waiting for your approval.", False),
+        ("/demo/planner/admin", "Avery, an administrator", "4-year plans",
+         "Each student's credits and where their plan stands. Filter for plans waiting for approval or seniors "
+         "with requirements not covered.", True),
+        ("/demo/evals/reviewer", "A reviewer", "Course evaluations",
+         "Courses opened this term, response counts, and results ready to review. Teachers see results only "
+         "after a reviewer shares them.", True),
+        ("/demo/counseling", "Casey, a counselor", "College counseling",
+         "Questionnaires, recommendation letters, deadlines and results for each student in a class year.", True),
+        ("/demo/eap/advisor", "Riley, an advisor", "Academic support",
+         "Support plans for your advisees.", False),
+        ("/demo/students/advisor", "Riley, an advisor", "A student",
+         "What an advisor sees about an advisee.", False),
+        ("/demo/settings", "Avery, a Canvas admin", "Settings",
+         "Turn parts of Insights on or off, run the setup check, and set your school's details.", True),
+        ("/demo/usage", "An administrator", "Usage",
+         "Which parts people open each week, and whether work recovery and requests are working.", True),
+    ]),
+]
+
+
+def stops():
+    """Every stop as a dict, in order."""
+    for group, items in GROUPS:
+        for route, who, page, text, tour in items:
+            yield {"group": group, "route": route, "who": who, "page": page, "text": text, "tour": tour,
+                   "slug": route.strip("/").replace("/", "-")}
