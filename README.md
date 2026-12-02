@@ -81,20 +81,26 @@ Nothing in Insights is written or suggested by AI.
 [![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https%3A%2F%2Fgithub.com%2Fdowntown-school-seattle%2Fcanvas-insights&cloudshell_git_branch=main&cloudshell_workspace=.&cloudshell_tutorial=docs%2Ftutorial.md&show=terminal)
 
 The button opens Google Cloud Shell in your browser with a step-by-step
-guide: one script (`scripts/setup.py`) turns on what Insights needs in your
+guide. One script (`scripts/setup.py`) turns on what Insights needs in your
 school's Google Cloud project, deploys it, and tells a Canvas admin exactly
-what to create. About 30 minutes, nothing to install. The full manual guide
-is **[docs/SETUP.md](docs/SETUP.md)**. It's written for Google Cloud
-Run with Firestore; any host that runs a Python container works for the core
-tool. Calendar invites, the summary email and BigQuery dashboards are
-optional.
+what to create: about 30 minutes, with nothing to install on your computer.
+Insights runs on Google Cloud Run with Firestore; calendar invites, the
+summary email and BigQuery dashboards are optional extras.
 
-Your school's choices (thresholds, accommodations, test times, graduation
-requirements, which parts you use) are set on Insights' Settings page, not
-in code. After setting up, run **Settings → Insights admins → Setup check**:
-it tests Canvas, storage and the nightly job and says how to fix anything
-that isn't right. Short guides for students and staff are in
-[docs/guides](docs/guides).
+Then, as a Canvas admin, open Insights and run **Settings → Insights admins
+→ Setup check**: it tests Canvas, storage and the nightly job, and says how
+to fix anything that isn't right. Your school's choices (thresholds,
+accommodations, test times, graduation requirements, which parts you use)
+are set on the same Settings page, not in code.
+
+**Documentation** ([docs/README.md](docs/README.md) says what to read for what):
+
+- [docs/SETUP.md](docs/SETUP.md): setting up, by script or by hand; the
+  nightly job, optional extras, updating and troubleshooting.
+- [docs/FEATURES.md](docs/FEATURES.md): how each part works, who sees what,
+  what it stores, and its choices.
+- [docs/guides](docs/guides/README.md): short how-to guides for students and
+  staff.
 
 ## Updating
 

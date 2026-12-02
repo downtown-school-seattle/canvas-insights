@@ -346,3 +346,5 @@ button.pick .pick-name { color: var(--ink); }
 .bulk-approve { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 10px; padding: 8px 12px; background: #eef4ec; border: 1px solid #cfe0c9; border-radius: var(--radius); }
 table.plans .pick-cell { width: 1%; min-width: 0; padding-right: 0; white-space: nowrap; }
 .bulk-approve .status:empty { display: none; }
+.subj-row { display: grid; gap: 6px 8px; align-items: center; padding: 3px 0; grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) 40px 80px; }
+.subj-row.head { font-size: 12.5px; color: var(--pencil); font-weight: 600; }

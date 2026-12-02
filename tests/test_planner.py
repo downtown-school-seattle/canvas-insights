@@ -241,6 +241,12 @@ def test_setup_is_checked(admin, teacher, student):
     p = student.get("/api/planner").get_json()["plan"]
     assert [r["id"] for r in p["requirements"]] == ["english", "electives"]
     assert req(p, "english")["credits"] == 3
+    # Subjects from course codes, for a school whose codes are different.
+    assert admin.post("/api/planner/config", {"rules": {"subjects": [{"pattern": "(a+)+", "subject": "english"}]}}).status_code == 400
+    assert admin.post("/api/planner/config", {"rules": {"subjects": [{"pattern": "^ENG", "subject": "nope"}]}}).status_code == 400
+    assert admin.post("/api/planner/config", {"rules": {"subjects": [{"pattern": "^ENG", "subject": "english"},
+                                                                     {"pattern": "", "subject": "english"}]}}).status_code == 200
+    assert admin.get("/api/planner").get_json()["rules"]["subjects"] == [{"pattern": "^ENG", "subject": "english"}]
 
 
 def test_admin_reads_every_student(admin, papp):

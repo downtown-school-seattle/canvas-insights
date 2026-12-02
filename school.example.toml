@@ -1,5 +1,8 @@
-# Copy to school.toml and point SCHOOL_SETTINGS_PATH at it.
-# Every setting is optional; the values below are the defaults.
+# Every setting here is optional, and the values below are the defaults.
+# Most schools set these on Insights' Settings page instead, once it's
+# running (docs/SETUP.md, "Your school's choices"). To start a new copy with
+# them, paste this file's contents into SCHOOL_SETTINGS in deploy/env.yaml
+# (or point SCHOOL_SETTINGS_PATH at a copy of it).
 
 [school]
 name = "Our school"
