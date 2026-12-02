@@ -609,6 +609,7 @@ a.req-row:hover strong { text-decoration: underline; text-underline-offset: 3px;
 .pill-none { background: #f1f1ee; color: var(--pencil); }
 .pill-draft { background: var(--amber-wash); color: var(--amber); }
 .pill-ready { background: #e6f0e8; color: #2f6b3a; }
+.pill-reviewed { background: #e3ecf7; color: #1f4e8c; }
 
 .course-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: end; margin-bottom: 14px; }
 .course-top .back { margin: 0 0 4px; }
@@ -737,6 +738,10 @@ table.mix th[scope="row"] { font-weight: 400; }
 .theme-dept li > span:first-child { display: inline; }
 .theme-dept li { display: block; }
 .ready-box { padding: 12px 16px; } .ready-box .check { font-weight: 600; }
+.review-box .send-back { margin-top: 12px; }
+.review-box .send-back label { display: block; font-weight: 600; margin-bottom: 4px; }
+.review-box .send-back textarea { width: 100%; }
+.review-list li { padding: 4px 0; }
 .sheet.pad { padding-bottom: 12px; margin-bottom: 16px; }
 .cmap .views { overflow-x: auto; scrollbar-width: none; } .cmap .views a { white-space: nowrap; }
 

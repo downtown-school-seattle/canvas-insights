@@ -3,7 +3,7 @@
 It answers "what's waiting for me?" from what Insights keeps, without
 reading Canvas, so it opens at once: absence plans and test bookings to
 deal with, work recovery parts to fill in, questionnaires and letter
-requests, evaluations to review. Below that, a link to each part of
+requests, evaluations and course pages to review. Below that, a link to each part of
 Insights the person can use.
 """
 
@@ -203,9 +203,10 @@ def data():
     me = _me()
     today = _today()
     items: list[dict] = []
-    from . import counseling, eap, recovery
+    from . import counseling, curriculum, eap, recovery
 
     for part in (lambda: _requests(me["id"], today), recovery.home_items, eap.home_items, counseling.home_items,
+                 curriculum.home_items,
                  lambda: _evals(me["id"]), lambda: _planner(me["id"])):
         try:
             items += part()

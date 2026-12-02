@@ -93,6 +93,7 @@
     const p = c.page;
     if (p.private) return { key: "draft", label: "Draft in progress" };
     if (!p.exists || (!p.units.length && !p.description)) return { key: "none", label: "Not started" };
+    if (p.status === "reviewed") return { key: "reviewed", label: "Reviewed" };
     if (p.status === "ready") return { key: "ready", label: "Ready for review" };
     const written = p.units.filter(unitWritten).length;
     return { key: "draft", label: "Draft: " + written + " of " + plural(p.units.length, "unit") + " written" };
@@ -181,11 +182,12 @@
     const courses = data.courses;
     const started = courses.filter((c) => pageState(c).key !== "none").length;
     const ready = courses.filter((c) => pageState(c).key === "ready").length;
+    const reviewed = courses.filter((c) => pageState(c).key === "reviewed").length;
     const parts = [];
     parts.push(el("p", { class: "lede" }, [
       el("strong", { text: plural(courses.length, "course") }), " in ", el("strong", { text: plural(data.departments.length, "department") }),
       ". ", plural(started, "course") + (started === 1 ? " has" : " have") + " a scope and sequence started",
-      ready ? ", " + ready + " ready for review." : ".",
+      [ready ? ready + " ready for review" : "", reviewed ? reviewed + " reviewed" : ""].filter(Boolean).map((x) => ", " + x).join("") + ".",
     ]));
     if (!editable()) parts.push(el("p", { class: "note-bar", text: data.year + " is kept as a record and can't be changed." }));
     if (data.refreshed && data.refreshed.skipped && data.refreshed.skipped.length)
@@ -331,6 +333,10 @@
     }
     const parts = [courseHead(c, detail, actions)];
     if (!editable()) parts.push(el("p", { class: "note-bar", text: "This is the " + data.year + " record. It can't be changed." }));
+    if (!c.page.private && (c.page.status === "ready" || c.page.status === "reviewed")) {
+      if (data.me.lead && editable()) parts.push(reviewBox(c));
+      else if (c.page.status === "reviewed" && c.page.reviewed_by) parts.push(el("p", { class: "note-bar", text: "Reviewed by " + c.page.reviewed_by + " " + ago(c.page.reviewed_at) + "." }));
+    }
 
     if (c.page.private) {
       parts.push(el("div", { class: "sheet pad empty-state" }, [
@@ -364,6 +370,45 @@
       ]));
     }
     view.replaceChildren(...parts);
+  }
+
+  // For curriculum leads: mark a ready page reviewed, or send it back with what to change.
+  function reviewBox(c) {
+    const reviewed = c.page.status === "reviewed";
+    const msg = el("p", { class: "status", role: "status" });
+    const note = el("textarea", { id: "sendBack", rows: "3", placeholder: "What should the teacher change? They'll see this as a comment on the page." });
+    const back = el("div", { class: "send-back", hidden: true }, [
+      el("label", { for: "sendBack", text: "What to change" }), note,
+      el("div", { class: "form-foot" }, [
+        el("button", { class: "control", type: "button", text: "Send back", on: { click: () => act("send_back") } }),
+        el("button", { class: "control", type: "button", text: "Cancel", on: { click: () => { back.hidden = true; } } }),
+      ]),
+    ]);
+    const act = async (action) => {
+      if (action === "send_back" && !note.value.trim()) { msg.textContent = "Say what to change, so the teacher knows."; msg.className = "status error"; note.focus(); return; }
+      box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      msg.textContent = "Saving…"; msg.className = "status";
+      try {
+        const out = await api("/api/curriculum/courses/" + encodeURIComponent(c.key) + "/review", { action, comment: note.value });
+        c.page = Object.assign({}, c.page, out.page);
+        renderCourse(c.key);
+      } catch (e) {
+        msg.textContent = e.message; msg.className = "status error";
+        box.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+      }
+    };
+    const buttons = [];
+    if (!reviewed) buttons.push(el("button", { class: "control primary", type: "button", text: "Mark reviewed", on: { click: () => act("reviewed") } }));
+    buttons.push(el("button", { class: "control", type: "button", text: "Send back to the teacher", on: { click: () => { back.hidden = false; note.focus(); } } }));
+    const box = el("section", { class: "sheet pad review-box" }, [
+      el("h3", { class: "sheet-h", text: reviewed ? "Reviewed" : "Ready for your review" }),
+      el("p", { class: "muted", text: reviewed
+        ? "Reviewed by " + c.page.reviewed_by + " " + ago(c.page.reviewed_at) + ". If its teacher changes the page, it comes back here for review."
+        : "Its teacher marked this page ready. Read it through, then mark it reviewed, or send it back with what to change. Sending it back makes it a draft again, seen only by " + c.department + " and curriculum leads." }),
+      el("div", { class: "form-foot" }, [...buttons, msg]),
+      back,
+    ]);
+    return box;
   }
 
   // This year's summatives, then the same course's from earlier years.
@@ -531,7 +576,7 @@
     const msg = el("p", { class: "status", role: "status" });
     const save = el("button", { class: "control primary", type: "button", text: "Save" });
     const cancel = el("button", { class: "control", type: "button", text: "Cancel", on: { click: () => { editing = null; renderCourseView(c, detail); } } });
-    const ready = el("input", { type: "checkbox", id: "ready", checked: draft.status === "ready", on: { change: (e) => { draft.status = e.target.checked ? "ready" : "draft"; } } });
+    const ready = el("input", { type: "checkbox", id: "ready", checked: draft.status === "ready" || draft.status === "reviewed", on: { change: (e) => { draft.status = e.target.checked ? "ready" : "draft"; } } });
 
     save.addEventListener("click", async () => {
       save.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
@@ -581,7 +626,9 @@
       }) : null,
       c.code ? earlierYearsBlock(c, detail, !(detail.earlier_years || []).length) : null,
       el("div", { class: "sheet ready-box" }, [el("label", { class: "check", for: "ready" }, [ready, " Ready for review"]),
-        el("p", { class: "hint", text: "While it's a draft, only " + c.department + " teachers and curriculum leads can read this page. Mark it ready to share it with everyone." })]),
+        el("p", { class: "hint", text: c.page.status === "reviewed"
+          ? "A curriculum lead has reviewed this page. If you change it, it goes back to them for review."
+          : "While it's a draft, only " + c.department + " teachers and curriculum leads can read this page. Mark it ready to share it with everyone and send it to the curriculum leads for review." })]),
       bar,
     );
   }
@@ -907,9 +954,23 @@
 
   // --- Progress and documents ----------------------------------------------------------
 
+  // Pages their teachers marked ready, for the curriculum leads to review.
+  function waitingBox() {
+    const waiting = data.courses.filter((c) => pageState(c).key === "ready");
+    return el("section", { class: "sheet pad" }, [
+      el("h3", { class: "sheet-h", text: waiting.length ? plural(waiting.length, "course page") + " to review" : "Nothing to review" }),
+      waiting.length
+        ? el("ul", { class: "plain review-list" }, waiting.map((c) => el("li", {}, [
+          el("a", { href: "#course/" + encodeURIComponent(c.key), text: c.name }),
+          el("span", { class: "muted", text: " · " + [c.department, c.page.updated_by ? "marked ready by " + c.page.updated_by : "", c.page.updated_at ? ago(c.page.updated_at) : ""].filter(Boolean).join(" · ") }),
+        ])))
+        : el("p", { class: "muted", text: "When a teacher marks their course page ready, it's listed here. Open it to mark it reviewed or send it back." }),
+    ]);
+  }
+
   function renderProgress() {
     renderNav("progress");
-    const t = el("table", { class: "progress" }, [el("thead", {}, el("tr", {}, ["Department", "Courses", "Started", "Units written", "Ready for review", "On department lists"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h }))))]);
+    const t = el("table", { class: "progress" }, [el("thead", {}, el("tr", {}, ["Department", "Courses", "Started", "Units written", "Ready for review", "Reviewed", "On department lists"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h }))))]);
     const tb = el("tbody");
     for (const dept of data.departments) {
       const dc = deptCourses(dept);
@@ -920,6 +981,7 @@
         el("td", { class: "num", text: dc.filter((c) => pageState(c).key !== "none").length }),
         el("td", { class: "num", text: units.length ? units.filter(unitWritten).length + " of " + units.length : "–" }),
         el("td", { class: "num", text: dc.filter((c) => pageState(c).key === "ready").length }),
+        el("td", { class: "num", text: dc.filter((c) => pageState(c).key === "reviewed").length }),
         el("td", { class: "num", text: (data.lists.items || []).filter((i) => i.department === dept && !i.retired).length }),
       ]));
     }
@@ -978,6 +1040,7 @@
       return b;
     };
     view.replaceChildren(
+      editable() ? waitingBox() : null,
       el("section", { class: "sheet" }, [el("h3", { class: "sheet-h", text: "Scope and sequence, " + data.year }), el("div", { class: "table-wrap" }, t),
         el("p", { class: "pad fine", text: "A unit counts as written when it has a title, a description and at least one item checked." })]),
       el("div", { class: "split" }, [
