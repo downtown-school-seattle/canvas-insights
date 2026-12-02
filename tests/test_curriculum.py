@@ -499,3 +499,19 @@ def test_curriculum_leads_review_pages(cmap_app, fake):
     history = teacher.get("/api/curriculum/courses/MATH-ALG1").get_json()["history"]
     assert [h["what"] for h in history[:4]] == ["Sent back to the teacher", "Edited after review, so it's back to ready for review",
                                                  "Edited", "Marked reviewed"]
+
+
+def test_course_guide_pathways_branch():
+    def c(code, name):
+        return {"key": code or name, "code": code, "name": name, "department": "Math"}
+
+    courses = [c("M100", "Geometry"), c("M101", "Algebra 1"), c("M200", "Algebra 2"), c("M300", "Precalculus"),
+               c("M400", "Calculus"), c("M401", "Statistics"), c("M500", "Multivariable Calculus"), c("", "Math Lab")]
+    by_number = curriculum.pathways(courses, ["Math"])["Math"]
+    assert [[x["name"] for x in s] for s in by_number["steps"]] == [
+        ["Geometry", "Algebra 1"], ["Algebra 2"], ["Precalculus"], ["Calculus", "Statistics"], ["Multivariable Calculus"]]
+    assert by_number["steps"][1][0]["after"] == ["Geometry", "Algebra 1"] and by_number["loose"] == ["Math Lab"]
+    # The planner's "Comes after" wins: Statistics after Algebra 2, Multivariable only after Calculus.
+    set_after = curriculum.pathways(courses, ["Math"], {"M401": ["M200"], "M500": ["m400"]})["Math"]
+    steps = [[(x["name"], tuple(x["after"])) for x in s] for s in set_after["steps"]]
+    assert ("Statistics", ("Algebra 2",)) in steps[2] and steps[4] == [("Multivariable Calculus", ("Calculus",))]

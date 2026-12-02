@@ -1334,6 +1334,76 @@ def refresh_now(access):
 # --- Documents for the self-study ----------------------------------------------------
 
 
+def _code_step(code: str):
+    m = re.match(r"^([A-Za-z]+)\s?(\d)", code or "")
+    return (m.group(1).upper(), int(m.group(2))) if m else None
+
+
+def pathways(courses: list[dict], departments: list[str], after: dict[str, list[str]] | None = None) -> dict:
+    """Each department's courses in steps, for the course guide.
+
+    A course comes after the codes set under "Comes after" in the 4-year
+    planner's course list; otherwise after the courses one level down with the
+    same letters (M300 after M200), or the nearest level below if none. Steps
+    are how far along a course is, so two courses can share a step and a
+    course can follow more than one. Courses with no code or number are listed
+    apart, not placed in the sequence.
+    """
+    after = {k.lower(): v for k, v in (after or {}).items()}
+    out = {}
+    for dept in departments:
+        dc = [c for c in courses if c["department"] == dept]
+        by_code = {(c.get("code") or "").lower(): c for c in dc if c.get("code")}
+        prereqs: dict[str, list[dict]] = {}
+        loose = []
+        for c in dc:
+            code = (c.get("code") or "").lower()
+            if code and after.get(code):
+                prereqs[c["key"]] = [by_code[x.lower()] for x in after[code] if x.lower() in by_code]
+                if not prereqs[c["key"]]:
+                    prereqs[c["key"]] = [{"key": "", "name": x} for x in after[code]]  # not on this year's map
+                continue
+            st = _code_step(c.get("code") or "")
+            if not st:
+                loose.append(c)
+                continue
+            lower = [(o, _code_step(o.get("code") or "")) for o in dc if o is not c]
+            levels = [l for o, l in lower if l and l[0] == st[0] and l[1] < st[1]]
+            if not levels:
+                prereqs[c["key"]] = []
+                continue
+            top = max(l[1] for l in levels)
+            prereqs[c["key"]] = [o for o, l in lower if l and l[0] == st[0] and l[1] == top]
+        depth: dict[str, int] = {}
+
+        def d(key, seen=()):
+            if key in depth:
+                return depth[key]
+            if key in seen:
+                return 0
+            ps = [p for p in prereqs.get(key, []) if p.get("key") in prereqs]
+            depth[key] = 1 + max((d(p["key"], seen + (key,)) for p in ps), default=-1) if ps else \
+                (1 if prereqs.get(key) else 0)
+            return depth[key]
+
+        steps: dict[int, list] = {}
+        for c in dc:
+            if c["key"] in prereqs:
+                steps.setdefault(d(c["key"]), []).append(
+                    {"name": c["name"], "after": [p["name"] for p in prereqs[c["key"]]]})
+        out[dept] = {"steps": [steps[k] for k in sorted(steps)], "loose": [c["name"] for c in loose]}
+    return out
+
+
+def _planner_after() -> dict[str, list[str]]:
+    try:
+        from . import planner
+
+        return {c["code"]: c["after"] for c in planner.config()["catalog"] if c.get("code") and c.get("after")}
+    except (StoreError, KeyError, TypeError):
+        return {}
+
+
 @bp.route("/api/curriculum/export/<doc>")
 @_guard
 def export(access, doc):
@@ -1355,6 +1425,7 @@ def export(access, doc):
     s = school_settings()
     body = render_template("curriculum_doc.html", doc=doc, year=year, school_name=s.name, lists=lists,
                            names_by_id=item_names(lists),
+                           paths=pathways(built["courses"], built["departments"], _planner_after()),
                            names={c["key"]: c["name"] for c in built["courses"]}, **built)
     filename = {"guide": "course-guide", "sequence": "scope-and-sequence", "themes": "skills-and-themes"}[doc]
     return Response(body, mimetype="text/html", headers={
