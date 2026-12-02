@@ -7,3 +7,4 @@ __pycache__/
 # Each school's own settings stay out of the shared repo.
 school.toml
 deploy/env.yaml
+site/

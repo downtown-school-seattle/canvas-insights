@@ -17,4 +17,4 @@ support commitment, and changes are reviewed when there's time.
 - **Words:** write for the person doing the task, in the words they see on
   screen. Update `docs/SETUP.md`, the guides in `docs/guides`, and
   `CHANGELOG.md`.
-- Try it with `python scripts/demo.py`.
+- Try it with `python scripts/demo.py`. If you add a page or a demo sign-in, list it in `scripts/demo_tour.py` (the tests check) so it shows on the demo start page and, if marked for the tour, in the screenshot tour ([docs/DEMO.md](docs/DEMO.md)).
