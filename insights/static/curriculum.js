@@ -951,6 +951,32 @@
       older.disabled = false;
     });
     const lastRead = data.courses.map((c) => c.fetched_at).filter(Boolean).sort().pop();
+    // Fetched rather than linked: inside Canvas a plain download link can fail
+    // silently, and this way any problem is shown here.
+    const docMsg = el("p", { class: "status", role: "status" });
+    const docButton = (k, year) => {
+      const b = el("button", { type: "button", class: "control", text: "Download" });
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        docMsg.className = "status"; docMsg.textContent = "Building the document…";
+        try {
+          const resp = await fetch("/api/curriculum/export/" + k + "?year=" + encodeURIComponent(year), { credentials: "same-origin" });
+          if (!resp.ok) {
+            let why = "";
+            try { why = (await resp.json()).message || ""; } catch (e) { /* not JSON */ }
+            throw new Error(why || "Couldn't build the document (error " + resp.status + "). Try again, or reload the page.");
+          }
+          const name = ((resp.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || k + ".html";
+          const url = URL.createObjectURL(await resp.blob());
+          const a = el("a", { href: url, download: name });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          docMsg.textContent = "Downloaded " + name + ". Open it from your downloads.";
+        } catch (e) { docMsg.textContent = e.message; docMsg.className = "status error"; }
+        b.disabled = false;
+      });
+      return b;
+    };
     view.replaceChildren(
       el("section", { class: "sheet" }, [el("h3", { class: "sheet-h", text: "Scope and sequence, " + data.year }), el("div", { class: "table-wrap" }, t),
         el("p", { class: "pad fine", text: "A unit counts as written when it has a title, a description and at least one item checked." })]),
@@ -960,8 +986,9 @@
           el("p", { class: "muted", text: "Built from the map as it is now. Each downloads as a web page you can open, print to PDF, or upload to Google Drive as a Doc." }),
           el("ul", { class: "doc-list" }, docs.map(([k, name, about]) => el("li", {}, [
             el("div", {}, [el("strong", { text: name }), el("span", { class: "block muted", text: about })]),
-            el("a", { class: "control", href: "/api/curriculum/export/" + k + "?year=" + encodeURIComponent(data.year), download: "", text: "Download" }),
+            docButton(k, data.year),
           ]))),
+          docMsg,
         ]),
         el("section", { class: "sheet pad" }, [
           el("h3", { class: "sheet-h", text: "Canvas" }),
