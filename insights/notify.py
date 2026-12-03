@@ -38,14 +38,18 @@ def first_right_away() -> bool:
     return school_settings().first_notice != "digest" or not digest_running()
 
 
-def send(client: CanvasClient, recipients, subject: str, body: str, course_id: int | None = None) -> bool:
+def send(client: CanvasClient, recipients, subject: str, body: str, course_id: int | None = None,
+         bulk: bool = False) -> bool:
     """A Canvas inbox message from the signed-in person. Best effort: what
-    it's about is saved and visible in Insights even if this fails."""
+    it's about is saved and visible in Insights even if this fails. With
+    bulk=True, each recipient gets their own copy, in one call."""
     recipients = [str(r) for r in recipients if r]
     if not recipients:
         return False
     data = {"recipients[]": recipients, "subject": subject[:255], "body": body, "force_new": "true",
             "group_conversation": "false"}
+    if bulk and len(recipients) > 1:
+        data.update({"group_conversation": "true", "bulk_message": "true"})
     if course_id:
         data["context_code"] = f"course_{course_id}"
     try:

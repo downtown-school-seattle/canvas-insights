@@ -442,6 +442,12 @@ in Insights.
   A Canvas course with more than one section can be opened one section at
   a time; only that section's students can answer while it's open, and the
   results stay one set for the course.
+* **Make-up.** A reviewer can open a make-up period for the term, until a
+  chosen day. Students who were on a course's class list when it was opened,
+  and haven't answered, can then answer it on their own (it's on their
+  Home), with no teacher reopening it. Reviewers can message those students
+  from Not done yet. A course takes no more answers once its results are
+  shared.
 * **Students** see open evaluations for their own courses and answer once.
   A section's comment is required when they disagree
   with something in it (how strongly is set on Questions).

@@ -179,11 +179,28 @@
 
   // --- Students ------------------------------------------------------------------------
 
+  // A make-up period ends at midnight; say the last day.
+  function lastDay(iso) {
+    return new Date(Date.parse(iso) - 60000).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  }
+
   function drawStudentHome(container) {
-    if (base.to_answer.length) {
+    const inClass = base.to_answer.filter((w) => !w.makeup), makeup = base.to_answer.filter((w) => w.makeup);
+    if (makeup.length) {
+      container.append(el("section", { class: "sheet pad" }, [
+        el("h2", { class: "sheet-h", text: "Missed in class: finish these" }),
+        el("p", { class: "muted", text: "These closed before you answered. You can still answer each one once, by the end of " + lastDay(makeup[0].closes_at) + "." }),
+        el("ul", { class: "evals-open" }, makeup.map((w) => el("li", {}, [
+          el("div", {}, [el("strong", { text: w.course }), el("span", { class: "muted", text: " " + w.teacher })]),
+          el("span", { class: "muted", text: "By " + lastDay(w.closes_at) }),
+          el("a", { class: "control primary", href: "#answer/" + w.window, text: "Evaluate" }),
+        ]))),
+      ]));
+    }
+    if (inClass.length) {
       container.append(el("section", { class: "sheet pad" }, [
         el("h2", { class: "sheet-h", text: "Open for you now" }),
-        el("ul", { class: "evals-open" }, base.to_answer.map((w) => el("li", {}, [
+        el("ul", { class: "evals-open" }, inClass.map((w) => el("li", {}, [
           el("div", {}, [el("strong", { text: w.course }), el("span", { class: "muted", text: " " + w.teacher })]),
           el("span", { class: "muted", text: "Open until " + when(w.closes_at) }),
           el("a", { class: "control primary", href: "#answer/" + w.window, text: "Evaluate" }),
@@ -577,6 +594,46 @@
     termSel.value = reviewTerm;
     $("actions").replaceChildren(termSel);
     const holder = el("div");
+    const makeupBox = () => {
+      const msg = el("span", { class: "status", role: "status" });
+      const fail = (e) => { msg.textContent = e.message; msg.className = "status error"; };
+      const reload = () => route();
+      const day = el("input", { type: "date", "aria-label": "Last day" });
+      const owed = new Set();
+      d.courses.forEach((c) => { if (c.state === "closed" && !c.shared) c.missing.forEach((p) => owed.add(p.id)); });
+      if (!d.term_open) return null;
+      if (!d.catchup_until) {
+        const soon = new Date(Date.now() + 7 * 864e5);
+        day.value = soon.getFullYear() + "-" + String(soon.getMonth() + 1).padStart(2, "0") + "-" + String(soon.getDate()).padStart(2, "0");
+        return el("section", { class: "sheet pad makeup" }, [
+          el("h2", { class: "sheet-h", text: "Make-up period" }),
+          el("p", { class: "muted", text: "Missed it in class? Let students answer closed courses on their own, from Insights, until a day you choose. Only students who were on the class list when it was opened, and haven't answered, can. Teachers don't have to do anything; courses whose results you've shared aren't included." }),
+          el("div", { class: "row wrap" }, [el("label", { text: "Until the end of " }), day,
+            el("button", { type: "button", class: "control primary", text: "Start make-up", on: { click: () => {
+              api("/api/evals/terms/" + reviewTerm + "/catchup", { until: day.value }).then(reload, fail);
+            } } }), msg]),
+        ]);
+      }
+      const last = new Date(Date.parse(d.catchup_until) - 60000);
+      day.value = last.getFullYear() + "-" + String(last.getMonth() + 1).padStart(2, "0") + "-" + String(last.getDate()).padStart(2, "0");
+      const remindBtn = el("button", { type: "button", class: "control primary", text: "Message " + plural(owed.size, "student"), disabled: !owed.size || !d.messages_on, on: { click: async () => {
+        remindBtn.disabled = true;
+        try { const r = await api("/api/evals/terms/" + reviewTerm + "/remind", {}); msg.textContent = "Sent to " + plural(r.sent, "student") + "."; msg.className = "status"; d.reminded_at = r.reminded_at; }
+        catch (e) { fail(e); remindBtn.disabled = false; }
+      } } });
+      return el("section", { class: "sheet pad makeup is-on" }, [
+        el("h2", { class: "sheet-h", text: "Make-up open until the end of " + lastDay(d.catchup_until) }),
+        el("p", { class: "muted", text: plural(owed.size, "student") + " can still answer at least one closed course. They see it on their Home page and under Course evaluations." }),
+        el("div", { class: "row wrap" }, [remindBtn,
+          d.reminded_at ? el("span", { class: "muted", text: "Last messaged " + when(d.reminded_at) }) : null,
+          el("label", { text: "Change the last day " }), day,
+          el("button", { type: "button", class: "control", text: "Save", on: { click: () => { if (day.value) api("/api/evals/terms/" + reviewTerm + "/catchup", { until: day.value }).then(reload, fail); } } }),
+          el("button", { type: "button", class: "control quiet", text: "End make-up now", on: { click: () => api("/api/evals/terms/" + reviewTerm + "/catchup", { until: "" }).then(reload, fail) } }),
+          msg]),
+        d.messages_on ? el("p", { class: "muted", text: "The message comes from your Canvas account, one to each student, and says to open Insights → Course evaluations by the last day. It doesn't name the courses." })
+          : el("p", { class: "muted", text: "Messages to students are turned off (Settings → Insights admins), so copy their email addresses below instead." }),
+      ]);
+    };
     const draw = () => {
       const courses = d.courses.filter((c) => !miss.openOnly || c.state === "open");
       const students = new Map();
@@ -615,7 +672,8 @@
       }
       holder.replaceChildren(...[
         el("p", { class: "lede-quiet" }, [el("strong", { text: answered + " of " + total }), " responses in " + plural(courses.length, "course") + " opened so far. ",
-          plural(list.length, "student") + " still to answer at least one. A student can only answer while their course is open: open it again from Review if you need to."]),
+          plural(list.length, "student") + " still to answer at least one. Students who missed it in class can finish during a make-up period, without teachers reopening anything."]),
+        makeupBox(),
         el("div", { class: "filters" }, [seg, openOnly, copy, copyMsg]), box, body,
         d.no_roster.length ? el("p", { class: "muted", text: "No class list for: " + d.no_roster.join(", ") + ". Canvas didn't list its students for whoever opened it; opening it again (by its teacher) fixes that." }) : null,
         el("p", { class: "muted", text: "Who hasn't answered says nothing about what anyone answered. Teachers don't see this list." }),
@@ -1105,7 +1163,7 @@
     } } }) : null;
     const decision = el("section", { class: "sheet pad decision" + (w.approved ? " shared" : "") }, [
       el("h2", { class: "sheet-h", text: w.approved ? "Shared with " + w.teacher_name + " by " + w.approved_by + ", " + when(w.approved_at) : "Not shared with the teacher yet" }),
-      el("p", { class: "muted", text: w.state === "open" || w.state === "scheduled" ? "It's still open; close it before sharing." : "The teacher sees the numbers and the comments you don't hide, without names, shuffled per question." + (w.responses < 5 ? " With so few responses, comments may be easy to trace to a student." : "") }),
+      el("p", { class: "muted", text: w.state === "open" || w.state === "scheduled" ? "It's still open; close it before sharing." : "The teacher sees the numbers and the comments you don't hide, without names, shuffled per question." + (w.responses < 5 ? " With so few responses, comments may be easy to trace to a student." : "") + (r.catchup_until && !w.approved ? " A make-up period is open until the end of " + lastDay(r.catchup_until) + "; once you share, students can't add answers to this course." : "") }),
       el("div", { class: "field" }, [el("label", { for: "r-note", text: "Note to the teacher" }), note]),
       el("div", { class: "row wrap" }, [share, unshare, msg]),
     ]);

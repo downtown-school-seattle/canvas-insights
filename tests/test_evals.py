@@ -372,3 +372,38 @@ def test_teachers_open_one_section_at_a_time(reviewer, teacher, student):
     # Reviewers' "still to answer" lists only students in sections it was opened for.
     missing = reviewer.get("/api/evals/review/missing?term=" + w["term"]).get_json()["courses"][0]
     assert missing["enrolled"] == 18 and missing["answered"] == 1
+
+
+def test_make_up_lets_students_who_missed_it_finish(running, student, teacher, reviewer, eapp, fake):
+    from .test_desk import let_students_hear
+
+    teacher.post(f"/api/evals/windows/{running}/close")
+    assert student.get("/api/evals").get_json()["to_answer"] == []
+    assert student.post(f"/api/evals/windows/{running}/responses", full_answers()).status_code == 400
+    tid = "2026-2027-fall"
+    assert reviewer.post(f"/api/evals/terms/{tid}/remind").status_code == 400  # no make-up yet
+    assert teacher.post(f"/api/evals/terms/{tid}/catchup", {"until": "2099-01-01"}).status_code == 403
+    assert reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": "2099-01-01"}).status_code == 400  # too far
+    with eapp.app_context():
+        today = evals._now().astimezone(evals._tz()).date()
+    assert reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": str(today)}).status_code == 200
+    # Devon was on the class list and hasn't answered: he can now, on his own.
+    home = student.get("/api/evals").get_json()
+    assert [(w["window"], w["makeup"]) for w in home["to_answer"]] == [(running, True)]
+    item = next(i for i in student.get("/api/home").get_json()["items"] if i["area"] == "evals")
+    assert item["title"] == "1 course evaluation to finish" and item["urgent"]
+    # Messages to students are off by default; then one to each who still owes one.
+    assert reviewer.post(f"/api/evals/terms/{tid}/remind").status_code == 400
+    let_students_hear(eapp)
+    sent = reviewer.post(f"/api/evals/terms/{tid}/remind").get_json()["sent"]
+    assert sent == reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()["courses"][0]["enrolled"]
+    msg = fake.messages[-1]
+    assert msg.get("bulk_message") == "true" and "Course evaluations" in msg["body"]
+    assert student.post(f"/api/evals/windows/{running}/responses", full_answers()).status_code == 200
+    assert student.get("/api/evals").get_json()["to_answer"] == []
+    # Once results are shared, no more answers for that course.
+    reviewer.post(f"/api/evals/review/windows/{running}/decision", {"approve": True})
+    other = reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()
+    assert other["catchup_until"] and other["courses"][0]["shared"]
+    reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": ""})
+    assert not reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()["catchup_until"]
