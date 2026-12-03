@@ -385,7 +385,26 @@ def window_id(term: str, course_id: int, teacher_id: int) -> str:
     return f"{term}_{course_id}_{teacher_id}"
 
 
+def _times_state(t: dict, now: datetime) -> str:
+    opens, closes = parse_time(t.get("opens_at")), parse_time(t.get("closes_at"))
+    if not opens:
+        return "not_opened"
+    if now < opens:
+        return "scheduled"
+    if closes and now >= closes:
+        return "closed"
+    return "open"
+
+
 def window_state(w: dict, now: datetime) -> str:
+    """Open while the course, or any section it was opened for, is open."""
+    sections = w.get("sections") or {}
+    if sections:
+        states = {_times_state(t, now) for t in sections.values()}
+        for state in ("open", "scheduled", "closed"):
+            if state in states:
+                return state
+        return "not_opened"
     opens, closes = parse_time(w.get("opens_at")), parse_time(w.get("closes_at"))
     if not opens:
         return "not_opened"
@@ -400,6 +419,31 @@ def _responses(wid: str) -> list[dict]:
     return _store().query(RESPONSES, "window_id", "==", wid)
 
 
+def _student_sections(w: dict, student_id: int) -> set[str]:
+    """The sections of the course a student is in: from the roster kept when
+    it was opened, else (they joined since) from Canvas."""
+    for p in w.get("roster") or []:
+        if p["id"] == student_id and p.get("sections"):
+            return set(p["sections"])
+    try:
+        rows = _client().get_all(f"/courses/{w['course_id']}/enrollments",
+                                 {"user_id": "self", "type[]": ["StudentEnrollment"], "per_page": 50})
+    except CanvasError:
+        return set()
+    return {str(e["course_section_id"]) for e in rows
+            if e.get("course_section_id") and int(e.get("user_id") or 0) == student_id}
+
+
+def open_for(w: dict, student_id: int, now: datetime) -> str | None:
+    """Whether this student can answer now: "" for a whole-course
+    evaluation, the section's id for one opened by section, None if not."""
+    sections = w.get("sections") or {}
+    if not sections:
+        return "" if window_state(w, now) == "open" else None
+    mine = _student_sections(w, student_id)
+    return next((sid for sid, t in sections.items() if sid in mine and _times_state(t, now) == "open"), None)
+
+
 def _window_summary(w: dict, now: datetime, with_counts: bool = True) -> dict:
     review = w.get("review") or {}
     out = {"id": w["id"], "term": w["term"], "course_id": w["course_id"], "course_name": w.get("course_name", ""),
@@ -408,8 +452,15 @@ def _window_summary(w: dict, now: datetime, with_counts: bool = True) -> dict:
            "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""), "state": window_state(w, now),
            "enrolled": w.get("enrolled"), "approved": review.get("status") == "approved",
            "approved_by": review.get("by", ""), "approved_at": review.get("at", "")}
+    rows = _responses(w["id"]) if with_counts else []
     if with_counts:
-        out["responses"] = len(_responses(w["id"]))
+        out["responses"] = len(rows)
+    sections = w.get("sections") or {}
+    out["sections"] = sorted(({"id": sid, "name": t.get("name", ""), "state": _times_state(t, now),
+                               "opens_at": t.get("opens_at", ""), "closes_at": t.get("closes_at", ""),
+                               "enrolled": t.get("enrolled"),
+                               "responses": sum(1 for r in rows if r.get("section_id") == sid)}
+                              for sid, t in sections.items()), key=lambda x: x["name"].lower())
     return out
 
 
@@ -550,7 +601,7 @@ def overview():
         live_ids = {t["id"] for t in live}
         for cid, c in student_courses.items():
             for w in _store().query(WINDOWS, "course_id", "==", cid):
-                if w["term"] not in live_ids or window_state(w, now) != "open":
+                if w["term"] not in live_ids or window_state(w, now) != "open" or open_for(w, me["id"], now) is None:
                     continue
                 done = _store().get(RESPONSES, f"{w['id']}_{me['id']}") is not None
                 row = {"window": w["id"], "course": c["name"], "teacher": w.get("teacher_name", ""),
@@ -598,7 +649,10 @@ def _open_window_for_student(wid: str) -> tuple[dict, dict]:
         raise Refusal(400, "That evaluation isn't open right now.")
     if w["course_id"] not in {c["id"] for c in my_courses(_client(), "student")}:
         raise Refusal(403, "That evaluation is for a course you're not in.")
-    return w, term
+    section = open_for(w, _me()["id"], _now())
+    if section is None:
+        raise Refusal(400, "That evaluation isn't open for your section right now.")
+    return {**w, "answering_section": section}, term
 
 
 @bp.route("/api/evals/windows/<wid>/form")
@@ -659,6 +713,7 @@ def submit(wid):
     _store().put(RESPONSES, rid, {
         "window_id": wid, "term": w["term"], "course_id": w["course_id"], "teacher_id": w["teacher_id"],
         "student_id": me["id"], "student_name": me["name"], "student_email": me["email"],
+        "section_id": w.get("answering_section", ""),
         "answers": answers, "comments": comments, "submitted_at": _iso(_now()), "exported_at": ""})
     current_app.logger.info("course evaluation submitted for window %s", wid)
     return jsonify({"ok": True})
@@ -734,6 +789,20 @@ def open_course(course_id):
     roster = _roster(course_id) or (existing or {}).get("roster") or []
     if roster:
         enrolled = len(roster)
+    section_ids = [str(x) for x in body.get("section_ids") or []]
+    sections = {}
+    if section_ids:
+        known = {str(x["id"]): x for x in _sections(course_id)}
+        if any(sid not in known for sid in section_ids):
+            raise Refusal(400, "Choose sections of this course.")
+        live = {sid: t for sid, t in ((existing or {}).get("sections") or {}).items()
+                if _times_state(t, _now()) in ("open", "closed")}  # keep what's happened; replace what's scheduled
+        sections = {**live, **{sid: {"name": known[sid]["name"], "opens_at": _iso(start), "closes_at": _iso(end),
+                                     "enrolled": sum(1 for p in roster if sid in (p.get("sections") or []))
+                                     or known[sid].get("students")} for sid in section_ids}}
+        times = [t for t in sections.values() if t.get("opens_at")]
+        start = min(parse_time(t["opens_at"]) for t in times)
+        end = max(parse_time(t["closes_at"]) for t in times)
     lab = labels()
     ckey = course_code or course["name"]
     doc = {**(existing or {}), "roster": roster, "term": term["id"], "course_id": course_id, "course_name": course["name"],
@@ -741,11 +810,34 @@ def open_course(course_id):
            "teacher_label": (existing or {}).get("teacher_label") or teacher_label_for(teacher["id"], teacher["name"], lab),
            "course_label": (existing or {}).get("course_label") or lab["courses"].get(ckey) or default_course_label(course["name"]),
            "opens_at": _iso(start), "closes_at": _iso(end), "opened_by": me["name"], "enrolled": enrolled,
+           "sections": sections,
            "review": (existing or {}).get("review") or {"status": "pending"}}
     doc.pop("id", None)
     store.put(WINDOWS, wid, doc)
     current_app.logger.info("evaluation %s opened by user %s until %s", wid, me["id"], doc["closes_at"])
     return jsonify(_window_summary({**doc, "id": wid}, _now()))
+
+
+def _sections(course_id: int) -> list[dict]:
+    """A course's Canvas sections with students in them."""
+    try:
+        rows = _client().get_all(f"/courses/{course_id}/sections", {"include[]": ["total_students"], "per_page": 100})
+    except CanvasError as e:
+        current_app.logger.info("evaluation sections for %s: %s", course_id, e)
+        return []
+    out = [{"id": int(x["id"]), "name": x.get("name") or f"Section {x['id']}", "students": x.get("total_students")}
+           for x in rows]
+    return [x for x in out if x["students"] is None or x["students"] > 0]
+
+
+@bp.route("/api/evals/courses/<int:course_id>/sections")
+@_guard
+def course_sections(course_id):
+    """Sections a teacher can open an evaluation for, one at a time. Only
+    useful when a Canvas course holds more than one."""
+    if not reviewer():
+        _teacher_course(course_id)
+    return jsonify({"sections": _sections(course_id)})
 
 
 def _roster(course_id: int) -> list[dict]:
@@ -761,9 +853,12 @@ def _roster(course_id: int) -> list[dict]:
     out: dict[int, dict] = {}
     for e in rows:
         u = e.get("user") or {}
-        out.setdefault(int(e["user_id"]), {"id": int(e["user_id"]), "name": u.get("name") or f"Student {e['user_id']}",
-                                           "sortable": u.get("sortable_name") or u.get("name") or "",
-                                           "email": (u.get("login_id") or u.get("email") or "").lower()})
+        p = out.setdefault(int(e["user_id"]), {"id": int(e["user_id"]), "name": u.get("name") or f"Student {e['user_id']}",
+                                               "sortable": u.get("sortable_name") or u.get("name") or "",
+                                               "email": (u.get("login_id") or u.get("email") or "").lower(),
+                                               "sections": []})
+        if e.get("course_section_id") and str(e["course_section_id"]) not in p["sections"]:
+            p["sections"].append(str(e["course_section_id"]))
     return list(out.values())
 
 
@@ -776,7 +871,24 @@ def close_window(wid):
     if w["teacher_id"] != _me()["id"]:
         _need_reviewer()
     now = _now()
-    if window_state(w, now) in ("open", "scheduled"):
+    only = str((request.get_json(silent=True) or {}).get("section_id") or "")
+    if w.get("sections"):
+        def change_sections(d):
+            for sid, t in (d.get("sections") or {}).items():
+                if only and sid != only:
+                    continue
+                state = _times_state(t, now)
+                if state == "scheduled":
+                    t["opens_at"] = t["closes_at"] = ""
+                elif state == "open":
+                    t["closes_at"] = _iso(now)
+            d["sections"] = {sid: t for sid, t in d["sections"].items() if t.get("opens_at")}
+            times = list(d["sections"].values())
+            d["opens_at"] = min((t["opens_at"] for t in times), default="")
+            d["closes_at"] = max((t["closes_at"] for t in times), default="")
+            return d
+        w = _store().update(WINDOWS, wid, change_sections)
+    elif window_state(w, now) in ("open", "scheduled"):
         def change(d):
             if window_state(d, now) == "scheduled":
                 d["opens_at"] = ""
@@ -1643,6 +1755,9 @@ def missing():
         if not roster:
             no_roster.append(w.get("course_name", ""))
             continue
+        if w.get("sections"):  # opened by section: only those sections' students were asked
+            asked = set(w["sections"])
+            roster = [p for p in roster if asked & set(p.get("sections") or [])] or roster
         left = [p for p in roster if p["id"] not in done.get(w["id"], set())]
         courses.append({"window": w["id"], "course": w.get("course_name", ""), "teacher": w.get("teacher_name", ""),
                         "state": state, "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""),

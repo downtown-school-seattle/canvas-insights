@@ -439,6 +439,9 @@ in Insights.
   and see their results once a reviewer shares them: averages, a bar for
   each statement, comments (shuffled per question, never names), and their
   earlier terms.
+  A Canvas course with more than one section can be opened one section at
+  a time; only that section's students can answer while it's open, and the
+  results stay one set for the course.
 * **Students** see open evaluations for their own courses and answer once.
   A section's comment is required when they disagree
   with something in it (how strongly is set on Questions).
