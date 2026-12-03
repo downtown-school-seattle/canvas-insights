@@ -345,3 +345,30 @@ def test_reviewers_see_who_hasnt_answered(running, student, teacher, reviewer, f
     assert teacher.get("/api/evals/review/missing?term=2026-2027-fall").status_code == 403
     # Teachers never get the class list back.
     assert "roster" not in json.dumps(teacher.get("/api/evals").get_json())
+
+
+def test_teachers_open_one_section_at_a_time(reviewer, teacher, student):
+    from .fake_canvas import COURSE_ID
+
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    sections = teacher.get(f"/api/evals/courses/{COURSE_ID}/sections").get_json()["sections"]
+    assert [s["id"] for s in sections] == [501, 502]
+    assert student.get(f"/api/evals/courses/{COURSE_ID}/sections").status_code == 403
+    assert teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [999]}).status_code == 400
+    # Block 5 first: Devon is in Block 2, so it isn't open for him.
+    w = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [502]}).get_json()
+    assert w["state"] == "open" and [(s["id"], s["state"], s["enrolled"]) for s in w["sections"]] == [("502", "open", 9)]
+    assert student.get("/api/evals").get_json()["to_answer"] == []
+    assert student.post(f"/api/evals/windows/{w['id']}/responses", full_answers()).status_code == 400
+    teacher.post(f"/api/evals/windows/{w['id']}/close", {"section_id": "502"})
+    # Then Block 2, where Devon answers; one set of results for the course.
+    w = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [501]}).get_json()
+    assert {s["id"]: s["state"] for s in w["sections"]} == {"501": "open", "502": "closed"}
+    assert [x["window"] for x in student.get("/api/evals").get_json()["to_answer"]] == [w["id"]]
+    assert student.post(f"/api/evals/windows/{w['id']}/responses", full_answers()).status_code == 200
+    row = next(c for c in teacher.get("/api/evals").get_json()["teaching"] if c["course_id"] == COURSE_ID)
+    assert {s["id"]: s["responses"] for s in row["window"]["sections"]} == {"501": 1, "502": 0}
+    assert row["window"]["responses"] == 1
+    # Reviewers' "still to answer" lists only students in sections it was opened for.
+    missing = reviewer.get("/api/evals/review/missing?term=" + w["term"]).get_json()["courses"][0]
+    assert missing["enrolled"] == 18 and missing["answered"] == 1

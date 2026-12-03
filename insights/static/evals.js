@@ -274,9 +274,22 @@
 
   // --- Teachers ------------------------------------------------------------------------
 
+  // Canvas sections per course, read once: a course with more than one can be
+  // opened one section at a time.
+  const sectionsBy = {};
+  function loadSections(list, then) {
+    const need = list.filter((c) => !(c.course_id in sectionsBy));
+    if (!need.length) return;
+    need.forEach((c) => { sectionsBy[c.course_id] = []; });
+    Promise.all(need.map((c) => api("/api/evals/courses/" + c.course_id + "/sections")
+      .then((d) => { sectionsBy[c.course_id] = d.sections || []; }).catch(() => {})))
+      .then(() => { if (need.some((c) => sectionsBy[c.course_id].length > 1)) then(); });
+  }
+
   function drawTeaching(container) {
     if (!base.teaching.length) return;
     const t = base.term;
+    if (t) loadSections(base.teaching, route);
     const rows = base.teaching.map((c) => courseRow(c));
     container.append(el("section", { class: "sheet pad" }, [
       el("h2", { class: "sheet-h", text: t ? "Your courses, " + t.label : "Your courses" }),
@@ -290,7 +303,13 @@
     const msg = el("p", { class: "status", role: "status" });
     const minutes = el("select", { "aria-label": "How long it stays open" }, [10, 15, 20, 30, 45, 60, 90].map((m) => el("option", { value: String(m), text: m + " minutes" })));
     minutes.value = "20";
+    const secs = sectionsBy[c.course_id] || [];
+    const picker = secs.length > 1 ? el("select", { "aria-label": "Which section" }, [
+      el("option", { value: "", text: "All sections" }),
+      ...secs.map((x) => el("option", { value: String(x.id), text: x.name })),
+    ]) : null;
     const go = async (body) => {
+      if (picker && picker.value) body = { ...body, section_ids: [Number(picker.value)] };
       msg.textContent = "Saving…"; msg.className = "status";
       try { await api("/api/evals/courses/" + c.course_id + "/open", body); base = await api("/api/evals"); route(); }
       catch (e) { msg.textContent = e.message; msg.className = "status error"; }
@@ -306,9 +325,14 @@
       try { await api("/api/evals/windows/" + w.id + "/close", {}); base = await api("/api/evals"); route(); } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
     } } });
     let state, actions;
-    if (!w || w.state === "not_opened") {
+    const bySection = w && w.sections && w.sections.length;
+    if (bySection) {
+      // Opened section by section: a line for each, and the course can still be opened for another.
+      state = el("span", {}, [el("strong", { text: w.responses + (w.enrolled ? " of " + w.enrolled : "") }), " answered, by section:"]);
+      actions = w.approved ? [el("a", { class: "control primary", href: "#results/" + w.id, text: "See results" })] : [picker, minutes, openNow, schedule];
+    } else if (!w || w.state === "not_opened") {
       state = el("span", { class: "muted", text: "Not opened yet" });
-      actions = [minutes, openNow, schedule];
+      actions = [picker, minutes, openNow, schedule];
     } else if (w.state === "scheduled") {
       state = el("span", {}, ["Opens ", el("strong", { text: when(w.opens_at) }), " until " + time(w.closes_at)]);
       close.textContent = "Cancel";
@@ -319,8 +343,21 @@
     } else {
       state = el("span", {}, ["Closed. " + plural(w.responses, "response") + (w.enrolled ? " from " + w.enrolled + " students" : "") + ". ",
         w.approved ? el("strong", { text: "Results shared" }) : el("span", { class: "muted", text: "Waiting for a reviewer" })]);
-      actions = w.approved ? [el("a", { class: "control primary", href: "#results/" + w.id, text: "See results" })] : [minutes, el("button", { type: "button", class: "control", text: "Open again", on: { click: () => go({ minutes: minutes.value }) } })];
+      actions = w.approved ? [el("a", { class: "control primary", href: "#results/" + w.id, text: "See results" })] : [picker, minutes, el("button", { type: "button", class: "control", text: "Open again", on: { click: () => go({ minutes: minutes.value }) } })];
     }
+    const closeOne = (sid, label) => el("button", { type: "button", class: "control quiet", text: label, on: { click: async () => {
+      try { await api("/api/evals/windows/" + w.id + "/close", { section_id: sid }); base = await api("/api/evals"); route(); } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    const sectionLines = bySection ? el("ul", { class: "ce-sections" }, w.sections.map((x) => el("li", { class: x.state === "open" ? "is-open" : "" }, [
+      el("strong", { text: x.name }), " ",
+      x.state === "open" ? el("span", { class: "live" }, [el("span", { class: "dot", "aria-hidden": "true" }), "open until " + time(x.closes_at) + ", "])
+        : x.state === "scheduled" ? el("span", { text: "opens " + when(x.opens_at) + ", " }) : el("span", { class: "muted", text: "closed, " }),
+      x.responses + (x.enrolled ? " of " + x.enrolled : "") + " answered",
+      x.state === "open" ? closeOne(x.id, "Close") : x.state === "scheduled" ? closeOne(x.id, "Cancel") : null,
+    ])).concat((() => {
+      const whole = w.responses - w.sections.reduce((n, x) => n + x.responses, 0);
+      return whole > 0 ? [el("li", { class: "muted", text: plural(whole, "student") + " answered while it was open to all sections" })] : [];
+    })())) : null;
     if (w && w.state !== "not_opened" && !w.responses && !w.approved) {
       // Opened by mistake and nobody answered: take it back completely.
       actions.push(el("button", { type: "button", class: "control danger-quiet", text: "Remove", title: "Opened by mistake? Remove it; nobody has answered.", on: { click: async () => {
@@ -329,7 +366,7 @@
       } } }));
     }
     return el("li", { class: w && w.state === "open" ? "is-open" : "" }, [
-      el("div", { class: "ce-name" }, [el("strong", { text: c.course }), state]),
+      el("div", { class: "ce-name" }, [el("strong", { text: c.course }), state, sectionLines]),
       el("div", { class: "ce-actions" }, actions), msg,
     ]);
   }

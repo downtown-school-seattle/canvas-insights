@@ -5,6 +5,9 @@ Each release lists what changed and any step needed after deploying
 
 ## Unreleased
 
+- Course evaluations: a Canvas course with more than one section can be
+  opened one section at a time. Results stay one set for the course.
+
 - Curriculum map: the course guide shows each department's pathway step by
   step, with what each course comes after, instead of one straight line. It
   uses the 4-year planner's "Comes after" codes, or the number in each code.
