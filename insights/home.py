@@ -111,6 +111,23 @@ def _evals(me: int) -> list[dict]:
                             "title": f"{waiting} course evaluation{'s' if waiting != 1 else ''} to review",
                             "detail": "Closed and waiting for you to share the results", "urgent": False})
         elif session.get("student") and evals.any_open_term():
+            now = evals._now()
+            owed, until = 0, None
+            for t in evals.open_terms():
+                if not evals.catching_up(t, now):
+                    continue
+                for w in _store().query(evals.WINDOWS, "term", "==", t["id"]):
+                    if evals.makeup_for(w, t, me, now) is not None and \
+                            not _store().get(evals.RESPONSES, f"{w['id']}_{me}"):
+                        owed += 1
+                        until = evals.parse_time(t["catchup_until"])
+            if owed:
+                last = until.astimezone(evals._tz()) - timedelta(minutes=1)
+                out.append({"area": "evals", "kind": "student", "href": "/evals",
+                            "title": f"{owed} course evaluation{'s' if owed != 1 else ''} to finish",
+                            "detail": f"You missed {'it' if owed == 1 else 'them'} in class. Answer by the end of "
+                                      f"{last:%A}, {last:%B} {last.day}.", "urgent": True})
+                return out
             out.append({"area": "evals", "kind": "student", "href": "/evals",
                         "title": "Course evaluations are open",
                         "detail": "When a teacher opens one in class, answer it here", "urgent": False})

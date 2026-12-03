@@ -5,6 +5,10 @@ Each release lists what changed and any step needed after deploying
 
 ## Unreleased
 
+- Course evaluations: a make-up period. Reviewers choose a last day; students
+  who missed an evaluation in class answer it on their own (it's on their
+  Home), and reviewers can message them, with no teacher reopening it.
+
 - Course evaluations: a Canvas course with more than one section can be
   opened one section at a time. Results stay one set for the course.
 

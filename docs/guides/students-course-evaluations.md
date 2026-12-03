@@ -13,3 +13,7 @@ Your teacher will tell you when a course evaluation is open, usually in class.
 You can evaluate each course once. Your answers are confidential, not
 anonymous: your teacher never sees your name, and only the people who run
 course evaluations can.
+
+Missed one in class? If the school opens a make-up period, it shows on your
+Home page and under **Course evaluations** as **Missed in class**, with the
+last day you can answer.

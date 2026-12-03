@@ -434,14 +434,47 @@ def _student_sections(w: dict, student_id: int) -> set[str]:
             if e.get("course_section_id") and int(e.get("user_id") or 0) == student_id}
 
 
-def open_for(w: dict, student_id: int, now: datetime) -> str | None:
-    """Whether this student can answer now: "" for a whole-course
-    evaluation, the section's id for one opened by section, None if not."""
+def catching_up(term: dict, now: datetime) -> bool:
+    until = parse_time(term.get("catchup_until"))
+    return bool(until and now < until and term.get("status") == "open")
+
+
+def _asked(w: dict, student_id: int) -> str | None:
+    """Was this student asked, in class? Their section ("" for a whole-course
+    evaluation) if they're on the class list for what was opened."""
+    p = next((p for p in w.get("roster") or [] if p["id"] == student_id), None)
+    if not p:
+        return None
     sections = w.get("sections") or {}
     if not sections:
-        return "" if window_state(w, now) == "open" else None
-    mine = _student_sections(w, student_id)
-    return next((sid for sid, t in sections.items() if sid in mine and _times_state(t, now) == "open"), None)
+        return ""
+    return next((sid for sid in p.get("sections") or [] if sid in sections), None)
+
+
+def makeup_for(w: dict, term: dict, student_id: int, now: datetime) -> str | None:
+    """During a make-up period, a student who was asked in class and hasn't
+    answered can still answer a closed course, until a reviewer shares its
+    results."""
+    if not catching_up(term, now) or window_state(w, now) != "closed":
+        return None
+    if (w.get("review") or {}).get("status") == "approved":
+        return None
+    return _asked(w, student_id)
+
+
+def open_for(w: dict, student_id: int, now: datetime, term: dict | None = None) -> str | None:
+    """Whether this student can answer now: "" for a whole-course
+    evaluation, the section's id for one opened by section, None if not.
+    With the term, a make-up period counts too."""
+    sections = w.get("sections") or {}
+    if not sections and window_state(w, now) == "open":
+        return ""
+    if sections:
+        mine = _student_sections(w, student_id)
+        sid = next((sid for sid, t in sections.items() if sid in mine and _times_state(t, now) == "open"), None)
+        if sid is not None:
+            return sid
+    return makeup_for(w, term, student_id, now) if term else None
 
 
 def _window_summary(w: dict, now: datetime, with_counts: bool = True) -> dict:
@@ -601,11 +634,18 @@ def overview():
         live_ids = {t["id"] for t in live}
         for cid, c in student_courses.items():
             for w in _store().query(WINDOWS, "course_id", "==", cid):
-                if w["term"] not in live_ids or window_state(w, now) != "open" or open_for(w, me["id"], now) is None:
+                if w["term"] not in live_ids:
+                    continue
+                term = next(t for t in live if t["id"] == w["term"])
+                section = open_for(w, me["id"], now)
+                makeup = makeup_for(w, term, me["id"], now) if section is None else None
+                if section is None and makeup is None:
                     continue
                 done = _store().get(RESPONSES, f"{w['id']}_{me['id']}") is not None
+                closes = (w.get("sections") or {}).get(section, {}).get("closes_at") or w.get("closes_at", "")
                 row = {"window": w["id"], "course": c["name"], "teacher": w.get("teacher_name", ""),
-                       "closes_at": w.get("closes_at", "")}
+                       "closes_at": closes if section is not None else term["catchup_until"],
+                       "makeup": section is None}
                 (out["answered"] if done else out["to_answer"]).append(row)
 
     teaching = my_courses(client, "teacher")
@@ -645,11 +685,11 @@ def _open_window_for_student(wid: str) -> tuple[dict, dict]:
     if not w:
         raise Refusal(404, "That evaluation isn't open.")
     term = _store().get(TERMS, w["term"]) or {}
-    if term.get("status") != "open" or window_state(w, _now()) != "open":
+    if term.get("status") != "open":
         raise Refusal(400, "That evaluation isn't open right now.")
     if w["course_id"] not in {c["id"] for c in my_courses(_client(), "student")}:
         raise Refusal(403, "That evaluation is for a course you're not in.")
-    section = open_for(w, _me()["id"], _now())
+    section = open_for(w, _me()["id"], _now(), term)
     if section is None:
         raise Refusal(400, "That evaluation isn't open for your section right now.")
     return {**w, "answering_section": section}, term
@@ -1031,6 +1071,7 @@ def review_window(wid):
     out["window"]["responses"] = len(rows)
     out["review"] = {k: v for k, v in (w.get("review") or {}).items() if k != "hidden"}
     out["term"] = f"{term.get('school_year', '')} {term.get('semester', '')}"
+    out["catchup_until"] = term.get("catchup_until", "") if catching_up(term, _now()) else ""
     out["form"] = {"sections": form["sections"], "open": form.get("open") or [], "scale": form["scale"]}
     out["history"] = teacher_history(w, form)
     out["reveals"] = list(reversed(w.get("reveals") or []))[:20]
@@ -1732,17 +1773,7 @@ def faculty():
 # --- Reviewers: who hasn't answered ----------------------------------------------------------
 
 
-@bp.route("/api/evals/review/missing")
-@_guard
-def missing():
-    """Students who haven't evaluated a course that was opened for them this
-    term, for reminding. Who hasn't answered says nothing about what anyone
-    answered; teachers don't see this."""
-    _need_reviewer()
-    tid = request.args.get("term", "")
-    if not _store().get(TERMS, tid):
-        raise Refusal(404, "No such term.")
-    now = _now()
+def _missing(tid: str, now: datetime) -> tuple[list[dict], list[str]]:
     done: dict[str, set] = {}
     for r in _store().query(RESPONSES, "term", "==", tid):
         done.setdefault(r["window_id"], set()).add(int(r["student_id"]))
@@ -1761,7 +1792,93 @@ def missing():
         left = [p for p in roster if p["id"] not in done.get(w["id"], set())]
         courses.append({"window": w["id"], "course": w.get("course_name", ""), "teacher": w.get("teacher_name", ""),
                         "state": state, "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""),
+                        "shared": (w.get("review") or {}).get("status") == "approved",
                         "enrolled": len(roster), "answered": len(roster) - len(left),
                         "missing": sorted(left, key=lambda p: p.get("sortable", "").lower())})
     courses.sort(key=lambda c: (c["teacher"].lower(), c["course"].lower()))
-    return jsonify({"courses": courses, "no_roster": sorted(set(no_roster))})
+    return courses, sorted(set(no_roster))
+
+
+@bp.route("/api/evals/review/missing")
+@_guard
+def missing():
+    """Students who haven't evaluated a course that was opened for them this
+    term, for reminding. Who hasn't answered says nothing about what anyone
+    answered; teachers don't see this."""
+    from .notify import students_on
+
+    _need_reviewer()
+    tid = request.args.get("term", "")
+    term = _store().get(TERMS, tid)
+    if not term:
+        raise Refusal(404, "No such term.")
+    now = _now()
+    courses, no_roster = _missing(tid, now)
+    return jsonify({"courses": courses, "no_roster": no_roster, "term_open": term.get("status") == "open",
+                    "catchup_until": term.get("catchup_until", "") if catching_up(term, now) else "",
+                    "reminded_at": term.get("reminded_at", ""), "messages_on": students_on()})
+
+
+MAX_CATCHUP_DAYS = 30
+
+
+@bp.route("/api/evals/terms/<tid>/catchup", methods=["POST"])
+@_guard
+def set_catchup(tid):
+    """Let students who missed an evaluation in class answer on their own,
+    until the end of a chosen day. An empty date ends it."""
+    _need_reviewer()
+    term = _store().get(TERMS, tid)
+    if not term:
+        raise Refusal(404, "No such term.")
+    raw = str((request.get_json(silent=True) or {}).get("until") or "")
+    until = ""
+    if raw:
+        if term.get("status") != "open":
+            raise Refusal(400, "Reopen the term first.")
+        try:
+            day = date.fromisoformat(raw)
+        except ValueError:
+            raise Refusal(400, "Choose the last day.")
+        today = _now().astimezone(_tz()).date()
+        if not today <= day <= today + timedelta(days=MAX_CATCHUP_DAYS):
+            raise Refusal(400, f"Choose a day from today to {MAX_CATCHUP_DAYS} days ahead.")
+        until = _iso(datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=_tz()))
+    _store().update(TERMS, tid, lambda d: {**d, "catchup_until": until})
+    _forget_nav()
+    current_app.logger.info("evaluation make-up for %s until %s by user %s", tid, until or "(ended)", _me()["id"])
+    return jsonify({"catchup_until": until})
+
+
+@bp.route("/api/evals/terms/<tid>/remind", methods=["POST"])
+@_guard
+def remind(tid):
+    """A Canvas message to each student who still has one to answer during
+    the make-up period. Sent from the reviewer's Canvas account."""
+    from .notify import send, students_on
+
+    _need_reviewer()
+    term = _store().get(TERMS, tid)
+    if not term:
+        raise Refusal(404, "No such term.")
+    now = _now()
+    if not catching_up(term, now):
+        raise Refusal(400, "Start a make-up period first, so students can answer when they get the message.")
+    if not students_on():
+        raise Refusal(400, "Messages to students are turned off (Settings → Insights admins). Copy their email addresses instead.")
+    courses, _ = _missing(tid, now)
+    ids = sorted({p["id"] for c in courses if c["state"] == "closed" and not c["shared"] for p in c["missing"]})
+    if not ids:
+        return jsonify({"sent": 0})
+    until = parse_time(term["catchup_until"]).astimezone(_tz()) - timedelta(minutes=1)
+    body = ("You still have a course evaluation to finish. Your answers are confidential and help your teachers. "
+            f"Open Insights in Canvas, choose Course evaluations, and answer by the end of {until:%A, %B} {until.day}.")
+    sent = 0
+    client = _client()
+    for i in range(0, len(ids), 50):  # one message to each, not a group conversation
+        chunk = ids[i:i + 50]
+        if send(client, chunk, "Course evaluation to finish", body, bulk=True):
+            sent += len(chunk)
+    _store().update(TERMS, tid, lambda d: {**d, "reminded_at": _iso(now)})
+    current_app.logger.info("evaluation make-up reminder for %s to %d students by user %s", tid, sent, _me()["id"])
+    return jsonify({"sent": sent, "reminded_at": _iso(now)})

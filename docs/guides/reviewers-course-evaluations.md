@@ -60,3 +60,13 @@ Choose a teacher in the list to share all of their earlier terms at once.
 a statement keeps its BigQuery column; a new statement gets a new column.
 
 Responses are copied to BigQuery each night, in the same columns as before.
+
+**Students who missed it in class.** On **Not done yet**, start a **make-up
+period** and choose its last day. Until then, any student who was on the
+class list when a course was opened, and hasn't answered, can answer that
+closed course on their own: it shows on their Home page and under Course
+evaluations. Teachers don't reopen anything. **Message N students** sends
+each of them a Canvas message (from your account) to finish by the last day;
+it needs messages to students turned on under Settings → Insights admins,
+otherwise copy their email addresses. Once you share a course's results, it
+takes no more answers, so share after the make-up period ends.
