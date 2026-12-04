@@ -407,3 +407,39 @@ def test_advisors_approve_several_plans_at_once(papp, fake, admin, advisor, stud
     assert out["approved"] == [DEVON] and out["skipped"] == [DEVON]  # no plan for the second year
     col = next(c for c in advisor.get(f"/api/planner/students/{DEVON}").get_json()["columns"] if c["year"] == label(y + 1))
     assert col["plan"]["status"] == "approved"
+
+
+def test_the_academic_core_shows_apart_from_art_pe_and_health(papp, fake, admin, student):
+    p = student.get("/api/planner").get_json()["plan"]
+    core = [r["id"] for r in p["requirements"] if r["core"]]
+    assert core == ["english", "language", "math", "science", "history"]
+    assert not req(p, "art")["core"] and not req(p, "pe")["core"] and not req(p, "health")["core"]
+    # Within a year, the core comes first: Ceramics (art) after the four core courses.
+    ninth = [i["name"] for i in p["columns"][0]["items"]]
+    assert ninth[-1] == "Ceramics" and all(i["core"] for i in p["columns"][0]["items"][:-1])
+    # Requirements saved before the core was marked keep the usual core subjects.
+    base = admin.get("/api/planner").get_json()
+    reqs = [{k: v for k, v in r.items() if k != "core"} for r in base["requirements"]]
+    assert admin.post("/api/planner/config", {"requirements": reqs}).status_code == 200
+    assert [r["id"] for r in admin.get("/api/planner").get_json()["requirements"] if r["core"]] == core
+    # Setup changes what's core.
+    reqs = [{**r, "core": r["id"] in ("english", "math")} for r in base["requirements"]]
+    assert admin.post("/api/planner/config", {"requirements": reqs}).status_code == 200
+    p = student.get(f"/api/planner/students/{DEVON}").get_json()
+    assert [r["id"] for r in p["requirements"] if r["core"]] == ["english", "math"]
+
+
+def test_courses_taken_before_joining_are_never_offered(papp, fake, admin, student):
+    r = admin.post("/api/planner/config", {"catalog": [
+        {"code": "M090", "name": "Algebra 1", "subject": "math", "before_entry": True},
+        {"code": "M200", "name": "Geometry", "subject": "math", "after": "M090"},
+    ]})
+    assert r.status_code == 200, r.get_json()
+    base = student.get("/api/planner").get_json()
+    codes = [c["code"] for c in base["catalog"]]
+    assert "M200" in codes and "M090" not in codes  # not offered
+    assert base["before_entry"] == [{"code": "M090", "name": "Algebra 1", "subject": "math"}]
+    assert next(c for c in admin.get("/api/planner").get_json()["own_catalog"] if c["code"] == "M090")["before_entry"] is True
+    # No credit for it, either.
+    p = base["plan"]
+    assert not any(i["code"] == "M090" for c in p["columns"] for i in c["items"])

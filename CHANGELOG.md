@@ -9,6 +9,13 @@ Each release lists what changed and any step needed after deploying
   review is kept for good, by course and school year: a table on Progress
   and documents, a Review history on each course page, and a Course review
   record to download with the self-study documents.
+- 4-year planner: the **academic core** (English, language, math, science
+  and history by default; ticked on Setup) comes first in every year, in
+  Graduation requirements and in the next-year view. Art, PE, health,
+  service hours and the rest show apart, below it.
+- 4-year planner: courses taken **before joining** (ticked on the Setup course
+  list, such as Algebra 1) are never offered to plan and earn no credit, but
+  count as taken, so the course after them shows as the next step.
 
 ## v1.1.0 (2026-12-04)
 

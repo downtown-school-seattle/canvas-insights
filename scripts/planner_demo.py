@@ -139,7 +139,9 @@ def seed(store, today: date, this_year: int, now_iso: str, fake=None) -> None:
         fake.students[:] = STUDENTS
     store.put("planner_meta", "config", {
         "catalog": [{"code": c[0], "name": c[1], "subject": c[2], "credits": c[3], "lab": c[4], "level": c[5],
-                     "note": c[6], "offered": True} for c in CATALOG],
+                     "note": c[6], "offered": True,
+                     # Most students take Algebra 1 before they join (Sam started in Geometry).
+                     "before_entry": c[0] == "M100"} for c in CATALOG],
         "updated_by": "Morgan Registrar", "updated_at": now_iso,
     })
     nxt = f"{this_year + 1}-{str(this_year + 2)[-2:]}"

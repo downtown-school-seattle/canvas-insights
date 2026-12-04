@@ -315,6 +315,16 @@ in your student information system.
   electives 5; 10 service hours a year; 30 PE hours is half a credit), then
   change them on the planner's **Setup** tab. Credit beyond a requirement
   counts as electives.
+* **Academic core.** Requirements ticked **Academic core** on Setup (by
+  default English, language, math, science and history) come first on every
+  plan: in each year, in Graduation requirements and in the next-year view.
+  Everything else (art, PE, health, interdisciplinary, electives) shows
+  below a line, with service hours.
+* **Courses taken before joining.** Tick **Before joining** on a course in the
+  Setup course list (Algebra 1, say) for a course students take before they
+  come that the school doesn't give credit for. It's never offered to plan,
+  and everyone counts as having taken it, so the course after it shows as
+  the next step. It earns no credit.
 * **Subjects from course codes.** By default E, L (the digit is the level),
   M, S (lab), SHW or W, H, A or AD, ID; anything else is an elective. Change
   the patterns on the planner's Setup tab to match your codes. A course on the

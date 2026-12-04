@@ -174,6 +174,13 @@
   const summerLabel = (col) => "Summer before grade " + col.grade;
   const isGoa = (c) => c && c.provider === "goa";
   function studentUrl() { return "/api/planner/students/" + plan.student.id; }
+  // The academic core (English, math...) shows first; art, PE, health and the
+  // rest show apart from it. Setup says which requirements are core.
+  const coreIds = () => new Set((base.requirements || []).filter((r) => r.core).map((r) => r.id));
+  const OTHER_LABEL = "Art, PE, health and more";
+  // Courses everyone takes before joining (Algebra 1, say): never offered, but
+  // they count as taken when working out what comes next.
+  const beforeEntry = () => base.before_entry || [];
 
   // How one Canvas course counts, for the people named for the planner.
   function overrideEditor(item) {
@@ -269,7 +276,9 @@
         (!term || (c.name + " " + c.code + " " + reqName(c.subject)).toLowerCase().includes(term)));
       const groups = {};
       rows.forEach((c) => { const g = isGoa(c) ? "goa" : c.subject; (groups[g] = groups[g] || []).push(c); });
-      const order = Object.keys(groups).filter((g) => g !== "goa").concat(groups.goa ? ["goa"] : []);
+      const core = coreIds();
+      const keys = Object.keys(groups).filter((g) => g !== "goa");
+      const order = keys.filter((g) => core.has(g)).concat(keys.filter((g) => !core.has(g)), groups.goa ? ["goa"] : []);
       list.replaceChildren(...order.map((s) => el("li", { class: "pick-group" + (s === "goa" ? " pick-goa" : "") }, [
         el("p", { class: "pick-h " + (s === "goa" ? "goa-h" : subjClass(s)), text: s === "goa" ? "Global Online Academy" : reqName(s) }),
         el("ul", {}, groups[s].slice(0, 40).map((c) => el("li", {}, el("button", { type: "button", class: "pick " + subjClass(c.subject), on: { click: () => add(c) } }, [
@@ -306,7 +315,17 @@
         el("p", { class: "col-credits", text: credits(col.credits) }),
         col.before_entry ? el("p", { class: "col-before", text: "Before joining" }) : null,
       ]);
-      const items = el("ul", { class: "blks", "aria-label": "Grade " + col.grade + " courses" }, col.items.map((i) => itemBlock(i, col)));
+      const items = el("ul", { class: "blks", "aria-label": "Grade " + col.grade + " courses" });
+      const anyCore = col.items.some((i) => i.core && !i.summer);
+      let divided = false;
+      for (const i of col.items) {
+        // A quiet line between the academic core and the rest.
+        if (anyCore && !divided && !i.summer && !i.core) {
+          items.append(el("li", { class: "blk-divide", text: OTHER_LABEL }));
+          divided = true;
+        }
+        items.append(itemBlock(i, col));
+      }
       if (!col.items.length) {
         items.append(el("li", { class: "blk-empty", text: col.before_entry ? "Before joining. Transfer credit shows here." : col.when === "future" ? (p.can.plan ? "Nothing planned yet." : "Nothing planned yet.") : "No courses in Canvas." }));
       }
@@ -322,17 +341,30 @@
   }
 
   function requirementsPanel(p) {
-    const rows = p.requirements.map((r) => el("li", { class: "req" + (r.missing ? " short" : "") }, [
+    const row = (r) => el("li", { class: "req" + (r.missing ? " short" : "") }, [
       el("span", { class: "req-name", text: r.name }),
       bricks(r, reqSentence(r)),
       el("span", { class: "req-text", text: reqSentence(r) }),
       r.waived ? el("span", { class: "req-check", text: fmt(r.waived) + " waived" }) : null,
       ...r.checks.map((c) => el("span", { class: "req-check " + (c.met ? "met" : "unmet") }, [el("span", { "aria-hidden": "true", text: c.met ? "✓ " : "○ " }), c.label + (c.met ? (c.state === "earned" ? "" : c.state === "current" ? " (this year)" : " (planned)") : ": not yet")])),
-    ]));
-    return el("section", { class: "sheet pad reqs" }, [
-      el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "Graduation requirements" }), legend()]),
-      el("ul", { class: "req-list" }, rows),
     ]);
+    const core = p.requirements.filter((r) => r.core);
+    const other = p.requirements.filter((r) => !r.core);
+    const head = el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: "Graduation requirements" }), legend()]);
+    if (!core.length) return el("section", { class: "sheet pad reqs" }, [head, el("ul", { class: "req-list" }, p.requirements.map(row))]);
+    // Service hours sit with art, PE and health, apart from the academic core.
+    const s = p.service;
+    const service = s.needed ? el("li", { class: "req req-service" + (s.done < s.needed ? " short" : "") }, [
+      el("span", { class: "req-name", text: "Service learning" }),
+      (() => { const bar = el("span", { class: "meter", "aria-hidden": "true" }, el("span", { class: "fill" + (s.done >= s.needed ? " done" : "") })); bar.firstChild.style.setProperty("width", Math.min(100, (s.done / s.needed) * 100) + "%"); return bar; })(),
+      el("span", { class: "req-text", text: fmt(s.done) + " of " + fmt(s.needed) + " hours" }),
+    ]) : null;
+    return el("section", { class: "sheet pad reqs" }, [head,
+      el("h3", { class: "req-group", text: "Academic core" }),
+      el("ul", { class: "req-list" }, core.map(row)),
+      other.length || service ? el("h3", { class: "req-group other", text: OTHER_LABEL }) : null,
+      other.length || service ? el("ul", { class: "req-list req-other" }, other.map(row).concat(service ? [service] : [])) : null,
+    ].filter(Boolean));
   }
 
   function servicePanel(p) {
@@ -548,7 +580,7 @@
     // A course planned for the summer counts as done when ranking what comes
     // next: Algebra 2 over the summer puts Precalculus next.
     const summerDone = items.filter((i) => i.source === "plan" && i.summer && i.year <= Number(col.year.slice(0, 4)));
-    const taken = new Set(items.filter((i) => i.status === "earned" || i.status === "current").concat(summerDone).map((i) => (i.code || "").toLowerCase()).filter(Boolean));
+    const taken = new Set(items.filter((i) => i.status === "earned" || i.status === "current").concat(summerDone, beforeEntry()).map((i) => (i.code || "").toLowerCase()).filter(Boolean));
     const plannedAll = new Set(items.filter((i) => i.source === "plan").map((i) => (i.code || "").toLowerCase()).filter(Boolean));
     const nextItems = col.items.filter((i) => i.source === "plan");
     const yearItems = nextItems.filter((i) => !i.summer);
@@ -564,16 +596,26 @@
     const remove = (i) => save(nextItems.filter((x) => x.id !== i.id).map(planCourse), (i.name || i.code) + " taken off " + col.year + ".");
 
     const rows = [];
-    for (const r of p.requirements) {
+    const anyCore = p.requirements.some((r) => r.core);
+    let divided = false;
+    for (const r of p.requirements.filter((x) => x.core).concat(p.requirements.filter((x) => !x.core))) {
       const history = items.filter((i) => i.subject === r.id && (i.status === "earned" || i.status === "current")).sort((a, b) => a.year - b.year)
         .concat(summerDone.filter((i) => i.subject === r.id));
       const here = (mode.summer ? summerItems : yearItems).filter((i) => i.subject === r.id);
       const opts = can ? options(r.id, taken, plannedAll) : [];
       if (!history.length && !here.length && !opts.length) continue;
+      if (anyCore && !divided && !r.core) {
+        rows.push(el("div", { class: "fgroup", text: OTHER_LABEL }));
+        divided = true;
+      }
       const need = r.missing > 0;
-      const chips = history.map((i) => el("span", { class: "fchip " + (i.summer ? "summer" : i.status === "current" ? "now" : "done") + " " + subjClass(i.subject), title: i.summer ? i.name + ", planned over the summer" : i.name, "data-end": "1" }, [
+      // With nothing taken here yet, start from what everyone takes before joining.
+      const before = history.length ? [] : beforeEntry().filter((b) => b.subject === r.id).map((b) =>
+        el("span", { class: "fchip before " + subjClass(r.id), title: b.name + ", taken before joining", "data-end": "1" }, [
+          el("span", { class: "fchip-code", text: "Before joining" }), el("span", { class: "fchip-name", text: b.name })]));
+      const chips = before.concat(history.map((i) => el("span", { class: "fchip " + (i.summer ? "summer" : i.status === "current" ? "now" : "done") + " " + subjClass(i.subject), title: i.summer ? i.name + ", planned over the summer" : i.name, "data-end": "1" }, [
         el("span", { class: "fchip-code", text: i.summer ? "Summer" : i.code || "" }), el("span", { class: "fchip-name", text: canvasName(i) }),
-        i.summer && can && col.plan.status !== "approved" && i.year === Number(col.year.slice(0, 4)) ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off the summer", text: "×", on: { click: () => remove(i) } }) : null]));
+        i.summer && can && col.plan.status !== "approved" && i.year === Number(col.year.slice(0, 4)) ? el("button", { type: "button", class: "chip-x", "aria-label": "Take " + canvasName(i) + " off the summer", text: "×", on: { click: () => remove(i) } }) : null])));
       const optChip = (o) => {
         const chip = el("button", { type: "button", class: "fchip opt rank-" + o.rank + " " + subjClass(r.id), draggable: "true", "data-code": o.c.code,
           title: o.why || "Add to " + col.year, "aria-label": "Add " + o.c.name + " to " + col.year + (o.why ? " (" + o.why + ")" : ""),
@@ -819,11 +861,12 @@
     let cat = null;
     const msg = el("p", { class: "status", role: "status" });
     const reqBox = el("div", { class: "list-rows" });
-    const drawReqs = () => reqBox.replaceChildren(el("div", { class: "req-row head", "aria-hidden": "true" }, [el("span", { text: "Requirement" }), el("span", { text: "Credits" }), el("span", { text: "Note shown to students" }), el("span")]),
+    const drawReqs = () => reqBox.replaceChildren(el("div", { class: "req-row head", "aria-hidden": "true" }, [el("span", { text: "Requirement" }), el("span", { text: "Credits" }), el("span", { text: "Note shown to students" }), el("span", { text: "Academic core" }), el("span")]),
       ...reqs.map((r, i) => el("div", { class: "req-row" }, [
         el("input", { type: "text", value: r.name, maxlength: "80", "aria-label": "Requirement", on: { input: (e) => { r.name = e.target.value; } } }),
         el("input", { type: "number", value: String(r.credits), step: "0.5", min: "0", "aria-label": "Credits for " + r.name, on: { input: (e) => { r.credits = e.target.value; } } }),
         el("input", { type: "text", value: r.note || "", maxlength: "200", "aria-label": "Note for " + r.name, on: { input: (e) => { r.note = e.target.value; } } }),
+        el("input", { type: "checkbox", checked: !!r.core, "aria-label": (r.name || "This requirement") + " is part of the academic core", on: { change: (e) => { r.core = e.target.checked; } } }),
         r.id === "electives" ? el("span") : el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { reqs.splice(i, 1); drawReqs(); } } }),
       ])));
     drawReqs();
@@ -843,8 +886,8 @@
     drawSubj();
 
     const catBox = el("div", { class: "list-rows" });
-    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false, after: (c.after || []).join(", "), provider: c.provider || "" }));
-    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head" + (base.goa ? " with-goa" : ""), "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", ...(base.goa ? ["GOA"] : []), ""].map((h) => el("span", { text: h }))),
+    cat = (base.own_catalog || []).map((c) => ({ code: c.code, name: c.name, subject: c.subject, credits: c.credits, lab: !!c.lab, level: c.level || "", note: c.note || "", offered: c.offered !== false, before_entry: !!c.before_entry, after: (c.after || []).join(", "), provider: c.provider || "" }));
+    const drawCat = () => catBox.replaceChildren(el("div", { class: "cat-row head" + (base.goa ? " with-goa" : ""), "aria-hidden": "true" }, ["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", "Before joining", ...(base.goa ? ["GOA"] : []), ""].map((h) => el("span", { text: h }))),
       ...cat.map((c, i) => el("div", { class: "cat-row" + (base.goa ? " with-goa" : "") }, [
         el("input", { type: "text", value: c.code, maxlength: "40", class: "mono", "aria-label": "Code", on: { input: (e) => { c.code = e.target.value; } } }),
         el("input", { type: "text", value: c.name, maxlength: "160", "aria-label": "Name", on: { input: (e) => { c.name = e.target.value; } } }),
@@ -854,6 +897,7 @@
         el("input", { type: "number", value: String(c.level || ""), min: "1", max: "6", "aria-label": "Language level", on: { input: (e) => { c.level = e.target.value; } } }),
         el("input", { type: "text", value: c.after, maxlength: "200", class: "mono", placeholder: "e.g. M200", "aria-label": "Comes after these course codes", on: { input: (e) => { c.after = e.target.value; } } }),
         el("input", { type: "checkbox", checked: c.offered, "aria-label": "Offered", on: { change: (e) => { c.offered = e.target.checked; } } }),
+        el("input", { type: "checkbox", checked: c.before_entry, "aria-label": "Taken before joining, without credit here", title: "Taken before joining, without credit here", on: { change: (e) => { c.before_entry = e.target.checked; } } }),
         base.goa ? el("input", { type: "checkbox", checked: c.provider === "goa", "aria-label": "A Global Online Academy course", on: { change: (e) => { c.provider = e.target.checked ? "goa" : ""; } } }) : null,
         el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { cat.splice(i, 1); drawCat(); } } }),
       ].filter(Boolean))));
@@ -870,7 +914,7 @@
           const nm = cells[0]; const req = cells[1] && byName(cells[1]); const credit = Number(cells[2] || cells[1]) || 0.5;
           const code = "GOA-" + nm.toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 12);
           if (cat.some((c) => c.code === code)) return;
-          cat.push({ code, name: nm, subject: req ? req.id : "electives", credits: credit, lab: false, level: "", note: "Global Online Academy", offered: true, after: "", provider: "goa" });
+          cat.push({ code, name: nm, subject: req ? req.id : "electives", credits: credit, lab: false, level: "", note: "Global Online Academy", offered: true, before_entry: false, after: "", provider: "goa" });
           n += 1;
         });
         drawCat(); goaMsg.textContent = plural(n, "GOA course") + " added. Save changes to keep them."; goaMsg.className = "status ok";
@@ -887,8 +931,8 @@
     };
     view.replaceChildren(
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Graduation requirements" }),
-        el("p", { class: "muted", text: "Credit beyond a requirement counts as electives. Language and science checks (level 3, lab credits) follow the course list's levels and lab marks." }),
-        reqBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a requirement", on: { click: () => { reqs.splice(reqs.length - 1, 0, { name: "", credits: 1, note: "" }); drawReqs(); } } }))]),
+        el("p", { class: "muted", text: "Credit beyond a requirement counts as electives. Language and science checks (level 3, lab credits) follow the course list's levels and lab marks. Requirements marked Academic core show first on every plan; the rest (art, PE, health…) show apart from them, with service hours." }),
+        reqBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a requirement", on: { click: () => { reqs.splice(reqs.length - 1, 0, { name: "", credits: 1, note: "", core: false }); drawReqs(); } } }))]),
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Hours and class years" }),
         el("div", { class: "num-grid" }, [
           num("service_hours_per_year", "Service hours each year", "Counted for every year a student is enrolled."),
@@ -901,8 +945,8 @@
         el("p", { class: "muted", text: "For courses read from Canvas that aren't on the course list: the first pattern that matches a course's code says what it counts toward. Anything that matches none is an elective. For a language, a digit in brackets is the level: ^L(\\d)." }),
         subjBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a pattern", on: { click: () => { rules.subjects.push({ pattern: "", subject: "electives", lab: false }); drawSubj(); } } }))]),
       el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Course list" }),
-        el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200)." }),
-        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true, after: "", provider: "" }); drawCat(); } } })), goaBox].filter(Boolean)),
+        el("p", { class: "muted", text: "Students plan from this year's courses on the curriculum map plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200). Tick “Before joining” for a course students take before they come (Algebra 1, say) that you don't give credit for: it's never offered, and everyone counts as having taken it, so the course after it shows as the next step." }),
+        catBox, el("p", {}, el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { cat.push({ code: "", name: "", subject: "electives", credits: 1, lab: false, level: "", note: "", offered: true, before_entry: false, after: "", provider: "" }); drawCat(); } } })), goaBox].filter(Boolean)),
       el("div", { class: "save-bar" }, [el("button", { class: "control primary", type: "button", text: "Save changes", on: { click: save } }), msg]),
     );
     view.hidden = false;

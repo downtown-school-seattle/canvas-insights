@@ -29,7 +29,11 @@ People named under **Who can change these** on the 4-year planner settings
 * Set a transfer student's **Joined in** grade, and the class year if their
   email doesn't show it.
 * Keep **Setup**: the graduation requirements, service and PE hours, and the
-  course list students plan from.
+  course list students plan from. Tick **Academic core** on the requirements
+  that should come first on every plan. On the course list, tick **Before
+  joining** for a course students take before they come and don't get credit
+  for here (Algebra 1, say): it's never offered, and the course after it
+  shows as the next step.
 
 Canvas admins can also **Read every student from Canvas**, so plans appear
 before students open them.
