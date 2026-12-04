@@ -5,6 +5,10 @@ Each release lists what changed and any step needed after deploying
 
 ## Unreleased
 
+- Deploy automatically: `python3 scripts/setup.py autodeploy` makes a Cloud
+  Build trigger that deploys each new release from GitHub (or each change to
+  main), using `deploy/cloudbuild.yaml`. See SETUP.md, Deploying automatically.
+
 - Course evaluations: a make-up period. Reviewers choose a last day; students
   who missed an evaluation in class answer it on their own (it's on their
   Home), and reviewers can message them, with no teacher reopening it.

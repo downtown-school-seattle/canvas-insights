@@ -3,6 +3,7 @@
     python3 scripts/setup.py            set up (safe to run again: it skips what's done)
     python3 scripts/setup.py canvas     enter or change the Canvas keys
     python3 scripts/setup.py update     update to the newest release (or: update v1.2.0)
+    python3 scripts/setup.py autodeploy deploy each new release from GitHub by itself
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -439,10 +440,86 @@ def update(target: str | None) -> None:
     say("\nUpdated. Run the setup check: Insights → Settings → Insights admins → Run the setup check.")
 
 
+DEPLOY_SA = "insights-deploy"
+RELEASE_TAGS = r"^v[0-9]+\.[0-9]+\.[0-9]+$"
+
+
+def _github_repo() -> tuple[str, str]:
+    url = quiet(["git", "-C", str(ROOT), "remote", "get-url", "origin"]).stdout.strip()
+    m = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$", url)
+    return (m.group(1), m.group(2)) if m else ("", "")
+
+
+def _runs_as(project: str, region: str, kind: str, name: str, number: str) -> str:
+    fmt = ("spec.template.spec.serviceAccountName" if kind == "services"
+           else "spec.template.spec.template.spec.serviceAccountName")
+    found = quiet(["gcloud", "run", kind, "describe", name, "--region", region, "--project", project,
+                   f"--format=value({fmt})"]).stdout.strip()
+    return found or f"{number}-compute@developer.gserviceaccount.com"  # Cloud Run's default
+
+
+def autodeploy() -> None:
+    """A Cloud Build trigger that deploys each new release (or each change to
+    main) from GitHub, using deploy/cloudbuild.yaml."""
+    project, region, number = choose_project()
+    step("Deploy automatically from GitHub")
+    say("Cloud Build can redeploy Insights whenever there's something new on GitHub. It keeps your")
+    say("settings and secrets as they are; only the code changes.")
+    say("  1. each new release (recommended: you decide when, by publishing a release on GitHub)")
+    say("  2. every change to main (live within minutes of each merge)")
+    when = ask("Which", "1", env="AUTODEPLOY")
+    on_main = when.strip() == "2"
+    owner, name = _github_repo()
+    owner = ask("GitHub owner of your copy of Insights", owner, env="GITHUB_OWNER")
+    name = ask("GitHub repository name", name or "canvas-insights", env="GITHUB_REPO")
+    if not owner:
+        sys.exit("Say which GitHub repository to deploy from.")
+
+    step("An account for deploying")
+    email = f"{DEPLOY_SA}@{project}.iam.gserviceaccount.com"
+    if quiet(["gcloud", "iam", "service-accounts", "describe", email, "--project", project]).returncode != 0:
+        gcloud("iam", "service-accounts", "create", DEPLOY_SA, "--display-name=Insights deploys", project=project)
+    for role in ("roles/run.developer", "roles/artifactregistry.writer", "roles/logging.logWriter"):
+        gcloud("projects", "add-iam-policy-binding", project, f"--member=serviceAccount:{email}",
+               f"--role={role}", "--condition=None", "--format=none", project=project)
+    runs_as = {_runs_as(project, region, "services", "canvas-insights", number),
+               _runs_as(project, region, "jobs", "insights-nightly", number)}
+    for sa in sorted(runs_as):  # it deploys as the accounts Insights already runs as
+        gcloud("iam", "service-accounts", "add-iam-policy-binding", sa, f"--member=serviceAccount:{email}",
+               "--role=roles/iam.serviceAccountUser", "--format=none", project=project)
+    if quiet(["gcloud", "artifacts", "repositories", "describe", "cloud-run-source-deploy", "--location", region,
+              "--project", project]).returncode != 0:
+        gcloud("artifacts", "repositories", "create", "cloud-run-source-deploy", "--repository-format=docker",
+               f"--location={region}", project=project)
+
+    step("Connect GitHub (once, in your browser)")
+    say(f"  Open https://console.cloud.google.com/cloud-build/triggers;region=global/connect?project={project}")
+    say("  Choose GitHub (Cloud Build GitHub App), sign in, install the app on")
+    say(f"  {owner}/{name} only, tick it, and choose Connect. Skip creating a trigger there: this script does it.")
+    if not DRY and not ASSUME_YES:
+        input("  Press Enter once it says the repository is connected: ")
+
+    step("The trigger")
+    trigger = "insights-deploy"
+    if quiet(["gcloud", "builds", "triggers", "describe", trigger, "--project", project]).returncode == 0:
+        gcloud("builds", "triggers", "delete", trigger, project=project)
+    gcloud("builds", "triggers", "create", "github", f"--name={trigger}", f"--repo-owner={owner}",
+           f"--repo-name={name}", f"--branch-pattern=^main$" if on_main else f"--tag-pattern={RELEASE_TAGS}",
+           "--build-config=deploy/cloudbuild.yaml", f"--service-account=projects/{project}/serviceAccounts/{email}",
+           f"--substitutions=_REGION={region}",
+           "--description=Deploys Insights " + ("on each change to main" if on_main else "on each release"),
+           "--include-logs-with-status", project=project)
+    say("\nDone. " + ("Each change merged to main" if on_main else "Each release you publish on GitHub (tagged like v1.2.0)")
+        + " now redeploys the app and the nightly job.")
+    say(f"Watch them under Cloud Build → History: https://console.cloud.google.com/cloud-build/builds?project={project}")
+    say("Read the changelog before each release for any step needed in Canvas, and run the setup check after.")
+    say("Changing settings (deploy/env.yaml) still uses the manual deploy commands in docs/SETUP.md.")
+
+
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -450,6 +527,8 @@ def main(argv: list[str] | None = None) -> None:
     DRY, ASSUME_YES = a.dry_run, a.yes
     if a.action == "update":
         update(a.version)
+    elif a.action == "autodeploy":
+        autodeploy()
     else:
         setup(only_canvas=a.action == "canvas")
 

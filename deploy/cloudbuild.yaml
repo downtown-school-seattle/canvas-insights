@@ -1,0 +1,36 @@
+# Redeploys Insights from GitHub: builds the image, then updates the app and
+# the nightly job to it. Settings and secrets already on them are kept, so
+# deploy/env.yaml never leaves Cloud Shell.
+#
+# Used by a Cloud Build trigger: `python3 scripts/setup.py autodeploy` makes
+# one, or see docs/SETUP.md ("Deploying automatically").
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}:${COMMIT_SHA}", "."]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}:${COMMIT_SHA}"]
+  - id: app
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "services", "update", "${_SERVICE}", "--image", "${_IMAGE}:${COMMIT_SHA}",
+           "--region", "${_REGION}", "--quiet"]
+  - id: job
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "jobs", "update", "${_JOB}", "--image", "${_IMAGE}:${COMMIT_SHA}",
+           "--region", "${_REGION}", "--quiet"]
+
+substitutions:
+  _REGION: us-west1
+  _SERVICE: canvas-insights
+  _JOB: insights-nightly
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/canvas-insights
+
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1200s

@@ -490,6 +490,41 @@ The setup script does this for you: `python3 scripts/setup.py update` (or
 `update v1.2.0` for a particular release) shows what's changed since your
 version, then redeploys the service and the nightly job.
 
+### Deploying automatically
+
+Instead of running the update yourself, Cloud Build can deploy each new
+release from GitHub (or every change to `main`, if you'd rather). It builds
+the code and updates the app and the nightly job to it, keeping their
+settings and secrets, so `deploy/env.yaml` stays in Cloud Shell. It uses
+[deploy/cloudbuild.yaml](../deploy/cloudbuild.yaml), and fits easily in
+Cloud Build's free monthly minutes.
+
+The quick way, in Cloud Shell:
+
+```
+python3 scripts/setup.py autodeploy
+```
+
+It asks when to deploy, creates a deploy account, has you connect GitHub
+once in the browser, then makes the trigger. By hand:
+
+1. Create a service account (say `insights-deploy`) with **Cloud Run
+   Developer**, **Artifact Registry Writer** and **Logs Writer** on the
+   project, and **Service Account User** on the accounts the app and the
+   nightly job run as.
+2. **Cloud Build → Triggers → Connect repository**: GitHub (Cloud Build
+   GitHub App), your copy of Insights only.
+3. **Create trigger**: event *Push new tag* with the tag pattern
+   `^v[0-9]+\.[0-9]+\.[0-9]+$` (or *Push to a branch*, `^main$`);
+   configuration *Cloud Build configuration file*, `deploy/cloudbuild.yaml`;
+   substitution `_REGION` set to your region; the service account from step 1.
+
+Then publishing a release on GitHub (tagged like `v1.2.0`) deploys it.
+Watch each run under **Cloud Build → History**. Read the changelog first for
+any step needed in Canvas, and run the setup check after. To change
+settings, edit `deploy/env.yaml` and use the manual deploy commands as
+before; the next automatic deploy keeps what you set.
+
 ## Troubleshooting
 
 | What you see | Likely cause |
