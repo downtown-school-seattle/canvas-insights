@@ -515,7 +515,7 @@ once in the browser, then makes the trigger. By hand:
 2. **Cloud Build → Triggers → Connect repository**: GitHub (Cloud Build
    GitHub App), your copy of Insights only.
 3. **Create trigger**: event *Push new tag* with the tag pattern
-   `^v[0-9]+\.[0-9]+\.[0-9]+$` (or *Push to a branch*, `^main$`);
+   `^[vV][0-9]+\.[0-9]+\.[0-9]+$` (or *Push to a branch*, `^main$`);
    configuration *Cloud Build configuration file*, `deploy/cloudbuild.yaml`;
    substitution `_REGION` set to your region; the service account from step 1.
 

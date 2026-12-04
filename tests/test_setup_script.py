@@ -130,7 +130,7 @@ def test_autodeploy_makes_a_release_trigger(env):
     assert any(x.startswith("iam service-accounts add-iam-policy-binding 123456-compute@developer.gserviceaccount.com")
                and "roles/iam.serviceAccountUser" in x for x in c)
     trig = next(x for x in c if x.startswith("builds triggers create github"))
-    assert "--repo-owner=hill-school" in trig and "--tag-pattern=^v[0-9]+" in trig
+    assert "--repo-owner=hill-school" in trig and "--tag-pattern=^[vV][0-9]+" in trig
     assert "--build-config=deploy/cloudbuild.yaml" in trig and "_REGION=us-west1" in trig
     assert "release" in out
 
