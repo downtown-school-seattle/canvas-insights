@@ -70,3 +70,7 @@ each of them a Canvas message (from your account) to finish by the last day;
 it needs messages to students turned on under Settings → Insights admins,
 otherwise copy their email addresses. Once you share a course's results, it
 takes no more answers, so share after the make-up period ends.
+
+**Opening for a teacher.** Under **Open a course for a teacher**, choose the
+course and teacher; if the course has more than one Canvas section, you can
+open it for just one section.

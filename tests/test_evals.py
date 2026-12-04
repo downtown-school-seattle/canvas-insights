@@ -407,3 +407,15 @@ def test_make_up_lets_students_who_missed_it_finish(running, student, teacher, r
     assert other["catchup_until"] and other["courses"][0]["shared"]
     reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": ""})
     assert not reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()["catchup_until"]
+
+
+def test_reviewers_open_one_section_for_a_teacher(reviewer, student):
+    from .fake_canvas import COURSE_ID, TEACHER_ID
+
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    assert [s["id"] for s in reviewer.get(f"/api/evals/courses/{COURSE_ID}/sections").get_json()["sections"]] == [501, 502]
+    w = reviewer.post(f"/api/evals/courses/{COURSE_ID}/open", {"teacher_id": TEACHER_ID, "teacher_name": "Taylor Teacher",
+                                                              "course_name": "Algebra 1", "minutes": 20,
+                                                              "section_ids": [501]}).get_json()
+    assert [(s["id"], s["state"]) for s in w["sections"]] == [("501", "open")]
+    assert [x["window"] for x in student.get("/api/evals").get_json()["to_answer"]] == [w["id"]]  # Devon is in 501

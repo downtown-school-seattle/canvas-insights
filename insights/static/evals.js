@@ -1129,11 +1129,29 @@
         const mins = el("select", { "aria-label": "How long" }, [20, 45, 70, 90].map((m) => el("option", { value: String(m), text: m + " minutes" })));
         const at = el("input", { type: "datetime-local", "aria-label": "When (empty: now)" });
         const msg = el("p", { class: "status", role: "status" });
-        holder.replaceChildren(el("p", { class: "muted", text: "For a teacher who's away or asked you to. Leave the time empty to open it now." }),
-          el("div", { class: "row wrap" }, [course, at, mins, el("button", { type: "button", class: "control", text: "Open", on: { click: async () => {
+        // A course with more than one Canvas section can be opened for one of them.
+        const section = el("select", { "aria-label": "Which section", hidden: true });
+        const showSections = async () => {
+          const cid = Number(course.value.split(":")[0]);
+          section.hidden = true;
+          if (!(cid in sectionsBy)) {
+            sectionsBy[cid] = [];
+            try { sectionsBy[cid] = (await api("/api/evals/courses/" + cid + "/sections")).sections || []; } catch (e) { /* whole course only */ }
+          }
+          if (Number(course.value.split(":")[0]) !== cid) return;
+          const secs = sectionsBy[cid];
+          section.replaceChildren(el("option", { value: "", text: "All sections" }), ...secs.map((x) => el("option", { value: String(x.id), text: x.name })));
+          section.hidden = secs.length < 2;
+        };
+        course.addEventListener("change", showSections);
+        showSections();
+        holder.replaceChildren(el("p", { class: "muted", text: "For a teacher who's away or asked you to. Leave the time empty to open it now. A course with more than one section can be opened for one section at a time." }),
+          el("div", { class: "row wrap" }, [course, section, at, mins, el("button", { type: "button", class: "control", text: "Open", on: { click: async () => {
             const [cid, tid] = course.value.split(":").map(Number);
             const c = d.courses.find((x) => x.id === cid), t = c.teachers.find((x) => x.id === tid);
-            try { await api("/api/evals/courses/" + cid + "/open", { teacher_id: tid, teacher_name: t.name, course_name: c.name, minutes: mins.value, start: at.value || undefined }); route(); }
+            const body = { teacher_id: tid, teacher_name: t.name, course_name: c.name, minutes: mins.value, start: at.value || undefined };
+            if (!section.hidden && section.value) body.section_ids = [Number(section.value)];
+            try { await api("/api/evals/courses/" + cid + "/open", body); route(); }
             catch (e) { msg.textContent = e.message; msg.className = "status error"; }
           } } })]), msg);
       } catch (e) { holder.replaceChildren(status("error", e.message + " Reading every course needs a Canvas admin role; teachers can always open their own.")); }
