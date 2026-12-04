@@ -515,3 +515,35 @@ def test_course_guide_pathways_branch():
     set_after = curriculum.pathways(courses, ["Math"], {"M401": ["M200"], "M500": ["m400"]})["Math"]
     steps = [[(x["name"], tuple(x["after"])) for x in s] for s in set_after["steps"]]
     assert ("Statistics", ("Algebra 2",)) in steps[2] and steps[4] == [("Multivariable Calculus", ("Calculus",))]
+
+
+def test_review_record_keeps_every_review_across_years(cmap_app, fake):
+    teacher = Person(cmap_app, fake, TEACHER_ID, INSTRUCTOR_ROLE, "taylor@school.test", "Taylor Teacher")
+    lead = Person(cmap_app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+    teacher.get("/api/curriculum")
+    lead.get("/api/curriculum")
+    page = {"description": "Algebra.", "units": [unit()], "status": "ready", "types": {}}
+    teacher.post("/api/curriculum/courses/MATH-ALG1", page)
+    review = "/api/curriculum/courses/MATH-ALG1/review"
+    lead.post(review, {"action": "send_back", "comment": "Add inequalities."})
+    teacher.post("/api/curriculum/courses/MATH-ALG1", {**page, "description": "Algebra 1."})
+    lead.post(review, {"action": "reviewed"})
+    teacher.post("/api/curriculum/courses/MATH-ALG1", {**page, "description": "Algebra 1, revised.", "status": "reviewed"})
+    # A page from an earlier year, reviewed before the record was kept: read from its history.
+    with cmap_app.app_context():
+        from insights.curriculum import PAGES, _store
+        _store().put(PAGES, "2024-25_MATH-ALG1", {"kind": "page", "key": "MATH-ALG1", "year": "2024-25", "name": "Algebra 1",
+                                                 "code": "MATH-ALG1", "status": "reviewed",
+                                                 "history": [{"at": "2025-03-01T18:00:00Z", "by": "Tim Morris", "what": "Marked reviewed"}]})
+    assert teacher.get("/api/curriculum/reviews").status_code == 403
+    rec = lead.get("/api/curriculum/reviews").get_json()
+    assert rec["years"][-1] == "2024-25" and len(rec["years"]) == 2
+    c = next(c for c in rec["courses"] if c["key"] == "MATH-ALG1")
+    now = c["years"][rec["years"][0]]["reviews"]
+    assert [r["outcome"] for r in now] == ["sent_back", "reviewed", "changed"] and now[0]["note"] == "Add inequalities."
+    assert c["years"]["2024-25"]["reviews"][0]["by"] == "Tim Morris"
+    assert c["last"]["by"] == "Avery Admin"
+    detail = teacher.get("/api/curriculum/courses/MATH-ALG1").get_json()
+    assert [r["outcome"] for r in detail["review_record"]][:1] == ["changed"] and detail["review_record"][-1]["year"] == "2024-25"
+    doc = lead.get("/api/curriculum/export/reviews").get_data(as_text=True)
+    assert "Course review record" in doc and "Tim Morris" in doc and "Add inequalities." in doc and "Mar 1, 2025" in doc

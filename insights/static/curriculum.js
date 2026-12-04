@@ -37,6 +37,9 @@
     const h = safeUrl(href);
     return h ? el("a", { href: h, target: "_blank", rel: "noopener" }, text) : document.createTextNode(text);
   }
+  function fullDate(iso) {
+    return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+  }
   function shortDate(iso) {
     if (!iso) return "No due date";
     return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -363,6 +366,15 @@
     if (c.source !== "manual") parts.push(summativesTable(c, null));
     if (c.code) parts.push(earlierYearsBlock(c, detail, false));
     if (detail.comments) parts.push(commentsBlock(c, detail));
+    if (detail.review_record && detail.review_record.length) {
+      parts.push(el("details", { class: "sheet pad history" }, [
+        el("summary", { text: "Review history (" + detail.review_record.length + ")" }),
+        el("ul", { class: "plain" }, detail.review_record.map((r) => el("li", {}, [
+          el("span", { class: "when", text: fullDate(r.at) + " (" + r.year + ")" }), " " + OUTCOME[r.outcome] + (r.by ? " by " + r.by : ""),
+          r.note ? el("span", { class: "muted", text: ": “" + r.note + "”" }) : null,
+        ]))),
+      ]));
+    }
     if (detail.history.length) {
       parts.push(el("details", { class: "sheet pad history" }, [
         el("summary", { text: "Changes (" + detail.history.length + ")" }),
@@ -990,6 +1002,7 @@
       ["guide", "Course guide and pathways", "Every course with its description, in order for each department."],
       ["sequence", "Scope and sequence", "Each course's units: what we cover, when and why."],
       ["themes", "Skills and themes across courses", "Every item on the shared lists, and the units that check it."],
+      ["reviews", "Course review record", "Every course page's reviews by school year: who reviewed it, when, and what was sent back."],
     ];
     const refresh = el("button", { class: "control", type: "button", text: data.me.admin ? "Read every course from Canvas again" : "Read my courses from Canvas again" });
     const rmsg = el("p", { class: "status", role: "status" });
@@ -1060,7 +1073,53 @@
           editable() ? el("p", { class: "muted", text: "Earlier years: Canvas courses with the same codes from the last eight years, whoever taught them, so course pages can use their summatives as examples." }) : null,
         ]),
       ]),
+      data.me.lead ? reviewRecord() : null,
     );
+  }
+
+  // Every course's reviews, year by year: how the program is looked at and refined over time.
+  const OUTCOME = { reviewed: "Reviewed", sent_back: "Sent back", changed: "Changed after review" };
+  function reviewRecord() {
+    const box = el("section", { class: "sheet" }, [el("h3", { class: "sheet-h pad", text: "Review record" }), status("", "Loading…")]);
+    api("/api/curriculum/reviews").then((d) => {
+      const years = d.years.slice(0, 4);
+      const recent = [data.year, years.find((y) => y < data.year) || ""];
+      const stale = (c) => !c.last || !recent.includes(c.last.year);
+      const only = el("input", { type: "checkbox", id: "rrStale" });
+      const tbody = el("tbody");
+      const cell = (yr) => {
+        if (!yr) return el("td", { class: "muted", text: "–" });
+        const done = yr.reviews.filter((r) => r.outcome === "reviewed").pop();
+        const back = yr.reviews.filter((r) => r.outcome === "sent_back").length;
+        const bits = [];
+        if (done) bits.push(el("span", { text: "Reviewed " + fullDate(done.at) + (done.by ? ", " + done.by : "") }));
+        if (back) bits.push(el("span", { class: "block muted", text: "Sent back " + (back > 1 ? back + " times" : "once") }));
+        if (!bits.length) bits.push(el("span", { class: "muted", text: { draft: "Draft", ready: "Ready, not reviewed", reviewed: "Reviewed" }[yr.status] || "" }));
+        return el("td", {}, bits);
+      };
+      const draw = () => {
+        const rows = d.courses.filter((c) => !only.checked || stale(c));
+        tbody.replaceChildren(...rows.map((c) => el("tr", {}, [
+          el("td", { class: "muted", text: c.department }),
+          el("th", { scope: "row" }, el("a", { href: "#course/" + encodeURIComponent(c.key), text: c.name })),
+          el("td", { text: c.last ? fullDate(c.last.at) + (c.last.by ? ", " + c.last.by : "") : "Never" }),
+          ...years.map((y) => cell(c.years[y])),
+        ])));
+        if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: String(3 + years.length), class: "muted", text: "Every course has been reviewed this year or last." })));
+      };
+      only.addEventListener("change", draw);
+      draw();
+      box.replaceChildren(
+        el("h3", { class: "sheet-h pad", text: "Review record" }),
+        el("p", { class: "pad muted", text: "Who reviewed each course page and when, school year by school year, kept for good: a record of how the program is looked at and refined over time. Download it above as the course review record." }),
+        el("label", { class: "pad check", for: "rrStale" }, [only, " Only courses not reviewed this year or last"]),
+        el("div", { class: "table-wrap" }, el("table", { class: "progress review-record" }, [
+          el("thead", {}, el("tr", {}, ["Department", "Course", "Last reviewed", ...years].map((h) => el("th", { scope: "col", text: h })))),
+          tbody,
+        ])),
+      );
+    }).catch((e) => box.replaceChildren(el("h3", { class: "sheet-h pad", text: "Review record" }), status("error", e.message)));
+    return box;
   }
 
   // Pick people from Canvas (by name or login). Returns an element; `list`

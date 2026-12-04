@@ -526,7 +526,11 @@ Insights menu (under Academics); it shows for anyone who teaches a course.
 * **Review.** When a teacher marks a page ready, curriculum leads see it on
   Home and at the top of **Progress and documents**. A lead marks it
   **Reviewed**, or sends it back to draft with a comment saying what to
-  change. Changing a reviewed page sends it back for review.
+  change. Changing a reviewed page sends it back for review. Every review,
+  send-back (with its comment) and change after review is kept for good in a
+  **review record**, by course and school year: a table on Progress and
+  documents, a Review history on each course page, and a downloadable
+  Course review record for the self-study.
 * **Curriculum leads** (and Canvas admins) keep the shared lists under
   **Shared lists**: the lists themselves (Skills and Themes to start; add
   Outcomes or anything else), their items, departments, and courses that

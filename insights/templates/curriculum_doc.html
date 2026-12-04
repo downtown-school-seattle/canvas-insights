@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>{{ {"guide": "Course guide", "sequence": "Scope and sequence", "themes": "Skills and themes across courses"}[doc] }} {{ year }} · {{ school_name }}</title>
+<title>{{ {"guide": "Course guide", "sequence": "Scope and sequence", "themes": "Skills and themes across courses", "reviews": "Course review record"}[doc] }} {{ year }} · {{ school_name }}</title>
 <style>
   body { font: 11pt/1.5 Georgia, "Times New Roman", serif; color: #222; max-width: 7.5in; margin: 0.6in auto; padding: 0 0.3in; }
   h1 { font-size: 20pt; margin: 0 0 4pt; }
@@ -21,9 +21,9 @@
 </style>
 </head>
 <body>
-{% set labels = {"guide": "Course guide and pathways", "sequence": "Scope and sequence", "themes": "Skills and themes across courses"} %}
+{% set labels = {"guide": "Course guide and pathways", "sequence": "Scope and sequence", "themes": "Skills and themes across courses", "reviews": "Course review record"} %}
 <h1>{{ labels[doc] }}</h1>
-<p class="meta">{{ school_name }} · {{ year }} · Built from the curriculum map. Course pages are written by teachers; example summatives come from Canvas.{% if doc == "guide" %} Pathways follow the 4-year planner's “Comes after” codes, or else the number in each course code.{% endif %}</p>
+<p class="meta">{{ school_name }} · {{ year }} · Built from the curriculum map. {% if doc == "reviews" %}Each school year, teachers mark their course page ready and a curriculum lead reviews it: marking it reviewed, or sending it back with what to change. This lists every review, by course and year.{% else %}Course pages are written by teachers; example summatives come from Canvas.{% endif %}{% if doc == "guide" %} Pathways follow the 4-year planner's “Comes after” codes, or else the number in each course code.{% endif %}</p>
 
 {% if doc == "guide" %}
   {% for dept in departments %}
@@ -71,7 +71,7 @@
     {% endif %}
   {% endfor %}
 
-{% else %}
+{% elif doc == "themes" %}
   {% for k in lists.kinds %}
     <h2>{{ k.name }}</h2>
     {% for item in lists["items"] if item.kind == k.id and not item.retired %}
@@ -87,6 +87,26 @@
     {% else %}
       <p class="empty">Nothing on this list yet.</p>
     {% endfor %}
+  {% endfor %}
+{% elif doc == "reviews" %}
+  {% set outcomes = {"reviewed": "Reviewed", "sent_back": "Sent back", "changed": "Changed after review"} %}
+  {% set reviewed_now = record.courses | selectattr("last") | selectattr("last.year", "equalto", year) | list %}
+  <p>{{ record.courses | length }} course page{{ "s" if record.courses | length != 1 }} on record; {{ reviewed_now | length }} reviewed in {{ year }}.</p>
+  {% if record.stale %}<p><strong>Not reviewed this year or last:</strong> {{ record.stale | join(", ") }}</p>{% endif %}
+  {% for dept, rows in record.courses | groupby("department") %}
+    <h2>{{ dept or "Other" }}</h2>
+    <table>
+      <tr><th>Course</th>{% for y in record.years %}<th>{{ y }}</th>{% endfor %}</tr>
+      {% for c in rows %}
+      <tr><td><strong>{{ c.name }}</strong>{% if c.code %}<br><span class="meta">{{ c.code }}</span>{% endif %}</td>
+        {% for y in record.years %}{% set yr = c.years.get(y) %}
+        <td>{% if yr and yr.reviews %}{% for r in yr.reviews %}{{ outcomes[r.outcome] }} {{ r.day }}{% if r.by and r.outcome != "changed" %}, {{ r.by }}{% endif %}{% if r.note %}: <span class="meta">“{{ r.note }}”</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}
+        {% elif yr %}<span class="empty">{{ {"draft": "Draft", "ready": "Ready, not reviewed", "reviewed": "Reviewed"}[yr.status] }}</span>
+        {% else %}<span class="empty">No page</span>{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </table>
   {% endfor %}
 {% endif %}
 </body>
