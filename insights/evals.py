@@ -1285,7 +1285,8 @@ def school_courses():
         except CanvasPermissionError:
             continue
         out.append({"id": c["id"], "name": c["name"],
-                    "teachers": [{"id": e["user_id"], "name": (e.get("user") or {}).get("name", "")} for e in teachers]})
+                    "teachers": [{"id": e["user_id"], "name": (e.get("user") or {}).get("name", "")} for e in teachers
+                                 if e.get("type", "TeacherEnrollment") == "TeacherEnrollment"]})
     return jsonify({"courses": out, "suggested_term": suggested_term()})
 
 
