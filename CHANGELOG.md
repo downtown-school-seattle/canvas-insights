@@ -3,14 +3,20 @@
 Each release lists what changed and any step needed after deploying
 (**Upgrading**). Releases are tagged `vMAJOR.MINOR.PATCH`.
 
+Each entry ends with who made the change, like *(Hudson)* or *(Tim)*, and
+who suggested it if that was someone else. Changes not yet in a release go
+under **Unreleased**; a test checks that each one is signed.
+
 ## Unreleased
 
 - Curriculum map: a review record. Every review, send-back and change after
   review is kept for good, by course and school year: a table on Progress
   and documents, a Review history on each course page, and a Course review
-  record to download with the self-study documents.
+  record to download with the self-study documents. *(Hudson, suggested by Tim)*
 
 ## v1.1.0 (2026-12-04)
+
+Changes by Hudson.
 
 - **Course evaluations:** open a Canvas course one section at a time (teachers,
   and reviewers opening for a teacher); results stay one set for the course.
@@ -36,6 +42,8 @@ Each release lists what changed and any step needed after deploying
   plan → course list).
 
 ## v1.0.0 (2026-12-01)
+
+By Hudson.
 
 First release shared with other schools. Course views, Student support,
 Requests, Home, student profiles, work recovery, academic support plans,

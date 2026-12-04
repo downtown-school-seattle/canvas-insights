@@ -36,3 +36,16 @@ def test_links_between_documents_resolve():
             elif anchor and dest.suffix == ".md" and anchor not in anchors(dest):
                 broken.append(f"{doc.relative_to(ROOT)} → {target} (no such heading)")
     assert not broken, "Broken links:\n" + "\n".join(broken)
+
+
+def test_unreleased_changes_are_signed():
+    """Each change not yet released says who made it, like *(Tim)*."""
+    import re
+
+    text = (ROOT / "CHANGELOG.md").read_text()
+    m = re.search(r"^## Unreleased\n(.*?)(?=^## )", text, re.S | re.M)
+    if not m:
+        return
+    entries = re.split(r"\n(?=- )", m.group(1).strip())
+    unsigned = [e.splitlines()[0] for e in entries if e.startswith("- ") and not re.search(r"\*\([A-Z][^)]*\)\*\s*$", e)]
+    assert not unsigned, "Sign these CHANGELOG entries with who made them, like *(Tim)*: " + "; ".join(unsigned)
