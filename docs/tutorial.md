@@ -76,6 +76,12 @@ python3 ~/cloudshell_open/canvas-insights/scripts/setup.py update
 It shows what changed (including any step needed in Canvas), redeploys, and
 reminds you to run the setup check.
 
+Or have each release you publish on GitHub deploy by itself:
+
+```bash
+python3 ~/cloudshell_open/canvas-insights/scripts/setup.py autodeploy
+```
+
 ## Optional extras
 
 In `docs/SETUP.md`: calendar invites for test bookings, the daily summary

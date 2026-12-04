@@ -116,3 +116,33 @@ def test_dry_run_changes_nothing(env):
     out = subprocess.run([sys.executable, str(repo / "scripts/setup.py"), "--dry-run", "--yes"], env={**e, "INSIGHTS_PROJECT": "x"},
                          text=True, capture_output=True, timeout=60).stdout
     assert "gcloud run deploy canvas-insights" in out and not (repo / "deploy/env.yaml").exists()
+
+
+def test_autodeploy_makes_a_release_trigger(env):
+    repo, e, tmp = env
+    out = run(repo, e, "autodeploy", INSIGHTS_GITHUB_OWNER="hill-school", INSIGHTS_GITHUB_REPO="canvas-insights")
+    c = [" ".join(x) for x in calls(tmp)]
+    sa = "insights-deploy@hill-insights.iam.gserviceaccount.com"
+    assert any(x.startswith("iam service-accounts create insights-deploy") for x in c)
+    for role in ("roles/run.developer", "roles/artifactregistry.writer"):
+        assert any(f"--member=serviceAccount:{sa} --role={role}" in x for x in c)
+    # It may act as the accounts the app and job already run as (Cloud Run's default here).
+    assert any(x.startswith("iam service-accounts add-iam-policy-binding 123456-compute@developer.gserviceaccount.com")
+               and "roles/iam.serviceAccountUser" in x for x in c)
+    trig = next(x for x in c if x.startswith("builds triggers create github"))
+    assert "--repo-owner=hill-school" in trig and "--tag-pattern=^v[0-9]+" in trig
+    assert "--build-config=deploy/cloudbuild.yaml" in trig and "_REGION=us-west1" in trig
+    assert "release" in out
+
+
+def test_autodeploy_on_main(env):
+    repo, e, tmp = env
+    run(repo, e, "autodeploy", INSIGHTS_GITHUB_OWNER="hill-school", INSIGHTS_AUTODEPLOY="2")
+    trig = next(" ".join(x) for x in calls(tmp) if x[:3] == ["builds", "triggers", "create"])
+    assert "--branch-pattern=^main$" in trig
+
+
+def test_cloudbuild_file_updates_without_touching_settings():
+    text = (ROOT / "deploy/cloudbuild.yaml").read_text()
+    assert '"services", "update"' in text and '"jobs", "update"' in text
+    assert "env-vars" not in text and "set-secrets" not in text

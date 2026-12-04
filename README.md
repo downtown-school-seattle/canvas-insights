@@ -114,6 +114,8 @@ it): `python3 scripts/setup.py update`.
 It shows what changed since your version (some releases need a step in
 Canvas, such as a new API scope; see [CHANGELOG.md](CHANGELOG.md)), then
 redeploys.
+To have each new release deploy by itself instead, run
+`python3 scripts/setup.py autodeploy` once ([Deploying automatically](docs/SETUP.md#deploying-automatically)).
 
 ## How it works
 
