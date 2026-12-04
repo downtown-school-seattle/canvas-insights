@@ -7,7 +7,7 @@ README.md, "How it handles student data", and store.py).
 
 from __future__ import annotations
 
-__version__ = "1.0.0"  # keep in step with CHANGELOG.md
+__version__ = "1.1.0"  # keep in step with CHANGELOG.md
 
 from datetime import timedelta
 
