@@ -3,6 +3,14 @@
 Issues and pull requests are welcome. Insights is shared as is: there's no
 support commitment, and changes are reviewed when there's time.
 
+- **Say who made each change.** Open pull requests from your own GitHub
+  account, and end your `CHANGELOG.md` entry with your name, like *(Tim)*,
+  plus who suggested it if someone else did. If an AI assistant writes the
+  code, the commits are still yours: commit as yourself, with a
+  `Co-authored-by:` line for the assistant.
+- **Significant changes get a second look.** A new part of Insights, a
+  change to what's stored or who can see it, Canvas scopes, or deploying:
+  ask another maintainer to review the pull request before merging.
 - **Keep school choices out of code.** Anything one school would set
   differently belongs in settings (`school.example.toml`, the Settings page)
   or a school's `SCHOOL_PROFILE`, not in the code.
