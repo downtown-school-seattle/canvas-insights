@@ -682,6 +682,9 @@ def course_detail(access, key):
         "last_year": {"year": last, "units": len(prior.get("units") or [])} if prior else None,
         "earlier_years": earlier_years(key, year),
         "earlier_read_at": (_store().get(META, EARLIER_READ) or {}).get(key, ""),
+        "review_record": sorted(
+            ({**r, "year": p["year"]} for p in _store().query(PAGES, "key", "==", key) if p.get("year")
+             for r in _reviews(p)), key=lambda r: r["at"], reverse=True) if inside else [],
     })
 
 
@@ -747,6 +750,78 @@ def _history(doc: dict, what: str) -> list[dict]:
     return h[-HISTORY_KEEP:]
 
 
+# The review record: every review, send-back and change after review, kept
+# for good (history is trimmed), so a school can show how its program is
+# looked at and refined year over year.
+REVIEW_KINDS = {"Marked reviewed": "reviewed", "Sent back to the teacher": "sent_back",
+                "Edited after review, so it's back to ready for review": "changed"}
+
+
+def _log_review(doc: dict, outcome: str, note: str = "") -> list[dict]:
+    me = _me()
+    log = list(_reviews(doc))
+    log.append({"at": _iso(_now()), "by": me["name"], "by_id": me["id"], "outcome": outcome, "note": note})
+    return log
+
+
+def _reviews(doc: dict) -> list[dict]:
+    """A page's review record; pages reviewed before it was kept are read
+    from their change history."""
+    if "reviews" in doc:
+        return doc["reviews"]
+    return [{"at": h["at"], "by": h.get("by", ""), "outcome": REVIEW_KINDS[h["what"]], "note": ""}
+            for h in doc.get("history") or [] if h.get("what") in REVIEW_KINDS]
+
+
+def review_record(keys: set | None = None) -> dict:
+    """Every course page's reviews across school years, newest year first."""
+    pages = [p for p in _store().all(PAGES) if p.get("year") and (keys is None or p.get("key") in keys)]
+    years = sorted({p["year"] for p in pages}, reverse=True)
+    about: dict[str, dict] = {}
+    for y in sorted(years):  # later years' names win
+        try:
+            for c in build_map(y, lists_doc(y))["courses"]:
+                about[c["key"]] = {"name": c["name"], "department": c["department"], "code": c.get("code") or ""}
+        except StoreError:
+            continue
+    courses: dict[str, dict] = {}
+    for p in pages:
+        key = p.get("key") or p["id"].split("_", 1)[-1]
+        known = about.get(key) or {"name": p.get("name") or key, "code": p.get("code") or "",
+                                   "department": department_of(p.get("code") or "", school_settings().departments)}
+        c = courses.setdefault(key, {"key": key, **known, "years": {}, "last": None})
+        log = _reviews(p)
+        c["years"][p["year"]] = {"status": p.get("status") or "draft", "reviews": log}
+        for r in log:
+            if r["outcome"] == "reviewed" and (not c["last"] or r["at"] > c["last"]["at"]):
+                c["last"] = {"at": r["at"], "by": r.get("by", ""), "year": p["year"]}
+    rows = sorted(courses.values(), key=lambda c: (c["department"].lower(), c["name"].lower()))
+    return {"years": years, "courses": rows}
+
+
+def _dated(record: dict, year: str) -> dict:
+    """For the document: readable dates, and courses not reviewed this
+    school year or last."""
+    recent = (year, _last_year(year))
+    record["stale"] = [c["name"] for c in record["courses"] if not c["last"] or c["last"]["year"] not in recent]
+    tz = ZoneInfo(school_settings().timezone)
+    for c in record["courses"]:
+        for y in c["years"].values():
+            for r in y["reviews"]:
+                t = parse_time(r.get("at"))
+                r["day"] = f"{t.astimezone(tz):%b} {t.astimezone(tz).day}, {t.astimezone(tz).year}" if t else ""
+    return record
+
+
+@bp.route("/api/curriculum/reviews")
+@_guard
+def reviews(access):
+    """The program's review record, for curriculum leads."""
+    if not access["lead"]:
+        raise Refusal(403, "The review record is for curriculum leads.")
+    return jsonify(review_record())
+
+
 def _known_course(key: str, year: str, lists: dict) -> dict:
     built = build_map(year, lists)
     c = next((c for c in built["courses"] if c["key"] == key), None)
@@ -790,6 +865,7 @@ def save_course(access, key):
             new = "reviewed"  # saved without changes: the review still stands
         if status == "ready" and before == "reviewed" and not same:
             what = "Edited after review, so it's back to ready for review"
+            doc["reviews"] = _log_review(doc, "changed")
         elif status == "ready" and before not in SHARED:
             what = "Marked ready for review"
         else:
@@ -855,6 +931,7 @@ def review(access, key):
     now = _iso(_now())
 
     def change(doc):
+        doc["reviews"] = _log_review(doc, "reviewed" if action == "reviewed" else "sent_back", text)
         if action == "reviewed":
             doc.update({"status": "reviewed", "reviewed_at": now, "reviewed_by": me["name"]})
             doc["history"] = _history(doc, "Marked reviewed")
@@ -1410,7 +1487,7 @@ def export(access, doc):
     if not access["lead"]:
         raise Refusal(403, "The self-study documents are for curriculum leads.")
     year = request.args.get("year") or current_year()
-    if doc not in ("guide", "sequence", "themes") or not re.fullmatch(r"\d{4}-\d{2}", year):
+    if doc not in ("guide", "sequence", "themes", "reviews") or not re.fullmatch(r"\d{4}-\d{2}", year):
         raise Refusal(404, "No such document.")
     lists = lists_doc(year)
     built = build_map(year, lists)
@@ -1426,7 +1503,9 @@ def export(access, doc):
     body = render_template("curriculum_doc.html", doc=doc, year=year, school_name=s.name, lists=lists,
                            names_by_id=item_names(lists),
                            paths=pathways(built["courses"], built["departments"], _planner_after()),
+                           record=_dated(review_record(), year) if doc == "reviews" else None,
                            names={c["key"]: c["name"] for c in built["courses"]}, **built)
-    filename = {"guide": "course-guide", "sequence": "scope-and-sequence", "themes": "skills-and-themes"}[doc]
+    filename = {"guide": "course-guide", "sequence": "scope-and-sequence", "themes": "skills-and-themes",
+                "reviews": "course-review-record"}[doc]
     return Response(body, mimetype="text/html", headers={
         "Content-Disposition": f'attachment; filename="{filename}-{html.escape(year)}.html"'})

@@ -22,3 +22,11 @@ still send a reviewed page back.
 
 The **Progress and documents** table counts each department's pages ready for
 review and reviewed.
+
+**The review record.** Every review is kept for good, year after year: who
+reviewed each page and when, each time it was sent back (with the comment),
+and each change after review. **Progress and documents** shows it as a
+table by course and school year, with a filter for courses not reviewed
+this year or last; each course page has its own **Review history**. Download
+**Course review record** with the other self-study documents to share it,
+for example in an accreditation self-study.

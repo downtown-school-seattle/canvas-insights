@@ -3,6 +3,13 @@
 Each release lists what changed and any step needed after deploying
 (**Upgrading**). Releases are tagged `vMAJOR.MINOR.PATCH`.
 
+## Unreleased
+
+- Curriculum map: a review record. Every review, send-back and change after
+  review is kept for good, by course and school year: a table on Progress
+  and documents, a Review history on each course page, and a Course review
+  record to download with the self-study documents.
+
 ## v1.1.0 (2026-12-04)
 
 - **Course evaluations:** open a Canvas course one section at a time (teachers,
