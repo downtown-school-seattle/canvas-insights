@@ -52,13 +52,15 @@ MAX_TEXT = 1000
 HISTORY_KEEP = 200
 
 # Typical graduation requirements, as a starting point; people named for the planner change them.
+# "core" requirements (the academic core) show first; the rest (art, PE, health
+# and the like) show apart from them.
 DEFAULT_REQUIREMENTS = [
-    {"id": "english", "name": "English", "credits": 4},
+    {"id": "english", "name": "English", "credits": 4, "core": True},
     {"id": "language", "name": "Language", "credits": 2, "note": "One credit at level 3 or higher",
-     "level_min": 3, "level_credits": 1},
-    {"id": "math", "name": "Math", "credits": 3},
-    {"id": "science", "name": "Science", "credits": 3, "note": "Two credits lab-based", "lab_credits": 2},
-    {"id": "history", "name": "History", "credits": 3},
+     "level_min": 3, "level_credits": 1, "core": True},
+    {"id": "math", "name": "Math", "credits": 3, "core": True},
+    {"id": "science", "name": "Science", "credits": 3, "note": "Two credits lab-based", "lab_credits": 2, "core": True},
+    {"id": "history", "name": "History", "credits": 3, "core": True},
     {"id": "art", "name": "Art", "credits": 1},
     {"id": "health", "name": "Health", "credits": 0.5},
     {"id": "pe", "name": "Physical education", "credits": 1.5, "note": "30 hours of a class or sport is half a credit"},
@@ -92,6 +94,7 @@ RECORD_KINDS = {
     "waiver": "Waiver",
 }
 PROVIDERS = {"goa": "GOA"}  # courses taken outside the school's own Canvas
+DEFAULT_CORE = {r["id"] for r in DEFAULT_REQUIREMENTS if r.get("core")}
 
 
 class Refusal(Exception):
@@ -268,12 +271,19 @@ def _default_requirements() -> list[dict]:
     return [{**r, "note": notes.get(r["id"], r.get("note", ""))} for r in DEFAULT_REQUIREMENTS]
 
 
+def _with_core(reqs: list[dict]) -> list[dict]:
+    """Requirements saved before the academic core was marked: the usual
+    core subjects are core."""
+    return [r if "core" in r else {**r, "core": r.get("id") in DEFAULT_CORE} for r in reqs]
+
+
 def config() -> dict:
     doc = _store().get(META, "config") or {}
     rules = {**DEFAULT_RULES, **(doc.get("rules") or {})}
     return {
-        "requirements": doc.get("requirements") or _default_requirements(),
-        "catalog": doc.get("catalog") or [],   # {code, name, subject, credits, lab, level, offered, note}
+        "requirements": _with_core(doc.get("requirements") or _default_requirements()),
+        # {code, name, subject, credits, lab, level, offered, before_entry, note, after, provider}
+        "catalog": doc.get("catalog") or [],
         "rules": rules,
         "updated_by": doc.get("updated_by", ""),
         "updated_at": doc.get("updated_at", ""),
@@ -310,9 +320,19 @@ def term_credits(term_name: str, start: date | None, end: date | None) -> float:
     return 1.0
 
 
+def before_entry(cfg: dict) -> list[dict]:
+    """Courses students take before they join (Algebra 1, say): the school
+    doesn't give credit for them and Canvas doesn't have them, so they're never
+    offered, and everyone counts as having taken them when the planner works
+    out what comes next."""
+    return [{"code": c["code"], "name": c.get("name") or c["code"], "subject": c.get("subject") or "electives"}
+            for c in cfg["catalog"] if c.get("code") and c.get("before_entry")]
+
+
 def catalog(cfg: dict) -> list[dict]:
     """What students can plan: the course list leads keep, plus every course
-    on this year's curriculum map, without duplicates."""
+    on this year's curriculum map, without duplicates. Courses not offered,
+    or taken before joining, are left out."""
     from .curriculum import EVIDENCE, current_year
 
     out: dict[str, dict] = {}
@@ -331,7 +351,7 @@ def catalog(cfg: dict) -> list[dict]:
     for c in cfg["catalog"]:
         if not c.get("code"):
             continue
-        if c.get("offered") is False:
+        if c.get("offered") is False or c.get("before_entry"):
             out.pop(c["code"].lower(), None)
             continue
         out[c["code"].lower()] = {"code": c["code"], "name": c.get("name") or c["code"],
@@ -611,6 +631,7 @@ def summarize(doc: dict, cfg: dict) -> dict:
                             ("planned" if got >= float(r["lab_credits"]) else "missing"))})
         missing = max(0.0, need - earned - current - planned)
         requirements.append({"id": r["id"], "name": r["name"], "credits": need, "note": r.get("note", ""),
+                             "core": bool(r.get("core")),
                              "waived": waived.get(r["id"], 0), "earned": earned, "current": current,
                              "planned": planned, "missing": missing, "checks": checks})
         total_req += need
@@ -630,13 +651,17 @@ def summarize(doc: dict, cfg: dict) -> dict:
     service_needed = per_year * len(years)
     service_done = sum(min(per_year, s["hours"]) for s in service)
 
-    # The four columns, each in the order of the requirements.
+    # The four columns, each in the order of the requirements: the academic
+    # core first, then everything else (art, PE, health...).
     order = {r["id"]: n for n, r in enumerate(reqs)}
+    core = {r["id"] for r in reqs if r.get("core")}
+    for it in items:
+        it["core"] = it["subject"] in core
     columns = []
     for g in range(9, 13):
         yr = (first_year + g - 9) if first_year else this_year + (g - 12)
         col_items = sorted([i for i in items if i["year"] == yr],
-                           key=lambda i: (not i.get("summer"), STATUS_ORDER.get(i["status"], 9), order.get(i["subject"], 99),
+                           key=lambda i: (not i.get("summer"), not i["core"], STATUS_ORDER.get(i["status"], 9), order.get(i["subject"], 99),
                                           i["code"], i["name"]))
         plan = plans.get(year_label(yr)) or {}
         columns.append({
@@ -731,7 +756,8 @@ def overview(acc):
     out = {"me": {"id": me["id"], "name": me["name"], **{k: acc[k] for k in ("admin", "editor", "advisor", "all")},
                   "advisees": len(my_advisees(me["id"])) if acc["advisor"] else 0},
            "requirements": cfg["requirements"], "rules": cfg["rules"], "record_kinds": RECORD_KINDS,
-           "this_year": year_label(year_of(_today())), "catalog": catalog(cfg), "plan": None,
+           "this_year": year_label(year_of(_today())), "catalog": catalog(cfg), "before_entry": before_entry(cfg),
+           "plan": None,
            "goa": bool(school_settings().planner_goa)}
     if acc["editor"]:
         out["own_catalog"] = cfg["catalog"]
@@ -1096,7 +1122,8 @@ def save_config(acc):
                 raise Refusal(400, f"“{name}” is on the list twice.")
             seen.add(rid)
             row = {"id": rid, "name": name, "credits": _num(r.get("credits"), 0, 12, f"Credits for {name}"),
-                   "note": _text(r.get("note"), 200)}
+                   "note": _text(r.get("note"), 200),
+                   "core": bool(r["core"]) if "core" in r else rid in DEFAULT_CORE}
             for k in ("level_min", "level_credits", "lab_credits"):
                 if r.get(k) not in (None, ""):
                     row[k] = _num(r[k], 0, 12, k)
@@ -1116,6 +1143,8 @@ def save_config(acc):
                         "subject": c.get("subject") if c.get("subject") in subjects else "electives",
                         "credits": _num(c.get("credits") or 1, 0.25, 4, f"Credits for {code}"),
                         "lab": bool(c.get("lab")), "offered": c.get("offered") is not False,
+                        # Taken before students join, without credit here (Algebra 1, say).
+                        "before_entry": bool(c.get("before_entry")),
                         "level": int(c["level"]) if str(c.get("level") or "").isdigit() else None,
                         "note": _text(c.get("note"), 200),
                         "provider": c.get("provider") if c.get("provider") in PROVIDERS else "",

@@ -11,7 +11,9 @@ and the ones you plan to take, against what you need to graduate.
 3. Under **Graduation requirements**, every requirement is a row of bricks,
    one per half credit: solid when earned, striped this year, outlined when
    planned, and dashed when you still need it. Anything beyond a
-   requirement counts as an elective.
+   requirement counts as an elective. The academic core (English, language,
+   math, science and history) comes first; art, PE, health, service hours
+   and the rest are listed below it.
 4. To plan a year ahead, choose **Add a course** in that year and pick from
    the list. Something not on the list, like a Global Online Academy course?
    Use **Not on the list?**

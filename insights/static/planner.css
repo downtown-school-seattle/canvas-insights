@@ -214,8 +214,9 @@ table.plans td.empty { color: var(--pencil); padding: 18px 14px; }
 
 /* --- Setup ---------------------------------------------------------------------- */
 .req-row, .cat-row { display: grid; gap: 6px 8px; align-items: center; padding: 3px 0; }
-.req-row { grid-template-columns: minmax(140px, 1fr) 80px minmax(160px, 2fr) 80px; }
-.cat-row { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 110px 56px 80px; }
+.req-row { grid-template-columns: minmax(140px, 1fr) 80px minmax(160px, 2fr) 96px 80px; }
+.req-row input[type="checkbox"] { justify-self: center; }
+.cat-row { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 110px 56px 64px 80px; }
 .req-row.head, .cat-row.head { font-size: 12.5px; color: var(--pencil); font-weight: 600; }
 .req-row input, .cat-row input[type="text"], .cat-row input[type="number"], .cat-row select {
   width: 100%; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 5px 8px; background: var(--sheet); font-size: 14px;
@@ -325,7 +326,7 @@ table.plans td.empty { color: var(--pencil); padding: 18px 14px; }
 .fanother { flex-basis: 100%; }
 .fchip.planned { position: relative; padding-right: 26px; }
 .fchip.planned .chip-x { position: absolute; top: 4px; right: 4px; margin: 0; }
-.cat-row.with-goa { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 110px 56px 44px 80px; }
+.cat-row.with-goa { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 60px 110px 56px 64px 44px 80px; }
 .pick-h.goa-h { color: var(--ink); border-left: 3px solid var(--ink); padding-left: 8px; }
 button.pick .pick-note { display: block; border: 0; border-radius: 0; padding: 0 !important; width: auto; font-size: 12.5px !important; color: var(--pencil); }
 button.pick .pick-name { color: var(--ink); }
@@ -348,3 +349,13 @@ table.plans .pick-cell { width: 1%; min-width: 0; padding-right: 0; white-space:
 .bulk-approve .status:empty { display: none; }
 .subj-row { display: grid; gap: 6px 8px; align-items: center; padding: 3px 0; grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) 40px 80px; }
 .subj-row.head { font-size: 12.5px; color: var(--pencil); font-weight: 600; }
+
+/* The academic core first; art, PE, health and service set apart below it. */
+.req-group { margin: 14px 0 2px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pencil); }
+.req-group.other { margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--rule-strong); }
+.req-other .req-name { font-weight: 500; }
+.req-service .meter { width: 120px; }
+.blk-divide { list-style: none; margin: 10px 0 4px; padding-top: 8px; border-top: 2px dashed var(--rule-strong); font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pencil); }
+.fgroup { padding: 14px 14px 6px; border-top: 2px solid var(--rule-strong); font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pencil); }
+.fchip.before { background: transparent; border-style: dotted; color: var(--pencil); }
+.fchip.before .fchip-code { font-weight: 500; }
