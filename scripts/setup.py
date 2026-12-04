@@ -414,7 +414,7 @@ def update(target: str | None) -> None:
     before = current_version()
     run(["git", "-C", str(ROOT), "fetch", "--tags", "--quiet"])
     if not target:
-        tags = quiet(["git", "-C", str(ROOT), "tag", "--list", "v*", "--sort=-v:refname"]).stdout.split()
+        tags = quiet(["git", "-C", str(ROOT), "tag", "--list", "v*", "V*", "--sort=-v:refname"]).stdout.split()
         target = tags[0] if tags else "main"
     run(["git", "-C", str(ROOT), "checkout", "--quiet", target])
     if target == "main":
@@ -441,7 +441,7 @@ def update(target: str | None) -> None:
 
 
 DEPLOY_SA = "insights-deploy"
-RELEASE_TAGS = r"^v[0-9]+\.[0-9]+\.[0-9]+$"
+RELEASE_TAGS = r"^[vV][0-9]+\.[0-9]+\.[0-9]+$"
 
 
 def _github_repo() -> tuple[str, str]:
