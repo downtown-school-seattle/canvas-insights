@@ -3,33 +3,30 @@
 Each release lists what changed and any step needed after deploying
 (**Upgrading**). Releases are tagged `vMAJOR.MINOR.PATCH`.
 
-## Unreleased
+## v1.1.0 (2026-12-04)
 
-- Deploy automatically: `python3 scripts/setup.py autodeploy` makes a Cloud
-  Build trigger that deploys each new release from GitHub (or each change to
-  main), using `deploy/cloudbuild.yaml`. See SETUP.md, Deploying automatically.
+- **Course evaluations:** open a Canvas course one section at a time (teachers,
+  and reviewers opening for a teacher); results stay one set for the course.
+  A **make-up period**: reviewers choose a last day, and students who missed
+  an evaluation in class answer it on their own (it's on their Home), with an
+  optional Canvas message to them. No teacher reopens anything.
+- **Curriculum map:** curriculum leads review course pages (Reviewed, or sent
+  back with a comment; changing a reviewed page sends it back for review),
+  shown on leads' Home and at the top of Progress and documents. The course
+  guide shows each department's pathway step by step, using the 4-year
+  planner's "Comes after" codes or the number in each code. The self-study
+  Download buttons work inside Canvas.
+- **Deploying:** `python3 scripts/setup.py autodeploy` makes a Cloud Build
+  trigger that deploys each new release from GitHub (or each change to main),
+  using `deploy/cloudbuild.yaml`. The setup script also lets Cloud Build build
+  in new projects, which used to fail with "the default service account is
+  missing required IAM permissions".
 
-- Course evaluations: a make-up period. Reviewers choose a last day; students
-  who missed an evaluation in class answer it on their own (it's on their
-  Home), and reviewers can message them, with no teacher reopening it.
+### Upgrading
 
-- Course evaluations: a Canvas course with more than one section can be
-  opened one section at a time. Results stay one set for the course.
-
-- Curriculum map: the course guide shows each department's pathway step by
-  step, with what each course comes after, instead of one straight line. It
-  uses the 4-year planner's "Comes after" codes, or the number in each code.
-
-- Curriculum map: curriculum leads review course pages. A page marked ready
-  shows on leads' Home and at the top of Progress and documents; a lead marks
-  it **Reviewed** or sends it back with a comment. Changing a reviewed page
-  sends it back for review.
-- Curriculum map: the self-study Download buttons work inside Canvas, and say
-  what went wrong if a document can't be built.
-
-- The setup script gives Cloud Build's account the Cloud Run Builder role
-  before the first deploy, so new projects no longer fail with "the default
-  service account is missing required IAM permissions".
+- For the course guide's pathways to match your courses, set "Comes after"
+  for any course whose code number doesn't show its order (Settings → 4-year
+  plan → course list).
 
 ## v1.0.0 (2026-12-01)
 
