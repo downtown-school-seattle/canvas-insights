@@ -1169,27 +1169,59 @@
     } catch (e) { msg.textContent = e.message; msg.className = "status error"; return false; }
   }
 
-  function usage(id) {
-    let n = 0;
-    for (const c of data.allCourses) for (const u of c.page.units) for (const k of kinds()) if (checksOf(u, k.id).some((x) => x.id === id)) n += 1;
-    return n;
+  function usage(id) { return usageDetail(id).units; }
+  // How many units check an item, and in which courses.
+  function usageDetail(id) {
+    let units = 0;
+    const courses = [];
+    for (const c of data.allCourses) {
+      let here = 0;
+      for (const u of c.page.units) for (const k of kinds()) if (checksOf(u, k.id).some((x) => x.id === id)) here += 1;
+      if (here) { units += here; courses.push(c.name); }
+    }
+    return { units, courses };
   }
 
   // One list (a kind, and for per-department kinds one department): rename,
-  // describe, add, retire or restore, remove when unused.
+  // describe, add, retire or restore, remove when unused. Find and sort
+  // change only the view, until "Use this order" puts the sort on the list.
   function itemsEditor(kind, dept) {
     const mine = (i) => i.kind === kind.id && (!kind.per_department || (i.department || "") === dept);
     const rows = (data.lists.items || []).filter(mine).map((x) => Object.assign({}, x));
     const box = el("div", { class: "list-rows" });
     const msg = el("p", { class: "status", role: "status" });
+    const uses = new Map(rows.filter((r) => r.id).map((r) => [r.id, usageDetail(r.id)]));
+    const usedBy = (r) => (r.id && uses.get(r.id)) || { units: 0, courses: [] };
+    const find = el("input", { type: "search", placeholder: "Find an item", "aria-label": "Find an item" });
+    const sort = el("select", { "aria-label": "Sort" }, [
+      ["list", "List order"], ["az", "A to Z"], ["most", "Most used first"], ["unused", "Not used first"],
+    ].map(([v, t]) => el("option", { value: v, text: t })));
+    const count = el("span", { class: "muted" });
+    const reorder = el("button", { class: "control quiet", type: "button", text: "Use this order", title: "Teachers see the list in this order. Save to keep it.", hidden: true });
+    const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+    const sorted = (list) => {
+      const s = list.slice();
+      if (sort.value === "az") s.sort(byName);
+      if (sort.value === "most") s.sort((a, b) => usedBy(b).units - usedBy(a).units || byName(a, b));
+      if (sort.value === "unused") s.sort((a, b) => (usedBy(a).units ? 1 : 0) - (usedBy(b).units ? 1 : 0) || byName(a, b));
+      return s;
+    };
     const draw = () => {
-      const live = rows.filter((r) => !r.retired), retired = rows.filter((r) => r.retired);
+      const q = find.value.trim().toLowerCase();
+      // A new, still-blank row always shows, so Add works while searching.
+      const shown = (r) => !q || !r.name.trim() || (r.name + " " + (r.description || "")).toLowerCase().includes(q);
+      const live = sorted(rows.filter((r) => !r.retired && shown(r))), retired = sorted(rows.filter((r) => r.retired && shown(r)));
+      const all = rows.filter((r) => !r.retired);
+      const unused = all.filter((r) => r.id && !usedBy(r).units).length;
+      const nRetired = rows.length - all.length;
+      count.textContent = [plural(all.length, "item"), unused ? unused + " not used yet" : "", nRetired ? nRetired + " retired" : ""].filter(Boolean).join(" · ");
+      reorder.hidden = sort.value === "list" || !!q;
       const rowEl = (r) => {
-        const used = r.id && itemById(r.id) ? usage(r.id) : 0;
+        const { units: used, courses } = usedBy(r);
         return el("div", { class: "list-row" + (r.retired ? " retired" : "") }, [
-          el("input", { type: "text", value: r.name, "aria-label": "Name", placeholder: "Name", maxlength: "120", disabled: r.retired, on: { input: (e) => { r.name = e.target.value; } } }),
+          el("input", { type: "text", value: r.name, title: r.name || null, "aria-label": "Name", placeholder: "Name", maxlength: "120", disabled: r.retired, on: { input: (e) => { r.name = e.target.value; e.target.title = r.name; } } }),
           el("input", { type: "text", value: r.description || "", "aria-label": "What it means", placeholder: "What it means (optional)", maxlength: "600", disabled: r.retired, on: { input: (e) => { r.description = e.target.value; } } }),
-          el("span", { class: "muted nowrap", text: used ? "In " + plural(used, "unit") : "" }),
+          el("span", { class: "muted nowrap", title: courses.length ? courses.join(", ") : null, text: used ? "In " + plural(used, "unit") : r.id ? "Not used" : "" }),
           r.retired
             ? el("button", { class: "control quiet", type: "button", text: "Restore", on: { click: () => { r.retired = false; draw(); } } })
             : used
@@ -1198,9 +1230,17 @@
         ]);
       };
       box.replaceChildren(...live.map(rowEl));
-      if (!live.length) box.append(el("p", { class: "muted", text: "Nothing on this list yet." }));
+      if (!live.length) box.append(el("p", { class: "muted", text: q ? "Nothing matches." : "Nothing on this list yet." }));
       if (retired.length) box.append(el("p", { class: "pick-group", text: "Retired: still shown on units that checked them, but can't be newly checked" }), ...retired.map(rowEl));
     };
+    find.addEventListener("input", draw);
+    sort.addEventListener("change", draw);
+    reorder.addEventListener("click", () => {
+      const order = sorted(rows.filter((r) => !r.retired)).concat(rows.filter((r) => r.retired));
+      rows.splice(0, rows.length, ...order);
+      sort.value = "list"; draw();
+      msg.textContent = "Order changed. Save to keep it."; msg.className = "status";
+    });
     draw();
     // Paste a list from a document: one item per line, "Name: what it means" optional.
     const pasteId = "paste-" + kind.id;
@@ -1229,13 +1269,15 @@
     const label = kind.per_department ? (dept ? dept + " " : "School-wide ") + kind.name.toLowerCase() : kind.name;
     return el("section", { class: "sheet pad" }, [
       el("h3", { class: "sheet-h", text: label }),
-      el("p", { class: "muted", text: "Renaming keeps every unit that checked an item connected. Items in use can't be removed; retire them or merge them instead." }),
+      el("p", { class: "muted", text: "Renaming keeps every unit that checked an item connected. Items in use can't be removed; retire them or merge them instead. Teachers see the list in list order." }),
+      rows.length > 1 ? el("div", { class: "list-tools" }, [el("div", { class: "search" }, find), sort, reorder, count]) : null,
       box,
       paste,
       el("div", { class: "form-foot" }, [
         el("button", { class: "control", type: "button", text: "Paste a list", on: { click: () => { paste.hidden = !paste.hidden; if (!paste.hidden) pasteBox.focus(); } } }),
         el("button", { class: "control", type: "button", text: "Add", on: { click: () => {
-          rows.push({ id: "", kind: kind.id, department: kind.per_department ? dept : "", name: "", description: "", retired: false }); draw();
+          rows.push({ id: "", kind: kind.id, department: kind.per_department ? dept : "", name: "", description: "", retired: false });
+          find.value = ""; sort.value = "list"; draw();
           const inputs = box.querySelectorAll(".list-row:not(.retired) input[type=text]"); if (inputs.length) inputs[inputs.length - 2].focus();
         } } }),
         el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => {
