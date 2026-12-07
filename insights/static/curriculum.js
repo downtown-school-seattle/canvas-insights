@@ -604,7 +604,7 @@
       } catch (e) { msg.textContent = e.message; msg.className = "status error"; save.disabled = false; }
     });
 
-    const desc = el("textarea", { id: "desc", rows: "4", value: draft.description, on: { input: (e) => { draft.description = e.target.value; } } });
+    const desc = el("textarea", { id: "desc", rows: "6", value: draft.description, on: { input: (e) => { draft.description = e.target.value; } } });
     const unitsBox = el("div", { class: "unit-editors" });
     const drawUnits = () => {
       unitsBox.replaceChildren(...draft.units.map((u, i) => unitEditor(c, draft, u, i, drawUnits)));
@@ -618,7 +618,7 @@
       el("p", { class: "lede", text: "Describe the course as it is taught now. Open a unit to write it; check items from the shared lists and add a sentence on how each shows up." }),
       el("section", { class: "sheet" }, [el("div", { class: "field desc-field" }, [
         el("label", { for: "desc", text: "Course description" }),
-        el("p", { class: "hint", text: "Two or three sentences on what students study and why. The course guide uses this text." }),
+        el("p", { class: "hint", text: "What students study and why. If the course already has a description, paste it here. The course guide uses this text." }),
         desc])]),
       el("h3", { class: "section-h", text: "Units" }),
       unitsBox,
