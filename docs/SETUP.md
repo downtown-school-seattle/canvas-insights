@@ -105,7 +105,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/group_categories/:group_category_id/groups`
    - `url:GET|/api/v1/groups/:group_id/users`
 
-   Student support, Scope & Sequence and the 4-year planner (lists courses
+   Student support, Scope & sequence and the 4-year planner (lists courses
    and people; earlier years of a course; its modules):
    - `url:GET|/api/v1/accounts/:account_id/courses`
    - `url:GET|/api/v1/accounts/:account_id/users`
@@ -463,7 +463,7 @@ setting up and after each update.
 Set your school's choices in Insights itself, on the **Settings** page:
 the school's name, time zone and school-year start (Insights admins), the
 accommodations, test times and absence reasons (Requests), flag thresholds
-(Student support), departments (Scope & Sequence), which college counseling
+(Student support), departments (Scope & sequence), which college counseling
 parts you use, and so on. They're stored with Insights' data, so a redeploy
 never loses them. The course evaluation introduction is edited on Course
 evaluations → Questions, and notes on graduation requirements on the 4-year

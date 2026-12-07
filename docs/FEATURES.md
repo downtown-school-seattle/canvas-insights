@@ -21,7 +21,7 @@ which.
 - [4-year planner](#4-year-planner)
 - [College counseling](#college-counseling)
 - [Course evaluations](#course-evaluations)
-- [Scope & Sequence](#scope--sequence)
+- [Scope & sequence](#scope--sequence)
 - [Former students](#former-students)
 - [Usage: is Insights helping?](#usage-is-insights-helping)
 
@@ -62,7 +62,7 @@ good, on every device.
 
 Insights admins can switch off any part the school doesn't use on
 **Settings → Insights admins → What Insights does here**: planned absences,
-test bookings, Student support, Scope & Sequence, the 4-year planner,
+test bookings, Student support, Scope & sequence, the 4-year planner,
 course evaluations, work recovery and college counseling. A switched-off part
 leaves the menu and its API refuses; its data stays until it's switched back on.
 
@@ -89,7 +89,7 @@ Day-to-day settings can be changed inside Insights, with no redeploy, on the
   how many days of work after an absence are listed.
 * **Student support and course views:** the flag thresholds, and (under
   Advanced) how summatives, formatives and block labels are recognized.
-* **Scope & Sequence:** departments from course codes. Its lists live on the
+* **Scope & sequence:** departments from course codes. Its lists live on the
   map itself.
 * **4-year planner:** who keeps the planner, the advisors and their
   advisees, Global Online Academy courses, and courses that don't make a
@@ -104,7 +104,7 @@ Day-to-day settings can be changed inside Insights, with no redeploy, on the
 
 Canvas admins can change everything, and name other people for each area,
 picked by name from Canvas: for example the student support lead for
-Requests, and the curriculum leads for Scope & Sequence. People are matched
+Requests, and the curriculum leads for Scope & sequence. People are matched
 on their Canvas user id, which they can't change themselves, never on an
 email address. Patterns that could make matching take forever (a repeated
 group that repeats, like `(a+)+`) are refused when saved. Changes are checked before they're
@@ -485,10 +485,10 @@ Stored in Firestore: `evals_meta`, `evals_terms`, `evals_windows`,
 `evals_responses`, `evals_history`. Responses keep the student's name and
 email (the form always has: "confidential, not anonymous").
 
-## Scope & Sequence
+## Scope & sequence
 
 Unit plans, vertical alignment and cross-cutting themes, for
-curriculum review and accreditation. Teachers open it from **Scope & Sequence** in the
+curriculum review and accreditation. Teachers open it from **Scope & sequence** in the
 Insights menu (under Academics); it shows for anyone who teaches a course.
 
 * **Teachers** write a page for each course they teach: a description and

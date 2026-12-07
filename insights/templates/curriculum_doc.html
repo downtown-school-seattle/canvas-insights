@@ -23,7 +23,7 @@
 <body>
 {% set labels = {"guide": "Course guide and pathways", "sequence": "Unit plans", "themes": "Skills and themes across courses", "reviews": "Course review record"} %}
 <h1>{{ labels[doc] }}</h1>
-<p class="meta">{{ school_name }} · {{ year }} · Built from Scope &amp; Sequence. {% if doc == "reviews" %}Each school year, teachers mark their course page ready and a curriculum lead reviews it: marking it reviewed, or sending it back with what to change. This lists every review, by course and year.{% else %}Course pages are written by teachers; example summatives come from Canvas.{% endif %}{% if doc == "guide" %} Pathways follow the 4-year planner's “Comes after” codes, or else the number in each course code.{% endif %}</p>
+<p class="meta">{{ school_name }} · {{ year }} · Built from Scope &amp; sequence. {% if doc == "reviews" %}Each school year, teachers mark their course page ready and a curriculum lead reviews it: marking it reviewed, or sending it back with what to change. This lists every review, by course and year.{% else %}Course pages are written by teachers; example summatives come from Canvas.{% endif %}{% if doc == "guide" %} Pathways follow the 4-year planner's “Comes after” codes, or else the number in each course code.{% endif %}</p>
 
 {% if doc == "guide" %}
   {% for dept in departments %}

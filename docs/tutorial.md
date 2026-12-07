@@ -60,7 +60,7 @@ whether it's working and how to fix it if not.
 
 On the same Settings page, set your school's name and time zone, then work
 through each area: accommodations and test times (Requests), flag thresholds
-(Student support), departments (Scope & Sequence), and which parts of Insights
+(Student support), departments (Scope & sequence), and which parts of Insights
 you use.
 
 ## Later: updates

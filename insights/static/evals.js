@@ -787,7 +787,7 @@
     const breakdown = el("section", { class: "sheet pad" }, [
       el("h2", { class: "sheet-h", text: "Breakdown" }),
       el("div", { class: "row wrap fac-tools" }, [segGroup, sortSel]),
-      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" ? " Departments come from course codes (Settings → Scope & Sequence), or from Course departments below for courses without a code, like earlier terms from the form used before Insights." : "") }),
+      el("p", { class: "muted", text: "Click a row to look inside it." + (fac.group === "department" ? " Departments come from course codes (Settings → Scope & sequence), or from Course departments below for courses without a code, like earlier terms from the form used before Insights." : "") }),
       el("div", { class: "table-wrap" }, el("table", { class: "heat grouped fac" }, [
         el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: GROUPS.find((g) => g[0] === fac.group)[1] }), el("th", { scope: "col", class: "num", text: "Responses" }),
           ...d.sections.map((s) => el("th", { scope: "col", class: "num", text: s.title })), el("th", { scope: "col", class: "num", text: "Overall" })])),

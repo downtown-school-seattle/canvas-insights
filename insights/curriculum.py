@@ -253,7 +253,7 @@ def _access(lists: dict | None = None) -> dict:
 def _guard(fn):
     def wrapper(*args, **kwargs):
         if not (session.get("user") and session.get("desk")):
-            return _error(403, "forbidden", "Open Scope & Sequence from Canvas.")
+            return _error(403, "forbidden", "Open Scope & sequence from Canvas.")
         if request.method != "GET":
             from .desk import _csrf_ok
 
@@ -262,7 +262,7 @@ def _guard(fn):
         try:
             access = _access()
             if not access["staff"]:
-                return _error(403, "forbidden", "Scope & Sequence is for teachers and staff.")
+                return _error(403, "forbidden", "Scope & sequence is for teachers and staff.")
             return fn(access, *args, **kwargs)
         except Refusal as e:
             return _error(e.status, "refused", e.message)
@@ -604,8 +604,8 @@ def _years(year: str) -> list[str]:
 @bp.route("/curriculum")
 def page():
     if not (session.get("user") and session.get("desk")):
-        return render_template("message.html", title="Open Scope & Sequence from Canvas",
-                               message="Open Scope & Sequence from the left-hand menu in Canvas."), 401
+        return render_template("message.html", title="Open Scope & sequence from Canvas",
+                               message="Open Scope & sequence from the left-hand menu in Canvas."), 401
     from .desk import csrf_token
 
     s = _settings()
@@ -963,7 +963,7 @@ def home_items() -> list[dict]:
     n = len(waiting)
     return [{"area": "curriculum", "kind": "lead", "href": "/curriculum#progress",
              "title": f"{n} course page{'s' if n != 1 else ''} to review",
-             "detail": "Marked ready by " + ("its teacher" if n == 1 else "their teachers") + " for Scope & Sequence",
+             "detail": "Marked ready by " + ("its teacher" if n == 1 else "their teachers") + " for Scope & sequence",
              "urgent": False}]
 
 

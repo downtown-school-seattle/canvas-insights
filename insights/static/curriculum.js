@@ -297,15 +297,15 @@
     renderNav("map");
     const c = byKey(key);
     if (!c) {
-      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })), status("error", "That course isn't on the " + data.year + " map."));
+      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })), status("error", "That course isn't on the " + data.year + " map."));
       return;
     }
-    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })), status("", "Loading " + c.name + "…"));
+    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })), status("", "Loading " + c.name + "…"));
     let detail;
     try {
       detail = await api("/api/curriculum/courses/" + encodeURIComponent(key) + "?year=" + encodeURIComponent(data.year));
     } catch (e) {
-      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })), status("error", e.message));
+      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })), status("error", e.message));
       return;
     }
     c.earlierSums = (detail.earlier_years || []).flatMap((e) => e.summatives.map((s) => Object.assign({}, s, { from: e.year, by: e.teachers.join(", ") })));
@@ -317,7 +317,7 @@
     const meta = [c.code, c.department, gradeLabel(c.grades), c.teachers.join(", "), c.terms.join(", ")].filter(Boolean).join(" · ");
     return el("header", { class: "course-top" }, [
       el("div", {}, [
-        el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })),
+        el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })),
         el("h2", { class: "course-title", text: c.name }),
         el("p", { class: "muted", text: meta }),
       ]),
