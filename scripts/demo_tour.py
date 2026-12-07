@@ -18,7 +18,7 @@ GROUPS = [
          "Fill in what a student needs to make up in your class after an absence.", False),
         ("/demo/eap/teacher", "Taylor, a teacher", "Academic support",
          "Give your input on a student's support plan.", False),
-        ("/demo/curriculum/teacher", "Sam, a teacher", "Curriculum map",
+        ("/demo/curriculum/teacher", "Sam, a teacher", "Scope & Sequence",
          "Write your course's units, summatives and skills, starting from Canvas modules or an earlier year.", False),
         ("/demo/evals/teacher", "Taylor, a teacher", "Course evaluations",
          "Open an evaluation in class, see how many students have answered, and read results once a reviewer "
@@ -59,8 +59,8 @@ GROUPS = [
         ("/demo/eap", "Morgan, a dean", "Academic support",
          "Support plans with their reasons, actions and check-ins. Late and missing work are read from Canvas at "
          "each check-in.", True),
-        ("/demo/curriculum", "A curriculum lead", "Curriculum map",
-         "Every course's scope and sequence by department, with vertical alignment, progress and shared lists "
+        ("/demo/curriculum", "A curriculum lead", "Scope & Sequence",
+         "Every course's unit plan by department, with vertical alignment, progress and shared lists "
          "of skills and themes.", True),
         ("/demo/planner/advisor", "Riley, an advisor", "4-year plans",
          "Your advisees' plans and the ones waiting for your approval.", False),

@@ -1,7 +1,7 @@
-# Keep the curriculum map's shared lists
+# Keep Scope & Sequence's shared lists
 
 Curriculum leads (named by a Canvas admin on the Settings page) keep the
-lists teachers check units against. Open the curriculum map and choose
+lists teachers check units against. Open Scope & Sequence and choose
 **Shared lists**.
 
 **Lists.** Skills and Themes come set up. Under **Lists and labels** you can
@@ -29,5 +29,5 @@ last year's record.
 extra departments, courses that aren't in Canvas (intensives, PE, service),
 and fixing a course's department, grade levels, order or hiding a test course.
 **Progress and documents** shows how far each department has got and
-downloads the course guide, scope and sequence, and skills and themes
+downloads the course guide, unit plans, and skills and themes
 documents for the self-study.

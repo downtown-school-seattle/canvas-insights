@@ -1,10 +1,10 @@
-# Write your course's scope and sequence
+# Write your course's unit plan
 
-The curriculum map keeps each course's scope and sequence: what we teach,
+Scope & Sequence keeps each course's unit plan: what we teach,
 when and why. You write your own course's page; Canvas fills in your
 summatives so you don't retype them.
 
-1. Open **Insights** in Canvas, then **Curriculum map** at the top.
+1. Open **Insights** in Canvas, then **Scope & Sequence** at the top.
 2. Your courses are first. Open one and choose **Write this course's page**
    (or **Edit**). If you taught it last year, **Start from** last year copies
    your units.

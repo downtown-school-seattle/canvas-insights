@@ -130,7 +130,7 @@
 
   // --- Navigation ------------------------------------------------------------
 
-  const VIEWS = [["map", "Map"], ["align", "Vertical alignment"], ["across", "Across departments"]];
+  const VIEWS = [["map", "Overview"], ["align", "Vertical alignment"], ["across", "Across departments"]];
 
   function renderNav(active) {
     const items = VIEWS.slice();
@@ -189,7 +189,7 @@
     const parts = [];
     parts.push(el("p", { class: "lede" }, [
       el("strong", { text: plural(courses.length, "course") }), " in ", el("strong", { text: plural(data.departments.length, "department") }),
-      ". ", plural(started, "course") + (started === 1 ? " has" : " have") + " a scope and sequence started",
+      ". ", plural(started, "course") + (started === 1 ? " has" : " have") + " a unit plan started",
       [ready ? ready + " ready for review" : "", reviewed ? reviewed + " reviewed" : ""].filter(Boolean).map((x) => ", " + x).join("") + ".",
     ]));
     if (!editable()) parts.push(el("p", { class: "note-bar", text: data.year + " is kept as a record and can't be changed." }));
@@ -297,15 +297,15 @@
     renderNav("map");
     const c = byKey(key);
     if (!c) {
-      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Curriculum map" })), status("error", "That course isn't on the " + data.year + " map."));
+      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })), status("error", "That course isn't on the " + data.year + " map."));
       return;
     }
-    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Curriculum map" })), status("", "Loading " + c.name + "…"));
+    view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })), status("", "Loading " + c.name + "…"));
     let detail;
     try {
       detail = await api("/api/curriculum/courses/" + encodeURIComponent(key) + "?year=" + encodeURIComponent(data.year));
     } catch (e) {
-      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Curriculum map" })), status("error", e.message));
+      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })), status("error", e.message));
       return;
     }
     c.earlierSums = (detail.earlier_years || []).flatMap((e) => e.summatives.map((s) => Object.assign({}, s, { from: e.year, by: e.teachers.join(", ") })));
@@ -317,7 +317,7 @@
     const meta = [c.code, c.department, gradeLabel(c.grades), c.teachers.join(", "), c.terms.join(", ")].filter(Boolean).join(" · ");
     return el("header", { class: "course-top" }, [
       el("div", {}, [
-        el("p", { class: "back" }, el("a", { href: "#map", text: "← Curriculum map" })),
+        el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & Sequence" })),
         el("h2", { class: "course-title", text: c.name }),
         el("p", { class: "muted", text: meta }),
       ]),
@@ -1000,7 +1000,7 @@
     t.append(tb);
     const docs = [
       ["guide", "Course guide and pathways", "Every course with its description, in order for each department."],
-      ["sequence", "Scope and sequence", "Each course's units: what we cover, when and why."],
+      ["sequence", "Unit plans", "Each course's units: what we cover, when and why."],
       ["themes", "Skills and themes across courses", "Every item on the shared lists, and the units that check it."],
       ["reviews", "Course review record", "Every course page's reviews by school year: who reviewed it, when, and what was sent back."],
     ];
@@ -1054,7 +1054,7 @@
     };
     view.replaceChildren(
       editable() ? waitingBox() : null,
-      el("section", { class: "sheet" }, [el("h3", { class: "sheet-h", text: "Scope and sequence, " + data.year }), el("div", { class: "table-wrap" }, t),
+      el("section", { class: "sheet" }, [el("h3", { class: "sheet-h", text: "Unit plans, " + data.year }), el("div", { class: "table-wrap" }, t),
         el("p", { class: "pad fine", text: "A unit counts as written when it has a title, a description and at least one item checked." })]),
       el("div", { class: "split" }, [
         el("section", { class: "sheet pad" }, [

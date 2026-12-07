@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- The Curriculum map is now called Scope & Sequence. Each course's own
+  scope and sequence is now its unit plan (the download is Unit plans), and
+  the first tab is Overview. Links and settings are unchanged. *(Hudson)*
+
 - Curriculum map: a review record. Every review, send-back and change after
   review is kept for good, by course and school year: a table on Progress
   and documents, a Review history on each course page, and a Course review

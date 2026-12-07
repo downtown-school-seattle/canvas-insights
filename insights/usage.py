@@ -38,7 +38,7 @@ PAGES = {"/home": "home", "/requests": "requests", "/recovery": "recovery", "/ea
          "/support": "support", "/curriculum": "curriculum", "/planner": "planner", "/counseling": "counseling",
          "/evals": "evals", "/settings": "settings"}
 LABELS = {"home": "Home", "requests": "Requests", "recovery": "Work recovery", "eap": "Academic support",
-          "students": "Students", "support": "Student support", "curriculum": "Curriculum map", "planner": "4-year plan",
+          "students": "Students", "support": "Student support", "curriculum": "Scope & Sequence", "planner": "4-year plan",
           "counseling": "College counseling", "evals": "Course evaluations", "settings": "Settings"}
 WINDOW_DAYS = 120
 
