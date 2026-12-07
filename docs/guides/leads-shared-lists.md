@@ -1,7 +1,7 @@
-# Keep Scope & Sequence's shared lists
+# Keep Scope & sequence's shared lists
 
 Curriculum leads (named by a Canvas admin on the Settings page) keep the
-lists teachers check units against. Open Scope & Sequence and choose
+lists teachers check units against. Open Scope & sequence and choose
 **Shared lists**.
 
 **Lists.** Skills and Themes come set up. Under **Lists and labels** you can

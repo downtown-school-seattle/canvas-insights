@@ -285,7 +285,7 @@
         box, unmatched,
         el("p", {}, el("button", { class: "control", type: "button", text: "Add a department", on: { click: () => { rows.push({ name: "", pattern: "" }); draw(); } } })),
       ]),
-      el("p", { class: "fine" }, ["Skills, themes and other shared lists are kept on Scope & Sequence: ", el("a", { href: "/curriculum#lists", text: "Shared lists" }), "."]),
+      el("p", { class: "fine" }, ["Skills, themes and other shared lists are kept on Scope & sequence: ", el("a", { href: "/curriculum#lists", text: "Shared lists" }), "."]),
       saveBar(area, () => ({ departments: rows.filter((r) => r.name.trim() || r.pattern.trim()) })),
     ];
   }
@@ -698,7 +698,7 @@
   }
 
   function editorsBlock(area) {
-    const names = { requests: "Requests settings", support: "Student support settings", curriculum: "Scope & Sequence's shared lists, and every course page",
+    const names = { requests: "Requests settings", support: "Student support settings", curriculum: "Scope & sequence's shared lists, and every course page",
       evals: "nothing here on their own: only the people below see course evaluation responses",
       recovery: "every work recovery plan", counseling: "every student's college counseling page",
       planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };

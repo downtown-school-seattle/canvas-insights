@@ -46,7 +46,7 @@ hours). More in [Trying the demo](docs/DEMO.md).
   another platform.
 - **Course evaluations:** students answer in Insights; teachers see results
   once a reviewer shares them; reviewers see the whole faculty.
-- **Scope & Sequence:** each course's unit plan, vertical alignment,
+- **Scope & sequence:** each course's unit plan, vertical alignment,
   shared skills and themes lists, and the documents an accreditation
   self-study asks for. Summatives, earlier years of a course and its modules
   come from Canvas.
@@ -70,7 +70,7 @@ Nothing in Insights is written or suggested by AI.
   (Firestore, and optionally BigQuery): requests and teachers' decisions;
   work recovery, academic support and 4-year plans; college counseling
   questionnaires, lists, letters and notes; course evaluation responses;
-  Scope & Sequence pages and each course's summative titles and dates; the
+  Scope & sequence pages and each course's summative titles and dates; the
   settings people changed; and weekly usage counts, where each person is a
   code that changes every week. Grades, submissions and Canvas comments are
   never stored. docs/SETUP.md says what each part keeps.
@@ -145,7 +145,7 @@ Code map:
 | `insights/planner.py` | 4-year planner |
 | `insights/counseling.py` | College counseling |
 | `insights/evals.py` | Course evaluations |
-| `insights/curriculum.py` | Scope & Sequence |
+| `insights/curriculum.py` | Scope & sequence |
 | `insights/settings_store.py`, `settings_page.py`, `config.py` | Settings |
 | `insights/notify.py`, `jobs.py` | Messages, the nightly job (summary email, clean-up, BigQuery export) |
 | `insights/usage.py`, `cleanup.py` | Usage counts, former students |

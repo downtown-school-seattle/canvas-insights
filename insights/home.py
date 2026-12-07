@@ -192,7 +192,7 @@ def tools() -> list[dict]:
         out.append({"key": "support", "href": "/support", "title": "Student support",
                     "text": "Every student's grades, missing work and flags across their courses. Takes a minute to read from Canvas."})
     if on("curriculum") and (staff or admin):
-        out.append({"key": "curriculum", "href": "/curriculum", "title": "Scope & Sequence", "text": "What's taught in every course, side by side."})
+        out.append({"key": "curriculum", "href": "/curriculum", "title": "Scope & sequence", "text": "What's taught in every course, side by side."})
     if on("planner") and (student or settings_store.can_edit("planner") or settings_store.my_id() in settings_store.editor_ids("advisors")):
         out.append({"key": "planner", "href": "/planner", "title": "4-year plan",
                     "text": "Plan your courses and track graduation requirements." if student else "Students' plans to approve and track."})

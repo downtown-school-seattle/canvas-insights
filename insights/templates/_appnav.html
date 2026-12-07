@@ -1,6 +1,6 @@
 {# The same links on every page; `current` names this one. Links someone
    can't use, or parts of Insights the school has switched off, aren't
-   shown; the page script reveals Scope & Sequence and Settings once it
+   shown; the page script reveals Scope & sequence and Settings once it
    learns the person teaches or can change settings.
 
    With more than six links, related ones fold into two menus (Support and
@@ -14,7 +14,7 @@
   {"key": "recovery", "group": "support", "href": url_for('recovery.page'), "text": "Work recovery", "show": nav.recovery or current == 'recovery'},
   {"key": "eap", "group": "support", "href": url_for('eap.page'), "text": "Academic support", "show": nav.eap or current == 'eap'},
   {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
-  {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & Sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
+  {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
   {"key": "evals", "group": "academics", "href": url_for('evals.page'), "text": "Course evaluations", "show": nav.evals or current == 'evals'},
   {"key": "counseling", "group": "", "href": url_for('counseling.page'), "text": "College counseling", "show": nav.counseling or current == 'counseling'},
 ] %}
