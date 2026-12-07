@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Curriculum map · {{ school_name }}{% endblock %}
+{% block title %}Scope &amp; Sequence · {{ school_name }}{% endblock %}
 {% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
 {% block body %}
 <div class="app cmap" id="app">
@@ -7,14 +7,14 @@
   <header class="top">
     <div>
       <p class="school">{{ school_name }}</p>
-      <h1 id="title">Curriculum map</h1>
+      <h1 id="title">Scope &amp; Sequence</h1>
     </div>
     <div class="top-actions">
       <label class="year-pick" id="yearPick" hidden><span class="visually-hidden">School year</span><select id="year"></select></label>
     </div>
   </header>
 
-  <nav class="views" aria-label="Curriculum map" id="views" hidden></nav>
+  <nav class="views" aria-label="Scope &amp; Sequence" id="views" hidden></nav>
 
   <div id="loading" class="loading-block">
     <p class="status" role="status" id="status">Loading the map…</p>

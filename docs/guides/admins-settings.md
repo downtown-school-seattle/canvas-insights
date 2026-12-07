@@ -15,12 +15,12 @@ page.
   courses need differentiation tags (only active ones, and any to leave out
   such as advisory), and under Advanced, how summatives and formatives are
   recognized from titles.
-- **Curriculum map:** which department each course code belongs to.
+- **Scope & Sequence:** which department each course code belongs to.
 - **4-year planner:** who keeps the planner, and who the advisors are.
 
 At the bottom of each area, **Who can change these** lets you name other
 people: type part of a name and pick them from Canvas. For example the
-student support lead for Requests, and ALT members for the curriculum map
+student support lead for Requests, and ALT members for Scope & Sequence
 (they become curriculum leads). Press **Save people** when you're done.
 
 Every change is checked before it's saved and logged with your name under

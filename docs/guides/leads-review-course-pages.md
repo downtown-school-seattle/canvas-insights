@@ -1,10 +1,10 @@
-# Review course pages on the curriculum map
+# Review course pages on Scope & Sequence
 
 Curriculum leads (named by a Canvas admin on the Settings page) review each
 course page once its teacher marks it ready.
 
 **What's waiting.** Your Home page says how many course pages are waiting.
-In the curriculum map, **Progress and documents** lists them at the top, with
+In Scope & Sequence, **Progress and documents** lists them at the top, with
 who marked each ready and when.
 
 **Reviewing a page.** Open it from the list. Below the course's name you'll
