@@ -13,6 +13,12 @@ vertical alignment grid and an across-departments view.
 department). **Paste a list** adds many at once from a document, one per line
 ("Name: what it means"). Then **Save**.
 
+**Finding and sorting.** On a longer list, **Find an item** narrows it by name
+or meaning, and the sort menu puts it A to Z, most used first, or not used
+first. Each item says how many units check it; hover over that to see which
+courses. Sorting only changes your view. To change the order teachers see,
+choose **Use this order**, then **Save**.
+
 **Changing your mind is safe:**
 - **Rename** an item and every unit that checked it stays connected.
 - **Retire** an item you no longer use: units that checked it keep it, but

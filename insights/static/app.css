@@ -776,7 +776,10 @@ table.mix th[scope="row"] { font-weight: 400; }
   .acc-row, .time-row, .dept-row, .kind-row, .simple-row { grid-template-columns: 1fr; }
   .acc-row.head, .dept-row.head { display: none; }
 }
-.list-row { grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) 76px 84px; }
+.list-row { grid-template-columns: minmax(200px, 1.4fr) minmax(200px, 2fr) 84px 84px; }
+.list-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 4px; }
+.list-tools .search { flex: 1 1 240px; }
+.list-tools select { border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper); padding: 6px 8px; font-size: 14px; }
 .list-row > button { justify-self: end; }
 .merge select { max-width: 460px; }
 .cmap .sheet.pad > .field { padding-left: 0; padding-right: 0; }

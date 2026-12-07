@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Scope & sequence: shared lists can be searched and sorted (A to Z, most
+  used first, not used first), with a count of items and how many aren't
+  used yet. Hover over an item's unit count to see which courses use it,
+  and **Use this order** saves a sort as the list's order. *(Hudson)*
+
 - Scope & sequence: the course description no longer asks for two or three
   sentences. Teachers can paste the course's existing description, and the
   box is taller. *(Hudson, suggested by CjO)*
