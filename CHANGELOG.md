@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Scope & Sequence: the course description no longer asks for two or three
+  sentences. Teachers can paste the course's existing description, and the
+  box is taller. *(Hudson, suggested by CjO)*
+
 - The Curriculum map is now called Scope & Sequence. Each course's own
   scope and sequence is now its unit plan (the download is Unit plans), and
   the first tab is Overview. Links and settings are unchanged. *(Hudson)*
