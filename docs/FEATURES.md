@@ -287,11 +287,20 @@ starts one on its own.
   message and see only that student's plan's input box.
 - **Check-ins.** The team or the advisor adds a note and, by default, a fresh
   Canvas snapshot, so the trend in late and missing work shows at a glance.
+- **Times.** The team sets check-ins, office hours or tutoring for a day and
+  time, once or weekly, with whom and where. Each goes on the student's
+  Canvas Calendar once the plan is shared (with the team member's Canvas
+  sign-in if Canvas allows, otherwise the student's own the next time they
+  open Insights), and is a Google Calendar invite where that's set up. The
+  event never says it's a support plan.
 - **Who sees what.** The student's advisor (from Settings → 4-year plan →
-  Advisees) reads the plan, ticks their own steps and checks in. The student
-  sees the reasons, steps, procedures and longer-term plan, writes a
-  reflection and ticks their steps; the team can hide a plan from the
-  student. Contact with the family is logged for the team only.
+  Advisees) reads the plan, ticks their own steps and checks in. A new plan
+  is hidden from the student until the team chooses **Share with the
+  student**, usually after the meeting. Then the student sees the reasons,
+  steps, procedures with when and where, their times, and the late and
+  missing counts at each check-in with any note written for them; they write
+  a reflection and tick their steps. Check-in notes, causes and contact with
+  the family stay with the team.
 
 Stored in `eap_cases`.
 

@@ -71,11 +71,19 @@ def test_only_the_team_starts_a_plan_and_everyone_sees_their_part(rapp, fake, ad
     assert advisor.post(f"/api/eap/cases/{cid}/actions/{mine['id']}", {"done": True}).status_code == 200
     assert advisor.post(f"/api/eap/cases/{cid}/checkins", {"note": "Better week", "snapshot": False}).status_code == 200
 
+    # Hidden from the student until the team shares it (after the meeting).
+    assert student.get(f"/api/eap/cases/{cid}").status_code == 403
+    assert not [i for i in student.get("/api/home").get_json()["items"] if i["area"] == "eap"]
+    admin.post(f"/api/eap/cases/{cid}", {"shared_with_student": True})
+
     # The student sees their plan, writes a reflection, ticks their step.
     home = student.get("/api/home").get_json()["items"]
     assert any(i["area"] == "eap" and "reflection" in i["title"] for i in home)
     s = student.get(f"/api/eap/cases/{cid}").get_json()
-    assert s["relation"] == "student" and "causes" not in s and "checkins" not in s and "input" not in s
+    assert s["relation"] == "student" and "causes" not in s and "input" not in s
+    # Check-ins within reason: the counts, never the team's notes.
+    assert s["checkins"] and all("note" not in c for c in s["checkins"])
+    assert set(next(c for c in s["checkins"] if c["snapshot"])["snapshot"]) == {"missing", "late", "low", "at"}
     assert student.post(f"/api/eap/cases/{cid}/reflection", {"text": "I'll use office hours."}).status_code == 200
     step = next(x for x in s["actions"] if x["owner"] == "student")
     assert student.post(f"/api/eap/cases/{cid}/actions/{step['id']}", {"done": True}).status_code == 200
@@ -98,3 +106,61 @@ def test_eap_can_be_switched_off(rapp, fake, admin):  # noqa: F811
         settings_store.forget()
     assert admin.get("/api/eap").status_code == 404
     assert "/eap" not in admin.get("/home").get_data(as_text=True)
+
+
+def test_times_go_on_the_students_calendars(rapp, fake, admin):  # noqa: F811
+    from insights import settings_store
+
+    fake.histories[DEVON] = [{"id": COURSE_ID, "course_code": "M100", "name": "Algebra 1", "term": {"name": "2026-27"},
+                              "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}]}]
+    student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
+    teacher = Person(rapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "taylor@school.test", "Taylor Teacher")
+    teacher.get("/api/eap")  # Insights knows Taylor's email once they've opened it
+    cid = admin.post("/api/eap/cases", {"student_id": DEVON, "student_name": "Devon Dogwood",
+                                        "student_email": "devon@school.test", "reasons": ["missing"],
+                                        "snapshot": False}).get_json()["id"]
+    admin.post(f"/api/eap/cases/{cid}", {"procedures": ["Mandatory office hours"],
+                                         "procedure_details": {"Mandatory office hours": "Taylor: Tue & Thu 3:15, Room 204",
+                                                               "Not chosen": "x"}})
+    day = str(today() + timedelta(days=3))
+    assert admin.post(f"/api/eap/cases/{cid}/times", {"kind": "office_hours", "date": day, "start": "15:15"}).status_code == 400
+    r = admin.post(f"/api/eap/cases/{cid}/times", {"kind": "office_hours", "with_id": TEACHER_ID, "with_name": "Taylor Teacher",
+                                                   "date": day, "start": "15:15", "minutes": 30, "where": "Room 204",
+                                                   "weekly_until": str(today() + timedelta(days=24))})
+    plan = r.get_json()
+    assert r.status_code == 200 and plan["procedure_details"] == {"Mandatory office hours": "Taylor: Tue & Thu 3:15, Room 204"}
+    office = plan["times"][0]
+    # Not shared yet: nothing on the student's Canvas Calendar.
+    assert not office["in_canvas"] and not fake.calendar_events
+    admin.post(f"/api/eap/cases/{cid}/times", {"kind": "checkin", "date": day, "start": "08:10", "with_me": True})
+    assert admin.get(f"/api/eap/cases/{cid}").get_json()["next_checkin"] == day
+
+    # Google Calendar: whoever set it and the teacher are invited; the student once it's shared
+    # (and messages to students are on). The event never says it's a support plan.
+    cal = rapp.extensions["calendar"]
+    g = next(iter(cal.events.values()))
+    assert {a["email"] for a in g["attendees"]} == {"head@school.test", "taylor@school.test"}
+    assert g["recurrence"][0].startswith("RRULE:FREQ=WEEKLY;UNTIL=") and g["location"] == "Room 204"
+    from .test_desk import let_students_hear
+
+    let_students_hear(rapp)
+    # Shared: the team's Canvas sign-in can't add to a student's calendar, so it waits for the student's own.
+    shared = admin.post(f"/api/eap/cases/{cid}", {"shared_with_student": True}).get_json()
+    assert "devon@school.test" in {a["email"] for a in g["attendees"]}
+    assert not any(t["in_canvas"] for t in shared["times"]) and not fake.calendar_events
+    student.get("/api/home")
+    mine = student.get(f"/api/eap/cases/{cid}").get_json()
+    assert all(t["in_canvas"] for t in mine["times"])
+    events = list(fake.calendar_events.values())
+    assert len(events) == 4 + 1  # three more weeks of office hours, and the check-in
+    assert events[0]["calendar_event[title]"] == "Office hours with Taylor Teacher"
+    assert events[0]["calendar_event[location_name]"] == "Room 204"
+    assert "support" not in " ".join(e["calendar_event[title]"].lower() for e in events)
+
+    # Cancelling one takes it off when Canvas allows (here, on the student's next visit).
+    office_id = mine["times"][0]["id"]
+    admin.post(f"/api/eap/cases/{cid}/times/{office_id}/cancel")
+    student.get("/api/eap")
+    assert len(fake.calendar_events) == 1
+    with rapp.app_context():
+        settings_store.forget()

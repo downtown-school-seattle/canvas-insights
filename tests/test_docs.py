@@ -43,7 +43,7 @@ def test_unreleased_changes_are_signed():
     import re
 
     text = (ROOT / "CHANGELOG.md").read_text()
-    m = re.search(r"^## Unreleased\n(.*?)(?=^## )", text, re.S | re.M)
+    m = re.search(r"^## Unreleased\n(.*?)(?=^##+ )", text, re.S | re.M)  # up to Upgrading or the next release
     if not m:
         return
     entries = re.split(r"\n(?=- )", m.group(1).strip())
