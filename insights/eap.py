@@ -15,15 +15,26 @@ a log of contact with the family.
 
 Who sees what: the team sees and changes everything. A student's advisor
 reads the plan and adds check-ins. A teacher sees a plan only when the team
-asks for their input, and only to give it. The student sees their plan,
-their reflection and the actions, but not the team's notes on causes, the
-check-in notes or the family log.
+asks for their input, and only to give it. The student sees their plan once
+the team shares it (usually after the meeting): their reflection, the
+actions, the procedures with when and where, their times (check-ins, office
+hours) and how late and missing work has changed at each check-in, with any
+note written for them; never the team's notes on causes, the check-in notes
+or the family log.
+
+Times: the team can set a check-in, office hours or tutoring for a date and
+time, once or weekly. Each goes on the student's Canvas Calendar once the plan
+is shared: added with the team member's Canvas sign-in if Canvas allows it
+(admins), otherwise with the student's own the next time they open Insights.
+Where Google Calendar is set up, it's also an invite for the student (when
+messages to students are on), whoever set it, and the teacher it's with.
 """
 
 from __future__ import annotations
 
 import time
-from datetime import date, datetime, timezone
+import re
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, jsonify, render_template, request, session, url_for
@@ -37,6 +48,7 @@ from .store import StoreError, new_id
 bp = Blueprint("eap", __name__)
 
 CASES = "eap_cases"
+CLEANUP = "eap_calendar_cleanup"  # Canvas Calendar events left by deleted plans
 MAX_TEXT = 4000
 KINDS = {"eap": "Extra Accountability Procedures", "warning": "Academic Warning (with an EAP)",
          "dca": "Delayed Course Advancement"}
@@ -46,6 +58,7 @@ REASONS = {"attendance": "Excessive tardies or absences", "missing": "Two or mor
 CAUSES = {"personal": "Personal issues", "skills": "Academic skills", "conduct": "Behavior contrary to Community Expectations"}
 PROCEDURES = ["Mandatory peer tutoring", "Mandatory office hours", "Recommended outside tutoring or coaching"]
 STATUSES = {"open": "Open", "monitoring": "Monitoring", "closed": "Closed"}
+TIME_KINDS = {"checkin": "Check-in", "office_hours": "Office hours", "tutoring": "Peer tutoring", "other": "Other"}
 
 
 class Refusal(Exception):
@@ -204,7 +217,17 @@ def _payload(doc: dict, rel: str) -> dict:
                long_term=doc.get("long_term", ""), meeting=doc.get("meeting") or {},
                reflection=doc.get("reflection") or {}, confirmed_by=doc.get("confirmed_by", ""),
                confirmed_at=doc.get("confirmed_at", ""), actions=doc.get("actions") or [],
-               course=doc.get("course", ""), conditions=doc.get("conditions", ""), period=doc.get("period", ""))
+               course=doc.get("course", ""), conditions=doc.get("conditions", ""), period=doc.get("period", ""),
+               procedure_details=doc.get("procedure_details") or {},
+               times=[_public_time(t) for t in doc.get("times") or []
+                      if rel in ("team", "advisor", "student") and not t.get("cancelled")])
+    if rel == "student":
+        # Within reason: the counts at each check-in, and any note written for them.
+        out["checkins"] = [{"id": c["id"], "at": c["at"], "by": c.get("by", ""),
+                            "student_note": c.get("student_note", ""),
+                            "snapshot": {k: (c.get("snapshot") or {}).get(k) for k in ("missing", "late", "low", "at")}
+                            if c.get("snapshot") else None}
+                           for c in reversed(doc.get("checkins") or [])]
     if rel in ("team", "advisor"):
         out.update(causes=doc.get("causes") or [], causes_note=doc.get("causes_note", "") if rel == "team" else "",
                    checkins=list(reversed(doc.get("checkins") or [])),
@@ -279,8 +302,12 @@ def page():
 def overview():
     me = _me()
     store = _store()
+    if session.get("student"):
+        student_sync()
     out = {"me": {"id": me["id"], "name": me["name"], "team": team(), "student": bool(session.get("student"))},
            "kinds": KINDS, "reasons": REASONS, "causes": CAUSES, "procedures": PROCEDURES, "statuses": STATUSES,
+           "time_kinds": TIME_KINDS, "google_calendar": bool(getattr(_calendar(), "enabled", False)),
+           "students_hear": _students_hear(),
            "cutoff": school_settings().eap_low_cutoff, "mine": [], "advising": [], "input": [], "all": None}
     out["mine"] = [summary(d) for d in store.query(CASES, "student_id", "==", me["id"])
                    if d.get("shared_with_student", True) and d.get("status") != "closed"]
@@ -355,7 +382,7 @@ def create():
            "meeting": {"date": _date(body.get("meeting_date")), "attendees": "", "notes": ""},
            "causes": [], "causes_note": "", "actions": [], "procedures": [], "other_procedure": "", "long_term": "",
            "reflection": {}, "input": {}, "teacher_ids": [], "checkins": [], "family": [],
-           "next_checkin": _date(body.get("next_checkin")), "shared_with_student": True,
+           "next_checkin": _date(body.get("next_checkin")), "shared_with_student": False, "times": [],
            "log": [{"at": now, "by": me["name"], "what": "Started the plan"}]}
     if body.get("snapshot", True):
         try:
@@ -413,6 +440,9 @@ def save(doc_id):
         if "procedures" in body:
             d["procedures"] = [p for p in body.get("procedures") or [] if p in PROCEDURES]
             d["other_procedure"] = _text(body.get("other_procedure"), 500)
+            details = body.get("procedure_details") if isinstance(body.get("procedure_details"), dict) else {}
+            keep = set(d["procedures"]) | ({d["other_procedure"]} if d["other_procedure"] else set())
+            d["procedure_details"] = {k: _text(v, 500) for k, v in details.items() if k in keep and _text(v, 500)}
             what.append("procedures")
         if "long_term" in body:
             d["long_term"] = _text(body.get("long_term"))
@@ -421,8 +451,9 @@ def save(doc_id):
             d["conditions"] = _text(body.get("conditions"))
         if "next_checkin" in body:
             d["next_checkin"] = _date(body.get("next_checkin"))
-        if "shared_with_student" in body:
+        if "shared_with_student" in body and bool(body["shared_with_student"]) != d.get("shared_with_student", True):
             d["shared_with_student"] = bool(body["shared_with_student"])
+            what.append("shared it with the student" if d["shared_with_student"] else "hid it from the student")
         if body.get("status") in STATUSES and body["status"] != d.get("status"):
             d["status"] = body["status"]
             what.append("status: " + STATUSES[body["status"]])
@@ -433,8 +464,15 @@ def save(doc_id):
             _log(d, "Changed " + ", ".join(what))
         return d
 
+    before = doc.get("shared_with_student", True), doc.get("status")
     saved = _store().update(CASES, doc_id, change)
     saved["id"] = doc_id
+    if saved.get("status") == "closed" and before[1] != "closed":
+        _cancel_upcoming(doc_id)
+        saved = canvas_sync(doc_id)
+    elif saved.get("shared_with_student", True) != before[0]:
+        _invite_student(saved)
+        saved = canvas_sync(doc_id)
     return jsonify(_payload(saved, rel))
 
 
@@ -458,7 +496,8 @@ def checkin(doc_id):
     me, now = _me(), _iso(_now())
 
     def change(d):
-        d.setdefault("checkins", []).append({"id": new_id(), "at": now, "by": me["name"], "note": note, "snapshot": snap})
+        d.setdefault("checkins", []).append({"id": new_id(), "at": now, "by": me["name"], "note": note, "snapshot": snap,
+                                             "student_note": _text(body.get("student_note"), 1000)})
         if rel == "team" and "next_checkin" in body:
             d["next_checkin"] = _date(body.get("next_checkin"))
         _log(d, "Checked in")
@@ -499,7 +538,8 @@ def courses(doc_id):
         raise Refusal(403, "Only the team asks for teacher input.")
     from .recovery import _student_courses
 
-    return jsonify({"courses": [{"id": c["id"], "name": c["name"], "teachers": [t["name"] for t in c["teachers"]]}
+    return jsonify({"courses": [{"id": c["id"], "name": c["name"], "teachers": [t["name"] for t in c["teachers"]],
+                                 "teacher_ids": [t["id"] for t in c["teachers"]]}
                                 for c in _student_courses(_client(), doc["student_id"])]})
 
 
@@ -620,9 +660,305 @@ def delete(doc_id):
     doc, rel = _case(doc_id)
     if rel != "team":
         raise Refusal(403, "Only the team deletes plans.")
+    _cancel_upcoming(doc_id)
+    left = [i for t in (canvas_sync(doc_id).get("times") or []) for i in t.get("canvas_ids") or []]
+    if left:  # Canvas didn't let the team remove them: the student's own sign-in will
+        _store().create(CLEANUP, {"student_id": doc.get("student_id"), "ids": left})
     _store().delete(CASES, doc_id)
     current_app.logger.warning("eap %s deleted by user %s", doc_id, _me()["id"])
     return jsonify({"ok": True})
+
+
+# --- Times: check-ins, office hours, tutoring, on the student's calendar -------------
+
+
+def _calendar():
+    return current_app.extensions["calendar"]
+
+
+def _students_hear() -> bool:
+    from .notify import students_on
+
+    return students_on()
+
+
+def _tz() -> ZoneInfo:
+    return ZoneInfo(school_settings().timezone)
+
+
+def _public_time(t: dict) -> dict:
+    out = {k: t.get(k, "") for k in ("id", "kind", "title", "with_name", "date", "start", "minutes", "where",
+                                      "weekly_until", "by", "invited")}
+    out["in_canvas"] = bool(t.get("canvas_ids"))
+    return out
+
+
+def _title(doc: dict, t: dict, student: bool = False) -> str:
+    """The calendar event's name: says nothing about a support plan."""
+    who = doc.get("student_name", "")
+    if t["kind"] == "checkin":
+        return f"Check-in with {t['with_name']}" if student or not who else f"Check-in: {who} with {t['with_name']}"
+    what = t["title"] or TIME_KINDS[t["kind"]]
+    with_ = f" with {t['with_name']}" if t.get("with_name") else ""
+    return f"{what}{with_}" if student or not who else f"{what}: {who}{with_}"
+
+
+def _attendees(doc: dict, t: dict) -> list[dict]:
+    from .notify import students_on
+
+    emails = [t.get("by_email"), t.get("with_email")]
+    if doc.get("shared_with_student", True) and students_on() and doc.get("status") != "closed":
+        emails.insert(0, doc.get("student_email"))
+    seen, out = set(), []
+    for e in emails:
+        if e and e not in seen:
+            seen.add(e)
+            out.append({"email": e})
+    return out
+
+
+def _event(doc: dict, t: dict) -> dict:
+    day = date.fromisoformat(t["date"])
+    h, m = (int(x) for x in t["start"].split(":"))
+    start = datetime(day.year, day.month, day.day, h, m, tzinfo=_tz())
+    tz = school_settings().timezone
+    event = {"summary": _title(doc, t, student=True),
+             "description": f"Set up in {school_settings().menu_label} in Canvas." + (f"\n\nWhere: {t['where']}" if t.get("where") else ""),
+             "location": t.get("where", ""),
+             "start": {"dateTime": start.isoformat(), "timeZone": tz},
+             "end": {"dateTime": (start + timedelta(minutes=t["minutes"])).isoformat(), "timeZone": tz},
+             "attendees": _attendees(doc, t), "visibility": "private", "guestsCanInviteOthers": False,
+             "guestsCanModify": False, "reminders": {"useDefault": True}}
+    if t.get("weekly_until"):
+        until = date.fromisoformat(t["weekly_until"])
+        event["recurrence"] = [f"RRULE:FREQ=WEEKLY;UNTIL={until:%Y%m%d}T235959Z"]
+    return event
+
+
+def _weeks(t: dict) -> int:
+    if not t.get("weekly_until"):
+        return 0
+    return (date.fromisoformat(t["weekly_until"]) - date.fromisoformat(t["date"])).days // 7
+
+
+def _canvas_add(client: CanvasClient, doc: dict, t: dict) -> list[int]:
+    """Put a time on the student's Canvas Calendar (weekly ones as a series)."""
+    day = date.fromisoformat(t["date"])
+    h, m = (int(x) for x in t["start"].split(":"))
+    start = datetime(day.year, day.month, day.day, h, m, tzinfo=_tz())
+    data = {"calendar_event[context_code]": f"user_{doc['student_id']}",
+            "calendar_event[title]": _title(doc, t, student=True),
+            "calendar_event[start_at]": _iso(start),
+            "calendar_event[end_at]": _iso(start + timedelta(minutes=t["minutes"])),
+            "calendar_event[location_name]": t.get("where", ""),
+            "calendar_event[description]": f"Set up in {school_settings().menu_label}."}
+    if _weeks(t):
+        data.update({"calendar_event[duplicate][count]": str(_weeks(t)),
+                     "calendar_event[duplicate][interval]": "1", "calendar_event[duplicate][frequency]": "weekly"})
+    out = client.post("/calendar_events", data) or {}
+    return [int(out["id"])] + [int(x["calendar_event"]["id"]) for x in out.get("duplicates") or []
+                               if (x.get("calendar_event") or {}).get("id")]
+
+
+def canvas_sync(doc_id: str, client: CanvasClient | None = None) -> dict:
+    """Add the plan's upcoming times to the student's Canvas Calendar, and take
+    cancelled ones off, with whatever Canvas sign-in is at hand. What Canvas
+    doesn't allow waits for the student's own sign-in."""
+    doc = _store().get(CASES, doc_id) or {}
+    if not doc:
+        return doc
+    doc["id"] = doc_id
+    client = client or _client()
+    today = _today()
+    shared = doc.get("shared_with_student", True) and doc.get("status") != "closed"
+    done: dict[str, list[int] | None] = {}
+    for t in doc.get("times") or []:
+        try:
+            if t.get("canvas_ids") and (t.get("cancelled") or not shared):
+                for i in t["canvas_ids"]:
+                    client.delete(f"/calendar_events/{i}", {"cancel_reason": "No longer needed"})
+                done[t["id"]] = []
+            elif not t.get("canvas_ids") and shared and _upcoming(t, today):
+                done[t["id"]] = _canvas_add(client, doc, t)
+        except (CanvasPermissionError, CanvasAuthError):
+            continue  # waits for the student's own sign-in
+        except CanvasError as e:
+            current_app.logger.warning("eap canvas calendar: %s", e)
+    if not done:
+        return doc
+
+    def change(d):
+        for t in d.get("times") or []:
+            if t["id"] in done:
+                t["canvas_ids"] = done[t["id"]]
+        return d
+
+    saved = _store().update(CASES, doc_id, change)
+    saved["id"] = doc_id
+    return saved
+
+
+def _canvas_waiting(doc: dict) -> bool:
+    today = _today()
+    shared = doc.get("shared_with_student", True) and doc.get("status") != "closed"
+    return any((t.get("canvas_ids") and (t.get("cancelled") or not shared))
+               or (not t.get("canvas_ids") and shared and _upcoming(t, today)) for t in doc.get("times") or [])
+
+
+def student_sync() -> None:
+    """When a student opens Insights: put any times the team couldn't add on
+    their own Canvas Calendar. Only reads Canvas if something is waiting."""
+    me = _me()
+    if not (session.get("student") and me["id"]):
+        return
+    try:
+        for d in _store().query(CASES, "student_id", "==", me["id"]):
+            if _canvas_waiting(d):
+                canvas_sync(d["id"])
+        for c in _store().query(CLEANUP, "student_id", "==", me["id"]):
+            client = _client()
+            for i in c.get("ids") or []:
+                try:
+                    client.delete(f"/calendar_events/{i}", {"cancel_reason": "No longer needed"})
+                except CanvasPermissionError:
+                    pass
+            _store().delete(CLEANUP, c["id"])
+    except (CanvasError, StoreError) as e:
+        current_app.logger.info("eap student calendar sync: %s", e)
+
+
+def _upcoming(t: dict, today: date) -> bool:
+    last = t.get("weekly_until") or t.get("date")
+    return not t.get("cancelled") and bool(last) and date.fromisoformat(last) >= today
+
+
+def _invite_student(doc: dict) -> None:
+    """After sharing or hiding the plan: add or take the student off its upcoming times."""
+    today = _today()
+    for t in doc.get("times") or []:
+        if t.get("event_id") and _upcoming(t, today):
+            try:
+                _calendar().update(t["event_id"], {"attendees": _attendees(doc, t)})
+            except Exception as e:  # noqa: BLE001 - best effort; the time is on the plan either way
+                current_app.logger.warning("eap invite update: %s", e)
+
+
+def _cancel_upcoming(doc_id: str) -> dict:
+    """Closing or deleting a plan takes its upcoming times off calendars."""
+    today = _today()
+    doc = _store().get(CASES, doc_id) or {}
+    for t in doc.get("times") or []:
+        if t.get("event_id") and _upcoming(t, today):
+            try:
+                _calendar().cancel(t["event_id"])
+            except Exception as e:  # noqa: BLE001
+                current_app.logger.warning("eap invite cancel: %s", e)
+
+    def change(d):
+        for t in d.get("times") or []:
+            if _upcoming(t, today):
+                t["cancelled"] = True
+        return d
+
+    if not doc:
+        return doc
+    saved = _store().update(CASES, doc_id, change)
+    saved["id"] = doc_id
+    return saved
+
+
+@bp.route("/api/eap/cases/<doc_id>/times", methods=["POST"])
+@_guard
+def add_time(doc_id):
+    """Set a check-in, office hours or tutoring time for the student, once or
+    weekly, and send calendar invites."""
+    doc, rel = _case(doc_id)
+    if rel != "team":
+        raise Refusal(403, "Only the academic support team sets times.")
+    if doc.get("status") == "closed":
+        raise Refusal(400, "This plan is closed.")
+    body = request.get_json(silent=True) or {}
+    kind = body.get("kind") if body.get("kind") in TIME_KINDS else None
+    if not kind:
+        raise Refusal(400, "Choose what it's for.")
+    day = _date(body.get("date"))
+    if not day:
+        raise Refusal(400, "Choose the day.")
+    if date.fromisoformat(day) < _today():
+        raise Refusal(400, "Choose a day from today on.")
+    start = _text(body.get("start"), 5)
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", start):
+        raise Refusal(400, "Choose a start time.")
+    try:
+        minutes = int(body.get("minutes") or 30)
+    except (TypeError, ValueError):
+        minutes = 30
+    minutes = max(5, min(minutes, 240))
+    until = _date(body.get("weekly_until"))
+    if until and not day < until <= str(date.fromisoformat(day) + timedelta(days=200)):
+        raise Refusal(400, "Repeat weekly until a later day, within the school year.")
+    me = _me()
+    with_name, with_email = _text(body.get("with_name"), 200), ""
+    if str(body.get("with_id") or "").isdigit():
+        from .desk import _emails
+
+        with_email = _emails([int(body["with_id"])]).get(int(body["with_id"]), "")
+    elif body.get("with_me") or (kind == "checkin" and not with_name):
+        with_name = with_name or me["name"]
+    if kind != "other" and not with_name:
+        raise Refusal(400, "Say who it's with.")
+    t = {"id": new_id(), "kind": kind, "title": _text(body.get("title"), 120) if kind == "other" else "",
+         "with_name": with_name, "with_email": with_email, "date": day, "start": start, "minutes": minutes,
+         "where": _text(body.get("where"), 200), "weekly_until": until, "by": me["name"], "by_email": me["email"],
+         "at": _iso(_now())}
+    if kind == "other" and not t["title"]:
+        raise Refusal(400, "Say what it's for.")
+    cal = _calendar()
+    try:
+        t["event_id"] = cal.create(_event(doc, t)) if getattr(cal, "enabled", False) else ""
+    except Exception as e:  # noqa: BLE001
+        current_app.logger.warning("eap invite: %s", e)
+        t["event_id"] = ""
+    t["invited"] = [a["email"] for a in _attendees(doc, t)] if t["event_id"] else []
+
+    def change(d):
+        d.setdefault("times", []).append(t)
+        if kind == "checkin" and (not d.get("next_checkin") or d["next_checkin"] < str(_today()) or day < d["next_checkin"]):
+            d["next_checkin"] = day
+        _log(d, f"Set a time: {TIME_KINDS[kind]} {day}" + (" weekly" if until else ""))
+        return d
+
+    saved = _store().update(CASES, doc_id, change)
+    saved = canvas_sync(doc_id)
+    out = _payload(saved, rel)
+    out["calendar"] = bool(t["event_id"])
+    return jsonify(out)
+
+
+@bp.route("/api/eap/cases/<doc_id>/times/<tid>/cancel", methods=["POST"])
+@_guard
+def cancel_time(doc_id, tid):
+    doc, rel = _case(doc_id)
+    if rel != "team":
+        raise Refusal(403, "Only the academic support team changes times.")
+    t = next((x for x in doc.get("times") or [] if x["id"] == tid), None)
+    if not t:
+        raise Refusal(404, "No such time.")
+    if t.get("event_id"):
+        try:
+            _calendar().cancel(t["event_id"])
+        except Exception as e:  # noqa: BLE001
+            current_app.logger.warning("eap invite cancel: %s", e)
+
+    def change(d):
+        for x in d.get("times") or []:
+            if x["id"] == tid:
+                x["cancelled"] = True
+        _log(d, f"Cancelled a time: {TIME_KINDS.get(t['kind'], '')} {t['date']}")
+        return d
+
+    _store().update(CASES, doc_id, change)
+    return jsonify(_payload(canvas_sync(doc_id), rel))
 
 
 # --- Home --------------------------------------------------------------------------
@@ -636,6 +972,7 @@ def home_items() -> list[dict]:
     out = []
     today = str(_today())
     if session.get("student"):
+        student_sync()
         for d in store.query(CASES, "student_id", "==", me["id"]):
             if d.get("status") == "closed" or not d.get("shared_with_student", True):
                 continue

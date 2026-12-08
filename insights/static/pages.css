@@ -191,6 +191,12 @@ tr.late td, tr.late th { background: var(--red-wash); }
 .eap-actions > li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .eap-actions > li .todo-main { flex: 1; }
 .eap-actions input[type="checkbox"] { margin-top: 4px; }
+.eap-actions > li .todo-main > * { display: block; }
+.proc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 2px 0; }
+.proc-row > .check { min-width: 21rem; }
+.add-row > .check { white-space: nowrap; }
+.proc-row > input[type="text"] { flex: 1; min-width: 14rem; }
+ul.procs > li { margin: 4px 0; }
 .is-done-text { text-decoration: line-through; color: var(--pencil); }
 .input-block { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .input-block textarea { width: 100%; margin-top: 6px; }

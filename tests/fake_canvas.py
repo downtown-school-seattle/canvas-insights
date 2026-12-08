@@ -269,6 +269,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.access_token = "access-1"
         self.refresh_token = "refresh-1"
         self.token_user = TEACHER_ID
+        self.calendar_events: dict[int, dict] = {}
         self.expires_in = 3600
         self.revoked = False
         self.calls: list[str] = []
@@ -494,6 +495,22 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.writes.append((request.method, path, form))
         denied = self._response(request, 401, {"status": "unauthorized",
                                                "errors": [{"message": "user not authorized to perform that action"}]})
+        if path == "/api/v1/calendar_events" and request.method == "POST":
+            # Only the person themselves can add to their own calendar here.
+            if form.get("calendar_event[context_code]") != f"user_{self.token_user}":
+                return denied
+            ids = []
+            for _ in range(int(form.get("calendar_event[duplicate][count]") or 0) + 1):
+                self.next_id += 1
+                self.calendar_events[self.next_id] = {**form, "owner": self.token_user}
+                ids.append(self.next_id)
+            return self._response(request, 201, {"id": ids[0], "duplicates": [{"calendar_event": {"id": i}} for i in ids[1:]]})
+        if (m := re.fullmatch(r"/api/v1/calendar_events/(\d+)", path)) and request.method == "DELETE":
+            ev = self.calendar_events.get(int(m.group(1)))
+            if ev and ev["owner"] != self.token_user:
+                return denied
+            self.calendar_events.pop(int(m.group(1)), None)
+            return self._response(request, 200, {"id": int(m.group(1))})
         if path == "/api/v1/conversations":
             self.messages.append({"from": self.token_user, **{k: v for k, v in form.items()},
                                   "recipients": parse_qs(request.body or "").get("recipients[]", [])})

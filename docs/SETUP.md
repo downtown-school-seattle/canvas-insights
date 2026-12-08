@@ -122,6 +122,11 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:POST|/api/v1/courses/:course_id/assignments/:assignment_id/overrides`
    - `url:PUT|/api/v1/courses/:course_id/assignments/:assignment_id/submissions/:user_id`
 
+   Academic support times on the student's Canvas Calendar (check-ins, office
+   hours, tutoring):
+   - `url:POST|/api/v1/calendar_events`
+   - `url:DELETE|/api/v1/calendar_events/:id`
+
    Managing differentiation tags from Student support (leave out to keep tags
    read-only in Insights):
    - `url:POST|/api/v1/courses/:course_id/group_categories`

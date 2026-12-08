@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Academic support: plans stay hidden from the student until the team
+  chooses **Share with the student**. Procedures say when and where. The team
+  sets times (check-ins, office hours, tutoring; once or weekly) that go on
+  the student's Canvas Calendar, and Google Calendar where it's set up.
+  Students see their times and the late and missing counts at each check-in,
+  with an optional note for them. *(Hudson, suggested by the Academic Dean)*
+
 - Scope & sequence: shared lists can be searched and sorted (A to Z, most
   used first, not used first), with a count of items and how many aren't
   used yet. Hover over an item's unit count to see which courses use it,
@@ -33,6 +40,13 @@ under **Unreleased**; a test checks that each one is signed.
 - 4-year planner: courses taken **before joining** (ticked on the Setup course
   list, such as Algebra 1) are never offered to plan and earn no credit, but
   count as taken, so the course after them shows as the next step. *(Tim, suggested by CjO)*
+
+### Upgrading
+
+- Canvas: if your API key enforces scopes, add
+  `url:POST|/api/v1/calendar_events` and
+  `url:DELETE|/api/v1/calendar_events/:id` (to the key and to `API_SCOPES`
+  in `deploy/env.yaml`) so academic support times reach Canvas Calendar.
 
 ## v1.1.0 (2026-12-04)
 
