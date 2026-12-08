@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Academic support: students keep Academic support in their menu while
+  they have a shared plan, even with nothing left to do (it used to vanish
+  once the reflection and steps were done), and Home shows their next
+  check-in, office hours or tutoring in the coming week. *(Hudson)*
+
 - Academic support: plans stay hidden from the student until the team
   chooses **Share with the student**. Procedures say when and where. The team
   sets times (check-ins, office hours, tutoring; once or weekly) that go on

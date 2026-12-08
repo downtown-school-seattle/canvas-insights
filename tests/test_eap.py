@@ -164,3 +164,23 @@ def test_times_go_on_the_students_calendars(rapp, fake, admin):  # noqa: F811
     assert len(fake.calendar_events) == 1
     with rapp.app_context():
         settings_store.forget()
+
+
+def test_students_see_academic_support_in_the_menu_once_shared(rapp, fake, admin):  # noqa: F811
+    student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
+    cid = admin.post("/api/eap/cases", {"student_id": DEVON, "student_name": "Devon Dogwood",
+                                        "student_email": "devon@school.test", "reasons": ["missing"],
+                                        "snapshot": False}).get_json()["id"]
+    student.get("/api/home")
+    assert 'href="/eap"' not in student.get("/home").get_data(as_text=True)  # not shared yet
+    admin.post(f"/api/eap/cases/{cid}", {"shared_with_student": True})
+    student.post(f"/api/eap/cases/{cid}/reflection", {"text": "Done."})
+    # Nothing left to do, but the plan is still theirs to see.
+    items = student.get("/api/home").get_json()["items"]
+    assert not [i for i in items if i["area"] == "eap"]
+    assert 'href="/eap"' in student.get("/home").get_data(as_text=True)
+    # A time in the coming week shows on Home.
+    day = str(today() + timedelta(days=2))
+    admin.post(f"/api/eap/cases/{cid}/times", {"kind": "checkin", "date": day, "start": "08:10", "with_me": True, "where": "Dean's office"})
+    item = next(i for i in student.get("/api/home").get_json()["items"] if i["area"] == "eap")
+    assert item["title"] == "Check-in with Avery Admin" and "8:10 AM" in item["detail"] and item["due"] == day

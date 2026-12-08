@@ -827,6 +827,23 @@ def student_sync() -> None:
         current_app.logger.info("eap student calendar sync: %s", e)
 
 
+def _next_on(t: dict, today: str) -> str:
+    """The next day this time happens, from today (weekly ones repeat)."""
+    first = date.fromisoformat(t["date"])
+    now = date.fromisoformat(today)
+    if first >= now or not t.get("weekly_until"):
+        return t["date"]
+    nxt = first + timedelta(days=((now - first).days + 6) // 7 * 7)
+    return str(nxt) if str(nxt) <= t["weekly_until"] else ""
+
+
+def _when_text(t: dict, today: str) -> str:
+    day = date.fromisoformat(_next_on(t, today))
+    h, m = (int(x) for x in t["start"].split(":"))
+    clock = f"{(h % 12) or 12}:{m:02d} {'AM' if h < 12 else 'PM'}"
+    return f"{day:%a}, {day:%b} {day.day}, {clock}"
+
+
 def _upcoming(t: dict, today: date) -> bool:
     last = t.get("weekly_until") or t.get("date")
     return not t.get("cancelled") and bool(last) and date.fromisoformat(last) >= today
@@ -973,9 +990,19 @@ def home_items() -> list[dict]:
     today = str(_today())
     if session.get("student"):
         student_sync()
+        has_plan = False
         for d in store.query(CASES, "student_id", "==", me["id"]):
             if d.get("status") == "closed" or not d.get("shared_with_student", True):
                 continue
+            has_plan = True  # the menu shows Academic support whether or not anything is due
+            soon = sorted((t for t in d.get("times") or [] if not t.get("cancelled")
+                           and today <= _next_on(t, today) <= str(_today() + timedelta(days=6))),
+                          key=lambda t: _next_on(t, today) + t["start"])
+            if soon:
+                t = soon[0]
+                out.append({"area": "eap", "kind": "student", "href": "/eap#case/" + d["id"],
+                            "title": _title(d, t, student=True), "detail": _when_text(t, today) + (f" · {t['where']}" if t.get("where") else ""),
+                            "urgent": False, "due": _next_on(t, today)})
             left = [a for a in d.get("actions") or [] if a.get("owner") == "student" and not a.get("done")]
             if not (d.get("reflection") or {}).get("text"):
                 out.append({"area": "eap", "kind": "student", "href": "/eap#case/" + d["id"],
@@ -984,8 +1011,7 @@ def home_items() -> list[dict]:
                 out.append({"area": "eap", "kind": "student", "href": "/eap#case/" + d["id"],
                             "title": f"{len(left)} step{'s' if len(left) != 1 else ''} in your support plan",
                             "detail": left[0]["text"][:120], "urgent": False, "due": left[0].get("due", "")})
-        if out:
-            session["eap"] = True
+        session["eap"] = has_plan
         return out
     for d in store.query(CASES, "teacher_ids", "array-contains", me["id"]):
         mine = [v.get("name", "") for v in (d.get("input") or {}).values()
