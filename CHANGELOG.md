@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Course evaluations: scheduling a second section no longer replaces the
+  first. Each section keeps its own time; moving or cancelling one leaves
+  the others as they are. *(Hudson)*
+
 - Course evaluations, make-up: Home counted courses a student wasn't in
   (such as another section's Canvas course), so it could say "2 to finish"
   when the page listed 1. Make-up now goes only to students on that
