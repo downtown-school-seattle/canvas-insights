@@ -117,7 +117,7 @@ def _evals(me: int) -> list[dict]:
                 if not evals.catching_up(t, now):
                     continue
                 for w in _store().query(evals.WINDOWS, "term", "==", t["id"]):
-                    if evals.makeup_for(w, t, me, now) is not None and \
+                    if evals.makeup_for(w, t, me, now, lookup=False) is not None and \
                             not _store().get(evals.RESPONSES, f"{w['id']}_{me}"):
                         owed += 1
                         until = evals.parse_time(t["catchup_until"])

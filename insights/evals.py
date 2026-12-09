@@ -451,18 +451,28 @@ def _asked(w: dict, student_id: int) -> str | None:
     return next((sid for sid in p.get("sections") or [] if sid in sections), None)
 
 
-def makeup_for(w: dict, term: dict, student_id: int, now: datetime) -> str | None:
+def makeup_for(w: dict, term: dict, student_id: int, now: datetime, lookup: bool = True) -> str | None:
     """During a make-up period, a student who was asked in class and hasn't
     answered can still answer a closed course, until a reviewer shares its
     results."""
     if not catching_up(term, now) or (w.get("review") or {}).get("status") == "approved":
         return None
-    sid = _asked(w, student_id)
-    if sid is None:
+    sections = w.get("sections") or {}
+    if not sections:
+        return "" if window_state(w, now) == "closed" else None
+    closed = [sid for sid, t in sections.items() if _times_state(t, now) == "closed"]
+    if not closed:
         return None
-    if w.get("sections"):  # their own section has closed, even if another is still open
-        return sid if _times_state(w["sections"].get(sid, {}), now) == "closed" else None
-    return sid if window_state(w, now) == "closed" else None
+    # Their own section has closed, even if another is still open. Which section
+    # they're in comes from the class list kept when it was opened; class lists
+    # kept before sections were recorded don't say, so ask Canvas (as the
+    # student), or, for a reviewer's list, count any closed section.
+    mine = next((set(p.get("sections") or []) for p in w.get("roster") or [] if p["id"] == student_id), set())
+    if not mine and lookup:
+        mine = _student_sections(w, student_id)
+    if not mine:
+        return None if lookup else closed[0]
+    return next((sid for sid in closed if sid in mine), None)
 
 
 def open_for(w: dict, student_id: int, now: datetime, term: dict | None = None) -> str | None:
@@ -1795,7 +1805,7 @@ def _missing(tid: str, now: datetime, term: dict | None = None) -> tuple[list[di
             roster = [p for p in roster if asked & set(p.get("sections") or [])] or roster
         left = [p for p in roster if p["id"] not in done.get(w["id"], set())]
         for p in left:
-            p["makeup"] = bool(term) and makeup_for(w, term, p["id"], now) is not None
+            p["makeup"] = bool(term) and makeup_for(w, term, p["id"], now, lookup=False) is not None
         courses.append({"window": w["id"], "course": w.get("course_name", ""), "teacher": w.get("teacher_name", ""),
                         "state": state, "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""),
                         "shared": (w.get("review") or {}).get("status") == "approved",
