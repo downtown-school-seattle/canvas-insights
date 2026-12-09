@@ -469,3 +469,23 @@ def test_make_up_by_section_with_a_class_list_kept_before_sections_were(reviewer
     assert student.post(f"/api/evals/windows/{w['id']}/responses", full_answers()).status_code == 200
     missing = reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()["courses"][0]["missing"]
     assert missing and all(p["makeup"] for p in missing)
+
+
+def test_home_counts_only_the_students_own_course(reviewer, teacher, student, eapp):
+    from .fake_canvas import COURSE_ID, SECOND_COURSE_ID
+
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    tid = "2026-2027-fall"
+    with eapp.app_context():
+        today = evals._now().astimezone(evals._tz()).date()
+    mine = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20}).get_json()
+    other = teacher.post(f"/api/evals/courses/{SECOND_COURSE_ID}/open", {"minutes": 20}).get_json()
+    for w in (mine, other):
+        teacher.post(f"/api/evals/windows/{w['id']}/close")
+    with eapp.app_context():  # Devon isn't on the other course's class list (like another section's Canvas course)
+        evals._store().update(evals.WINDOWS, other["id"], lambda d: {**d, "roster": [p for p in d["roster"] if p["id"] != DEVON]})
+    reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": str(today)})
+    page = [r["window"] for r in student.get("/api/evals").get_json()["to_answer"]]
+    item = next(i for i in student.get("/api/home").get_json()["items"] if i["area"] == "evals")
+    assert item["title"] == f"{len(page)} course evaluation{'s' if len(page) != 1 else ''} to finish"
+    assert mine["id"] in page
