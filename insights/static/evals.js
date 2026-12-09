@@ -600,7 +600,9 @@
       const reload = () => route();
       const day = el("input", { type: "date", "aria-label": "Last day" });
       const owed = new Set();
-      d.courses.forEach((c) => { if (c.state === "closed" && !c.shared) c.missing.forEach((p) => owed.add(p.id)); });
+      d.courses.forEach((c) => c.missing.forEach((p) => { if (p.makeup) owed.add(p.id); }));
+      const told = new Set(d.reminded_ids || []);
+      const fresh = [...owed].filter((id) => !told.has(id));
       if (!d.term_open) return null;
       if (!d.catchup_until) {
         const soon = new Date(Date.now() + 7 * 864e5);
@@ -616,15 +618,23 @@
       }
       const last = new Date(Date.parse(d.catchup_until) - 60000);
       day.value = last.getFullYear() + "-" + String(last.getMonth() + 1).padStart(2, "0") + "-" + String(last.getDate()).padStart(2, "0");
-      const remindBtn = el("button", { type: "button", class: "control primary", text: "Message " + plural(owed.size, "student"), disabled: !owed.size || !d.messages_on, on: { click: async () => {
-        remindBtn.disabled = true;
-        try { const r = await api("/api/evals/terms/" + reviewTerm + "/remind", {}); msg.textContent = "Sent to " + plural(r.sent, "student") + "."; msg.className = "status"; d.reminded_at = r.reminded_at; }
-        catch (e) { fail(e); remindBtn.disabled = false; }
-      } } });
+      const remind = (onlyNew, btn) => async () => {
+        btn.disabled = true;
+        try {
+          const r = await api("/api/evals/terms/" + reviewTerm + "/remind", { only_new: onlyNew });
+          d.reminded_at = r.reminded_at; d.reminded_ids = r.reminded_ids;
+          draw(); setTimeout(() => { const m = holder.querySelector(".makeup .status"); if (m) m.textContent = "Sent to " + plural(r.sent, "student") + "."; });
+        } catch (e) { fail(e); btn.disabled = false; }
+      };
+      // First time: everyone. After that: the students not messaged yet, or everyone still owing again.
+      const remindBtn = el("button", { type: "button", class: "control primary", text: told.size ? "Message " + plural(fresh.length, "new student") : "Message " + plural(owed.size, "student"), disabled: !(told.size ? fresh.length : owed.size) || !d.messages_on });
+      remindBtn.addEventListener("click", remind(told.size > 0, remindBtn));
+      const againBtn = told.size ? el("button", { type: "button", class: "control", text: "Message all " + owed.size + " again", disabled: !owed.size || !d.messages_on }) : null;
+      if (againBtn) againBtn.addEventListener("click", remind(false, againBtn));
       return el("section", { class: "sheet pad makeup is-on" }, [
         el("h2", { class: "sheet-h", text: "Make-up open until the end of " + lastDay(d.catchup_until) }),
-        el("p", { class: "muted", text: plural(owed.size, "student") + " can still answer at least one closed course. They see it on their Home page and under Course evaluations." }),
-        el("div", { class: "row wrap" }, [remindBtn,
+        el("p", { class: "muted", text: plural(owed.size, "student") + " can make up at least one course now: it's on their Home page and under Course evaluations. Each course that closes before the last day joins in by itself, for the students who missed it." + (told.size ? " " + plural(fresh.length, "of them hasn't", "of them haven't") + " been messaged yet." : "") }),
+        el("div", { class: "row wrap" }, [remindBtn, againBtn,
           d.reminded_at ? el("span", { class: "muted", text: "Last messaged " + when(d.reminded_at) }) : null,
           el("label", { text: "Change the last day " }), day,
           el("button", { type: "button", class: "control", text: "Save", on: { click: () => { if (day.value) api("/api/evals/terms/" + reviewTerm + "/catchup", { until: day.value }).then(reload, fail); } } }),
@@ -654,7 +664,8 @@
         el("button", { type: "button", class: "seg-b", "aria-pressed": String(miss.by === k), text: t, on: { click: () => { miss.by = k; draw(); } } })));
       const openOnly = el("label", { class: "check" }, [el("input", { type: "checkbox", checked: miss.openOnly, on: { change: (e) => { miss.openOnly = e.target.checked; draw(); } } }), " Only courses open right now"]);
       const stateChip = (c) => el("span", { class: "pill " + (c.state === "open" ? "ok" : c.state === "scheduled" ? "waiting" : "none"),
-        text: c.state === "open" ? "open until " + time(c.closes_at) : c.state === "scheduled" ? "opens " + when(c.opens_at) : "closed" });
+        text: c.state === "open" ? "open until " + time(c.closes_at) : c.state === "scheduled" ? "opens " + when(c.opens_at)
+          : c.shared ? "closed, results shared" : d.catchup_until && c.missing.some((p) => p.makeup) ? "closed, make-up open" : "closed" });
       let body;
       if (!courses.length) body = status("", miss.openOnly ? "No course is open right now." : "No course has been opened yet this term.");
       else if (miss.by === "student") {

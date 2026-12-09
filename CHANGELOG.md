@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Course evaluations, make-up: a course opened by section joins the make-up
+  as soon as a student's own section closes. Not done yet marks each
+  student who can make up a course now, and after the first message offers
+  **Message N new students** (only those not messaged yet) or all again.
+  *(Hudson)*
+
 - Academic support: students keep Academic support in their menu while
   they have a shared plan, even with nothing left to do (it used to vanish
   once the reflection and steps were done), and Home shows their next
