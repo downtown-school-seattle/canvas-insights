@@ -609,7 +609,7 @@
         day.value = soon.getFullYear() + "-" + String(soon.getMonth() + 1).padStart(2, "0") + "-" + String(soon.getDate()).padStart(2, "0");
         return el("section", { class: "sheet pad makeup" }, [
           el("h2", { class: "sheet-h", text: "Make-up period" }),
-          el("p", { class: "muted", text: "Missed it in class? Let students answer closed courses on their own, from Insights, until a day you choose. Only students who were on the class list when it was opened, and haven't answered, can. Teachers don't have to do anything; courses whose results you've shared aren't included." }),
+          el("p", { class: "muted", text: "Missed it in class? Let students answer closed courses on their own, from Insights, until a day you choose. Only students who were on the class list when it was opened, and haven't answered, can. Teachers don't have to do anything. Answers made up after you've shared a course's results join them; the teacher can't tell who answered late or when." }),
           el("div", { class: "row wrap" }, [el("label", { text: "Until the end of " }), day,
             el("button", { type: "button", class: "control primary", text: "Start make-up", on: { click: () => {
               api("/api/evals/terms/" + reviewTerm + "/catchup", { until: day.value }).then(reload, fail);
@@ -665,7 +665,7 @@
       const openOnly = el("label", { class: "check" }, [el("input", { type: "checkbox", checked: miss.openOnly, on: { change: (e) => { miss.openOnly = e.target.checked; draw(); } } }), " Only courses open right now"]);
       const stateChip = (c) => el("span", { class: "pill " + (c.state === "open" ? "ok" : c.state === "scheduled" ? "waiting" : "none"),
         text: c.state === "open" ? "open until " + time(c.closes_at) : c.state === "scheduled" ? "opens " + when(c.opens_at)
-          : c.shared ? "closed, results shared" : d.catchup_until && c.missing.some((p) => p.makeup) ? "closed, make-up open" : "closed" });
+          : d.catchup_until && c.missing.some((p) => p.makeup) ? "closed, make-up open" + (c.shared ? " (results shared)" : "") : c.shared ? "closed, results shared" : "closed" });
       let body;
       if (!courses.length) body = status("", miss.openOnly ? "No course is open right now." : "No course has been opened yet this term.");
       else if (miss.by === "student") {
@@ -1192,7 +1192,7 @@
     } } }) : null;
     const decision = el("section", { class: "sheet pad decision" + (w.approved ? " shared" : "") }, [
       el("h2", { class: "sheet-h", text: w.approved ? "Shared with " + w.teacher_name + " by " + w.approved_by + ", " + when(w.approved_at) : "Not shared with the teacher yet" }),
-      el("p", { class: "muted", text: w.state === "open" || w.state === "scheduled" ? "It's still open; close it before sharing." : "The teacher sees the numbers and the comments you don't hide, without names, shuffled per question." + (w.responses < 5 ? " With so few responses, comments may be easy to trace to a student." : "") + (r.catchup_until && !w.approved ? " A make-up period is open until the end of " + lastDay(r.catchup_until) + "; once you share, students can't add answers to this course." : "") }),
+      el("p", { class: "muted", text: w.state === "open" || w.state === "scheduled" ? "It's still open; close it before sharing." : "The teacher sees the numbers and the comments you don't hide, without names, shuffled per question." + (w.responses < 5 ? " With so few responses, comments may be easy to trace to a student." : "") + (r.catchup_until ? " A make-up period is open until the end of " + lastDay(r.catchup_until) + "; answers made up after you share join these results." : "") }),
       el("div", { class: "field" }, [el("label", { for: "r-note", text: "Note to the teacher" }), note]),
       el("div", { class: "row wrap" }, [share, unshare, msg]),
     ]);

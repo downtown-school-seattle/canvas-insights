@@ -465,8 +465,8 @@ in Insights.
   chosen day. Students who were on a course's class list when it was opened,
   and haven't answered, can then answer it on their own (it's on their
   Home), with no teacher reopening it. Reviewers can message those students
-  from Not done yet. A course takes no more answers once its results are
-  shared.
+  from Not done yet. Make-up answers to a course whose results are already
+  shared join those results.
 * **Students** see open evaluations for their own courses and answer once.
   A section's comment is required when they disagree
   with something in it (how strongly is set on Questions).

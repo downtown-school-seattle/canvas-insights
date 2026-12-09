@@ -68,8 +68,9 @@ closed course on their own: it shows on their Home page and under Course
 evaluations. Teachers don't reopen anything. **Message N students** sends
 each of them a Canvas message (from your account) to finish by the last day;
 it needs messages to students turned on under Settings → Insights admins,
-otherwise copy their email addresses. Once you share a course's results, it
-takes no more answers, so share after the make-up period ends.
+otherwise copy their email addresses. A course whose results you've already shared
+still takes make-up answers; they join what the teacher sees, without
+saying who answered late or when.
 Courses that close after you start the make-up join it by themselves, for the
 students who missed them. After the first message, **Message N new
 students** reaches only those who weren't messaged before; **Message all
