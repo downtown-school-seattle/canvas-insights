@@ -452,10 +452,10 @@ def _asked(w: dict, student_id: int) -> str | None:
 
 
 def makeup_for(w: dict, term: dict, student_id: int, now: datetime, lookup: bool = True) -> str | None:
-    """During a make-up period, a student who was asked in class and hasn't
-    answered can still answer a closed course, until a reviewer shares its
-    results."""
-    if not catching_up(term, now) or (w.get("review") or {}).get("status") == "approved":
+    """During a make-up period, a student who hasn't answered can still answer
+    a closed course, even once its results are shared: they join the results
+    the teacher sees, who can't tell who answered late or when."""
+    if not catching_up(term, now):
         return None
     sections = w.get("sections") or {}
     if not sections:

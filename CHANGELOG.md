@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Course evaluations, make-up: courses whose results are already shared
+  still take make-up answers, which join the results the teacher sees.
+  *(Hudson)*
+
 - Course evaluations, make-up: a course opened by section now offers the
   make-up even when its saved class list doesn't record sections (lists kept
   before sections were); Insights asks Canvas which section the student is

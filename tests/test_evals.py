@@ -401,10 +401,11 @@ def test_make_up_lets_students_who_missed_it_finish(running, student, teacher, r
     assert msg.get("bulk_message") == "true" and "Course evaluations" in msg["body"]
     assert student.post(f"/api/evals/windows/{running}/responses", full_answers()).status_code == 200
     assert student.get("/api/evals").get_json()["to_answer"] == []
-    # Once results are shared, no more answers for that course.
+    # Shared results still take make-up answers: they join what the teacher sees.
     reviewer.post(f"/api/evals/review/windows/{running}/decision", {"approve": True})
     other = reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()
     assert other["catchup_until"] and other["courses"][0]["shared"]
+    assert all(p["makeup"] for p in other["courses"][0]["missing"])
     reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": ""})
     assert not reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()["catchup_until"]
 
