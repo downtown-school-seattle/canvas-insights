@@ -457,6 +457,12 @@ def makeup_for(w: dict, term: dict, student_id: int, now: datetime, lookup: bool
     the teacher sees, who can't tell who answered late or when."""
     if not catching_up(term, now):
         return None
+    # Only students on the class list kept when it was opened (so Home, this
+    # page and reviewers' lists agree; another section's own Canvas course has
+    # its own list).
+    entry = next((p for p in w.get("roster") or [] if p["id"] == student_id), None)
+    if entry is None:
+        return None
     sections = w.get("sections") or {}
     if not sections:
         return "" if window_state(w, now) == "closed" else None
@@ -467,7 +473,7 @@ def makeup_for(w: dict, term: dict, student_id: int, now: datetime, lookup: bool
     # they're in comes from the class list kept when it was opened; class lists
     # kept before sections were recorded don't say, so ask Canvas (as the
     # student), or, for a reviewer's list, count any closed section.
-    mine = next((set(p.get("sections") or []) for p in w.get("roster") or [] if p["id"] == student_id), set())
+    mine = set((entry or {}).get("sections") or [])
     if not mine and lookup:
         mine = _student_sections(w, student_id)
     if not mine:

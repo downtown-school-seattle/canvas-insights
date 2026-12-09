@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Course evaluations, make-up: Home counted courses a student wasn't in
+  (such as another section's Canvas course), so it could say "2 to finish"
+  when the page listed 1. Make-up now goes only to students on that
+  course's class list, everywhere. *(Hudson)*
+
 - Course evaluations, make-up: courses whose results are already shared
   still take make-up answers, which join the results the teacher sees.
   *(Hudson)*
