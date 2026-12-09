@@ -489,3 +489,22 @@ def test_home_counts_only_the_students_own_course(reviewer, teacher, student, ea
     item = next(i for i in student.get("/api/home").get_json()["items"] if i["area"] == "evals")
     assert item["title"] == f"{len(page)} course evaluation{'s' if len(page) != 1 else ''} to finish"
     assert mine["id"] in page
+
+
+def test_two_sections_can_each_be_scheduled(reviewer, teacher):
+    from .fake_canvas import COURSE_ID
+
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    from datetime import date, timedelta
+
+    day = (date.today() + timedelta(days=2)).isoformat()
+    a = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "start": day + "T09:00", "section_ids": [501]}).get_json()
+    b = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "start": day + "T13:00", "section_ids": [502]}).get_json()
+    assert a["id"] == b["id"]
+    assert {s["id"]: (s["state"], s["opens_at"][11:16] != "") for s in b["sections"]} == {"501": ("scheduled", True), "502": ("scheduled", True)}
+    # Moving one leaves the other alone; cancelling one leaves the other scheduled.
+    c = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "start": day + "T10:00", "section_ids": [501]}).get_json()
+    assert len(c["sections"]) == 2
+    teacher.post(f"/api/evals/windows/{c['id']}/close", {"section_id": "501"})
+    row = next(x for x in teacher.get("/api/evals").get_json()["teaching"] if x["course_id"] == COURSE_ID)
+    assert [(s["id"], s["state"]) for s in row["window"]["sections"]] == [("502", "scheduled")]

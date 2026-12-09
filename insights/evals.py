@@ -854,9 +854,10 @@ def open_course(course_id):
         known = {str(x["id"]): x for x in _sections(course_id)}
         if any(sid not in known for sid in section_ids):
             raise Refusal(400, "Choose sections of this course.")
-        live = {sid: t for sid, t in ((existing or {}).get("sections") or {}).items()
-                if _times_state(t, _now()) in ("open", "closed")}  # keep what's happened; replace what's scheduled
-        sections = {**live, **{sid: {"name": known[sid]["name"], "opens_at": _iso(start), "closes_at": _iso(end),
+        # Keep every other section as it is (open, closed or scheduled); only the
+        # chosen section's time changes, so Block 2 and Block 5 can both be scheduled.
+        others = {sid: t for sid, t in ((existing or {}).get("sections") or {}).items() if sid not in section_ids}
+        sections = {**others, **{sid: {"name": known[sid]["name"], "opens_at": _iso(start), "closes_at": _iso(end),
                                      "enrolled": sum(1 for p in roster if sid in (p.get("sections") or []))
                                      or known[sid].get("students")} for sid in section_ids}}
         times = [t for t in sections.values() if t.get("opens_at")]
