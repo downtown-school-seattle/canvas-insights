@@ -448,3 +448,23 @@ def test_make_up_picks_up_courses_that_close_later_and_messages_only_new(reviewe
     again = reviewer.post(f"/api/evals/terms/{tid}/remind", {"only_new": True}).get_json()
     assert again["sent"] == 9 and len(again["reminded_ids"]) == 18
     assert reviewer.post(f"/api/evals/terms/{tid}/remind", {"only_new": True}).get_json()["sent"] == 0
+
+
+def test_make_up_by_section_with_a_class_list_kept_before_sections_were(reviewer, teacher, student, eapp):
+    from .fake_canvas import COURSE_ID
+
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    tid = "2026-2027-fall"
+    teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [501]})
+    w = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [502]}).get_json()
+    teacher.post(f"/api/evals/windows/{w['id']}/close")
+    with eapp.app_context():  # an older class list: no sections recorded
+        evals._store().update(evals.WINDOWS, w["id"], lambda d: {**d, "roster": [{k: v for k, v in p.items() if k != "sections"}
+                                                                                  for p in d["roster"]]})
+        today = evals._now().astimezone(evals._tz()).date()
+    reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": str(today)})
+    # Both sections done: Devon (section 501) can make it up; Canvas says which section he's in.
+    assert [(r["window"], r["makeup"]) for r in student.get("/api/evals").get_json()["to_answer"]] == [(w["id"], True)]
+    assert student.post(f"/api/evals/windows/{w['id']}/responses", full_answers()).status_code == 200
+    missing = reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()["courses"][0]["missing"]
+    assert missing and all(p["makeup"] for p in missing)
