@@ -419,3 +419,32 @@ def test_reviewers_open_one_section_for_a_teacher(reviewer, student):
                                                               "section_ids": [501]}).get_json()
     assert [(s["id"], s["state"]) for s in w["sections"]] == [("501", "open")]
     assert [x["window"] for x in student.get("/api/evals").get_json()["to_answer"]] == [w["id"]]  # Devon is in 501
+
+
+def test_make_up_picks_up_courses_that_close_later_and_messages_only_new(reviewer, teacher, student, eapp, fake):
+    from .fake_canvas import COURSE_ID
+    from .test_desk import let_students_hear
+
+    reviewer.post("/api/evals/terms", {"school_year": "2026-2027", "semester": "Fall"})
+    tid = "2026-2027-fall"
+    with eapp.app_context():
+        today = evals._now().astimezone(evals._tz()).date()
+    reviewer.post(f"/api/evals/terms/{tid}/catchup", {"until": str(today)})
+    let_students_hear(eapp)
+    # Opened by section after the make-up started: Devon's section (501) closes, 502 is still open.
+    teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [501]})
+    w = teacher.post(f"/api/evals/courses/{COURSE_ID}/open", {"minutes": 20, "section_ids": [502]}).get_json()
+    teacher.post(f"/api/evals/windows/{w['id']}/close", {"section_id": "501"})
+    assert w["state"] == "open"
+    rows = student.get("/api/evals").get_json()["to_answer"]
+    assert [(r["window"], r["makeup"]) for r in rows] == [(w["id"], True)]
+    missing = reviewer.get(f"/api/evals/review/missing?term={tid}").get_json()
+    devon = next(p for p in missing["courses"][0]["missing"] if p["id"] == DEVON)
+    assert devon["makeup"] and sum(p["makeup"] for p in missing["courses"][0]["missing"]) == 9  # section 501 only
+    first = reviewer.post(f"/api/evals/terms/{tid}/remind", {}).get_json()
+    assert first["sent"] == 9 and DEVON in first["reminded_ids"]
+    # Section 502 closes later: only its students are new.
+    teacher.post(f"/api/evals/windows/{w['id']}/close", {"section_id": "502"})
+    again = reviewer.post(f"/api/evals/terms/{tid}/remind", {"only_new": True}).get_json()
+    assert again["sent"] == 9 and len(again["reminded_ids"]) == 18
+    assert reviewer.post(f"/api/evals/terms/{tid}/remind", {"only_new": True}).get_json()["sent"] == 0

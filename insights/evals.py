@@ -455,11 +455,14 @@ def makeup_for(w: dict, term: dict, student_id: int, now: datetime) -> str | Non
     """During a make-up period, a student who was asked in class and hasn't
     answered can still answer a closed course, until a reviewer shares its
     results."""
-    if not catching_up(term, now) or window_state(w, now) != "closed":
+    if not catching_up(term, now) or (w.get("review") or {}).get("status") == "approved":
         return None
-    if (w.get("review") or {}).get("status") == "approved":
+    sid = _asked(w, student_id)
+    if sid is None:
         return None
-    return _asked(w, student_id)
+    if w.get("sections"):  # their own section has closed, even if another is still open
+        return sid if _times_state(w["sections"].get(sid, {}), now) == "closed" else None
+    return sid if window_state(w, now) == "closed" else None
 
 
 def open_for(w: dict, student_id: int, now: datetime, term: dict | None = None) -> str | None:
@@ -1774,7 +1777,7 @@ def faculty():
 # --- Reviewers: who hasn't answered ----------------------------------------------------------
 
 
-def _missing(tid: str, now: datetime) -> tuple[list[dict], list[str]]:
+def _missing(tid: str, now: datetime, term: dict | None = None) -> tuple[list[dict], list[str]]:
     done: dict[str, set] = {}
     for r in _store().query(RESPONSES, "term", "==", tid):
         done.setdefault(r["window_id"], set()).add(int(r["student_id"]))
@@ -1791,6 +1794,8 @@ def _missing(tid: str, now: datetime) -> tuple[list[dict], list[str]]:
             asked = set(w["sections"])
             roster = [p for p in roster if asked & set(p.get("sections") or [])] or roster
         left = [p for p in roster if p["id"] not in done.get(w["id"], set())]
+        for p in left:
+            p["makeup"] = bool(term) and makeup_for(w, term, p["id"], now) is not None
         courses.append({"window": w["id"], "course": w.get("course_name", ""), "teacher": w.get("teacher_name", ""),
                         "state": state, "opens_at": w.get("opens_at", ""), "closes_at": w.get("closes_at", ""),
                         "shared": (w.get("review") or {}).get("status") == "approved",
@@ -1814,10 +1819,11 @@ def missing():
     if not term:
         raise Refusal(404, "No such term.")
     now = _now()
-    courses, no_roster = _missing(tid, now)
+    courses, no_roster = _missing(tid, now, term)
     return jsonify({"courses": courses, "no_roster": no_roster, "term_open": term.get("status") == "open",
                     "catchup_until": term.get("catchup_until", "") if catching_up(term, now) else "",
-                    "reminded_at": term.get("reminded_at", ""), "messages_on": students_on()})
+                    "reminded_at": term.get("reminded_at", ""), "reminded_ids": term.get("reminded_ids") or [],
+                    "messages_on": students_on()})
 
 
 MAX_CATCHUP_DAYS = 30
@@ -1867,10 +1873,13 @@ def remind(tid):
         raise Refusal(400, "Start a make-up period first, so students can answer when they get the message.")
     if not students_on():
         raise Refusal(400, "Messages to students are turned off (Settings → Insights admins). Copy their email addresses instead.")
-    courses, _ = _missing(tid, now)
-    ids = sorted({p["id"] for c in courses if c["state"] == "closed" and not c["shared"] for p in c["missing"]})
+    courses, _ = _missing(tid, now, term)
+    ids = sorted({p["id"] for c in courses for p in c["missing"] if p.get("makeup")})
+    if (request.get_json(silent=True) or {}).get("only_new"):
+        before = set(term.get("reminded_ids") or [])
+        ids = [i for i in ids if i not in before]
     if not ids:
-        return jsonify({"sent": 0})
+        return jsonify({"sent": 0, "reminded_at": term.get("reminded_at", ""), "reminded_ids": term.get("reminded_ids") or []})
     until = parse_time(term["catchup_until"]).astimezone(_tz()) - timedelta(minutes=1)
     body = ("You still have a course evaluation to finish. Your answers are confidential and help your teachers. "
             f"Open Insights in Canvas, choose Course evaluations, and answer by the end of {until:%A, %B} {until.day}.")
@@ -1880,6 +1889,7 @@ def remind(tid):
         chunk = ids[i:i + 50]
         if send(client, chunk, "Course evaluation to finish", body, bulk=True):
             sent += len(chunk)
-    _store().update(TERMS, tid, lambda d: {**d, "reminded_at": _iso(now)})
+    saved = _store().update(TERMS, tid, lambda d: {**d, "reminded_at": _iso(now),
+                                                   "reminded_ids": sorted(set(d.get("reminded_ids") or []) | set(ids))})
     current_app.logger.info("evaluation make-up reminder for %s to %d students by user %s", tid, sent, _me()["id"])
-    return jsonify({"sent": sent, "reminded_at": _iso(now)})
+    return jsonify({"sent": sent, "reminded_at": _iso(now), "reminded_ids": saved["reminded_ids"]})
