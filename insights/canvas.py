@@ -43,6 +43,14 @@ def _endpoint(url: str) -> str:
     return re.sub(r"/\d+", "/:id", urlparse(url).path)
 
 
+def _json(resp: requests.Response):
+    """Canvas sometimes answers with an HTML error page (maintenance, a proxy)."""
+    try:
+        return resp.json()
+    except ValueError as e:
+        raise CanvasError("Canvas sent something other than JSON", 502) from e
+
+
 def _canvas_message(resp: requests.Response) -> str:
     try:
         errors = resp.json().get("errors")
@@ -71,7 +79,14 @@ class CanvasClient:
 
     def _request(self, url: str, params: dict | None) -> requests.Response:
         for attempt, delay in enumerate((*RETRY_DELAYS, None)):
-            resp = self.http.get(url, params=params, headers=self.headers, timeout=30)
+            try:
+                resp = self.http.get(url, params=params, headers=self.headers, timeout=30)
+            except requests.RequestException as e:
+                # A dropped connection or a slow Canvas: reading is safe to try again.
+                if delay is None:
+                    raise CanvasError(f"Couldn't reach Canvas ({type(e).__name__})", 504) from e
+                self.sleep(delay)
+                continue
             self.requests_made += 1
             if _throttled(resp) and delay is not None:
                 self.sleep(delay)
@@ -101,7 +116,11 @@ class CanvasClient:
         Canvas throttles before doing anything."""
         url = f"{self.base_url}/api/v1{path}"
         for delay in (*RETRY_DELAYS, None):
-            resp = self.http.request(method, url, data=data, headers=self.headers, timeout=30)
+            try:
+                resp = self.http.request(method, url, data=data, headers=self.headers, timeout=30)
+            except requests.RequestException as e:
+                # Not retried: Canvas may have made the change before the connection dropped.
+                raise CanvasError(f"Couldn't reach Canvas ({type(e).__name__}); check whether it went through", 504) from e
             self.requests_made += 1
             if _throttled(resp) and delay is not None:
                 self.sleep(delay)
@@ -116,7 +135,10 @@ class CanvasClient:
             )
         if resp.status_code >= 400:
             raise CanvasError(f"Canvas returned HTTP {resp.status_code}: {_canvas_message(resp)}", resp.status_code)
-        return resp.json() if resp.content else {}
+        try:
+            return resp.json() if resp.content else {}
+        except ValueError:
+            return {}
 
     def post(self, path: str, data: dict | None = None):
         return self._write("POST", path, data)
@@ -128,7 +150,7 @@ class CanvasClient:
         return self._write("DELETE", path, data)
 
     def get(self, path: str, params: dict | None = None):
-        return self._request(f"{self.base_url}/api/v1{path}", params).json()
+        return _json(self._request(f"{self.base_url}/api/v1{path}", params))
 
     def get_all(self, path: str, params: dict | None = None) -> list:
         return list(self.iter_all(path, params))
@@ -140,7 +162,7 @@ class CanvasClient:
         while url:
             resp = self._request(url, params)
             pages += 1
-            body = resp.json()
+            body = _json(resp)
             if isinstance(body, list):
                 yield from body
             else:
