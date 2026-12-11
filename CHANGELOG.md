@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- A dropped connection or slow answer from Canvas no longer shows a server
+  error: reads are tried again, and if Canvas still can't be reached the page
+  says so and to try again. Changes in Canvas aren't repeated, since they
+  may have gone through. *(Hudson)*
+
 - Course evaluations: scheduling a second section no longer replaces the
   first. Each section keeps its own time; moving or cancelling one leaves
   the others as they are. *(Hudson)*
