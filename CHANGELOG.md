@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Teachers, advisors and counselors now get an **email** right away when
+  something needs them (a planned absence, a test time, a work recovery plan,
+  input on a support plan, a letter request, a 4-year plan), instead of a
+  Canvas message, which many schools don't check. Replies go to the person
+  who asked. It comes from the summary email's sender; people Insights
+  doesn't have an address for yet (they haven't opened it) still get a
+  Canvas message, as do students. The setup check shows whether emails are
+  going out. *(Hudson, suggested by Kelsey)*
+
 - Work recovery: starting a plan can't make duplicates (a retry or double
   click gives back the same plan), and messaging teachers is its own step, so
   a slow Canvas no longer makes a started plan look like it failed. Courses
@@ -90,6 +99,11 @@ under **Unreleased**; a test checks that each one is signed.
   `url:POST|/api/v1/calendar_events` and
   `url:DELETE|/api/v1/calendar_events/:id` (to the key and to `API_SCOPES`
   in `deploy/env.yaml`) so academic support times reach Canvas Calendar.
+- Google Cloud: to email teachers right away, add the notices job once:
+  `python3 scripts/setup.py notices` in Cloud Shell (or the commands in
+  docs/SETUP.md, Nightly job). It needs the summary email's sender
+  (`REMINDER_SENDER` or `CALENDAR_ORGANIZER`) and Gmail delegation. Until
+  then teachers keep getting Canvas messages.
 
 ## v1.1.0 (2026-12-04)
 

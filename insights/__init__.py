@@ -17,6 +17,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import api, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner, profile, recovery, settings_page, setup_check, support, usage, web
 from .google import make_calendar
+from .mail import make_notices
 from .store import make_store
 from .config import Settings
 from .lti import PlatformKeys, tool_public_jwk
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         source_factory=LiveCanvasSource,
         request_store=make_store(settings, http),
         calendar=make_calendar(settings, http),
+        notices=make_notices(settings, http),
     )
 
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,

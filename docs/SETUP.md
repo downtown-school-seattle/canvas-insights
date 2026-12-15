@@ -366,6 +366,30 @@ gcloud scheduler jobs create http insights-nightly --location us-west1 --project
 gcloud run jobs execute insights-nightly --region us-west1 --project PROJECT --wait
 ```
 
+**Emails to teachers right away.** When a teacher, advisor or counselor
+needs to do something (approve an absence, fill in a recovery plan, write a
+letter...), Insights emails them from the same sender, through the same
+Gmail delegation. The web app doesn't get that delegation: it leaves the
+email in Firestore and starts a second, small job, `insights-notices`,
+which sends it within a minute or so (the nightly job also sends anything
+left waiting). It only needs the app to be allowed to start it.
+`python3 scripts/setup.py notices` does this for you; by hand:
+
+```
+IMAGE=$(gcloud run jobs describe insights-nightly --region us-west1 --project PROJECT \
+  --format='value(spec.template.spec.template.spec.containers[0].image)')
+gcloud run jobs deploy insights-notices --image $IMAGE --region us-west1 --project PROJECT \
+  --service-account $JOB_SA --env-vars-file deploy/env.yaml \
+  --command python --args=-m,insights.jobs,notices --max-retries 1 --task-timeout 5m
+gcloud run jobs add-iam-policy-binding insights-notices --region us-west1 --project PROJECT \
+  --member=serviceAccount:canvas-insights@PROJECT.iam.gserviceaccount.com --role=roles/run.invoker
+```
+
+Insights only knows the address of someone who has opened it, so anyone
+who hasn't yet (and everyone, until this job is set up) gets a Canvas
+message instead. Students always get Canvas messages. Settings → Insights
+admins → Run the setup check shows whether emails are going out.
+
 Then in the Google Admin console (super admin): **Security → Access and data
 control → API controls → Manage domain-wide delegation → Add new**, with the
 job account's `uniqueId` and only the scope

@@ -51,6 +51,10 @@ class GoogleAuth:
             self._project = self._metadata("project/project-id").strip()
         return self._project
 
+    def region(self) -> str:
+        """The region Insights runs in ("projects/123/regions/us-west1" -> "us-west1")."""
+        return self._metadata("instance/region").strip().rsplit("/", 1)[-1]
+
     def email(self) -> str:
         if not self._email:
             self._email = self._metadata("instance/service-accounts/default/email").strip()

@@ -1,8 +1,13 @@
 """Who hears about what, and when.
 
-Every Canvas message Insights sends goes through here, so a school can
-hold back messages to students until it rolls Insights out to them, and so
-teachers get one message per request rather than one per class.
+Every message Insights sends goes through here, so a school can hold back
+messages to students until it rolls Insights out to them, and so teachers
+get one message per request rather than one per class.
+
+- Teachers, advisors and counselors hear by email when the notices job is
+  set up (see mail.py) and Insights knows their address (anyone who has
+  opened Insights). Otherwise, and always for students, it's a Canvas
+  message from the person who did something.
 
 - Messages to students are off until an admin turns on "Send messages and
   calendar invites to students" (Settings > Insights admins). Students
@@ -19,10 +24,13 @@ teachers get one message per request rather than one per class.
 
 from __future__ import annotations
 
-from flask import current_app
+from flask import current_app, session
 
 from .canvas import CanvasClient, CanvasError
 from .settings_store import school as school_settings
+from . import mail
+from .mail import OUTBOX
+from .store import StoreError
 
 
 def students_on() -> bool:
@@ -73,8 +81,72 @@ def join(names: list[str]) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def _link() -> str:
+    from . import share
+
+    try:
+        return share.link_to("/home") or current_app.config["SETTINGS"].canvas_base_url
+    except Exception:  # noqa: BLE001 - a link is a nicety
+        return current_app.config["SETTINGS"].canvas_base_url
+
+
+def _queue_emails(msgs: list[tuple[int, str, str]]) -> set[int]:
+    """Email what can be emailed: (person id, subject, body) each. Returns
+    the ids that will get an email; the rest need a Canvas message."""
+    notices = current_app.extensions.get("notices")
+    if not msgs or not notices or not notices.enabled:
+        return set()
+    store = current_app.extensions["request_store"]
+    me = session.get("user") or {}
+    reply_to = me.get("email", "") if me else ""
+    footer = (f"\n\nOpen {school_settings().menu_label}: {_link()}\n\n"
+              + (f"Replies go to {me.get('name') or reply_to}." if reply_to else "Please don't reply to this email."))
+    queued: dict[int, str] = {}
+    try:
+        for pid, subject, body in msgs:
+            person = store.get("people", str(pid)) or {}
+            if not person.get("email") or person.get("student") or pid in queued:
+                continue
+            queued[pid] = store.create(OUTBOX, {"to": person["email"], "to_id": pid, "subject": subject[:200],
+                                                 "body": body + footer, "reply_to": reply_to,
+                                                 "created_at": mail.now_iso(), "tries": 0})
+    except StoreError as e:
+        current_app.logger.warning("couldn't queue emails: %s", e)
+    if queued and not notices.start():
+        for doc_id in queued.values():
+            try:
+                store.delete(OUTBOX, doc_id)
+            except StoreError:
+                pass
+        return set()
+    return set(queued)
+
+
+def deliver(client: CanvasClient, msgs: list[tuple[int, str, str, int | None]]) -> list[int]:
+    """Tell staff: (person id, subject, body, course id) each. By email where
+    possible, otherwise a Canvas message. Returns who was told."""
+    msgs = [(int(p), sub, body, cid) for p, sub, body, cid in msgs if str(p or "").isdigit()]
+    emailed = _queue_emails([(p, sub, body) for p, sub, body, _ in msgs])
+    told = [p for p, *_ in msgs if p in emailed]
+    # The same words to several people is one Canvas call (each still gets their own copy).
+    same: dict[tuple, list[int]] = {}
+    for p, sub, body, cid in msgs:
+        if p not in emailed and p not in same.setdefault((sub, body, cid), []):
+            same[(sub, body, cid)].append(p)
+    for (sub, body, cid), people in same.items():
+        if people and send(client, people, sub, body, cid):
+            told += people
+    return told
+
+
+def to_staff(client: CanvasClient, ids, subject: str, body: str, course_id: int | None = None) -> bool:
+    """One message to some teachers or advisors (see deliver)."""
+    return bool(deliver(client, [(i, subject, body, course_id) for i in ids if i]))
+
+
 def to_teachers(client: CanvasClient, courses: list[dict], subject, body, first: bool = False, who: bool = False):
-    """One message per teacher, naming all of their classes involved.
+    """One message per teacher (by email where possible), naming all of
+    their classes involved.
 
     `courses` are dicts with "id", "name" and "teacher_ids"; `subject` and
     `body` are functions of the joined class names ("Algebra 1 and
@@ -88,10 +160,10 @@ def to_teachers(client: CanvasClient, courses: list[dict], subject, body, first:
         for t in c.get("teacher_ids") or []:
             if t and c not in by_teacher.setdefault(int(t), []):
                 by_teacher[int(t)].append(c)
-    sent = []
+    msgs = []
     for tid, cs in by_teacher.items():
         names = join([c.get("name", "") for c in cs])
         cid = cs[0].get("id")
-        if send(client, [tid], subject(names), body(names), int(cid) if str(cid or "").isdigit() else None):
-            sent.append(tid)
+        msgs.append((tid, subject(names), body(names), int(cid) if str(cid or "").isdigit() else None))
+    sent = deliver(client, msgs)
     return sent if who else len(sent)

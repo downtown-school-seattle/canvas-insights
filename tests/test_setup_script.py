@@ -146,3 +146,21 @@ def test_cloudbuild_file_updates_without_touching_settings():
     text = (ROOT / "deploy/cloudbuild.yaml").read_text()
     assert '"services", "update"' in text and '"jobs", "update"' in text
     assert "env-vars" not in text and "set-secrets" not in text
+
+
+def test_setup_adds_the_notices_job_the_app_may_start(env):
+    repo, e, tmp = env
+    run(repo, e)
+    c = [" ".join(x) for x in calls(tmp)]
+    job = next(x for x in c if x.startswith("run jobs deploy insights-notices"))
+    assert "--args=-m,insights.jobs,notices" in job and "insights-nightly@hill-insights" in job
+    assert any(x.startswith("run jobs add-iam-policy-binding insights-notices")
+               and "canvas-insights@hill-insights" in x and "roles/run.invoker" in x for x in c)
+    (tmp / "log").write_text("")
+    run(repo, e, "notices")
+    assert any(" ".join(x).startswith("run jobs deploy insights-notices") for x in calls(tmp))
+
+
+def test_cloudbuild_updates_the_notices_job_when_there_is_one():
+    text = (ROOT / "deploy/cloudbuild.yaml").read_text()
+    assert "_NOTICES: insights-notices" in text and "jobs update ${_NOTICES}" in text
