@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Scope & sequence no longer calls itself "the map" anywhere on its pages,
+  in Settings or in the guides, since "curriculum map" is a different
+  document at some schools. **Take off the map** is now **Remove from**
+  (the year). *(Hudson, suggested by Kelsey)*
+
 - Teachers, advisors and counselors now get an **email** right away when
   something needs them (a planned absence, a test time, a work recovery plan,
   input on a support plan, a letter request, a 4-year plan), instead of a

@@ -1,4 +1,4 @@
-"""Curriculum map: who sees it, Canvas evidence, course pages, shared lists."""
+"""Scope & sequence: who sees it, Canvas evidence, course pages, shared lists."""
 
 from datetime import date
 

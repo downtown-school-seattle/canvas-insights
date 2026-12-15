@@ -89,8 +89,8 @@ Day-to-day settings can be changed inside Insights, with no redeploy, on the
   how many days of work after an absence are listed.
 * **Student support and course views:** the flag thresholds, and (under
   Advanced) how summatives, formatives and block labels are recognized.
-* **Scope & sequence:** departments from course codes. Its lists live on the
-  map itself.
+* **Scope & sequence:** departments from course codes. Its lists live in
+  Scope & sequence itself (Shared lists).
 * **4-year planner:** who keeps the planner, the advisors and their
   advisees, Global Online Academy courses, and courses that don't make a
   student current. The requirements, subjects from course codes and the
@@ -509,8 +509,8 @@ Insights menu (under Academics); it shows for anyone who teaches a course.
   group): title, due date and a type from keyword rules on the title, which
   teachers can correct. Never grades or anything about students. Canvas only
   lets teachers read their own courses, so a copy of each course's summatives
-  is kept with the map and refreshed when its teacher or an admin opens it.
-  The map covers every course that runs this school year, including a
+  is kept in Insights and refreshed when its teacher or an admin opens it.
+  Scope & sequence covers every course that runs this school year, including a
   semester that's already over.
 * **Earlier years of the same course.** A course code (M500) is the same
   course whoever taught it. On a course page, **Earlier years of M500** →
@@ -529,14 +529,14 @@ Insights menu (under Academics); it shows for anyone who teaches a course.
   here", "Resources") start unticked. Only module and item titles are read;
   nothing changes in Canvas, and nothing is saved until the teacher saves.
 * **Courses from earlier years.** A course that isn't running this year
-  (taught every other year, or last offered a while ago) can still go on the
-  map: under **Add a course from an earlier year** at the bottom of the map,
+  (taught every other year, or last offered a while ago) can still be added:
+  under **Add a course from an earlier year** at the bottom of the overview,
   find its Canvas course from an earlier year and add it. Its summatives come
   from that course, and its Canvas teachers (and whoever added it) can write
   its page. Curriculum leads and Canvas admins can add any course; teachers
-  can add their own. **Take off the map** removes it again (a page already
+  can add their own. **Remove from** (the year) removes it again (a page already
   written is kept).
-* **Who sees what.** Every teacher can read the map, alignment and the
+* **Who sees what.** Every teacher can read the overview, alignment and the
   across-departments view. A page that's still a draft, and the comments on a
   course, are visible only to that department's teachers and curriculum leads
   until the page is marked ready. Completion figures and the self-study

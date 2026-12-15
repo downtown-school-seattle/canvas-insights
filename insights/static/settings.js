@@ -267,7 +267,7 @@
         out.className = "matches";
       });
       const left = codes.filter((c) => !taken.has(c));
-      unmatched.textContent = codes.length ? (left.length ? "Not matched (shown under Other): " + left.join(", ") : "Every course matches a department.") : "Course codes appear here once the map has read courses from Canvas.";
+      unmatched.textContent = codes.length ? (left.length ? "Not matched (shown under Other): " + left.join(", ") : "Every course matches a department.") : "Course codes appear here once Scope & sequence has read courses from Canvas.";
     };
     const draw = () => {
       box.replaceChildren(el("div", { class: "dept-row head", "aria-hidden": "true" }, [el("span", { text: "Department" }), el("span", { text: "Course codes that match" }), el("span", { text: "Courses" }), el("span")]),
@@ -281,7 +281,7 @@
     };
     draw();
     return [
-      section("Departments from course codes", "Each course goes to the first department whose pattern matches its Canvas course code. Patterns are regular expressions: ^E\\d means “starts with E and a digit”. Curriculum leads can still move a single course on the map's Shared lists.", [
+      section("Departments from course codes", "Each course goes to the first department whose pattern matches its Canvas course code. Patterns are regular expressions: ^E\\d means “starts with E and a digit”. Curriculum leads can still move a single course under Scope & sequence → Shared lists.", [
         box, unmatched,
         el("p", {}, el("button", { class: "control", type: "button", text: "Add a department", on: { click: () => { rows.push({ name: "", pattern: "" }); draw(); } } })),
       ]),

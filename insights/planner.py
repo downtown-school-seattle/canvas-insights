@@ -331,7 +331,7 @@ def before_entry(cfg: dict) -> list[dict]:
 
 def catalog(cfg: dict) -> list[dict]:
     """What students can plan: the course list leads keep, plus every course
-    on this year's curriculum map, without duplicates. Courses not offered,
+    in this year's scope & sequence, without duplicates. Courses not offered,
     or taken before joining, are left out."""
     from .curriculum import EVIDENCE, current_year
 

@@ -1,4 +1,4 @@
-// Curriculum map: scope and sequence, vertical alignment and themes.
+// Scope & sequence: course pages, vertical alignment and themes.
 // Builds the DOM with textContent only; everything shown was written by
 // people or read from Canvas.
 (function () {
@@ -158,7 +158,7 @@
 
   async function load(y) {
     $("loading").hidden = false;
-    $("status").textContent = "Loading the map…";
+    $("status").textContent = "Loading scope & sequence…";
     $("status").className = "status";
     try {
       data = await api("/api/curriculum" + (y ? "?year=" + encodeURIComponent(y) : ""));
@@ -198,7 +198,7 @@
     if (!courses.length) {
       parts.push(el("div", { class: "sheet empty-state" }, [
         el("h2", { text: "No courses yet" }),
-        el("p", { text: "Courses appear here once their teachers open the map, or when a Canvas admin opens it to read every course at once." }),
+        el("p", { text: "Courses appear here once their teachers open Scope & sequence, or when a Canvas admin opens it to read every course at once." }),
       ]));
       view.replaceChildren(...parts);
       return;
@@ -230,7 +230,7 @@
   }
 
   // A course not running this school year (taught every other year, or
-  // last offered a while ago) can still go on the map, from its Canvas
+  // last offered a while ago) can still be added, from its Canvas
   // course in an earlier year.
   function earlierBox() {
     const box = el("details", { class: "sheet pad earlier" }, [el("summary", { class: "sheet-h", text: "Add a course from an earlier year" })]);
@@ -245,10 +245,10 @@
       try { out = await api("/api/curriculum/earlier?q=" + encodeURIComponent(q.value.trim())); } catch (e) { if (mine === seq) list.replaceChildren(status("error", e.message)); return; }
       if (mine !== seq) return;
       list.replaceChildren(out.courses.length ? el("ul", { class: "plain earlier-list" }, out.courses.map((c) => {
-        const btn = el("button", { type: "button", class: "control" + (c.added ? " quiet" : ""), text: c.added ? "Take off the map" : "Add to " + data.year });
+        const btn = el("button", { type: "button", class: "control" + (c.added ? " quiet" : ""), text: c.added ? "Remove from " + data.year : "Add to " + data.year });
         btn.addEventListener("click", async () => {
           if (c.added) {
-            if (!confirm("Take " + c.name + " off the " + data.year + " map? A page already written for it is kept.")) return;
+            if (!confirm("Remove " + c.name + " from " + data.year + "? A page already written for it is kept.")) return;
             btn.disabled = true;
             try { await api("/api/curriculum/earlier/remove", { canvas_id: c.id }); await load(year); renderMap(); }
             catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
@@ -297,7 +297,7 @@
     renderNav("map");
     const c = byKey(key);
     if (!c) {
-      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })), status("error", "That course isn't on the " + data.year + " map."));
+      view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })), status("error", "That course isn't in " + data.year + "'s scope & sequence."));
       return;
     }
     view.replaceChildren(el("p", { class: "back" }, el("a", { href: "#map", text: "← Scope & sequence" })), status("", "Loading " + c.name + "…"));
@@ -845,7 +845,7 @@
 
   function renderAlign(arg) {
     renderNav("align");
-    if (!data.departments.length) { view.replaceChildren(status("", "No courses on the map yet.")); return; }
+    if (!data.departments.length) { view.replaceChildren(status("", "No courses here yet.")); return; }
     let [dept, kindId] = (arg || "").split("/");
     dept = data.departments.includes(dept) ? dept : data.departments[0];
     const kind = kinds().find((k) => k.id === kindId) || kinds()[0];
@@ -1068,7 +1068,7 @@
       el("div", { class: "split" }, [
         el("section", { class: "sheet pad" }, [
           el("h3", { class: "sheet-h", text: "Documents for the self-study" }),
-          el("p", { class: "muted", text: "Built from the map as it is now. Each downloads as a web page you can open, print to PDF, or upload to Google Drive as a Doc." }),
+          el("p", { class: "muted", text: "Built from Scope & sequence as it is now. Each downloads as a web page you can open, print to PDF, or upload to Google Drive as a Doc." }),
           el("ul", { class: "doc-list" }, docs.map(([k, name, about]) => el("li", {}, [
             el("div", {}, [el("strong", { text: name }), el("span", { class: "block muted", text: about })]),
             docButton(k, data.year),
@@ -1077,7 +1077,7 @@
         ]),
         el("section", { class: "sheet pad" }, [
           el("h3", { class: "sheet-h", text: "Canvas" }),
-          el("p", { class: "muted", text: lastRead ? "Summatives last read " + ago(lastRead) + ". They're read again automatically when teachers open the map." : "Not read yet." }),
+          el("p", { class: "muted", text: lastRead ? "Summatives last read " + ago(lastRead) + ". They're read again automatically when teachers open Scope & sequence." : "Not read yet." }),
           editable() ? el("div", { class: "form-foot" }, [refresh, older, rmsg]) : null,
           editable() ? el("p", { class: "muted", text: "Earlier years: Canvas courses with the same codes from the last eight years, whoever taught them, so course pages can use their summatives as examples." }) : null,
         ]),
@@ -1446,7 +1446,7 @@
       drawManual();
       parts.push(el("section", { class: "sheet pad" }, [
         el("h3", { class: "sheet-h", text: "Courses that aren't in Canvas" }),
-        el("p", { class: "muted", text: "Intensives, art, PE, service learning, advisory: anything taught that Canvas doesn't list, so nothing is left off the map." }),
+        el("p", { class: "muted", text: "Intensives, art, PE, service learning, advisory: anything taught that Canvas doesn't list, so nothing is left out." }),
         mbox,
         el("div", { class: "form-foot" }, [
           el("button", { class: "control", type: "button", text: "Add a course", on: { click: () => { manual.push({ name: "", department: "", grades: "", teachers: [], editors: [] }); drawManual(); } } }),
