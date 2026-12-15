@@ -430,7 +430,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         routes = {
             c: lambda: self._response(request, 200, data["course"]),
             f"{c}/sections": lambda: self._paged(request, data["sections"]),
-            f"{c}/enrollments": lambda: self._paged(request, data["enrollments"]),
+            f"{c}/enrollments": lambda: self._paged(request, [
+                {"user_id": TEACHER_ID, "type": "TeacherEnrollment", "user": {"id": TEACHER_ID, "name": "Taylor Teacher"}}]
+                if q.get("type[]") == ["TeacherEnrollment"] else data["enrollments"]),
             f"{c}/assignments": lambda: self._paged(request, data["assignments"]),
             f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
             f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),

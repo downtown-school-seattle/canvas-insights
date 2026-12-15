@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Work recovery: starting a plan can't make duplicates (a retry or double
+  click gives back the same plan), and messaging teachers is its own step, so
+  a slow Canvas no longer makes a started plan look like it failed. Courses
+  Canvas listed without a teacher get their teachers from the course, and the
+  plan shows which teachers were messaged, with **Message N teachers not
+  messaged yet**. Layout fixes: aligned teacher and status columns, more room
+  around fields, and added items look like Canvas ones. *(Hudson, from Nance
+  and teachers)*
+
 - A dropped connection or slow answer from Canvas no longer shows a server
   error: reads are tried again, and if Canvas still can't be reached the page
   says so and to try again. Changes in Canvas aren't repeated, since they

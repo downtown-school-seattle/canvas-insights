@@ -58,7 +58,12 @@
 .kind-tag.kind-transfer { background: #efe8f6; color: #5b3a7a; }
 .strip { padding-bottom: 6px; }
 .strip-head .lede { padding: 14px 16px 0; margin-bottom: 6px; }
-.strip-list > li { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(120px, 1fr) auto; gap: 4px 14px; align-items: center; padding: 7px 16px; border-top: 1px solid var(--rule); font-size: 14px; }
+.strip-list > li { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(160px, 1.6fr) 11.5rem; gap: 4px 16px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--rule); font-size: 14px; }
+.strip-list > li > .state { justify-self: end; }
+.strip-teachers { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.strip-teacher { white-space: nowrap; }
+.msg-yes { color: #2f6b3a; }
+.msg-no { color: var(--amber); }
 .state.st-waiting { color: var(--amber); background: var(--amber-wash); }
 .state.st-done, .state.st-not_needed { color: #2f6b3a; background: #e9f4ec; }
 .tcard { border-left: 3px solid var(--ink); }
@@ -72,9 +77,11 @@
 .teacher-note { white-space: pre-wrap; margin: 8px 0 0; padding: 8px 12px; background: #f6f6f3; border-radius: 6px; font-size: 14px; }
 .teacher-note-block + .teacher-note-block { margin-top: 12px; }
 .work-rows { display: flex; flex-direction: column; }
-.work-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.work-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.wr-title { color: var(--graphite); }
+.wr-remove { margin-left: auto; }
 .work-row.dec-none { background: linear-gradient(90deg, var(--amber-wash), transparent 40%); margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
-.wr-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 14.5px; }
+.wr-name { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 14.5px; }
 .seg-group { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; width: max-content; max-width: 100%; }
 .seg-opt { position: relative; }
 .seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -84,7 +91,7 @@
 .seg-opt input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -3px; }
 .wr-due { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
 .sorted-row { padding: 2px 0 6px; font-size: 13px; }
-.add-row { padding: 10px 0; border-top: 1px solid var(--rule); }
+.add-row { padding: 12px 0; border-top: 1px solid var(--rule); gap: 10px; }
 .add-row input { flex: 1 1 260px; }
 .todo-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; border-top: 1px solid var(--rule); }
 .todo-list > li input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
@@ -267,3 +274,11 @@ ul.procs > li { margin: 4px 0; }
 .home-guide li { margin: 4px 0; line-height: 1.45; }
 .shared-form { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--rule); }
 .shared-form > summary { cursor: pointer; font-weight: 600; color: var(--accent, #1f4e8c); }
+
+/* Work recovery: fields line up with the work list, and the form has room at the top. */
+.tcard .form-grid, .tcard > div > .field, .tcard .field { padding-left: 0; padding-right: 0; }
+.tcard .form-grid { padding-top: 12px; }
+.tcard .field input[type="number"] { width: 8rem; }
+.tcard .check { margin: 10px 0 4px; }
+.req-form { padding-top: 14px; }
+.req-form .checks .check { padding: 3px 0; }
