@@ -9,7 +9,7 @@ who marked each ready and when.
 
 **Reviewing a page.** Open it from the list. Below the course's name you'll
 see **Ready for your review** with two choices:
-- **Mark reviewed** when it's done. The page shows **Reviewed** on the map,
+- **Mark reviewed** when it's done. The page shows **Reviewed** in Scope & sequence,
   with your name.
 - **Send back to the teacher** if something needs changing. Say what to
   change; the teacher sees it as a comment on the page. The page becomes a

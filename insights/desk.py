@@ -290,7 +290,7 @@ def me():
     s = school_settings()
     teaching = my_courses(client, "teacher")
     if teaching:
-        session["staff"] = True  # shows the curriculum map link everywhere
+        session["staff"] = True  # shows the Scope & sequence link everywhere
     return jsonify({
         "me": _me(),
         "admin": _is_admin(),

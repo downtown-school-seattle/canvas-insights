@@ -1,4 +1,4 @@
-"""Invented sample data for trying the curriculum map locally (scripts/demo.py).
+"""Invented sample data for trying Scope & sequence locally (scripts/demo.py).
 
 Course codes and names follow a typical upper-school catalogue; the units,
 skills, themes and teacher names are made up to show what the views look

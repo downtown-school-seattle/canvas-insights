@@ -1,4 +1,4 @@
-"""Curriculum map: scope and sequence, vertical alignment and themes.
+"""Scope & sequence (once called the curriculum map): course pages, vertical alignment and themes.
 
 What the school teaches, kept in one place for curriculum review and
 accreditation. Two kinds of information:

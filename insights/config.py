@@ -122,7 +122,7 @@ class SchoolSettings:
     # Courses that never need tags (advisory, study hall...): a
     # case-insensitive regex tried on the course name and code. Empty: none.
     diff_tags_skip_pattern: str = ""
-    # --- Curriculum map ----------------------------------------------------
+    # --- Scope & sequence ----------------------------------------------------
     # Departments, in the order they're shown, each with a case-insensitive
     # regex tried on the course code (e.g. ("English", r"^E\d")). Courses
     # that match none land in "Other" until someone assigns them.

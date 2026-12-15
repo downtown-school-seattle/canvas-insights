@@ -482,7 +482,7 @@ FIELDS: dict[str, Field] = {
     "not_current_courses": Field("planner", "Courses that don't make a student current", lambda v: _ids(v),
                                  lambda v: tuple(_ids(v)), list),
     "test_time_note": Field("requests", "Note under the start times", lambda v: _text(v, 300)),
-    # Curriculum map
+    # Scope & sequence
     "departments": Field("curriculum", "Departments from course codes", _departments,
                          lambda v: tuple((r["name"], r["pattern"]) for r in _departments(v)),
                          lambda v: [{"name": n, "pattern": p} for n, p in v]),

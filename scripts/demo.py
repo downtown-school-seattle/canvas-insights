@@ -61,7 +61,7 @@ app = create_app(
 
 def _demo_earlier_course():
     """A course that last ran two years ago, for Add a course from an earlier
-    year on the curriculum map."""
+    year in Scope & sequence."""
     import copy
     from datetime import datetime, timedelta, timezone
 
