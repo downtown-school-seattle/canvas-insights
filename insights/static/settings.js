@@ -540,7 +540,7 @@
       teacher_reminders: f.teacher_reminders ? f.teacher_reminders.value : true, first_notice: f.first_notice ? f.first_notice.value : "now" };
     const radio = (v, label, hint) => el("label", { class: "check" }, [el("input", { type: "radio", name: "firstNotice", value: v, checked: msgs.first_notice === v,
       on: { change: () => { msgs.first_notice = v; } } }), " " + label, hint ? el("span", { class: "hint", text: " " + hint }) : null]);
-    const messages = section("Messages and emails", "Insights sends Canvas messages from the person who did something, and a summary email from the nightly job.", [
+    const messages = section("Messages and emails", "Teachers and advisors get an email when something needs them (once the notices job is set up, and once they've opened Insights), otherwise a Canvas message. Students get Canvas messages. There's also a summary email from the nightly job.", [
       el("label", { class: "check" }, [el("input", { type: "checkbox", checked: msgs.student_messages, on: { change: (e) => { msgs.student_messages = e.target.checked; } } }),
         " Send messages and calendar invites to students"]),
       el("p", { class: "hint", text: "Leave this off until you roll Insights out to students. Teachers' decisions still show on students' pages; students just aren't messaged or invited." }),
@@ -548,7 +548,7 @@
         " Send teachers and advisors a summary email of what's waiting for them"]),
       el("p", { class: "hint", text: "Everything across Insights in one email: absences, test times, recovery plans, plan input, letters, plans to approve. Weekdays when something is new or due within two days, plus a Monday roundup. Each person can choose weekly or none on their Home page." }),
       el("fieldset", { class: "field" }, [el("legend", { text: "When a teacher is first asked to do something" }),
-        radio("now", "Send a Canvas message right away", "(one per teacher, naming all their classes)"),
+        radio("now", "Tell them right away", "(an email, or a Canvas message if Insights can't email them; one per teacher, naming all their classes)"),
         radio("digest", "Leave it to the next summary email", "(fewer messages; only while the summary is on)")]),
       saveBar(area, () => msgs),
     ]);

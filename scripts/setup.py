@@ -4,6 +4,7 @@
     python3 scripts/setup.py canvas     enter or change the Canvas keys
     python3 scripts/setup.py update     update to the newest release (or: update v1.2.0)
     python3 scripts/setup.py autodeploy deploy each new release from GitHub by itself
+    python3 scripts/setup.py notices    add the job that emails teachers right away
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -19,7 +20,8 @@ What it does, in order:
  4. Writes deploy/env.yaml and deploys the app, so it has its address.
  5. Walks a Canvas admin through the two developer keys, then saves their
     client IDs and the API key's secret.
- 6. Deploys the nightly job and schedules it for weekday mornings.
+ 6. Deploys the nightly job and schedules it for weekday mornings, and the
+    notices job the app starts to email teachers right away.
  7. Tells you what's left: installing in Canvas and running the setup check.
 
 The optional extras (calendar invites, the summary email, BigQuery
@@ -279,7 +281,7 @@ def deploy_app(project: str, region: str, app_sa: str) -> None:
            "--set-secrets", ",".join(f"{k}={v}:latest" for k, v in SECRETS.items()), project=project)
 
 
-def deploy_job(project: str, region: str, job_sa: str, timezone: str) -> None:
+def deploy_job(project: str, region: str, job_sa: str, timezone: str, app_sa: str) -> None:
     step("6. The nightly job")
     gcloud("run", "jobs", "deploy", "insights-nightly", "--source", str(ROOT), "--region", region,
            "--service-account", job_sa, "--env-vars-file", str(ENV), "--command", "python",
@@ -292,6 +294,40 @@ def deploy_job(project: str, region: str, job_sa: str, timezone: str) -> None:
     gcloud("scheduler", "jobs", "update" if exists else "create", "http", "insights-nightly", "--location", region,
            "--schedule", "40 6 * * 1-5", "--time-zone", timezone, "--http-method", "POST", "--uri", uri,
            "--oauth-service-account-email", job_sa, project=project)
+    deploy_notices(project, region, job_sa, app_sa)
+
+
+def deploy_notices(project: str, region: str, job_sa: str, app_sa: str) -> None:
+    """The small job the app starts to send its waiting emails (see
+    insights/mail.py): same image and account as the nightly job, and the
+    app may start it but nothing else."""
+    say("  The notices job (emails teachers right away):")
+    image = quiet(["gcloud", "run", "jobs", "describe", "insights-nightly", "--region", region, "--project", project,
+                   "--format=value(spec.template.spec.template.spec.containers[0].image)"]).stdout.strip()
+    source = ["--image", image] if image else ["--source", str(ROOT)]
+    gcloud("run", "jobs", "deploy", "insights-notices", *source, "--region", region,
+           "--service-account", job_sa, "--env-vars-file", str(ENV), "--command", "python",
+           "--args=-m,insights.jobs,notices", "--max-retries", "1", "--task-timeout", "5m", project=project)
+    gcloud("run", "jobs", "add-iam-policy-binding", "insights-notices", "--region", region,
+           f"--member=serviceAccount:{app_sa}", "--role=roles/run.invoker", "--format=none", project=project)
+
+
+def accounts(project: str, region: str) -> tuple[str, str]:
+    """The service accounts this copy already runs as (it may have been set
+    up by hand, with other names)."""
+    app_sa = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
+                    "--format=value(spec.template.spec.serviceAccountName)"]).stdout.strip()
+    job_sa = quiet(["gcloud", "run", "jobs", "describe", "insights-nightly", "--region", region, "--project", project,
+                    "--format=value(spec.template.spec.template.spec.serviceAccountName)"]).stdout.strip()
+    return (app_sa or f"{APP_SA}@{project}.iam.gserviceaccount.com", job_sa or f"{JOB_SA}@{project}.iam.gserviceaccount.com")
+
+
+def notices() -> None:
+    project, region, _ = choose_project()
+    app_sa, job_sa = accounts(project, region)
+    deploy_notices(project, region, job_sa, app_sa)
+    say("\nDone. Teachers who have opened Insights now get an email when something needs them, from "
+        "REMINDER_SENDER (or the calendar organizer), using the summary email's Gmail delegation.")
 
 
 def healthy(tool: str) -> bool:
@@ -377,7 +413,7 @@ def setup(only_canvas: bool = False) -> None:
             step("Saving the Canvas keys")
             deploy_app(project, region, app_sa)
     if not only_canvas:
-        deploy_job(project, region, job_sa, timezone)
+        deploy_job(project, region, job_sa, timezone, app_sa)
     step("7. What's left")
     if read_env().get("LTI_CLIENT_ID") in ("", PENDING):
         say("  - Make the Canvas keys:  python3 scripts/setup.py canvas")
@@ -428,15 +464,9 @@ def update(target: str | None) -> None:
         return
     env = read_env()
     build_access(project, number)
-    # Keep whatever service accounts this copy already runs as (it may have
-    # been set up by hand, with other names).
-    app_sa = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
-                    "--format=value(spec.template.spec.serviceAccountName)"]).stdout.strip()
-    job_sa = quiet(["gcloud", "run", "jobs", "describe", "insights-nightly", "--region", region, "--project", project,
-                    "--format=value(spec.template.spec.template.spec.serviceAccountName)"]).stdout.strip()
-    deploy_app(project, region, app_sa or f"{APP_SA}@{project}.iam.gserviceaccount.com")
-    deploy_job(project, region, job_sa or f"{JOB_SA}@{project}.iam.gserviceaccount.com",
-               env.get("SETUP_TIMEZONE", "America/Los_Angeles"))
+    app_sa, job_sa = accounts(project, region)
+    deploy_app(project, region, app_sa)
+    deploy_job(project, region, job_sa, env.get("SETUP_TIMEZONE", "America/Los_Angeles"), app_sa)
     say("\nUpdated. Run the setup check: Insights → Settings → Insights admins → Run the setup check.")
 
 
@@ -519,7 +549,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -529,6 +559,8 @@ def main(argv: list[str] | None = None) -> None:
         update(a.version)
     elif a.action == "autodeploy":
         autodeploy()
+    elif a.action == "notices":
+        notices()
     else:
         setup(only_canvas=a.action == "canvas")
 

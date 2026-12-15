@@ -640,7 +640,7 @@ def request_letter():
     from . import notify
 
     if notify.first_right_away():
-        notify.send(_client(), [tid], f"Recommendation letter request: {me['name']}",
+        notify.to_staff(_client(), [tid], f"Recommendation letter request: {me['name']}",
                     f"{me['name']} has asked you for a college recommendation letter"
                     + (f" (due {cfg['rec_due']})" if cfg["rec_due"] else "")
                     + f". Their answers to your questions are in {school_settings().menu_label} > College counseling, "

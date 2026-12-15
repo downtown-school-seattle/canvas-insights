@@ -31,22 +31,21 @@ so Cloud Run and the alert in SETUP.md notice):
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
-from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-from . import settings_store
+from . import mail, settings_store
 from .google import GoogleAuth, GoogleError
+from .store import StoreError
 
 log = logging.getLogger("insights.jobs")
 
 ABSENCES, BOOKINGS, PEOPLE = "absences", "bookings", "people"
-GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+GMAIL_SCOPE = mail.GMAIL_SCOPE
 BIGQUERY = "https://bigquery.googleapis.com/bigquery/v2"
 BIGQUERY_UPLOAD = "https://bigquery.googleapis.com/upload/bigquery/v2"
 
@@ -203,7 +202,6 @@ def send_reminders(app, http, auth) -> int:
     store = app.extensions["request_store"]
     today = _today(school)
     todo = waiting_by_teacher(store, today)
-    token = None
     sent = 0
     for tid, items in todo.items():
         state = store.get(DIGEST, str(tid)) or {}
@@ -217,15 +215,7 @@ def send_reminders(app, http, auth) -> int:
             if person.get("student"):
                 continue  # never to students
             subject, body = reminder_text(person.get("name", ""), items, seen, today, school.menu_label, s.canvas_base_url)
-            msg = EmailMessage()
-            msg["To"], msg["From"], msg["Subject"] = person["email"], sender, subject
-            msg.set_content(body)
-            raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
-            token = token or auth.delegated_token(sender, GMAIL_SCOPE)
-            resp = http.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-                             json={"raw": raw}, headers={"Authorization": f"Bearer {token}"}, timeout=20)
-            if resp.status_code >= 300:
-                raise GoogleError(f"Gmail returned HTTP {resp.status_code}: {resp.text[:200]}")
+            mail.gmail_send(http, auth, sender, person["email"], subject, body)
             sent += 1
             state["sent"] = str(today)
         elif pref != "daily":
@@ -234,6 +224,64 @@ def send_reminders(app, http, auth) -> int:
         state["seen"] = {i["key"]: seen.get(i["key"], str(today)) for i in items}
         store.put(DIGEST, str(tid), state)
     log.info("reminders: sent %s", sent)
+    return sent
+
+
+class _Taken(Exception):
+    pass
+
+
+CLAIM_SECONDS = 600  # an email another run picked up this recently is left to it
+MAX_TRIES = 3
+
+
+def send_notices(app, http, auth) -> int:
+    """Send the emails the web app queued (see mail.py). Each is claimed
+    first, so two runs started close together don't both send it."""
+    s = app.config["SETTINGS"]
+    sender = s.reminder_sender or s.calendar_organizer
+    store = app.extensions["request_store"]
+    waiting = store.all(mail.OUTBOX)
+    if not waiting:
+        return 0
+    if not sender:
+        log.warning("notices: %s emails waiting but no REMINDER_SENDER or CALENDAR_ORGANIZER", len(waiting))
+        return 0
+    sent, failed = 0, 0
+    for doc in sorted(waiting, key=lambda d: d.get("created_at", "")):
+        now = time.time()
+
+        def claim(d):
+            if now - float(d.get("claimed", 0) or 0) < CLAIM_SECONDS:
+                raise _Taken()
+            d["claimed"] = now
+            d["tries"] = int(d.get("tries", 0) or 0) + 1
+
+        try:
+            doc = store.update(mail.OUTBOX, doc["id"], claim)
+        except (_Taken, StoreError):
+            continue
+        try:
+            mail.gmail_send(http, auth, sender, doc["to"], doc["subject"], doc["body"], doc.get("reply_to", ""))
+        except Exception as e:  # noqa: BLE001 - try the rest, and this one again next run
+            failed += 1
+            if doc["tries"] >= MAX_TRIES:
+                log.error("notices: gave up emailing %s (%s): %s", doc.get("to_id"), doc["subject"], e)
+                store.delete(mail.OUTBOX, doc["id"])
+            else:
+                log.warning("notices: couldn't email %s, will retry: %s", doc.get("to_id"), e)
+                store.update(mail.OUTBOX, doc["id"], lambda d: d.update(claimed=0))
+            continue
+        store.delete(mail.OUTBOX, doc["id"])
+        sent += 1
+    log.info("notices: sent %s", sent)
+    if sent:
+        try:  # for Settings > Setup check
+            store.put("app_meta", "notices", {"at": mail.now_iso()})
+        except StoreError as e:
+            log.warning("couldn't record the notices run: %s", e)
+    if failed and not sent:
+        raise GoogleError(f"couldn't send {failed} email(s)")
     return sent
 
 
@@ -580,7 +628,8 @@ def run(app, http=None, auth=None) -> bool:
     auth = auth or GoogleAuth(http)
     ok = True
     with app.app_context():
-        for name, step in (("reminders", lambda: send_reminders(app, http, auth)),
+        for name, step in (("waiting emails", lambda: send_notices(app, http, auth)),
+                           ("reminders", lambda: send_reminders(app, http, auth)),
                            ("clean-up", lambda: purge(app)),
                            ("dashboards", lambda: export_bigquery(app, http, auth)),
                            ("course evaluations", lambda: export_evals(app, http, auth)),
@@ -630,6 +679,15 @@ def main() -> int:
     handler.setFormatter(CloudFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     app = job_app()
+    if sys.argv[1:2] == ["notices"]:  # the insights-notices job: just the waiting emails
+        http = app.extensions["http"]
+        with app.app_context():
+            try:
+                send_notices(app, http, GoogleAuth(http))
+                return 0
+            except Exception as e:  # noqa: BLE001
+                log.error("notices failed: %s", e)
+                return 1
     started = datetime.now(timezone.utc)
     ok = run(app)
     log.info("nightly job %s in %.0fs", "finished" if ok else "FINISHED WITH ERRORS",

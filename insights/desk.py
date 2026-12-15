@@ -251,10 +251,10 @@ def _course_work(client: CanvasClient, course_id: int, start: datetime, end: dat
 
 
 def _message(client: CanvasClient, recipients, subject: str, body: str, course_id: int) -> bool:
-    """A Canvas message to teachers (see notify.py)."""
+    """An email (or Canvas message) to teachers (see notify.py)."""
     from . import notify
 
-    return notify.send(client, recipients, subject, body, course_id)
+    return notify.to_staff(client, recipients, subject, body, course_id)
 
 
 def _tell_student(client: CanvasClient, student_id, subject: str, body: str, course_id: int) -> bool:

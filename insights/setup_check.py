@@ -19,6 +19,7 @@ from .store import StoreError
 bp = Blueprint("setup_check", __name__)
 
 LAST_RUN = ("app_meta", "nightly")  # written by the nightly job (jobs.py)
+NOTICES_RUN = ("app_meta", "notices")  # written by the notices job when it sends
 
 
 def _line(key, label, status, detail="", fix=""):
@@ -112,6 +113,22 @@ def _deployment() -> list[dict]:
                      f"Sent from {s.reminder_sender}." if s.reminder_sender else "Off: no sender set.",
                      "" if s.reminder_sender else "Optional: set REMINDER_SENDER (docs/SETUP.md, Nightly job)."))
     store = current_app.extensions["request_store"]
+    sender = s.reminder_sender or s.calendar_organizer
+    try:
+        ran = (store.get(*NOTICES_RUN) or {}).get("at", "")
+    except StoreError:
+        ran = ""
+    if not sender:
+        out.append(_line("notices", "Emails to teachers", "skip", "Off: no sender set, so teachers get Canvas messages.",
+                         "Optional: set REMINDER_SENDER (docs/SETUP.md, Nightly job)."))
+    elif ran:
+        out.append(_line("notices", "Emails to teachers", "ok",
+                         f"Teachers get an email right away. The notices job last ran {ran[:16].replace('T', ' ')} UTC."))
+    else:
+        out.append(_line("notices", "Emails to teachers", "warn",
+                         "No emails sent yet, so teachers may be getting Canvas messages instead.",
+                         "Add the notices job: python3 scripts/setup.py notices (docs/SETUP.md, Nightly job). "
+                         "If it's there, this clears after the first email."))
     try:
         last = store.get(*LAST_RUN) or {}
     except StoreError:

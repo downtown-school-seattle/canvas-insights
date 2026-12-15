@@ -891,7 +891,7 @@ def submit_plan(acc, student_id):
 
     if adv and notify.first_right_away():
         # Straight to the student's own advisors.
-        notify.send(_client(), adv["ids"], f"4-year plan: {doc.get('name', '')}, {label}",
+        notify.to_staff(_client(), adv["ids"], f"4-year plan: {doc.get('name', '')}, {label}",
                     f"{doc.get('name', '')} sent their {label} plan for you to approve, in "
                     f"{school_settings().menu_label} > 4-year plan.")
     return jsonify(_payload(saved, acc, config()))
