@@ -31,6 +31,13 @@ choose **Use this order**, then **Save**.
 Each school year keeps its own copy of the lists, so changes now never alter
 last year's record.
 
+**Course descriptions from the catalog** (Shared lists → Courses): paste the
+descriptions your school already publishes, one course per row (its code or
+name, then the description: two columns copied from a spreadsheet, or a CSV
+export with Code, Name and Description columns). A course page without a
+description starts from that text, and the course guide shows it until the
+page has its own. Rows that match no course are listed so you can fix them.
+
 **Also here:** the essential questions / enduring understandings label,
 extra departments, courses that aren't in Canvas (intensives, PE, service),
 and fixing a course's department, grade levels, order or hiding a test course.

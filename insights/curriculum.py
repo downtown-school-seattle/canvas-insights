@@ -209,6 +209,7 @@ def lists_doc(year: str | None = None) -> dict:
         "manual": doc.get("manual") or [],          # hand-entered courses
         "departments": doc.get("departments") or [],  # departments leads added
         "earlier": doc.get("earlier") or [],        # Canvas courses from earlier years, added to this year
+        "catalog": doc.get("catalog") or {},        # key -> the course's published description (pasted by a lead)
     }
 
 
@@ -519,6 +520,7 @@ def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
             "grades": meta.get("grades") or (manual or {}).get("grades") or "",
             "order": meta.get("order"),
             "hidden": bool(meta.get("hidden")),
+            "catalog": lists["catalog"].get(key, ""),
             "page": _public_page(page),
         })
     depts = dept_order + sorted({c["department"] for c in out} - set(dept_order) - {"Other"})
@@ -1115,6 +1117,80 @@ def save_lists(access):
     _save_lists(year, changes)
     current_app.logger.info("curriculum lists changed by user %s: %s", _me()["id"], sorted(changes))
     return jsonify({"ok": True})
+
+
+CATALOG_TEXT = 4000
+
+
+def read_catalog(text: str, courses: list[dict]) -> tuple[dict[str, str], list[str]]:
+    """Descriptions pasted from the course catalog (the school's information
+    system or website), matched to this year's courses. Each row is a course
+    code or name and its description, separated by a tab (copied from a
+    spreadsheet) or a comma (a CSV export, quoted as usual). A header row
+    naming the columns (Code, Name or Title, Description) is followed;
+    otherwise the first column names the course and the last describes it.
+    Returns {course key: description} and the rows that matched no course."""
+    import csv
+    import io
+
+    text = (text or "").strip()
+    if not text:
+        return {}, []
+    delim = "\t" if "\t" in text.split("\n", 1)[0] else ","
+    rows = [[c.strip() for c in r] for r in csv.reader(io.StringIO(text), delimiter=delim) if any(c.strip() for c in r)]
+    by_key = {c["key"].lower(): c["key"] for c in courses}
+    by_code = {(c.get("code") or "").strip().lower(): c["key"] for c in courses if c.get("code")}
+    by_name = {}
+    for c in courses:
+        by_name.setdefault(re.sub(r"\s+", " ", c["name"]).strip().lower(), c["key"])
+    ids, desc_col = [0], -1
+    head = [h.lower() for h in rows[0]] if rows else []
+    if head and all(len(h) <= 40 for h in head) and any("descri" in h for h in head):  # a header row
+        desc_col = next(i for i, h in enumerate(head) if "descri" in h)
+        ids = [i for i, h in enumerate(head) if i != desc_col and any(w in h for w in ("code", "number", "id", "name",
+                                                                                       "title", "course"))] or [0]
+        rows = rows[1:]
+    found: dict[str, str] = {}
+    missed: list[str] = []
+    for r in rows:
+        if len(r) < 2:
+            continue
+        description = _text(r[desc_col], CATALOG_TEXT)
+        names = [r[i] for i in ids if i < len(r) and r[i]]
+        key = None
+        for n in names:
+            low = re.sub(r"\s+", " ", n).strip().lower()
+            key = by_code.get(low) or by_key.get(course_key(n).lower()) or by_name.get(low)
+            if key:
+                break
+        if key and description:
+            found[key] = description
+        elif description:
+            missed.append(" / ".join(names) or r[0])
+    return found, missed
+
+
+@bp.route("/api/curriculum/catalog", methods=["POST"])
+@_guard
+def save_catalog(access):
+    """Leads paste the published course descriptions; each course page that
+    has none yet starts from its catalog text (teachers can change it)."""
+    if not access["lead"]:
+        raise Refusal(403, "Only curriculum leads can add catalog descriptions.")
+    body = request.get_json(silent=True) or {}
+    year = current_year()
+    lists = lists_doc(year)
+    if body.get("clear"):
+        _save_lists(year, {"catalog": {}})
+        return jsonify({"ok": True, "matched": 0, "missed": [], "count": 0})
+    courses = build_map(year, lists, include_hidden=True)["courses"]
+    found, missed = read_catalog(str(body.get("text") or "")[:400_000], courses)
+    if not found and not missed:
+        raise Refusal(400, "Paste rows with a course code or name and its description.")
+    catalog = {**lists["catalog"], **found}
+    _save_lists(year, {"catalog": catalog})
+    current_app.logger.info("curriculum catalog: %s descriptions added by user %s", len(found), _me()["id"])
+    return jsonify({"ok": True, "matched": len(found), "missed": missed[:50], "count": len(catalog)})
 
 
 def _save_lists(year: str, changes: dict) -> None:
