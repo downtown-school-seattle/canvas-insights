@@ -18,6 +18,13 @@ under **Unreleased**; a test checks that each one is signed.
   Canvas message, as do students. The setup check shows whether emails are
   going out. *(Hudson, suggested by Kelsey)*
 
+- Scope & sequence: curriculum leads can paste the course descriptions the
+  school already publishes (Shared lists → Courses), from a spreadsheet or a
+  CSV export. A course page without a description starts from it, the course
+  page shows it until the page has its own, and the course guide uses it.
+  Teachers can switch back to it with **Use the catalog description**.
+  *(Hudson, suggested by CjO)*
+
 - Work recovery: starting a plan can't make duplicates (a retry or double
   click gives back the same plan), and messaging teachers is its own step, so
   a slow Canvas no longer makes a started plan look like it failed. Courses

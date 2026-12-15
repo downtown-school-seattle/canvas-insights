@@ -41,7 +41,7 @@
     {% for c in dc %}
       <h3>{{ c.name }}{% if c.code %} <span class="meta">{{ c.code }}</span>{% endif %}</h3>
       <p class="meta">{% if c.grades %}Grades {{ c.grades }}{% endif %}{% if c.terms %}{% if c.grades %} · {% endif %}{{ c.terms | join(", ") }}{% endif %}</p>
-      {% if c.page.description %}<p class="pre">{{ c.page.description }}</p>{% else %}<p class="empty">No description yet.</p>{% endif %}
+      {% if c.page.description %}<p class="pre">{{ c.page.description }}</p>{% elif c.catalog %}<p class="pre">{{ c.catalog }}</p>{% else %}<p class="empty">No description yet.</p>{% endif %}
     {% endfor %}
     {% endif %}
   {% endfor %}

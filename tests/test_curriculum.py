@@ -547,3 +547,35 @@ def test_review_record_keeps_every_review_across_years(cmap_app, fake):
     assert [r["outcome"] for r in detail["review_record"]][:1] == ["changed"] and detail["review_record"][-1]["year"] == "2024-25"
     doc = lead.get("/api/curriculum/export/reviews").get_data(as_text=True)
     assert "Course review record" in doc and "Tim Morris" in doc and "Add inequalities." in doc and "Mar 1, 2025" in doc
+
+
+# --- Catalog descriptions -------------------------------------------------------
+
+
+def test_reading_catalog_rows():
+    from insights.curriculum import read_catalog
+
+    courses = [{"key": "MATH-ALG1", "code": "MATH-ALG1", "name": "Algebra 1"},
+               {"key": "SCI-CHEM", "code": "SCI-CHEM", "name": "Chemistry"}]
+    found, missed = read_catalog("MATH-ALG1\tA description of linear functions and more.\n", courses)
+    assert found == {"MATH-ALG1": "A description of linear functions and more."}  # not taken for a header row
+    found, missed = read_catalog("MATH-ALG1\tLinear functions and more.\nchemistry\tAtoms, bonds.\nART9\tDrawing.", courses)
+    assert found == {"MATH-ALG1": "Linear functions and more.", "SCI-CHEM": "Atoms, bonds."} and missed == ["ART9"]
+    csv_text = 'Course Name,Code,Description\nChemistry,,"Atoms, bonds, and\nreactions."\nAlgebra 1,MATH-ALG1,Lines.\n'
+    found, missed = read_catalog(csv_text, courses)
+    assert found == {"SCI-CHEM": "Atoms, bonds, and\nreactions.", "MATH-ALG1": "Lines."} and missed == []
+
+
+def test_leads_paste_catalog_descriptions_that_start_course_pages(teacher, admin):
+    assert teacher.get("/api/curriculum").status_code == 200  # loads the teacher's courses
+    assert teacher.post("/api/curriculum/catalog", {"text": "MATH-ALG1\tX"}).status_code == 403
+    resp = admin.post("/api/curriculum/catalog", {"text": "Code\tDescription\nMATH-ALG1\tAlgebra 1 studies functions.\nNOPE\tGone."})
+    assert resp.status_code == 200, resp.data
+    assert resp.get_json()["matched"] == 1 and resp.get_json()["missed"] == ["NOPE"]
+    alg = next(c for c in teacher.get("/api/curriculum").get_json()["courses"] if c["key"] == "MATH-ALG1")
+    assert alg["catalog"] == "Algebra 1 studies functions." and alg["page"]["description"] == ""
+    doc = admin.get(f"/api/curriculum/export/guide?year={year()}")
+    assert doc.status_code == 200 and "Algebra 1 studies functions." in doc.get_data(as_text=True)
+    assert admin.post("/api/curriculum/catalog", {"clear": True}).get_json()["count"] == 0
+    alg = next(c for c in teacher.get("/api/curriculum").get_json()["courses"] if c["key"] == "MATH-ALG1")
+    assert alg["catalog"] == ""

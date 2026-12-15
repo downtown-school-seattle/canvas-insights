@@ -8,8 +8,10 @@ summatives so you don't retype them.
 2. Your courses are first. Open one and choose **Write this course's page**
    (or **Edit**). If you taught it last year, **Start from** last year copies
    your units.
-3. Add the **course description**: what students study and why. If the course
-   already has one, paste it in.
+3. Add the **course description**: what students study and why. If your
+   curriculum leads added the catalog descriptions, it's already filled in:
+   change it only if the course is taught differently now. Otherwise, paste
+   the course's existing description in.
 4. Add your **units**. A quick start: in the list of summatives at the
    bottom, check the ones that belong together and choose **Start a unit with
    the checked summatives**. Then, for each unit:

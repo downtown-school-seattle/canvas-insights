@@ -351,7 +351,9 @@
     }
     parts.push(el("section", { class: "sheet pad" }, [
       el("h3", { class: "sheet-h", text: "Course description" }),
-      c.page.description ? el("p", { class: "prose", text: c.page.description }) : el("p", { class: "muted", text: "No description yet." }),
+      c.page.description ? el("p", { class: "prose", text: c.page.description })
+        : c.catalog ? el("div", {}, [el("p", { class: "prose", text: c.catalog }), el("p", { class: "fine muted", text: "From the course catalog, until the course page has its own." })])
+          : el("p", { class: "muted", text: "No description yet." }),
     ]));
 
     const unitsSection = el("section", { class: "units" }, [el("h3", { class: "section-h", text: "Units" })]);
@@ -571,7 +573,7 @@
 
   function draftFrom(c, detail) {
     return {
-      description: c.page.description || "",
+      description: c.page.description || c.catalog || "",
       status: c.page.status || "draft",
       types: Object.assign({}, detail.types || {}),
       units: JSON.parse(JSON.stringify(c.page.units || [])).map((u, i, all) => Object.assign(
@@ -618,8 +620,15 @@
       el("p", { class: "lede", text: "Describe the course as it is taught now. Open a unit to write it; check items from the shared lists and add a sentence on how each shows up." }),
       el("section", { class: "sheet" }, [el("div", { class: "field desc-field" }, [
         el("label", { for: "desc", text: "Course description" }),
-        el("p", { class: "hint", text: "What students study and why. If the course already has a description, paste it here. The course guide uses this text." }),
-        desc])]),
+        el("p", { class: "hint", text: !c.page.description && c.catalog
+          ? "Filled in from the course catalog. Change it if the course is taught differently now; it's kept when you save. The course guide uses this text."
+          : "What students study and why. If the course already has a description, paste it here. The course guide uses this text." }),
+        desc,
+        c.catalog && c.page.description && c.page.description.trim() !== c.catalog.trim()
+          ? el("p", {}, el("button", { class: "control quiet", type: "button", text: "Use the catalog description", on: { click: () => {
+            if (draft.description.trim() && !confirm("Replace this description with the one from the course catalog?")) return;
+            draft.description = c.catalog; desc.value = c.catalog; desc.focus();
+          } } })) : null])]),
       el("h3", { class: "section-h", text: "Units" }),
       unitsBox,
       el("p", { class: "unit-adds" }, [el("button", { class: "control", type: "button", text: "Add a unit", on: { click: () => {
@@ -1326,6 +1335,40 @@
     ]);
   }
 
+  // Course descriptions pasted from the catalog (the school's information
+  // system or website). A course page with no description starts from it.
+  function catalogPanel() {
+    const have = data.allCourses.filter((c) => c.catalog).length;
+    const box = el("textarea", { id: "catalog", rows: "6", placeholder: "Code or name [tab] Description\nMATH101\tAlgebra 1 builds…" });
+    const msg = el("p", { class: "status", role: "status" });
+    const missed = el("div");
+    const send = async (body) => {
+      msg.textContent = "Saving…"; msg.className = "status"; missed.replaceChildren();
+      try {
+        const out = await api("/api/curriculum/catalog", body);
+        if (body.clear) { msg.textContent = "Removed the catalog descriptions."; }
+        else {
+          msg.textContent = "Matched " + out.matched + " course" + (out.matched === 1 ? "" : "s") + ". " + out.count + " now have a catalog description.";
+          box.value = "";
+          if (out.missed.length) missed.replaceChildren(el("p", { class: "muted", text: "No course matched: " + out.missed.join("; ") + ". Check the code or name against the list above." }));
+        }
+        await load(year);  // the map and course pages pick them up
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    return el("section", { class: "sheet pad" }, [
+      el("h3", { class: "sheet-h", text: "Course descriptions from the catalog" }),
+      el("p", { class: "muted", text: "Paste the descriptions your school already publishes, one course per row: its code or name, then the description. Copy two columns from a spreadsheet, or paste a CSV export with Code, Name and Description columns. A course page without a description starts from this text, and the course guide shows it until the page has its own." }),
+      el("label", { for: "catalog", class: "visually-hidden", text: "Catalog descriptions" }), box,
+      missed,
+      el("div", { class: "form-foot" }, [
+        el("button", { class: "control primary", type: "button", text: "Add descriptions", on: { click: () => { if (box.value.trim()) send({ text: box.value }); } } }),
+        have ? el("button", { class: "control quiet", type: "button", text: "Remove all " + have, on: { click: () => { if (confirm("Remove every catalog description? Course pages keep what they've saved.")) send({ clear: true }); } } }) : null,
+        msg,
+      ]),
+      have ? el("p", { class: "fine muted", text: have + " course" + (have === 1 ? " has" : "s have") + " a catalog description." }) : null,
+    ]);
+  }
+
   function renderLists(section, dept) {
     renderNav("lists");
     const lists = data.lists;
@@ -1377,6 +1420,8 @@
         el("div", { class: "table-wrap" }, t),
         el("div", { class: "pad form-foot" }, [el("button", { class: "control primary", type: "button", text: "Save", on: { click: () => saveLists({ courses: meta }, msg) } }), msg]),
       ]));
+
+      parts.push(catalogPanel());
 
       // Courses that aren't in Canvas.
       const manual = (lists.manual || []).map((m) => Object.assign({}, m));
