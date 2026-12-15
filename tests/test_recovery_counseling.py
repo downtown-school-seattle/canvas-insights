@@ -145,9 +145,19 @@ def test_work_recovery_from_start_to_finish(rapp, fake, noor, teacher):
     body = {"kind": "absence", "student_id": DEVON, "student_name": "Devon Dogwood", "student_email": "devon@school.test",
             "start": str(t - timedelta(days=10)), "end": str(t - timedelta(days=3)), "respond_by": str(t + timedelta(days=3)),
             "course_ids": [], "extra_courses": [{"id": COURSE_ID, "name": "Algebra 1"}], "note": "Back on Monday."}
-    r = noor.post("/api/recovery/plans", body)
+    r = noor.post("/api/recovery/plans", {**body, "request_id": "form-1"})
     assert r.status_code == 201, r.get_json()
     pid = r.get_json()["id"]
+    # Trying again after an error, or a double click, gives back the same plan.
+    again = noor.post("/api/recovery/plans", {**body, "request_id": "form-1"})
+    assert again.status_code == 200 and again.get_json() == {"id": pid, "existing": True}
+    assert noor.post("/api/recovery/plans", {**body, "request_id": "form-2"}).get_json()["id"] == pid  # same plan minutes ago
+    # A typed-in course gets its teachers from Canvas, and they're messaged once, by a second request.
+    before = len(fake.messages)
+    out = noor.post(f"/api/recovery/plans/{pid}/notify").get_json()
+    assert out["sent"] == 1 and len(fake.messages) == before + 1
+    assert out["courses"][0]["teachers"][0]["messaged_at"]
+    assert noor.post(f"/api/recovery/plans/{pid}/notify").get_json()["sent"] == 0  # not twice
 
     # The teacher finds it through their course, and sees the work from Canvas.
     mine = teacher.get("/api/recovery").get_json()

@@ -73,24 +73,25 @@ def join(names: list[str]) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def to_teachers(client: CanvasClient, courses: list[dict], subject, body, first: bool = False) -> int:
+def to_teachers(client: CanvasClient, courses: list[dict], subject, body, first: bool = False, who: bool = False):
     """One message per teacher, naming all of their classes involved.
 
     `courses` are dicts with "id", "name" and "teacher_ids"; `subject` and
     `body` are functions of the joined class names ("Algebra 1 and
     Chemistry"). With first=True, it's a first ask, which a school may
-    leave to the daily summary. Returns how many teachers were messaged."""
+    leave to the daily summary. Returns how many teachers were messaged
+    (with who=True, their ids)."""
     if first and not first_right_away():
-        return 0
+        return [] if who else 0
     by_teacher: dict[int, list[dict]] = {}
     for c in courses:
         for t in c.get("teacher_ids") or []:
             if t and c not in by_teacher.setdefault(int(t), []):
                 by_teacher[int(t)].append(c)
-    sent = 0
+    sent = []
     for tid, cs in by_teacher.items():
         names = join([c.get("name", "") for c in cs])
         cid = cs[0].get("id")
         if send(client, [tid], subject(names), body(names), int(cid) if str(cid or "").isdigit() else None):
-            sent += 1
-    return sent
+            sent.append(tid)
+    return sent if who else len(sent)

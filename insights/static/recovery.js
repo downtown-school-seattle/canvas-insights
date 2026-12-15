@@ -131,6 +131,7 @@
     const respond = el("input", { type: "date", value: addDays(todayIso(), 4) });
     const note = el("textarea", { rows: "3", maxlength: "2000", placeholder: "What teachers should keep in mind, e.g. the student may still be recovering; focus on what's essential. Keep medical details out." });
     const notify = el("input", { type: "checkbox", checked: true });
+    const requestId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     const msg = el("div", { "aria-live": "polite" });
     const go = el("button", { type: "submit", class: "control primary", text: "Start the plan" });
     const endField = field("Last day away", end, "Actual or expected.");
@@ -194,13 +195,28 @@
       if (student && !ids.length) problems.push("Choose at least one class.");
       if (problems.length) return msg.replaceChildren(status("error", problems.join(" ")));
       const done = busy(go, "Starting…");
+      let out;
       try {
-        const out = await api("/api/recovery/plans", { kind: kindNow(), student_id: student.id, student_name: student.name, student_email: student.email || "",
-          start: start.value, end: kindNow() === "absence" ? (end.value || start.value) : "", respond_by: respond.value, course_ids: ids, note: note.value, notify: notify.checked });
-        flash = "Plan started." + (out.messaged ? " " + plural(out.messaged, "class", "classes") + "' teachers were sent a message." : "");
-        base = await api("/api/recovery");
-        location.hash = "#plan/" + out.id;
-      } catch (err) { done(); msg.replaceChildren(status("error", err.message)); }
+        // The same request id on a retry gives back the same plan, never a second one.
+        out = await api("/api/recovery/plans", { kind: kindNow(), student_id: student.id, student_name: student.name, student_email: student.email || "",
+          start: start.value, end: kindNow() === "absence" ? (end.value || start.value) : "", respond_by: respond.value, course_ids: ids, note: note.value, request_id: requestId });
+      } catch (err) {
+        done();
+        msg.replaceChildren(status("error", err.message + " If you try again, you won't get a second plan."));
+        return;
+      }
+      const notes = [out.existing ? "This plan was already started." : "Plan started."];
+      if (out.no_teachers && out.no_teachers.length) notes.push("Canvas didn't list a teacher for " + out.no_teachers.join(", ") + ", so nobody there was messaged; fill in that part yourself or add the teacher in Canvas.");
+      if (notify.checked && !out.existing) {
+        go.textContent = "Messaging teachers…";
+        try {
+          const m = await api("/api/recovery/plans/" + out.id + "/notify", {});
+          notes.push(m.later ? "Teachers will see it in their next summary email (Settings → Messages and emails)." : m.sent ? plural(m.sent, "teacher") + " sent a Canvas message." : "");
+        } catch (err) { notes.push("Messaging teachers didn't work (" + err.message + "). Use Message teachers on the plan to try again."); }
+      }
+      flash = notes.filter(Boolean).join(" ");
+      try { base = await api("/api/recovery"); } catch (e) { /* the plan page loads it */ }
+      location.hash = "#plan/" + out.id;
     });
     syncKind();
     view.replaceChildren(form);
@@ -249,7 +265,10 @@
       ]),
       el("ul", { class: "plain strip-list" }, p.courses.map((c) => el("li", { class: "strip-item st-" + c.status }, [
         el("a", { href: "#plan/" + p.id + "/c" + c.course_id, text: c.name, on: { click: (e) => { e.preventDefault(); const t = document.getElementById("c" + c.course_id); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); } } }),
-        el("span", { class: "muted", text: (c.teacher_names || []).join(", ") || "Teacher not listed" }),
+        el("span", { class: "strip-teachers muted" }, c.teachers && p.relation === "coordinator"
+          ? (c.teachers.length ? c.teachers.map((t) => el("span", { class: "strip-teacher", title: t.messaged_at ? "Messaged " + shortDate(t.messaged_at) : "Not messaged yet" }, [t.name,
+            c.status === "waiting" && p.messaged_tracked ? el("span", { class: t.messaged_at ? "msg-yes" : "msg-no", text: t.messaged_at ? " · messaged" : " · not messaged" }) : null])) : [el("span", { class: "msg-no", text: "No teacher in Canvas" })])
+          : (c.teacher_names || []).join(", ") || "Teacher not listed"),
         el("span", { class: "state st-" + c.status, text: STATUS[c.status] || c.status }),
       ]))),
     ]);
@@ -316,12 +335,12 @@
         due.addEventListener("change", () => { r.due = due.value; });
         const note = el("input", { type: "text", value: r.note || "", maxlength: "1000", placeholder: r.decision === "modified" ? "What's different, e.g. answer questions 1–6 only" : "Note for the student (optional)", "aria-label": "Note for " + r.name });
         note.addEventListener("input", () => { r.note = note.value; });
-        const st = r.assignment_id ? (r.excused ? el("span", { class: "pill", text: "Excused in Canvas" }) : r.turned_in ? el("span", { class: "pill ok", text: "Turned in" }) : r.missing ? el("span", { class: "pill gap", text: "Missing" }) : el("span", { class: "pill", text: "Not turned in" })) : el("span", { class: "pill", text: "Added by you" });
+        const st = r.assignment_id ? (r.excused ? el("span", { class: "pill", text: "Excused in Canvas" }) : r.turned_in ? el("span", { class: "pill ok", text: "Turned in" }) : r.missing ? el("span", { class: "pill gap", text: "Missing" }) : el("span", { class: "pill", text: "Not turned in" })) : el("span", { class: "pill", text: "Not in Canvas" });
         return el("div", { class: "work-row dec-" + (r.decision || "none") }, [
           el("div", { class: "wr-name" }, [r.kind ? el("span", { class: "kind kind-" + r.kind, text: r.kind }) : null,
-            r.url ? el("a", { href: r.url, target: "_blank", rel: "noopener", text: r.name }) : el("strong", { text: r.name }),
-            el("span", { class: "muted", text: r.due_at ? " due " + dueText(r.due_at) : "" }), " ", st,
-            !r.assignment_id ? el("button", { type: "button", class: "control danger-quiet small", text: "Remove", on: { click: () => { state.splice(i, 1); drawRows(); } } }) : null]),
+            r.url ? el("a", { href: r.url, target: "_blank", rel: "noopener", text: r.name }) : el("span", { class: "wr-title", text: r.name }),
+            r.due_at ? el("span", { class: "muted", text: "due " + dueText(r.due_at) }) : null, st,
+            !r.assignment_id ? el("button", { type: "button", class: "control danger-quiet small wr-remove", text: "Remove", on: { click: () => { state.splice(i, 1); drawRows(); } } }) : null]),
           el("div", { class: "seg-group", role: "radiogroup", "aria-label": "What to do with " + r.name }, radios),
           r.decision === "required" || r.decision === "modified" ? el("label", { class: "wr-due" }, ["By ", due]) : null,
           r.decision && r.decision !== "done" ? note : null,
@@ -407,9 +426,16 @@
     const remind = el("button", { type: "button", class: "control", text: "Remind teachers who haven't filled in", disabled: !p.courses.some((c) => c.status === "waiting") });
     remind.addEventListener("click", async () => {
       const done = busy(remind, "Sending…");
-      try { const out = await api("/api/recovery/plans/" + p.id + "/remind", {}); msg.textContent = "Sent " + plural(out.sent, "reminder") + "."; msg.className = "status ok"; }
+      try { const out = await api("/api/recovery/plans/" + p.id + "/remind", {}); flash = "Sent " + plural(out.sent, "reminder") + "."; redraw(out); return; }
       catch (e) { msg.textContent = e.message; msg.className = "status error"; }
       done();
+    });
+    const unsent = p.status !== "closed" && p.messaged_tracked ? p.courses.filter((c) => c.status === "waiting").flatMap((c) => (c.teachers || []).filter((t) => !t.messaged_at)) : [];
+    const first = unsent.length ? el("button", { type: "button", class: "control primary", text: "Message " + plural(new Set(unsent.map((t) => t.id)).size, "teacher") + " not messaged yet" }) : null;
+    if (first) first.addEventListener("click", async () => {
+      const done = busy(first, "Sending…");
+      try { const out = await api("/api/recovery/plans/" + p.id + "/notify", {}); flash = out.later ? "Teachers will see it in their next summary email." : "Sent " + plural(out.sent, "message") + "."; redraw(out); }
+      catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
     });
     const toggle = el("button", { type: "button", class: "control", text: p.status === "closed" ? "Reopen the plan" : "Close the plan (the student is caught up)" });
     toggle.addEventListener("click", async () => {
@@ -432,7 +458,7 @@
       try { redraw(await api("/api/recovery/plans/" + p.id + "/courses", { remove: removeSel.value })); } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
     });
     return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Coordinator" }),
-      el("div", { class: "row wrap" }, [remind, toggle]),
+      el("div", { class: "row wrap" }, [first, remind, toggle]),
       el("details", {}, [el("summary", { text: "Change the classes" }), el("div", { class: "row wrap" }, [addId, addName, add, removeSel])]),
       p.log.length ? el("details", {}, [el("summary", { text: "History" }), el("ul", { class: "plain small" }, p.log.map((h) => el("li", { text: shortDate(h.at) + " · " + h.by + ": " + h.what })))]) : null,
       el("div", { class: "form-foot" }, del), msg]);

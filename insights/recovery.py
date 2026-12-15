@@ -232,13 +232,18 @@ def _payload(doc: dict, rel: str) -> dict:
     for cid, c in sorted((doc.get("courses") or {}).items(), key=lambda kv: kv[1].get("name", "").lower()):
         view = _course_view(c, rel)
         view["course_id"] = int(cid)
+        if rel == "coordinator":
+            m = _messaged(doc) if "messaged" in doc else {}
+            view["teachers"] = [{"id": t, "name": n, "messaged_at": m.get(str(t), "")}
+                                for t, n in zip(c.get("teacher_ids") or [], c.get("teacher_names") or [])]
         view["mine"] = rel == "teacher" and _mine_to_fill(doc, cid, teaching)
         view["can_edit"] = view["mine"] or rel == "coordinator"
         courses.append(view)
     out = summary(doc)
     out.update(relation=rel, courses=courses, note=doc.get("note", ""), student_email=doc.get("student_email", "")
                if rel != "student" else "", log=list(reversed(doc.get("log") or []))[:30] if rel == "coordinator" else [],
-               lookahead_days=school_settings().absence_lookahead_days)
+               lookahead_days=school_settings().absence_lookahead_days,
+               messaged_tracked="messaged" in doc)  # plans started before this was kept don't say
     return out
 
 
@@ -279,6 +284,49 @@ def _student_courses(client: CanvasClient, student_id: int) -> list[dict]:
         if active_course(c, today):
             out.append({"id": c["course_id"], "name": c.get("name", ""), "code": c.get("code", ""), "teachers": []})
     return out
+
+
+def _fill_teachers(client: CanvasClient, courses: list[dict]) -> None:
+    """Canvas sometimes lists a course without its teachers for the
+    coordinator (or it was typed in): ask the course itself."""
+    for c in courses:
+        if c.get("teachers"):
+            continue
+        try:
+            rows = client.get_all(f"/courses/{c['id']}/enrollments", {"type[]": ["TeacherEnrollment"], "per_page": 50})
+            seen = {}
+            for e in rows:
+                if e.get("type", "TeacherEnrollment") == "TeacherEnrollment" and e.get("user_id"):
+                    seen[int(e["user_id"])] = (e.get("user") or {}).get("name") or ""
+            c["teachers"] = [{"id": i, "name": n} for i, n in seen.items()]
+        except CanvasError as e:
+            current_app.logger.info("recovery: teachers for %s: %s", c["id"], e)
+
+
+def _messaged(doc: dict) -> dict:
+    return doc.get("messaged") or {}
+
+
+def _first_ask(client: CanvasClient, doc: dict, only: set[int] | None = None) -> list[int]:
+    """Message each teacher in the plan who hasn't been asked yet: one
+    message per teacher naming all their classes. Returns who got one."""
+    from . import notify
+
+    done = {int(t) for t in _messaged(doc)}
+    courses = [{"id": int(cid), "name": c.get("name", ""),
+                "teacher_ids": [t for t in c.get("teacher_ids") or [] if t not in done and (only is None or t in only)]}
+               for cid, c in (doc.get("courses") or {}).items() if c.get("status") == "waiting"]
+    if not any(c["teacher_ids"] for c in courses):
+        return []
+    name = doc.get("student_name", "")
+    label = "a long absence" if doc.get("kind") == "absence" else "joining mid-year"
+    respond_by = _date(doc.get("respond_by")) if doc.get("respond_by") else None
+    by = f" by {respond_by.strftime('%a %b')} {respond_by.day}" if respond_by else ""
+    return notify.to_teachers(
+        client, courses, lambda names: f"Work recovery: {name}",
+        lambda names: f"{name} needs a work recovery plan after {label}, for {names}. The work from that time is "
+                      f"already listed from Canvas: please sort what's required, modified or excused in "
+                      f"{school_settings().menu_label} > Work recovery{by}.", first=True, who=True)
 
 
 def _window(doc: dict, client: CanvasClient, course_id: int) -> tuple[datetime | None, datetime]:
@@ -446,6 +494,16 @@ def create():
         raise Refusal(400, "The last day is before the first.")
     respond_by = _date(body.get("respond_by"), "Respond by")
     chosen = {int(c) for c in body.get("course_ids") or [] if str(c).isdigit()}
+    me = _me()
+    # Starting twice (a double click, or trying again after an error) gives back the same plan.
+    request_id = _text(body.get("request_id"), 64)
+    for d in _store().query(PLANS, "student_id", "==", student_id):
+        same_form = request_id and d.get("request_id") == request_id
+        just_now = (d.get("created_by_id") == me["id"] and d.get("kind") == kind and d.get("start") == str(start)
+                    and d.get("status") == "open" and (parse_time(d.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc))
+                    > _now() - timedelta(minutes=15))
+        if same_form or just_now:
+            return jsonify({"id": d["id"], "existing": True}), 200
     client = _client()
     courses = [c for c in _student_courses(client, student_id) if c["id"] in chosen]
     for extra in body.get("extra_courses") or []:
@@ -455,9 +513,10 @@ def create():
                             "code": "", "teachers": []})
     if not courses:
         raise Refusal(400, "Choose at least one class.")
+    _fill_teachers(client, courses)
     name = _text(body.get("student_name"), 200)
     email = _text(body.get("student_email"), 200).lower()
-    me, now = _me(), _iso(_now())
+    now = _iso(_now())
     from .desk import _class_year
 
     doc = {
@@ -473,22 +532,46 @@ def create():
                                    "status": "waiting", "items": [], "notes": "", "sessions_missed": None,
                                    "prefilled": False} for c in courses},
         "log": [{"at": now, "by": me["name"], "what": "Started the plan"}],
+        "request_id": request_id, "messaged": {},
     }
     doc_id = _store().create(PLANS, doc)
-    sent = 0
-    if body.get("notify", True):
-        from . import notify
-
-        label = "a long absence" if kind == "absence" else "joining mid-year"
-        by = f" by {respond_by.strftime('%a %b')} {respond_by.day}" if respond_by else ""
-        sent = notify.to_teachers(
-            client, [{"id": c["id"], "name": c["name"], "teacher_ids": [t["id"] for t in c["teachers"]]} for c in courses],
-            lambda names: f"Work recovery: {name}",
-            lambda names: f"{name} needs a work recovery plan after {label}, for {names}. The work from that time is "
-                          f"already listed from Canvas: please sort what's required, modified or excused in "
-                          f"{school_settings().menu_label} > Work recovery{by}.", first=True)
     current_app.logger.info("recovery plan %s started by user %s", doc_id, me["id"])
-    return jsonify({"id": doc_id, "messaged": sent}), 201
+    # Teachers are messaged by a second request (/notify), so a slow Canvas can't
+    # make starting the plan look like it failed.
+    return jsonify({"id": doc_id, "no_teachers": [c["name"] for c in courses if not c["teachers"]]}), 201
+
+
+@bp.route("/api/recovery/plans/<doc_id>/notify", methods=["POST"])
+@_guard
+def notify_teachers(doc_id):
+    """Message the plan's teachers who haven't been asked yet. Safe to repeat."""
+    doc, rel = _plan(doc_id)
+    if rel != "coordinator":
+        raise Refusal(403, "Only coordinators message teachers.")
+    from . import notify
+
+    if not notify.first_right_away():
+        return jsonify({"sent": 0, "later": True, **_payload(doc, rel)})
+    got = _first_ask(_client(), doc)
+    saved = _record_messaged(doc_id, got, "Messaged")
+    return jsonify({"sent": len(got), "later": False, **_payload(saved, rel)})
+
+
+def _record_messaged(doc_id: str, got: list[int], what: str) -> dict:
+    now = _iso(_now())
+
+    def change(d):
+        m = dict(d.get("messaged") or {})
+        for t in got:
+            m[str(t)] = now
+        d["messaged"] = m
+        if got:
+            _log(d, f"{what} {len(got)} teacher{'s' if len(got) != 1 else ''}")
+        return d
+
+    saved = _store().update(PLANS, doc_id, change)
+    saved["id"] = doc_id
+    return saved
 
 
 @bp.route("/api/recovery/plans/<doc_id>")
@@ -659,17 +742,12 @@ def remind(doc_id):
 
     waiting = [{"id": int(cid), "name": c.get("name", ""), "teacher_ids": c.get("teacher_ids") or []}
                for cid, c in (doc.get("courses") or {}).items() if c.get("status") == "waiting"]
-    sent = notify.to_teachers(_client(), waiting, lambda names: f"Reminder: work recovery for {doc.get('student_name', '')}",
-                              lambda names: f"{doc.get('student_name', '')}'s work recovery plan is still waiting for your "
-                                            f"part for {names}. It's in {school_settings().menu_label} > Work recovery, "
-                                            "with the work already listed from Canvas.")
-
-    def change(d):
-        _log(d, f"Reminded {sent} teacher{'s' if sent != 1 else ''}")
-        return d
-
-    _store().update(PLANS, doc_id, change)
-    return jsonify({"sent": sent})
+    got = notify.to_teachers(_client(), waiting, lambda names: f"Reminder: work recovery for {doc.get('student_name', '')}",
+                             lambda names: f"{doc.get('student_name', '')}'s work recovery plan is still waiting for your "
+                                           f"part for {names}. It's in {school_settings().menu_label} > Work recovery, "
+                                           "with the work already listed from Canvas.", who=True)
+    saved = _record_messaged(doc_id, got, "Reminded")
+    return jsonify({"sent": len(got), **_payload(saved, rel)})
 
 
 @bp.route("/api/recovery/plans/<doc_id>/status", methods=["POST"])
@@ -711,7 +789,9 @@ def change_courses(doc_id):
         if add and str(add.get("id", "")).isdigit():
             cid = str(add["id"])
             known = {str(c["id"]): c for c in _student_courses(_client(), d["student_id"])}
-            c = known.get(cid) or {"name": _text(add.get("name"), 200) or f"Course {cid}", "code": "", "teachers": []}
+            c = known.get(cid) or {"id": int(cid), "name": _text(add.get("name"), 200) or f"Course {cid}", "code": "", "teachers": []}
+            c.setdefault("id", int(cid))
+            _fill_teachers(_client(), [c])
             d.setdefault("courses", {})[cid] = {"name": c["name"], "code": c.get("code", ""),
                                                 "teacher_ids": [t["id"] for t in c.get("teachers") or []],
                                                 "teacher_names": [t["name"] for t in c.get("teachers") or []],
