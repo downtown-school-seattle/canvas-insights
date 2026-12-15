@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- When Google refuses domain-wide delegation, the error now names the
+  service account, the address it tried to act as and the scope, instead of
+  always saying "the calendar organizer". *(Hudson)*
+
 - Setup check: the nightly job line now names the step that failed and why,
   a new **Sending email** line shows when Gmail refuses mail (usually missing
   Gmail delegation, with the fix), and **Summary email** no longer says "Off"

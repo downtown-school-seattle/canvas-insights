@@ -96,9 +96,10 @@ class GoogleAuth:
             timeout=10,
         )
         if resp.status_code != 200:
-            raise GoogleError("Google refused to let Insights act as the calendar organizer "
-                              f"(HTTP {resp.status_code}: {resp.text[:200]}). Check domain-wide "
-                              "delegation for this service account in the Google Admin console.")
+            raise GoogleError(f"Google refused to let {sa} act as {subject} with {scope} "
+                              f"(HTTP {resp.status_code}: {resp.text[:200]}). In the Google Admin console, "
+                              "domain-wide delegation needs this account's client ID (gcloud iam "
+                              "service-accounts describe it, uniqueId) with exactly that scope.")
         data = resp.json()
         with self._lock:
             self._tokens[key] = (data["access_token"], time.time() + int(data.get("expires_in", 3000)))
