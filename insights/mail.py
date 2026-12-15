@@ -36,6 +36,27 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+GMAIL_STATUS = ("app_meta", "gmail")  # the jobs' last Gmail result, for the app and the setup check
+
+
+def record_gmail(store, ok: bool, error: str = "") -> None:
+    """Remember whether the last email the jobs tried went out. The app stops
+    queuing emails (and uses Canvas messages) while Gmail is failing."""
+    try:
+        store.put(*GMAIL_STATUS, {"ok": ok, "at": now_iso(), "error": error[:300]})
+    except Exception as e:  # noqa: BLE001 - only bookkeeping
+        log.warning("couldn't record the Gmail result: %s", e)
+
+
+def gmail_failing(store) -> str:
+    """The last Gmail error, if the last email the jobs tried failed."""
+    try:
+        last = store.get(*GMAIL_STATUS) or {}
+    except Exception:  # noqa: BLE001
+        return ""
+    return "" if last.get("ok", True) else (last.get("error") or "Gmail refused the last email.")
+
+
 def gmail_send(http, auth, sender: str, to: str, subject: str, body: str, reply_to: str = "") -> None:
     msg = EmailMessage()
     msg["To"], msg["From"], msg["Subject"] = to, sender, subject
