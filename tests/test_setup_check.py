@@ -56,3 +56,24 @@ def test_about_your_school_settings(admin, rapp):  # noqa: F811
         settings_store.forget()
         s = settings_store.school()
     assert (s.name, s.timezone, s.year_start_month) == ("Hill School", "America/New_York", 8)
+
+
+def test_setup_check_names_the_failing_step_and_a_gmail_problem(admin, rapp):  # noqa: F811
+    from insights import mail
+
+    store = rapp.extensions["request_store"]
+    store.put("app_meta", "nightly", {"at": "2099-01-01T00:00:00Z", "ok": False,
+                                      "failed": {"reminders": "couldn't send 2 summary email(s): unauthorized_client"}})
+    mail.record_gmail(store, ok=False, error="unauthorized_client")
+    import dataclasses
+
+    before = rapp.config["SETTINGS"]
+    rapp.config["SETTINGS"] = dataclasses.replace(before, calendar_organizer="cal@school.test")
+    try:
+        lines = {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}
+    finally:
+        rapp.config["SETTINGS"] = before
+    assert "Reminders: couldn't send 2" in lines["nightly"]["detail"]
+    assert lines["email"]["status"] == "ok" and "calendar organizer" in lines["email"]["detail"]
+    assert lines["gmail"]["status"] == "fail" and "unauthorized_client" in lines["gmail"]["detail"]
+    assert "gmail.send" in lines["gmail"]["fix"]

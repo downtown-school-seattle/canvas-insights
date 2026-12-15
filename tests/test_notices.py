@@ -200,3 +200,27 @@ def test_the_nightly_job_also_sends_waiting_emails(monkeypatch):
     app.extensions["http"] = object()
     assert jobs.run(app, auth=object())
     assert calls == ["notices"]
+
+
+# --- When Gmail fails -----------------------------------------------------------------
+
+
+def test_a_gmail_failure_is_recorded_and_the_app_falls_back_to_canvas(teacher, student, notices, desk_app, fake):
+    store = desk_app.extensions["request_store"]
+    mail.record_gmail(store, ok=False, error="unauthorized_client")
+    plan(student)
+    assert outbox(desk_app) == [] and fake.messages[-1]["recipients"] == [str(TEACHER_ID)]
+    mail.record_gmail(store, ok=True)
+    assert mail.gmail_failing(store) == ""
+
+
+def test_the_job_records_whether_gmail_worked():
+    app = JobApp()
+    queue(app)
+    with pytest.raises(GoogleError):
+        jobs.send_notices(app, Gmail(fail=True), DelegatedAuth())
+    assert "HTTP 500" in mail.gmail_failing(app.extensions["request_store"])
+    app.extensions["request_store"].update(mail.OUTBOX, app.extensions["request_store"].all(mail.OUTBOX)[0]["id"],
+                                           lambda d: d.update(claimed=0))
+    assert jobs.send_notices(app, Gmail(), DelegatedAuth()) == 1
+    assert mail.gmail_failing(app.extensions["request_store"]) == ""

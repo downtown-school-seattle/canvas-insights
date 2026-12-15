@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Setup check: the nightly job line now names the step that failed and why,
+  a new **Sending email** line shows when Gmail refuses mail (usually missing
+  Gmail delegation, with the fix), and **Summary email** no longer says "Off"
+  when it's being sent from the calendar organizer. While Gmail is failing,
+  teachers get Canvas messages instead of emails that can't go out, and one
+  failed summary email no longer stops the rest. *(Hudson)*
+
 - Scope & sequence no longer calls itself "the map" anywhere on its pages,
   in Settings or in the guides, since "curriculum map" is a different
   document at some schools. **Take off the map** is now **Remove from**

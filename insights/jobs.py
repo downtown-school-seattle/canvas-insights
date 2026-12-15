@@ -202,7 +202,7 @@ def send_reminders(app, http, auth) -> int:
     store = app.extensions["request_store"]
     today = _today(school)
     todo = waiting_by_teacher(store, today)
-    sent = 0
+    sent, failed, error = 0, 0, ""
     for tid, items in todo.items():
         state = store.get(DIGEST, str(tid)) or {}
         seen = state.get("seen") or {}
@@ -215,7 +215,12 @@ def send_reminders(app, http, auth) -> int:
             if person.get("student"):
                 continue  # never to students
             subject, body = reminder_text(person.get("name", ""), items, seen, today, school.menu_label, s.canvas_base_url)
-            mail.gmail_send(http, auth, sender, person["email"], subject, body)
+            try:
+                mail.gmail_send(http, auth, sender, person["email"], subject, body)
+            except Exception as e:  # noqa: BLE001 - try everyone; they'll hear tomorrow instead
+                failed, error = failed + 1, str(e)
+                log.warning("reminders: couldn't email %s: %s", tid, e)
+                continue  # not marked as seen, so it's new again tomorrow
             sent += 1
             state["sent"] = str(today)
         elif pref != "daily":
@@ -224,6 +229,10 @@ def send_reminders(app, http, auth) -> int:
         state["seen"] = {i["key"]: seen.get(i["key"], str(today)) for i in items}
         store.put(DIGEST, str(tid), state)
     log.info("reminders: sent %s", sent)
+    if sent or failed:
+        mail.record_gmail(store, ok=bool(sent), error=error)
+    if failed:
+        raise GoogleError(f"couldn't send {failed} summary email(s) from {sender}: {error[:200]}")
     return sent
 
 
@@ -247,7 +256,7 @@ def send_notices(app, http, auth) -> int:
     if not sender:
         log.warning("notices: %s emails waiting but no REMINDER_SENDER or CALENDAR_ORGANIZER", len(waiting))
         return 0
-    sent, failed = 0, 0
+    sent, failed, last_error = 0, 0, ""
     for doc in sorted(waiting, key=lambda d: d.get("created_at", "")):
         now = time.time()
 
@@ -265,6 +274,7 @@ def send_notices(app, http, auth) -> int:
             mail.gmail_send(http, auth, sender, doc["to"], doc["subject"], doc["body"], doc.get("reply_to", ""))
         except Exception as e:  # noqa: BLE001 - try the rest, and this one again next run
             failed += 1
+            last_error = str(e)
             if doc["tries"] >= MAX_TRIES:
                 log.error("notices: gave up emailing %s (%s): %s", doc.get("to_id"), doc["subject"], e)
                 store.delete(mail.OUTBOX, doc["id"])
@@ -275,6 +285,8 @@ def send_notices(app, http, auth) -> int:
         store.delete(mail.OUTBOX, doc["id"])
         sent += 1
     log.info("notices: sent %s", sent)
+    if sent or failed:
+        mail.record_gmail(store, ok=bool(sent), error=last_error)
     if sent:
         try:  # for Settings > Setup check
             store.put("app_meta", "notices", {"at": mail.now_iso()})
@@ -626,7 +638,7 @@ def import_eval_history(app, http, auth) -> int:
 def run(app, http=None, auth=None) -> bool:
     http = http or app.extensions["http"]
     auth = auth or GoogleAuth(http)
-    ok = True
+    ok, failed = True, {}
     with app.app_context():
         for name, step in (("waiting emails", lambda: send_notices(app, http, auth)),
                            ("reminders", lambda: send_reminders(app, http, auth)),
@@ -639,10 +651,11 @@ def run(app, http=None, auth=None) -> bool:
                 step()
             except Exception as e:  # noqa: BLE001 - one failing step shouldn't stop the rest
                 ok = False
+                failed[name] = str(e)[:300]
                 log.error("nightly %s failed: %s", name, e)
         try:  # for Settings > Setup check
             app.extensions["request_store"].put("app_meta", "nightly", {
-                "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "ok": ok})
+                "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "ok": ok, "failed": failed})
         except Exception as e:  # noqa: BLE001
             log.warning("couldn't record the nightly run: %s", e)
     return ok

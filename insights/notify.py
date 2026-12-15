@@ -97,6 +97,8 @@ def _queue_emails(msgs: list[tuple[int, str, str]]) -> set[int]:
     if not msgs or not notices or not notices.enabled:
         return set()
     store = current_app.extensions["request_store"]
+    if mail.gmail_failing(store):  # the jobs can't send right now: Canvas messages until they can
+        return set()
     me = session.get("user") or {}
     reply_to = me.get("email", "") if me else ""
     footer = (f"\n\nOpen {school_settings().menu_label}: {_link()}\n\n"

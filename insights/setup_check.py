@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, session
 
-from . import __version__, settings_store
+from . import __version__, mail, settings_store
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import current_token
 from .store import StoreError
@@ -109,11 +109,25 @@ def _deployment() -> list[dict]:
     out.append(_line("calendar", "Calendar invites", "ok" if cal else "skip",
                      "Test bookings send Google Calendar invites." if cal else "Off. Test bookings work without invites.",
                      "" if cal else "Optional: docs/SETUP.md, Calendar invites."))
-    out.append(_line("email", "Summary email", "ok" if s.reminder_sender else "skip",
-                     f"Sent from {s.reminder_sender}." if s.reminder_sender else "Off: no sender set.",
-                     "" if s.reminder_sender else "Optional: set REMINDER_SENDER (docs/SETUP.md, Nightly job)."))
     store = current_app.extensions["request_store"]
     sender = s.reminder_sender or s.calendar_organizer
+    who = (f"{s.reminder_sender}" if s.reminder_sender
+           else f"{s.calendar_organizer} (the calendar organizer, since REMINDER_SENDER isn't set)")
+    gmail_error = mail.gmail_failing(store)
+    if not sender:
+        out.append(_line("email", "Summary email", "skip", "Off: no sender set.",
+                         "Optional: set REMINDER_SENDER (docs/SETUP.md, Nightly job)."))
+    elif not settings_store.school().teacher_reminders:
+        out.append(_line("email", "Summary email", "skip", "Off in Settings → Messages and emails."))
+    else:
+        out.append(_line("email", "Summary email", "ok", f"Sent from {who}."))
+    if sender and gmail_error:
+        out.append(_line("gmail", "Sending email", "fail",
+                         f"The last email from {sender} didn't go out: {gmail_error}",
+                         "Usually Gmail delegation: in the Google Admin console (Security → API controls → "
+                         "Manage domain-wide delegation), the nightly job's account needs "
+                         "https://www.googleapis.com/auth/gmail.send, and the sender must be a real user with "
+                         "Gmail. Until then teachers get Canvas messages. docs/SETUP.md, Nightly job."))
     try:
         ran = (store.get(*NOTICES_RUN) or {}).get("at", "")
     except StoreError:
@@ -140,8 +154,10 @@ def _deployment() -> list[dict]:
     else:
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(when.replace("Z", "+00:00"))).total_seconds() / 3600
         ok = last.get("ok", True) and age < 50
+        failed = last.get("failed") or {}
         out.append(_line("nightly", "Nightly job", "ok" if ok else "warn",
-                         f"Last ran {when[:16].replace('T', ' ')} UTC" + ("" if last.get("ok", True) else ", with errors") + ".",
+                         f"Last ran {when[:16].replace('T', ' ')} UTC" + ("" if last.get("ok", True) else ", with errors") + "."
+                         + "".join(f" {name.capitalize()}: {err}" for name, err in failed.items()),
                          "" if ok else "Check the job's logs in Cloud Run (Jobs → insights-nightly)."))
     pending = settings_store.deployment_choices()
     out.append(_line("choices", "School choices kept in Insights", "warn" if pending else "ok",
