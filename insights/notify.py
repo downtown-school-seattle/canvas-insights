@@ -64,6 +64,15 @@ def send(client: CanvasClient, recipients, subject: str, body: str, course_id: i
         client.post("/conversations", data)
         return True
     except CanvasError as e:
+        if course_id and e.status in (400, 401, 403):
+            # Canvas refuses a course context the sender isn't in (a coordinator
+            # writing about a class they don't teach): send it without one.
+            data.pop("context_code", None)
+            try:
+                client.post("/conversations", data)
+                return True
+            except CanvasError as e2:
+                e = e2
         current_app.logger.warning("couldn't send Canvas message: %s", e)
         return False
 

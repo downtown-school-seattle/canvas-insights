@@ -52,13 +52,26 @@ def _json(resp: requests.Response):
 
 
 def _canvas_message(resp: requests.Response) -> str:
+    """Canvas's own words for an error. Its error bodies come in several
+    shapes: {"errors": [{"message": ...}]}, {"errors": {"field": [...]}},
+    {"message": ...}, or a bare list (POST /conversations does that)."""
     try:
-        errors = resp.json().get("errors")
-        if isinstance(errors, list) and errors:
-            return str(errors[0].get("message", ""))[:200]
-        return str(errors or resp.json().get("message", ""))[:200]
+        body = resp.json()
     except ValueError:
         return resp.text[:200]
+
+    def words(x) -> str:
+        if isinstance(x, dict):
+            if x.get("message"):
+                return str(x["message"])
+            if "errors" in x:
+                return words(x["errors"])
+            return "; ".join(f"{k}: {words(v)}" for k, v in x.items() if v)
+        if isinstance(x, list):
+            return "; ".join(w for w in (words(i) for i in x) if w)
+        return "" if x is None else str(x)
+
+    return words(body)[:200]
 
 
 class CanvasClient:

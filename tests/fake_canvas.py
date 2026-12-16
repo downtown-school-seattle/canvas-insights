@@ -276,6 +276,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.writes: list[tuple] = []
         self.forbid_writes: set[int] = set()
         self.messages: list[dict] = []
+        self.no_context_senders: set[int] = set()  # Canvas refuses these a course context
         self.overrides: dict[tuple, str] = {}
         self.excused: list[tuple] = []
         self.next_id = 5000
@@ -514,6 +515,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.calendar_events.pop(int(m.group(1)), None)
             return self._response(request, 200, {"id": int(m.group(1))})
         if path == "/api/v1/conversations":
+            if form.get("context_code") and self.token_user in self.no_context_senders:
+                return self._response(request, 400, [{"attribute": "context_code", "type": "invalid",
+                                                      "message": "Invalid context"}])
             self.messages.append({"from": self.token_user, **{k: v for k, v in form.items()},
                                   "recipients": parse_qs(request.body or "").get("recipients[]", [])})
             return self._response(request, 201, [{"id": len(self.messages)}])

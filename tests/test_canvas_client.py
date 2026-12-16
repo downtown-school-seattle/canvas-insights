@@ -60,3 +60,24 @@ def test_writes_are_not_repeated():
 def test_an_html_error_page_is_a_canvas_error():
     with pytest.raises(CanvasError, match="other than JSON"):
         client(Http(0, answer=Resp(body=None, text="<html>Maintenance</html>"))).get("/courses/1")
+
+
+def test_canvas_error_messages_in_every_shape():
+    import json as _json
+
+    from insights.canvas import _canvas_message
+
+    class R:
+        def __init__(self, body):
+            self.text = body
+
+        def json(self):
+            return _json.loads(self.text)
+
+    assert _canvas_message(R('[{"attribute": "recipients", "type": "invalid", "message": "Invalid recipients"}]')) \
+        == "Invalid recipients"
+    assert _canvas_message(R('{"errors": [{"message": "Not allowed"}]}')) == "Not allowed"
+    assert _canvas_message(R('{"errors": {"recipients": [{"message": "blank"}]}}')) == "recipients: blank"
+    assert _canvas_message(R('{"message": "Gone"}')) == "Gone"
+    assert _canvas_message(R('"just a string"')) == "just a string"
+    assert _canvas_message(R("<html>oops</html>")) == "<html>oops</html>"
