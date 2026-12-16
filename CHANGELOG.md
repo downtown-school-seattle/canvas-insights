@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Fixed: **Remind** on a work recovery plan (and other messages) could fail
+  with an error when Canvas refused the message. Canvas's answer is now read
+  in every shape it comes in, and a message Canvas refuses in a class's
+  context (a coordinator writing about a class they don't teach) is sent
+  again without one. *(Hudson)*
+
 - When Google refuses domain-wide delegation, the error now names the
   service account, the address it tried to act as and the scope, instead of
   always saying "the calendar organizer". *(Hudson)*
