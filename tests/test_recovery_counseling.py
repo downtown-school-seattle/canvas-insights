@@ -158,6 +158,9 @@ def test_work_recovery_from_start_to_finish(rapp, fake, noor, teacher):
     assert out["sent"] == 1 and len(fake.messages) == before + 1
     assert out["courses"][0]["teachers"][0]["messaged_at"]
     assert noor.post(f"/api/recovery/plans/{pid}/notify").get_json()["sent"] == 0  # not twice
+    r = noor.post(f"/api/recovery/plans/{pid}/remind")
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.get_json()["sent"] == 1
 
     # The teacher finds it through their course, and sees the work from Canvas.
     mine = teacher.get("/api/recovery").get_json()
