@@ -477,6 +477,7 @@ FIELDS: dict[str, Field] = {
     "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),
                                lambda v: tuple(_grades(v)), list),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
+    "eap_teachers_see": Field("eap", "Teachers see their students' plans", _bool),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
     "planner_goa": Field("planner", "Global Online Academy courses", _bool),
     "not_current_courses": Field("planner", "Courses that don't make a student current", lambda v: _ids(v),

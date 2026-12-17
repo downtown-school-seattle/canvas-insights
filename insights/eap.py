@@ -14,8 +14,11 @@ check-ins with a snapshot of grades and missing work read from Canvas, and
 a log of contact with the family.
 
 Who sees what: the team sees and changes everything. A student's advisor
-reads the plan and adds check-ins. A teacher sees a plan only when the team
-asks for their input, and only to give it. The student sees their plan once
+reads the plan and adds check-ins. The student's current teachers read the
+whole plan too (unless the school turns that off), give input when asked,
+and add quick notes ("came to office hours"); otherwise a teacher sees a
+plan only when the team asks for their input, and only to give it. Nobody
+but the team sees the family log or the team's notes on causes. The student sees their plan once
 the team shares it (usually after the meeting): their reflection, the
 actions, the procedures with when and where, their times (check-ins, office
 hours) and how late and missing work has changed at each check-in, with any
@@ -58,6 +61,10 @@ REASONS = {"attendance": "Excessive tardies or absences", "missing": "Two or mor
 CAUSES = {"personal": "Personal issues", "skills": "Academic skills", "conduct": "Behavior contrary to Community Expectations"}
 PROCEDURES = ["Mandatory peer tutoring", "Mandatory office hours", "Recommended outside tutoring or coaching"]
 STATUSES = {"open": "Open", "monitoring": "Monitoring", "closed": "Closed"}
+# Quick notes from the student's teachers, advisor or the team.
+NOTE_KINDS = {"office_hours": "Came to office hours", "missed": "Missed office hours or a meeting",
+              "work": "Caught up on work", "concern": "A concern", "note": "Note"}
+CLASS_TEACHERS_STALE = 7 * 24 * 3600  # re-read who teaches the student a week later
 TIME_KINDS = {"checkin": "Check-in", "office_hours": "Office hours", "tutoring": "Peer tutoring", "other": "Other"}
 
 
@@ -168,7 +175,36 @@ def _relation(doc: dict) -> str:
         return "advisor"
     if any(me in (t.get("teacher_ids") or []) for t in (doc.get("input") or {}).values()):
         return "teacher"
+    if school_settings().eap_teachers_see and me in (doc.get("class_teacher_ids") or []):
+        return "teacher"
     return ""
+
+
+def _class_teachers(client: CanvasClient, student_id: int) -> dict | None:
+    """Who teaches the student now, from Canvas ({"class_teacher_ids",
+    "class_teachers_at"}), or None if Canvas wouldn't say."""
+    from .recovery import _student_courses
+
+    try:
+        courses = _student_courses(client, student_id)
+    except CanvasError:
+        return None
+    ids = sorted({t["id"] for c in courses for t in c.get("teachers") or []})
+    if not ids:
+        return None  # couldn't read teachers (the planner's copy has none): keep what we had
+    return {"class_teacher_ids": ids, "class_teachers_at": time.time()}
+
+
+def _refresh_class_teachers(doc_id: str, doc: dict) -> dict:
+    """Keep the list of the student's teachers about a week fresh."""
+    if time.time() - float(doc.get("class_teachers_at") or 0) < CLASS_TEACHERS_STALE:
+        return doc
+    found = _class_teachers(_client(), doc.get("student_id") or 0)
+    if not found:
+        return doc
+    saved = _store().update(CASES, doc_id, lambda d: d.update(found))
+    saved["id"] = doc_id
+    return saved
 
 
 def _case(doc_id: str) -> tuple[dict, str]:
@@ -220,7 +256,7 @@ def _payload(doc: dict, rel: str) -> dict:
                course=doc.get("course", ""), conditions=doc.get("conditions", ""), period=doc.get("period", ""),
                procedure_details=doc.get("procedure_details") or {},
                times=[_public_time(t) for t in doc.get("times") or []
-                      if rel in ("team", "advisor", "student") and not t.get("cancelled")])
+                      if rel in ("team", "advisor", "student", "teacher") and not t.get("cancelled")])
     if rel == "student":
         # Within reason: the counts at each check-in, and any note written for them.
         out["checkins"] = [{"id": c["id"], "at": c["at"], "by": c.get("by", ""),
@@ -228,7 +264,10 @@ def _payload(doc: dict, rel: str) -> dict:
                             "snapshot": {k: (c.get("snapshot") or {}).get(k) for k in ("missing", "late", "low", "at")}
                             if c.get("snapshot") else None}
                            for c in reversed(doc.get("checkins") or [])]
-    if rel in ("team", "advisor"):
+    sees_all = rel in ("team", "advisor") or (rel == "teacher" and school_settings().eap_teachers_see)
+    if sees_all:
+        out["notes"] = list(reversed(doc.get("staff_notes") or []))
+        out["note_kinds"] = NOTE_KINDS
         out.update(causes=doc.get("causes") or [], causes_note=doc.get("causes_note", "") if rel == "team" else "",
                    checkins=list(reversed(doc.get("checkins") or [])),
                    input=[{"course_id": int(k), **v} for k, v in (doc.get("input") or {}).items()],
@@ -236,10 +275,14 @@ def _payload(doc: dict, rel: str) -> dict:
     if rel == "team":
         out.update(family=list(reversed(doc.get("family") or [])), log=list(reversed(doc.get("log") or []))[:40],
                    shared_with_student=doc.get("shared_with_student", True))
-    if rel == "teacher":
+    if rel == "teacher" and not sees_all:
         out["input"] = [{"course_id": int(k), **v} for k, v in (doc.get("input") or {}).items()
                         if me in (v.get("teacher_ids") or [])]
         out["actions"] = [a for a in out["actions"] if a.get("owner") in ("teacher", "student")]
+        out["times"] = []
+    if rel == "teacher":
+        out["my_input"] = [int(k) for k, v in (doc.get("input") or {}).items() if me in (v.get("teacher_ids") or [])]
+        out["student_email"] = ""
     return out
 
 
@@ -308,7 +351,8 @@ def overview():
            "kinds": KINDS, "reasons": REASONS, "causes": CAUSES, "procedures": PROCEDURES, "statuses": STATUSES,
            "time_kinds": TIME_KINDS, "google_calendar": bool(getattr(_calendar(), "enabled", False)),
            "students_hear": _students_hear(),
-           "cutoff": school_settings().eap_low_cutoff, "mine": [], "advising": [], "input": [], "all": None}
+           "cutoff": school_settings().eap_low_cutoff, "mine": [], "advising": [], "input": [], "teaching": [],
+           "all": None}
     out["mine"] = [summary(d) for d in store.query(CASES, "student_id", "==", me["id"])
                    if d.get("shared_with_student", True) and d.get("status") != "closed"]
     if not session.get("student"):
@@ -322,6 +366,11 @@ def overview():
             if mine:
                 out["input"].append({**summary(d), "courses": [v.get("name", "") for v in mine],
                                      "waiting": sum(1 for v in mine if not v.get("text"))})
+        out["teaching"] = []
+        if school_settings().eap_teachers_see:
+            asked = {r["id"] for r in out["input"]}
+            out["teaching"] = [summary(d) for d in store.query(CASES, "class_teacher_ids", "array-contains", me["id"])
+                               if d.get("status") != "closed" and d["id"] not in asked]
     if team():
         out["all"] = sorted((summary(d) for d in store.all(CASES)), key=lambda r: r["opened_at"], reverse=True)
     return jsonify(out)
@@ -390,6 +439,9 @@ def create():
                                     "snapshot": snapshot(_client(), sid)})
         except CanvasPermissionError:
             pass
+    found = _class_teachers(_client(), sid)
+    if found:
+        doc.update(found)
     doc_id = _store().create(CASES, doc)
     current_app.logger.info("eap %s started by user %s", doc_id, me["id"])
     return jsonify({"id": doc_id}), 201
@@ -399,7 +451,57 @@ def create():
 @_guard
 def case(doc_id):
     doc, rel = _case(doc_id)
+    if rel == "team" and doc.get("status") != "closed":
+        try:
+            doc = _refresh_class_teachers(doc_id, doc)
+        except StoreError:
+            pass
     return jsonify(_payload(doc, rel))
+
+
+@bp.route("/api/eap/cases/<doc_id>/notes", methods=["POST"])
+@_guard
+def add_note(doc_id):
+    """A quick note from a teacher, the advisor or the team: "came to office
+    hours", say. Not shown to the student."""
+    doc, rel = _case(doc_id)
+    if rel not in ("team", "advisor", "teacher") or (rel == "teacher" and not school_settings().eap_teachers_see):
+        raise Refusal(403, "Only the student's teachers, advisor and the team add notes.")
+    body = request.get_json(silent=True) or {}
+    kind = body.get("kind") if body.get("kind") in NOTE_KINDS else "note"
+    text = _text(body.get("text"), 2000)
+    if kind == "note" and not text:
+        raise Refusal(400, "Write the note first.")
+    me = _me()
+    note = {"id": new_id(), "at": _iso(_now()), "by": me["name"], "by_id": me["id"], "kind": kind, "text": text}
+
+    def change(d):
+        d["staff_notes"] = (list(d.get("staff_notes") or []) + [note])[-500:]
+        _log(d, "Note: " + NOTE_KINDS[kind])
+        return d
+
+    saved = _store().update(CASES, doc_id, change)
+    saved["id"] = doc_id
+    return jsonify(_payload(saved, rel))
+
+
+@bp.route("/api/eap/cases/<doc_id>/notes/<nid>/delete", methods=["POST"])
+@_guard
+def delete_note(doc_id, nid):
+    doc, rel = _case(doc_id)
+    note = next((n for n in doc.get("staff_notes") or [] if n.get("id") == nid), None)
+    if not note:
+        raise Refusal(404, "That note is already gone.")
+    if rel != "team" and note.get("by_id") != _me()["id"]:
+        raise Refusal(403, "Only whoever wrote a note, or the team, removes it.")
+
+    def change(d):
+        d["staff_notes"] = [n for n in d.get("staff_notes") or [] if n.get("id") != nid]
+        return d
+
+    saved = _store().update(CASES, doc_id, change)
+    saved["id"] = doc_id
+    return jsonify(_payload(saved, rel))
 
 
 def _clean_actions(raw) -> list[dict]:
@@ -495,7 +597,11 @@ def checkin(doc_id):
         raise Refusal(400, "Write a note, or let Insights read where things stand in Canvas.")
     me, now = _me(), _iso(_now())
 
+    found = _class_teachers(_client(), doc["student_id"]) if snap else None
+
     def change(d):
+        if found:
+            d.update(found)
         d.setdefault("checkins", []).append({"id": new_id(), "at": now, "by": me["name"], "note": note, "snapshot": snap,
                                              "student_note": _text(body.get("student_note"), 1000)})
         if rel == "team" and "next_checkin" in body:
@@ -1023,6 +1129,9 @@ def home_items() -> list[dict]:
 
     mine = sorted(my_advisees(me["id"]))
     if mine and any(store.query(CASES, "student_id", "in", mine[i:i + 30]) for i in range(0, len(mine), 30)):
+        session["eap"] = True
+    if school_settings().eap_teachers_see and any(d.get("status") != "closed" for d in
+                                                   store.query(CASES, "class_teacher_ids", "array-contains", me["id"])):
         session["eap"] = True
     if team():
         due = [d for d in store.all(CASES) if d.get("status") != "closed" and d.get("next_checkin") and d["next_checkin"] <= today]

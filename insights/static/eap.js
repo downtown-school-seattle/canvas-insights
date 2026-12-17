@@ -155,14 +155,16 @@
     const t = c.relation === "team", stu = c.relation === "student";
     setHead(stu ? "Your support plan" : c.student_name, c.kind_label + " · started " + shortDate(c.opened_at) + (c.advisor && !stu ? " · Advisor: " + c.advisor : ""));
     const parts = [];
-    const back = { team: "#all", advisor: "#advising", teacher: "#input" }[c.relation];
+    const back = { team: "#all", advisor: "#advising", teacher: (base.input || []).some((x) => x.id === c.id) ? "#input" : "#teaching" }[c.relation];
     if (back) parts.push(el("p", { class: "back" }, [el("a", { href: back, text: "← Academic support" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + c.student_id, text: "Profile" })]));
     const f = flashNode(); if (f) parts.push(f);
     parts.push(el("div", { class: "eap-head" }, [kindTag(c.kind), statusPill(c.status), c.confirmed_by ? el("span", { class: "muted small", text: "Confirmed by " + c.confirmed_by + ", " + shortDate(c.confirmed_at) }) : el("span", { class: "muted small", text: "Not confirmed yet" })]));
     parts.push(el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Why" }), el("ul", {}, c.reasons.map((r) => el("li", { text: r }))),
       c.reason_note ? el("p", { class: "answer-text", text: c.reason_note }) : null,
       c.period ? el("p", { class: "muted", text: "Grading period: " + c.period }) : null, c.course ? el("p", { class: "muted", text: "Course: " + c.course }) : null]));
-    if (c.relation === "teacher") { parts.push(inputCard(c, redraw)); view.replaceChildren(...parts); return; }
+    const seesAll = !!c.checkins && !stu;  // the team, the advisor, and (unless the school says otherwise) teachers
+    if (c.relation === "teacher" && !seesAll) { parts.push(inputCard(c, redraw)); view.replaceChildren(...parts); return; }
+    if (c.relation === "teacher") parts.splice(1, 0, el("p", { class: "lede", text: "You teach " + c.student_name + ", so you can read their support plan. Add a quick note below when something happens: they came to office hours, caught up on work, or you're worried." }));
     if (stu) parts.splice(1, 0, el("p", { class: "lede", text: "This is your plan for getting back on track, worked out with your advisor and the academic support team. It has your steps, where to get help, and when you'll check in." }));
     if (t && !c.shared_with_student) parts.splice(1, 0, el("p", { class: "note-bar", text: c.student_name + " can't see this plan yet. Share it from Team, at the bottom, once you've met with them." }));
     parts.push(actionsCard(c, redraw));
@@ -170,6 +172,7 @@
     parts.push(reflectionCard(c, redraw));
     if (stu) parts.push(studentCheckins(c));
     if (!stu) {
+      parts.push(notesCard(c, redraw));
       parts.push(meetingCard(c, redraw));
       parts.push(checkinCard(c, redraw));
       parts.push(inputCard(c, redraw));
@@ -376,10 +379,12 @@
       catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
     });
     const cis = c.checkins || [];
+    const canAdd = c.relation === "team" || c.relation === "advisor";
     return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Check-ins" }),
       cis.length > 1 ? el("p", {}, ["Late and missing work at each check-in: ", trend(cis.slice().reverse().map((x) => x.snapshot).filter(Boolean).slice(-8).map((s) => s))]) : null,
-      note, forStudent, el("div", { class: "row wrap" }, [el("label", { class: "check" }, [snap, " Read grades and missing work from Canvas"]),
-        c.relation === "team" ? el("label", { class: "wr-due" }, ["Next check-in ", next]) : null, add]), msg,
+      canAdd ? note : null, canAdd ? forStudent : null, canAdd ? el("div", { class: "row wrap" }, [el("label", { class: "check" }, [snap, " Read grades and missing work from Canvas"]),
+        c.relation === "team" ? el("label", { class: "wr-due" }, ["Next check-in ", next]) : null, add]) : null, msg,
+      !cis.length ? el("p", { class: "muted", text: "No check-ins yet." }) : null,
       el("ol", { class: "plain checkins" }, cis.map((x) => el("li", {}, [el("p", { class: "muted small", text: shortDate(x.at) + " · " + x.by + (x.snapshot ? " · " + x.snapshot.missing + " missing, " + x.snapshot.late + " late, " + x.snapshot.low + " at C- or lower" : "") }),
         x.note ? el("p", { class: "answer-text", text: x.note }) : null,
         x.student_note ? el("p", { class: "muted small", text: "For the student: " + x.student_note }) : null, x.snapshot ? el("details", {}, [el("summary", { text: "By course" }), snapTable(x.snapshot)]) : null])))]);
@@ -394,7 +399,7 @@
       const ta = el("textarea", { rows: "3", maxlength: "4000", placeholder: "What you're seeing, and what would help." });
       ta.value = r.text || "";
       const msg = el("p", { class: "status", role: "status" });
-      const canWrite = t || c.relation === "teacher";
+      const canWrite = t || (c.relation === "teacher" && (c.my_input || []).includes(r.course_id));
       out.append(el("div", { class: "input-block" }, [el("strong", { text: r.name }), el("span", { class: "muted small", text: " · " + (r.teacher_names || []).join(", ") + (r.at ? " · " + shortDate(r.at) : " · asked " + shortDate(r.asked_at)) }),
         canWrite ? ta : el("p", { class: "answer-text", text: r.text || "Not given yet." }),
         canWrite ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save input", on: { click: () => api("/api/eap/cases/" + c.id + "/input/" + r.course_id, { text: ta.value }).then(redraw).catch((e) => { msg.textContent = e.message; msg.className = "status error"; }) } })) : null, msg]));
@@ -423,6 +428,28 @@
       out.append(pick, el("div", { class: "form-foot" }, ask), msg);
     }
     return out;
+  }
+
+  // Quick notes from teachers, the advisor and the team: "came to office hours".
+  function notesCard(c, redraw) {
+    const kinds = c.note_kinds || {};
+    const text = el("input", { type: "text", maxlength: "2000", placeholder: "Optional detail, e.g. Worked on factoring", "aria-label": "Detail" });
+    const msg = el("p", { class: "status", role: "status" });
+    const send = (kind) => async (e) => {
+      const done = busy(e.target, "Saving…");
+      try { redraw(await api("/api/eap/cases/" + c.id + "/notes", { kind, text: text.value })); }
+      catch (err) { done(); msg.textContent = err.message; msg.className = "status error"; }
+    };
+    const quick = Object.entries(kinds).filter(([k]) => k !== "note").map(([k, l]) => el("button", { type: "button", class: "control", text: l, on: { click: send(k) } }));
+    const notes = c.notes || [];
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Notes from teachers and staff" }),
+      el("p", { class: "muted small", text: "Seen by the student's teachers, advisor and the academic support team. Not by the student." }),
+      text, el("div", { class: "row wrap quick-notes" }, [...quick, el("button", { type: "button", class: "control primary", text: "Add note", on: { click: send("note") } })]), msg,
+      notes.length ? el("ul", { class: "plain notes-list" }, notes.map((n) => el("li", {}, [
+        el("span", { class: "muted small", text: shortDate(n.at) + " · " + n.by }),
+        el("p", {}, [n.kind !== "note" ? el("strong", { text: kinds[n.kind] || n.kind }) : null, n.kind !== "note" && n.text ? ": " : "", n.text || ""]),
+        (c.relation === "team" || n.by_id === base.me.id) ? el("button", { type: "button", class: "control quiet small", text: "Remove", on: { click: () => api("/api/eap/cases/" + c.id + "/notes/" + n.id + "/delete", {}).then(redraw).catch((err) => { msg.textContent = err.message; msg.className = "status error"; }) } }) : null,
+      ]))) : el("p", { class: "muted", text: "No notes yet." })]);
   }
 
   function familyCard(c, redraw) {
@@ -467,6 +494,7 @@
     if (me.team) tabs.push(["all", "Plans"], ["new", "Start a plan"]);
     if (base.advising.length) tabs.push(["advising", "My advisees"]);
     if (base.input.length) tabs.push(["input", "Input requested"]);
+    if ((base.teaching || []).length) tabs.push(["teaching", "Your students"]);
     const cur = h.startsWith("case/") ? "" : (tabs.find((x) => x[0] === h) || tabs[0] || [""])[0];
     nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
     nav.hidden = tabs.length < 2;
@@ -476,6 +504,7 @@
     if (cur === "all" && me.team) return drawAll();
     if (cur === "advising") return drawList("My advisees' plans", base.advising, "None of your advisees has a plan.");
     if (cur === "input") return drawList("Your input requested", base.input, "Nothing asked of you.");
+    if (cur === "teaching") return drawList("Your students' plans", base.teaching, "None of your students has a plan.");
     if (base.mine.length) { location.replace("#case/" + base.mine[0].id); return; }
     setHead("Academic support");
     view.replaceChildren(status("", "Nothing here for you."));

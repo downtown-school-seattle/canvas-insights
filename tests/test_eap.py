@@ -51,8 +51,27 @@ def test_only_the_team_starts_a_plan_and_everyone_sees_their_part(rapp, fake, ad
     assert admin.post(f"/api/eap/cases/{cid}/family", {"note": "Emailed parents"}).status_code == 200
     assert admin.post(f"/api/eap/cases/{cid}", {"confirm": True}).get_json()["confirmed_by"] == "Avery Admin"
 
-    # The teacher sees nothing until asked, then only their own part.
+    # The student's teachers read the whole plan (not the family log or the team's own notes)...
+    t = teacher.get(f"/api/eap/cases/{cid}").get_json()
+    assert t["relation"] == "teacher" and t["causes"] == ["skills"] and t["causes_note"] == ""
+    assert "family" not in t and t["checkins"] and len(t["actions"]) == 2 and t["student_email"] == ""
+    assert teacher.get("/api/eap").get_json()["teaching"][0]["id"] == cid
+    # ...and leave quick notes, which the student never sees.
+    assert teacher.post(f"/api/eap/cases/{cid}/notes", {"kind": "note"}).status_code == 400
+    r = teacher.post(f"/api/eap/cases/{cid}/notes", {"kind": "office_hours", "text": "Worked on factoring"})
+    assert r.status_code == 200 and r.get_json()["notes"][0]["kind"] == "office_hours"
+    nid = r.get_json()["notes"][0]["id"]
+    assert advisor.get(f"/api/eap/cases/{cid}").get_json()["notes"][0]["text"] == "Worked on factoring"
+    assert advisor.post(f"/api/eap/cases/{cid}/notes/{nid}/delete").status_code == 403  # not theirs
+
+    # With that off, a teacher sees nothing until asked, then only their own part.
+    admin.post("/api/settings/eap", {"values": {"eap_teachers_see": False}})
+    from insights import settings_store
+
+    with rapp.app_context():
+        settings_store.forget()
     assert teacher.get(f"/api/eap/cases/{cid}").status_code == 403
+    assert teacher.post(f"/api/eap/cases/{cid}/notes", {"kind": "office_hours"}).status_code == 403
     courses = admin.get(f"/api/eap/cases/{cid}/courses").get_json()["courses"]
     assert courses[0]["id"] == COURSE_ID and courses[0]["teachers"] == ["Taylor Teacher"]
     r = admin.post(f"/api/eap/cases/{cid}/input", {"course_ids": [COURSE_ID]})
@@ -62,6 +81,9 @@ def test_only_the_team_starts_a_plan_and_everyone_sees_their_part(rapp, fake, ad
     assert t["relation"] == "teacher" and "causes" not in t and "family" not in t and "checkins" not in t
     assert teacher.post(f"/api/eap/cases/{cid}/input/{COURSE_ID}", {"text": "Quiet in class"}).status_code == 200
     assert teacher.post(f"/api/eap/cases/{cid}", {"status": "closed"}).status_code == 403
+    admin.post("/api/settings/eap", {"values": {"eap_teachers_see": True}})
+    with rapp.app_context():
+        settings_store.forget()
 
     # The advisor reads it and checks in, but sees no family log or team note.
     a = advisor.get(f"/api/eap/cases/{cid}").get_json()
@@ -80,7 +102,7 @@ def test_only_the_team_starts_a_plan_and_everyone_sees_their_part(rapp, fake, ad
     home = student.get("/api/home").get_json()["items"]
     assert any(i["area"] == "eap" and "reflection" in i["title"] for i in home)
     s = student.get(f"/api/eap/cases/{cid}").get_json()
-    assert s["relation"] == "student" and "causes" not in s and "input" not in s
+    assert s["relation"] == "student" and "causes" not in s and "input" not in s and "notes" not in s
     # Check-ins within reason: the counts, never the team's notes.
     assert s["checkins"] and all("note" not in c for c in s["checkins"])
     assert set(next(c for c in s["checkins"] if c["snapshot"])["snapshot"]) == {"missing", "late", "low", "at"}

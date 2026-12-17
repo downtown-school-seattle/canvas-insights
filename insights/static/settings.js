@@ -572,10 +572,13 @@
   }
 
   function eapArea(area) {
-    const draft = { eap_low_cutoff: area.fields.eap_low_cutoff.value };
+    const draft = { eap_low_cutoff: area.fields.eap_low_cutoff.value,
+      eap_teachers_see: area.fields.eap_teachers_see ? area.fields.eap_teachers_see.value : true };
     return [section("Academic support (EAP)", "The team starts Extra Accountability Procedures plans by hand, records the meeting and plan, asks teachers for input and checks in until the student is back on track. Nothing is started automatically.", [
       el("p", {}, el("a", { class: "control", href: "/eap", text: "Open academic support" })),
       el("div", { class: "num-grid" }, [numberField(area.fields.eap_low_cutoff, draft, "eap_low_cutoff", "%", "In the Canvas snapshots on a plan, a score below this counts as a C- or lower.")]),
+      el("label", { class: "check" }, [el("input", { type: "checkbox", checked: draft.eap_teachers_see, on: { change: (e) => { draft.eap_teachers_see = e.target.checked; } } }),
+        " Teachers see their students' plans", el("span", { class: "hint", text: " The student's current teachers read the whole plan (never the family log or the team's notes on causes) and add quick notes like “came to office hours”. Off: a teacher sees a plan only to give input when asked." })]),
       saveBar(area, () => draft),
     ])];
   }
