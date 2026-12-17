@@ -1,7 +1,8 @@
 // Scheduler: next year's master schedule, built from students' requests.
 // Set up the year (blocks, rooms, teachers, courses, rules), bring in
 // students and their requests, build, compare builds, and export for the
-// school's information system.
+// school's information system. Drafts (a copy of the year to try something
+// in), the history of versions, comparing and merging back are on Versions.
 (function () {
   "use strict";
 
@@ -13,11 +14,12 @@
   const SCHOOL = $("kicker").textContent;
   let D = null;           // what /api/scheduler sent
   let year = new URLSearchParams(location.search).get("year") || "";
+  let draft = new URLSearchParams(location.search).get("draft") || "";   // working in a draft, or "" for the main schedule
   let flash = "";
   const runs = {};        // build id -> the whole build, once opened
 
   const TABS = [["overview", "Overview"], ["blocks", "Blocks & rooms"], ["teachers", "Teachers"], ["courses", "Courses"],
-    ["rules", "Rules & study hall"], ["students", "Students"], ["build", "Build"], ["export", "Export"]];
+    ["rules", "Rules & study hall"], ["students", "Students"], ["build", "Build"], ["export", "Export"], ["versions", "Versions"]];
   const TERMS = { Y: "Full year", S1: "Semester 1", S2: "Semester 2" };
 
   function setHead(t, k) { $("title").textContent = t; $("kicker").textContent = k || SCHOOL; }
@@ -37,17 +39,25 @@
   const bname = (id) => (byId(S().blocks)[id] || {}).name || id;
   const rname = (id) => (byId(S().rooms)[id] || {}).name || id;
   const clone = (x) => JSON.parse(JSON.stringify(x));
-  const q = (extra) => "?year=" + encodeURIComponent(D ? D.year : year) + (extra || "");
+  const q = (extra) => "?year=" + encodeURIComponent(D ? D.year : year) + (draft ? "&draft=" + encodeURIComponent(draft) : "") + (extra || "");
 
   async function load() {
-    D = await api("/api/scheduler" + (year ? "?year=" + encodeURIComponent(year) : ""));
+    D = await api("/api/scheduler" + (year ? "?year=" + encodeURIComponent(year) + (draft ? "&draft=" + encodeURIComponent(draft) : "") : ""));
     year = D.year;
+    if (!D.draft) draft = "";
     return D;
   }
   async function send(path, body) {
-    const out = await api(path, Object.assign({ year: D.year }, body));
+    const out = await api(path, Object.assign({ year: D.year, draft }, body));
     if (out.setup) D = Object.assign(D, out);
     return out;
+  }
+  // Switch between the main schedule and a draft (the address says which, so links keep it).
+  async function workOn(id, hash) {
+    draft = id || "";
+    history.replaceState(null, "", "?year=" + encodeURIComponent(year) + (draft ? "&draft=" + encodeURIComponent(draft) : "") + (hash || location.hash));
+    $("loading").hidden = false; view.hidden = true;
+    await load(); route(); window.scrollTo(0, 0);
   }
   async function saveParts(changes, msg, btn) {
     const done = btn ? busy(btn, "Saving…") : () => {};
@@ -712,11 +722,16 @@
     const seq = ++routeSeq;
     const h = location.hash.slice(1);
     const [top, a, b] = h.split("/");
-    const tab = top === "run" ? "build" : top === "student" ? "students" : (TABS.find((t) => t[0] === top) || TABS[0])[0];
+    const tab = top === "run" ? "build" : top === "student" ? "students" : top === "compare" || top === "merge" ? "versions"
+      : (TABS.find((t) => t[0] === top) || TABS[0])[0];
     nav.replaceChildren(...TABS.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === tab ? "page" : null, text: t })));
     nav.hidden = false;
     $("actions").replaceChildren(yearPicker());
+    drawDraftBar();
     $("loading").hidden = true; view.hidden = false;
+    if (top === "compare") return drawCompare(decodeURIComponent(a || "main"), decodeURIComponent(b || ""), seq);
+    if (top === "merge" && a) return drawMerge(decodeURIComponent(a), seq);
+    if (tab === "versions") return drawVersions(seq);
     if (top === "run" && a) return drawRun(decodeURIComponent(a), b, seq);
     if (top === "student" && a) return drawStudent(decodeURIComponent(a));
     if (tab === "blocks") return drawBlocks();
@@ -727,6 +742,279 @@
     if (tab === "build") return drawBuild();
     if (tab === "export") return drawExport();
     return drawOverview();
+  }
+
+  // --- Drafts, versions, compare and merge --------------------------------------------------
+
+  const when = (iso) => iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const STATUS = { open: "Open", merged: "Merged", set_aside: "Set aside" };
+
+  function drawDraftBar() {
+    const bar = $("draftBar");
+    if (!D.draft) { bar.hidden = true; bar.replaceChildren(); return; }
+    const d = D.draft;
+    bar.hidden = false;
+    bar.replaceChildren(el("div", { class: "draft-bar" + (d.status === "open" ? "" : " closed") }, [
+      el("span", { class: "draft-flag", text: "Draft" }),
+      el("strong", { text: d.name }),
+      el("span", { class: "muted small", text: d.status === "open" ? "Changes here don't touch the main schedule." : STATUS[d.status] + ": look, but it can't be changed. Reopen it on Versions." }),
+      el("span", { class: "draft-actions" }, [
+        el("a", { class: "control quiet", href: "#compare/main/" + encodeURIComponent("draft:" + d.id), text: "Compare with main" }),
+        d.status === "open" ? el("a", { class: "control", href: "#merge/" + encodeURIComponent(d.id), text: "Merge into main…" }) : null,
+        el("button", { type: "button", class: "control quiet", text: "Back to the main schedule", on: { click: () => workOn("", "#versions") } })])]));
+  }
+
+  // The timeline: the main schedule's versions on the top line, each draft on
+  // a line of its own branching from where it started, merges joining back,
+  // and builds as small squares on the version they were built from. Click
+  // two dots (or squares) to compare them.
+  const SVG = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs, children) {
+    const n = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) n.setAttribute(k, v);
+    for (const c of [].concat(children || [])) if (c) n.append(c);
+    return n;
+  }
+  function timeline(T, onPick) {
+    const lanes = [{ key: T.year, label: "Main schedule" }, ...T.drafts.map((d) => ({ key: T.year + "~" + d.id, label: d.name, draft: d }))];
+    const laneOf = Object.fromEntries(lanes.map((l, i) => [l.key, i]));
+    const vs = T.versions.filter((v) => v.key in laneOf);
+    const col = Object.fromEntries(vs.map((v, i) => [v.id, i]));
+    const X0 = 150, DX = 34, Y0 = 26, DY = 44;
+    const x = (i) => X0 + i * DX, y = (lane) => Y0 + lane * DY;
+    const width = X0 + Math.max(vs.length, 1) * DX + 30, height = Y0 + lanes.length * DY + 6;
+    const g = [];
+    lanes.forEach((l, i) => {
+      const mine = vs.filter((v) => v.key === l.key);
+      g.push(svgEl("text", { x: 8, y: y(i) + 4, class: "tl-lane" + (l.draft && l.draft.status !== "open" ? " tl-closed" : "") }, [document.createTextNode(l.label.length > 18 ? l.label.slice(0, 17) + "…" : l.label)]));
+      if (mine.length) g.push(svgEl("line", { x1: x(col[mine[0].id]), y1: y(i), x2: x(col[mine[mine.length - 1].id]), y2: y(i), class: "tl-line" + (l.draft ? " tl-draft" : "") }));
+      if (l.draft && mine.length) {
+        const base = l.draft.base in col ? col[l.draft.base] : null;
+        if (base !== null) g.push(svgEl("path", { d: `M${x(base)},${y(0)} C${x(base) + 14},${y(0)} ${x(col[mine[0].id]) - 14},${y(i)} ${x(col[mine[0].id])},${y(i)}`, class: "tl-branch" }));
+        if (l.draft.status === "merged") {
+          const m = vs.find((v) => v.key === T.year && (v.what || []).some((w) => w.indexOf("Merged draft “" + l.draft.name + "”") === 0));
+          const last = mine[mine.length - 1];
+          if (m) g.push(svgEl("path", { d: `M${x(col[last.id])},${y(i)} C${x(col[last.id]) + 14},${y(i)} ${x(col[m.id]) - 14},${y(0)} ${x(col[m.id])},${y(0)}`, class: "tl-merge" }));
+        }
+      }
+    });
+    vs.forEach((v) => {
+      const lane = laneOf[v.key];
+      const head = T.heads[v.key] === v.id;
+      const dot = svgEl("circle", { cx: x(col[v.id]), cy: y(lane), r: head ? 7 : 5.5, class: "tl-dot" + (head ? " tl-head" : "") + (v.kept ? " tl-kept" : ""), tabindex: "0", role: "button",
+        "aria-label": "Version of " + when(v.at) + " by " + v.by }, [svgEl("title", {}, [document.createTextNode(when(v.at) + " · " + v.by + "\n" + (v.what || []).join("; ") + (head ? "\n(now)" : ""))])]);
+      const pick = () => onPick({ ref: "version:" + v.id, label: "version of " + when(v.at), node: dot });
+      dot.addEventListener("click", pick);
+      dot.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      g.push(dot);
+    });
+    T.builds.forEach((b) => {
+      if (!(b.version in col)) return;
+      const lane = laneOf[b.space] !== undefined ? laneOf[b.space] : 0;
+      const stack = T.builds.filter((o) => o.version === b.version && o.at < b.at).length;
+      const sq = svgEl("rect", { x: x(col[b.version]) - 5, y: y(lane) + 11 + stack * 9, width: 10, height: 7, rx: 1.5, class: "tl-build" + (b.chosen ? " tl-chosen" : ""), tabindex: "0", role: "button",
+        "aria-label": "Build " + b.name }, [svgEl("title", {}, [document.createTextNode("Build “" + b.name + "” · " + when(b.at) + (b.chosen ? " (chosen)" : ""))])]);
+      const pick = () => onPick({ ref: "build:" + b.id, label: "build “" + b.name + "”", node: sq });
+      sq.addEventListener("click", pick);
+      sq.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      g.push(sq);
+    });
+    return svgEl("svg", { viewBox: `0 0 ${width} ${height + 18}`, width, height: height + 18, class: "timeline", role: "img", "aria-label": "Versions, drafts and builds over time" }, g);
+  }
+
+  async function drawVersions(seq) {
+    setHead("Versions", "Scheduler · " + D.year);
+    view.replaceChildren(status("", "Loading versions…"));
+    let T;
+    try { T = await api("/api/scheduler/versions?year=" + encodeURIComponent(D.year)); } catch (e) { view.replaceChildren(status("error", e.message)); return; }
+    if (seq !== routeSeq) return;
+    const msg = msgLine();
+    // Two picks on the timeline open Compare.
+    let picked = null;
+    const pickNote = el("p", { class: "muted small", text: "Click a dot (a saved version) or a square (a build), then another, to compare them." });
+    const onPick = (p) => {
+      if (!picked) { picked = p; p.node.classList.add("tl-picked"); pickNote.textContent = "Comparing " + p.label + " with… click another."; return; }
+      location.hash = "#compare/" + encodeURIComponent(picked.ref) + "/" + encodeURIComponent(p.ref);
+    };
+    const drafts = T.drafts;
+    const name = el("input", { type: "text", maxlength: "80", placeholder: "What it tries, e.g. Chem in Block 3", "aria-label": "Name the draft" });
+    const from = el("select", { "aria-label": "Start from" }, [el("option", { value: "", text: "The main schedule as it is now" }),
+      ...T.versions.filter((v) => v.key === T.year).slice().reverse().slice(1, 30).map((v) => el("option", { value: v.id, text: "The version of " + when(v.at) + " (" + v.by + ")" }))]);
+    const make = el("button", { type: "button", class: "control primary", text: "Make a draft", on: { click: async (e) => {
+      const done = busy(e.target, "Making…");
+      try {
+        const out = await api("/api/scheduler/drafts", { year: D.year, name: name.value, from: from.value });
+        flash = out.message;
+        await workOn(out.draft.id, "#overview");
+      } catch (err) { say(msg, err.message, "error"); done(); }
+    } } });
+    const draftRow = (d) => {
+      const act = (body, label) => async (e) => {
+        const done = busy(e.target, label);
+        try { await api("/api/scheduler/drafts/" + encodeURIComponent(d.id), body); route(); } catch (err) { say(msg, err.message, "error"); done(); }
+      };
+      return el("tr", { class: d.id === draft ? "current-draft" : null }, [
+        el("th", { scope: "row" }, [d.name, d.id === draft ? el("span", { class: "kind-tag chosen-tag", text: "Working on it" }) : null]),
+        el("td", { text: STATUS[d.status] + (d.merged_at ? " " + when(d.merged_at) : "") }),
+        el("td", { class: "small", text: when(d.at) + " · " + d.by }),
+        el("td", {}, el("div", { class: "sched-row tight" }, [
+          d.id === draft ? null : el("button", { type: "button", class: "control", text: d.status === "open" ? "Work on it" : "Look at it", on: { click: () => workOn(d.id, "#overview") } }),
+          el("a", { class: "control quiet", href: "#compare/main/" + encodeURIComponent("draft:" + d.id), text: "Compare with main" }),
+          d.status === "open" ? el("a", { class: "control quiet", href: "#merge/" + encodeURIComponent(d.id), text: "Merge…" }) : null,
+          d.status === "open" ? el("button", { type: "button", class: "control quiet", text: "Set aside", on: { click: act({ status: "set_aside" }, "…") } })
+            : el("button", { type: "button", class: "control quiet", text: "Reopen", on: { click: act({ status: "open" }, "…") } })]))]);
+    };
+    const here = draft ? T.year + "~" + draft : T.year;
+    const mine = T.versions.filter((v) => v.key === here).slice().reverse();
+    const vRow = (v, i) => el("tr", {}, [
+      el("td", { class: "small", text: when(v.at) }), el("td", { text: v.by }),
+      el("td", { text: (v.what || []).join("; ") }),
+      el("td", { class: "small muted", text: (v.counts.courses || 0) + " courses · " + (v.counts.sections || 0) + " sections · " + (v.counts.students || 0) + " students" }),
+      el("td", {}, i === 0 ? el("span", { class: "kind-tag chosen-tag", text: "Now" }) : el("div", { class: "sched-row tight" }, [
+        el("a", { class: "control quiet", href: "#compare/" + encodeURIComponent("version:" + v.id) + "/" + encodeURIComponent(draft ? "draft:" + draft : "main"), text: "Compare with now" }),
+        D.draft && D.draft.status !== "open" ? null : el("button", { type: "button", class: "control quiet", text: "Restore", on: { click: async (e) => {
+          if (!window.confirm("Make this version the current one? What's there now is kept as a version too, so this can be undone.")) return;
+          const done = busy(e.target, "Restoring…");
+          try { const out = await send("/api/scheduler/versions/" + encodeURIComponent(v.id) + "/restore", {}); flash = out.message; location.hash = "#overview"; route(); }
+          catch (err) { say(msg, err.message, "error"); done(); }
+        } } })]))]);
+    view.replaceChildren(...[flashNode(),
+      sheet("Timeline", null, [el("div", { class: "timeline-wrap" }, timeline(T, onPick)),
+        el("p", { class: "legend small muted" }, [el("span", { class: "lg lg-dot" }), " a saved version  ", el("span", { class: "lg lg-head" }), " where it is now  ",
+          el("span", { class: "lg lg-build" }), " a build  ", el("span", { class: "lg lg-chosen" }), " the chosen build  ", el("span", { class: "lg lg-branch" }), " a draft, and its merge back"]),
+        pickNote]),
+      sheet("Drafts", "A draft is a copy of the year to try something in: change anything, build, compare, then merge what works back into the main schedule. A few people can each keep one.", [
+        drafts.length ? el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+          el("thead", {}, el("tr", {}, ["Draft", "", "Made", ""].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, drafts.map(draftRow))])) : el("p", { class: "muted", text: "No drafts yet." }),
+        el("div", { class: "sched-row" }, [labelled("New draft", name), labelled("Start from", from), make]), msg]),
+      sheet("History" + (D.draft ? " of “" + D.draft.name + "”" : " of the main schedule"), "Every save keeps a version (a few minutes of one person's changes are one version). Restoring one keeps what's there now as a version too.", [
+        mine.length ? el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+          el("thead", {}, el("tr", {}, ["When", "Who", "What changed", "Then", ""].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, mine.map(vRow))])) : el("p", { class: "muted", text: "Nothing saved yet." })]),
+    ].filter(Boolean));
+  }
+
+  function refOptions(T) {
+    const opts = [["main", "Main schedule (now)"], ...T.drafts.map((d) => ["draft:" + d.id, "Draft “" + d.name + "” (now)"]),
+      ...T.builds.slice().reverse().map((b) => ["build:" + b.id, "Build “" + b.name + "”" + (b.space !== T.year ? " (draft)" : "") + " · " + when(b.at)]),
+      ...T.versions.slice().reverse().slice(0, 40).map((v) => ["version:" + v.id, (v.key === T.year ? "Main" : "Draft") + " version · " + when(v.at) + " · " + v.by])];
+    return opts;
+  }
+
+  async function drawCompare(a, b, seq) {
+    setHead("Compare", "Scheduler · " + D.year);
+    view.replaceChildren(status("", "Comparing…"));
+    let T, C;
+    try {
+      T = await api("/api/scheduler/versions?year=" + encodeURIComponent(D.year));
+      if (!b) b = draft ? "draft:" + draft : (T.drafts.find((d) => d.status === "open") ? "draft:" + T.drafts.find((d) => d.status === "open").id : "main");
+      C = await api("/api/scheduler/compare?year=" + encodeURIComponent(D.year) + "&a=" + encodeURIComponent(a) + "&b=" + encodeURIComponent(b));
+    } catch (e) { view.replaceChildren(status("error", e.message)); return; }
+    if (seq !== routeSeq) return;
+    const opts = refOptions(T);
+    const pick = (cur, onChange) => {
+      const sel = el("select", {}, opts.map(([v, t]) => el("option", { value: v, text: t, selected: v === cur })));
+      if (!opts.some(([v]) => v === cur)) sel.prepend(el("option", { value: cur, text: cur, selected: true }));
+      sel.addEventListener("change", () => onChange(sel.value));
+      return sel;
+    };
+    const go = (na, nb) => { location.hash = "#compare/" + encodeURIComponent(na) + "/" + encodeURIComponent(nb); };
+    const head = sheet("Compare", null, el("div", { class: "sched-row compare-pick" }, [
+      labelled("From", pick(a, (v) => go(v, b))), el("button", { type: "button", class: "control quiet", text: "⇄", title: "Swap", on: { click: () => go(b, a) } }),
+      labelled("To", pick(b, (v) => go(a, v)))]));
+    const parts = [head];
+    const ch = C.changes;
+    if (ch === null) parts.push(sheet("Setup", "One of these builds was made before versions were kept, so its setup can't be shown."));
+    else {
+      const groups = {};
+      ch.forEach((r) => { (groups[r.part_label] = groups[r.part_label] || []).push(r); });
+      parts.push(sheet("What's different: " + plural(ch.length, "change"), ch.length ? "From " + C.a.label + " to " + C.b.label + "." : "The setup and students are the same.",
+        Object.entries(groups).map(([g, rows]) => el("details", { class: "edit-card", open: rows.length <= 12 }, [
+          el("summary", {}, [el("strong", { text: g }), el("span", { class: "muted small", text: " · " + plural(rows.length, "change") })]),
+          el("div", { class: "table-wrap" }, el("table", { class: "sched-t diff-t" }, [
+            el("thead", {}, el("tr", {}, ["", "", "From", "To"].map((t) => el("th", { scope: "col", text: t })))),
+            el("tbody", {}, rows.flatMap((r) => r.kind === "changed"
+              ? r.fields.map((f, i) => el("tr", { class: "k-changed" }, [el("th", { scope: "row", text: i === 0 ? r.label : "" }), el("td", { class: "muted small", text: f.label }),
+                el("td", { class: "was", text: f.a }), el("td", { class: "now", text: f.b })]))
+              : [el("tr", { class: "k-" + r.kind }, [el("th", { scope: "row", text: r.label }), el("td", { class: "muted small", text: r.kind === "added" ? "Added" : "Removed" }),
+                el("td", { class: "was", text: r.kind === "removed" ? "✓" : "–" }), el("td", { class: "now", text: r.kind === "added" ? "✓" : "–" })])]))]))]))));
+    }
+    if (C.builds) {
+      const B = C.builds;
+      parts.push(sheet("The two builds", null, [
+        el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+          el("thead", {}, el("tr", {}, ["", C.a.label, C.b.label, ""].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, B.stats.map((s) => {
+            const d = (typeof s.a === "number" && typeof s.b === "number") ? Math.round((s.b - s.a) * 10) / 10 : null;
+            return el("tr", {}, [el("th", { scope: "row", text: s.label }), el("td", { class: "num", text: s.a === null || s.a === undefined ? "–" : String(s.a) }),
+              el("td", { class: "num", text: s.b === null || s.b === undefined ? "–" : String(s.b) }), el("td", { class: "num muted", text: d ? (d > 0 ? "+" : "") + d : "" })]);
+          }))]))]));
+      parts.push(sheet("Master grid", B.sections.length ? "Sections that moved, changed teacher or room, or appear in only one build are marked." : "No section moved.",
+        el("div", { class: "table-wrap" }, el("table", { class: "sched-t grid-compare" }, [
+          el("thead", {}, el("tr", {}, ["Block", C.a.label, C.b.label].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, B.grid.map((g) => el("tr", {}, [el("th", { scope: "row", text: g.block }),
+            ...[g.a, g.b].map((cells) => el("td", {}, el("ul", { class: "plain cell-list" }, cells.map((c) => el("li", { class: c.moved ? "moved" : null, text: c.label })))))])))]))));
+      if (B.sections.length) {
+        const show = (x) => x ? [x.block, x.teacher, x.room, x.size + " students"].filter(Boolean).join(" · ") : "–";
+        parts.push(sheet("Sections that changed (" + B.sections.length + ")", null, el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+          el("thead", {}, el("tr", {}, ["Section", "What", C.a.label, C.b.label].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, B.sections.map((s) => el("tr", {}, [el("th", { scope: "row", text: s.label }), el("td", { class: "small", text: s.changed.join(", ") }),
+            el("td", { class: "was", text: show(s.a) }), el("td", { class: "now", text: show(s.b) })])))]))));
+      }
+      parts.push(sheet("Students whose schedule changed: " + B.students_changed, null, B.students.length ? el("details", {}, [el("summary", { text: "Show them" }),
+        el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+          el("thead", {}, el("tr", {}, ["Student", "Out", "In", "Not met"].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, B.students.map((s) => el("tr", {}, [el("th", { scope: "row", text: s.name }), el("td", { class: "was", text: s.lost.join(", ") || "–" }),
+            el("td", { class: "now", text: s.gained.join(", ") || "–" }), el("td", { class: "num", text: s.unmet_a + " → " + s.unmet_b })])))]))]) : null));
+    } else if (a.startsWith("build:") || b.startsWith("build:")) {
+      parts.push(sheet("Builds", "Choose a build on both sides to compare the schedules themselves."));
+    }
+    view.replaceChildren(...parts);
+  }
+
+  async function drawMerge(id, seq) {
+    setHead("Merge a draft", "Scheduler · " + D.year);
+    view.replaceChildren(status("", "Working out what changed…"));
+    let P;
+    try { P = await api("/api/scheduler/drafts/" + encodeURIComponent(id) + "/merge"); } catch (e) { view.replaceChildren(status("error", e.message)); return; }
+    if (seq !== routeSeq) return;
+    const msg = msgLine();
+    const ticked = new Set(P.rows.filter((r) => r.default).map((r) => r.id));
+    const keep = el("input", { type: "checkbox" });
+    const btn = el("button", { type: "button", class: "control primary" });
+    const bar = () => { btn.textContent = ticked.size ? "Merge " + plural(ticked.size, "change") + " into the main schedule" : "Tick the changes to merge"; btn.disabled = !ticked.size || P.draft.status !== "open"; };
+    btn.addEventListener("click", async () => {
+      if (!window.confirm("Put " + plural(ticked.size, "change") + " from “" + P.draft.name + "” into the main schedule? The main schedule as it is now is kept as a version, so this can be undone.")) return;
+      const done = busy(btn, "Merging…");
+      try {
+        const out = await api("/api/scheduler/drafts/" + encodeURIComponent(id) + "/merge", { year: D.year, rows: [...ticked], keep_open: keep.checked });
+        flash = out.message;
+        await workOn(keep.checked ? id : "", "#versions");
+      } catch (e) { say(msg, e.message, "error"); done(); }
+    });
+    const rowEl = (r) => {
+      const box = el("input", { type: "checkbox", checked: ticked.has(r.id) });
+      box.addEventListener("change", () => { if (box.checked) ticked.add(r.id); else ticked.delete(r.id); bar(); });
+      const lines = (fields) => el("ul", { class: "plain small field-list" }, fields.map((f) => el("li", {}, [f.label ? el("span", { class: "muted", text: f.label + ": " }) : null,
+        el("span", { class: "was", text: f.a }), " → ", el("span", { class: "now", text: f.b })])));
+      return el("li", { class: "merge-row" + (r.conflict ? " conflict" : "") }, el("label", {}, [box, el("div", {}, [
+        el("strong", { text: r.label }), el("span", { class: "muted small", text: " · " + r.part_label + " · " + { added: "added in the draft", removed: "removed in the draft", changed: "changed in the draft" }[r.kind] }),
+        r.draft.length ? lines(r.draft) : null,
+        r.conflict ? el("div", { class: "conflict-note" }, [el("strong", { text: "The main schedule changed this too since the draft was made:" }), lines(r.main),
+          el("p", { class: "small", text: "Ticked, the draft's version replaces it; unticked, the main schedule's stays." })]) : null])]));
+    };
+    const groups = {};
+    P.rows.forEach((r) => { (groups[r.part_label] = groups[r.part_label] || []).push(r); });
+    bar();
+    view.replaceChildren(
+      sheet("Merge “" + P.draft.name + "” into the main schedule", P.rows.length
+        ? "Everything the draft changed since it was made. Tick what to bring over." + (P.conflicts ? " " + plural(P.conflicts, "change") + " clash with the main schedule and start unticked." : "")
+        : "The draft has nothing the main schedule doesn't already have.", [
+        el("p", {}, el("a", { href: "#compare/main/" + encodeURIComponent("draft:" + id), text: "Compare the draft with the main schedule first" })),
+        ...Object.entries(groups).map(([g, rows]) => el("div", { class: "merge-group" }, [el("h3", { class: "sub-h", text: g }), el("ul", { class: "plain merge-rows" }, rows.map(rowEl))])),
+        el("label", { class: "check" }, [keep, " Keep the draft open afterwards (to keep working in it)"]),
+        el("div", { class: "form-foot" }, [btn, msg])]));
   }
 
   window.addEventListener("hashchange", () => { if (D) { route(); window.scrollTo(0, 0); } });

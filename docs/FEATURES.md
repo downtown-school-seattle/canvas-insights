@@ -485,9 +485,41 @@ start from, or replaces it.
   (`section_identifier`, `host_id`, `school_year_label`, …) and are changed on
   the **Export** tab to match your school's import, with fixed values where
   the import needs them.
-* **What's stored.** Firestore collections `scheduler` (each year's setup),
-  `scheduler_students` (each year's students, their SIS IDs, grades and
-  requests) and `scheduler_runs` (builds). Nothing about grades.
+* **Versions.** Every save keeps a version of the year's setup and students
+  (one person's changes within ten minutes are one version). The
+  **Versions** tab shows them on a **timeline**: the main schedule on the top
+  line, each draft on a line of its own branching from where it started and
+  joining back where it was merged, and each build as a small square on the
+  version it was built from (green when chosen). Any version can be compared
+  with now or **restored**; restoring keeps what was there as a version too,
+  so nothing is lost. The newest 60 versions of each year and draft are kept,
+  plus any a build or a draft starts from.
+* **Drafts.** **Make a draft** copies the year (as it is, or an earlier
+  version) under a name ("Chem in Block 3"). While working in a draft, a
+  purple bar says so, and everything in the Scheduler (setup, students,
+  builds, exports) uses the draft; the main schedule isn't touched. A few
+  people can each keep a draft. Builds made in a draft never count for the
+  4-year plan check. Drafts are set aside or reopened, never deleted.
+* **Compare.** Any two of: the main schedule, a draft, a saved version or a
+  build (pick from the menus, or click two points on the timeline). It lists
+  what's different in the setup and students, field by field. For two
+  builds it also shows the totals side by side, the master grid with moved
+  sections marked, each section whose block, teacher or room changed
+  (sections are matched by course, block and teacher, since builds number
+  them by block), and the students whose schedule changed.
+* **Merge.** **Merge into main** lists everything the draft changed since it
+  was made, to tick. If the main schedule changed the same thing meanwhile,
+  that's a conflict: both changes are shown and the main schedule's stays
+  unless the draft's is ticked. Merging saves a new version of the main
+  schedule (the one before is kept, so a merge can be undone by restoring),
+  tidies anything that points at something removed, and marks the draft
+  merged unless it's kept open.
+* **What's stored.** Firestore collections `scheduler` (each year's setup,
+  and each draft's under `<year>~<draft>`), `scheduler_students` (each
+  year's and draft's students, their SIS IDs, grades and requests),
+  `scheduler_runs` (builds, with the version each came from),
+  `scheduler_versions` (saved versions, in full), `scheduler_heads` and
+  `scheduler_drafts`. Nothing about grades.
 
 ## Blackbaud: courses, rosters and attendance
 

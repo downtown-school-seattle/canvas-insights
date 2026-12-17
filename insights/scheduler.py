@@ -20,7 +20,11 @@ here is shown to students or families, and nothing is sent to anyone.
 
 Storage: per school year, one document for the setup (scheduler) and one
 for the students and their requests (scheduler_students); each build is a
-document in scheduler_runs.
+document in scheduler_runs. A draft (scheduler_drafts) is a copy of a year to
+try something in without touching the year itself: its setup and students
+are kept under the key "<year>~<draft id>", and its builds say so. Every
+save keeps a version (schedule_versions.py), which is also where drafts are
+compared and merged back.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ bp = Blueprint("scheduler", __name__)
 SETUP = "scheduler"
 STUDENTS = "scheduler_students"
 RUNS = "scheduler_runs"
+DRAFTS = "scheduler_drafts"   # drafts: a copy of a year's setup and students to try things in
 RUNS_KEPT = 30
 MAX_STUDENTS = 2000
 MAX_TIME = 90  # seconds: a build answers well within the web server's two minutes
@@ -166,8 +171,66 @@ def _year(v) -> str:
     return y
 
 
-def _setup(year: str) -> dict:
-    doc = _store().get(SETUP, year) or {}
+# --- Where a year (or a draft of it) is kept ----------------------------------------------------
+
+
+def year_of(key: str) -> str:
+    """The school year of a storage key: "2027-28", or "2027-28~<draft>"."""
+    return key.split("~", 1)[0]
+
+
+def draft_of(key: str) -> str:
+    return key.split("~", 1)[1] if "~" in key else ""
+
+
+def _draft_param() -> str:
+    body = request.get_json(silent=True) if request.method != "GET" else None
+    d = str((body or {}).get("draft") or request.args.get("draft") or "").strip()
+    if d and not re.fullmatch(r"[a-z0-9]{6,32}", d):
+        raise Refusal(400, "That isn't a draft.")
+    return d
+
+
+def _space(year: str) -> str:
+    """Where this request's setup and students are: the year itself, or a
+    draft of it. Only an open draft can be changed."""
+    d = _draft_param()
+    if not d:
+        return year
+    doc = _store().get(DRAFTS, d)
+    if not doc or doc.get("year") != year:
+        raise Refusal(404, "That draft is gone. Go back to the main schedule.")
+    if request.method != "GET" and doc.get("status") != "open":
+        raise Refusal(409, "That draft was merged or set aside, so it can't be changed. Reopen it under Versions.")
+    return f"{year}~{d}"
+
+
+def _writable(key: str) -> None:
+    """A draft that's been merged or set aside can be looked at, not changed."""
+    d = draft_of(key)
+    if d and (_store().get(DRAFTS, d) or {}).get("status") != "open":
+        raise Refusal(409, "That draft was merged or set aside, so it can't be changed. Reopen it under Versions.")
+
+
+def _put_setup(key: str, doc: dict, what: str) -> None:
+    _store().put(SETUP, key, doc)
+    _version(key, what)
+
+
+def _version(key: str, what: str) -> None:
+    """Keep a version of what was just saved. A version that can't be kept
+    (too big, say) never undoes the save itself."""
+    from . import schedule_versions
+
+    try:
+        schedule_versions.record(key, what)
+    except StoreError as e:
+        current_app.logger.warning("scheduler: couldn't keep a version of %s: %s", key, e)
+
+
+def _setup(key: str) -> dict:
+    year = year_of(key)
+    doc = _store().get(SETUP, key) or {}
     return {"year": year, "blocks": doc.get("blocks") or [dict(b) for b in DEFAULT_BLOCKS],
             "rooms": doc.get("rooms") or [], "teachers": doc.get("teachers") or [],
             "courses": doc.get("courses") or [], "rules": doc.get("rules") or [], "duties": doc.get("duties") or [],
@@ -192,15 +255,16 @@ def _export_settings(e: dict, year: str) -> dict:
             "columns": cols}
 
 
-def _students(year: str) -> list[dict]:
-    return (_store().get(STUDENTS, year) or {}).get("students") or []
+def _students(key: str) -> list[dict]:
+    return (_store().get(STUDENTS, key) or {}).get("students") or []
 
 
-def _save_students(year: str, students: list[dict]) -> None:
+def _save_students(key: str, students: list[dict], what: str = "Students and requests") -> None:
     if len(students) > MAX_STUDENTS:
         raise Refusal(400, f"That's more than {MAX_STUDENTS} students.")
-    _store().put(STUDENTS, year, {"year": year, "students": students, "updated_at": _now(),
-                                  "updated_by": _me()["name"]})
+    _store().put(STUDENTS, key, {"year": year_of(key), "students": students, "updated_at": _now(),
+                                 "updated_by": _me()["name"]})
+    _version(key, what)
 
 
 # --- Cleaning what the page sends ------------------------------------------------------------
@@ -446,22 +510,35 @@ def page():
     return render_template("scheduler.html", school_name=school_settings().name, csrf=csrf_token())
 
 
+def _space_of(r: dict) -> str:
+    """Which year or draft a build belongs to (builds made before drafts: the year)."""
+    return r.get("space") or r["year"]
+
+
 def _run_meta(r: dict) -> dict:
     return {"id": r["id"], "name": r.get("name", ""), "at": r.get("at", ""), "by": r.get("by", ""),
+            "space": _space_of(r), "version": r.get("version", ""),
             "status": (r.get("result") or {}).get("status", ""), "stats": (r.get("result") or {}).get("stats") or {},
             "chosen": bool(r.get("chosen"))}
 
 
-def _payload(year: str) -> dict:
-    setup = _setup(year)
-    students = _students(year)
-    runs = sorted(_store().query(RUNS, "year", "==", year), key=lambda r: r.get("at", ""), reverse=True)
-    years = sorted({next_year(), year, *(d.get("year") or d["id"] for d in _store().all(SETUP))}, reverse=True)
+def _payload(key: str) -> dict:
+    year = year_of(key)
+    setup = _setup(key)
+    students = _students(key)
+    runs = sorted((r for r in _store().query(RUNS, "year", "==", year) if _space_of(r) == key),
+                  key=lambda r: r.get("at", ""), reverse=True)
+    years = sorted({next_year(), year, *(d.get("year") or d["id"] for d in _store().all(SETUP) if "~" not in d["id"])},
+                   reverse=True)
+    from . import schedule_versions
+
     return {"year": year, "years": years, "next_year": next_year(), "setup": setup, "students": students,
             "runs": [_run_meta(r) for r in runs], "issues": issues(setup, students),
             "demand": demand(setup, students), "fields": EXPORT_FIELDS, "max_time": MAX_TIME,
             "has_previous": any(y < year for y in years if _store().get(SETUP, y)),
-            "me": _me(), "blackbaud": _blackbaud_connected()}
+            "me": _me(), "blackbaud": _blackbaud_connected(),
+            "draft": schedule_versions.draft_meta(draft_of(key)) if draft_of(key) else None,
+            "drafts": schedule_versions.drafts_meta(year), "head": schedule_versions.head_meta(key)}
 
 
 def _blackbaud_connected() -> bool:
@@ -491,7 +568,7 @@ def _canvas_sis_ids() -> dict[int, str]:
 @bp.route("/api/scheduler")
 @_guard
 def overview():
-    return jsonify(_payload(_year(request.args.get("year"))))
+    return jsonify(_payload(_space(_year(request.args.get("year")))))
 
 
 @bp.route("/api/scheduler/setup", methods=["POST"])
@@ -502,7 +579,8 @@ def save_setup():
     changes = body.get("changes") or {}
     if not isinstance(changes, dict) or not changes:
         raise Refusal(400, "Nothing to save.")
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     # Blocks, rooms and teachers first: later parts refer to them.
     order = ["blocks", "rooms", "teachers", "courses", "rules", "duties", "pins", "templates", "options", "export"]
     for part in sorted(changes, key=lambda p: order.index(p) if p in order else 99):
@@ -514,20 +592,23 @@ def save_setup():
     me = _me()
     doc = {k: setup[k] for k in order}
     doc.update(year=year, updated_by=me["name"], updated_at=_now())
-    _store().put(SETUP, year, doc)
+    labels = {"blocks": "Blocks", "rooms": "Rooms", "teachers": "Teachers", "courses": "Courses", "rules": "Rules",
+              "duties": "Study hall", "pins": "Fixed sections", "templates": "Usual courses by grade",
+              "options": "Build options", "export": "Export"}
+    _put_setup(key, doc, ", ".join(labels.get(p, p) for p in changes))
     if "courses" in changes or "blocks" in changes:
-        _tidy_students(year, setup)
-    return jsonify(_payload(year))
+        _tidy_students(key, setup)
+    return jsonify(_payload(key))
 
 
-def _tidy_students(year: str, setup: dict) -> None:
+def _tidy_students(key: str, setup: dict) -> None:
     """Requests for a course that's gone, or blocks that are gone, go too."""
-    students = _students(year)
+    students = _students(key)
     if not students:
         return
     tidy = [clean_student(s, setup) for s in students]
     if tidy != students:
-        _save_students(year, tidy)
+        _save_students(key, tidy, "Requests for courses or blocks that are gone")
 
 
 @bp.route("/api/scheduler/start", methods=["POST"])
@@ -539,9 +620,10 @@ def start():
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
     how = body.get("from")
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     if how == "previous":
-        earlier = sorted((d for d in _store().all(SETUP) if (d.get("year") or d["id"]) < year),
+        earlier = sorted((d for d in _store().all(SETUP) if "~" not in d["id"] and (d.get("year") or d["id"]) < year),
                          key=lambda d: d.get("year") or d["id"])
         if not earlier:
             raise Refusal(404, "There's no earlier year to copy.")
@@ -559,8 +641,8 @@ def start():
     else:
         raise Refusal(400, "Start from an earlier year or from Insights.")
     doc.update(year=year, updated_by=_me()["name"], updated_at=_now())
-    _store().put(SETUP, year, doc)
-    return jsonify({**_payload(year), "message": added})
+    _put_setup(key, doc, added)
+    return jsonify({**_payload(key), "message": added})
 
 
 def _term_of(terms: list[str]) -> str:
@@ -641,17 +723,18 @@ def _new_course(code: str, name: str, term: str, sections: int, teacher_ids: lis
 def save_student():
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     s = clean_student(body.get("student") or {}, setup)
-    students = _students(year)
+    students = _students(key)
     for i, old in enumerate(students):
         if old["id"] == s["id"]:
             students[i] = {**old, **s, "source": old.get("source", s["source"])}
             break
     else:
         students.append(s)
-    _save_students(year, students)
-    return jsonify(_payload(year))
+    _save_students(key, students, f"Student: {s['name']}")
+    return jsonify(_payload(key))
 
 
 @bp.route("/api/scheduler/students/delete", methods=["POST"])
@@ -659,11 +742,13 @@ def save_student():
 def delete_students():
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
+    key = _space(year)
     gone = set(_ids(body.get("ids"), limit=MAX_STUDENTS))
     if body.get("all"):
-        gone = {s["id"] for s in _students(year)}
-    _save_students(year, [s for s in _students(year) if s["id"] not in gone])
-    return jsonify(_payload(year))
+        gone = {s["id"] for s in _students(key)}
+    _save_students(key, [s for s in _students(key) if s["id"] not in gone],
+                   f"Removed {len(gone)} student{'s' if len(gone) != 1 else ''}")
+    return jsonify(_payload(key))
 
 
 def _course_lookup(setup: dict) -> dict[str, str]:
@@ -686,13 +771,14 @@ def from_plans():
 
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     statuses = set(setup["options"]["plan_statuses"])
     lookup = _course_lookup(setup)
     cfg = planner.config()
     core = {r["id"] for r in cfg["requirements"] if r.get("core")}
     first = int(year[:4])
-    students = {s["id"]: s for s in _students(year)}
+    students = {s["id"]: s for s in _students(key)}
     added = updated = 0
     unknown: dict[str, int] = {}
     skipped = 0
@@ -738,13 +824,13 @@ def from_plans():
         if not s.get("host_id") and s.get("canvas_id") and sis.get(int(s["canvas_id"])):
             s["host_id"] = sis[int(s["canvas_id"])]
             filled += 1
-    _save_students(year, list(students.values()))
+    _save_students(key, list(students.values()), "Brought in 4-year plans")
     msg = f"From 4-year plans: {added} added, {updated} updated."
     if filled:
         msg += f" Student IDs filled in from Canvas for {filled}."
     if skipped:
         msg += f" {skipped} plan{'s' if skipped != 1 else ''} for {year} not counted yet (not {' or '.join(sorted(statuses))})."
-    return jsonify({**_payload(year), "message": msg,
+    return jsonify({**_payload(key), "message": msg,
                     "unknown": sorted(({"course": k, "students": v} for k, v in unknown.items()),
                                       key=lambda x: -x["students"])})
 
@@ -762,7 +848,8 @@ def from_blackbaud():
 
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     try:
         r = bb.reader()
         first = planner.year_of(planner._today())
@@ -798,8 +885,8 @@ def from_blackbaud():
     doc = {k: setup[k] for k in ["blocks", "rooms", "teachers", "courses", "rules", "duties", "pins", "templates",
                                  "options", "export"]}
     doc.update(year=year, updated_by=me["name"], updated_at=_now())
-    _store().put(SETUP, year, doc)
-    students = _students(year)
+    _put_setup(key, doc, "Filled in from Blackbaud")
+    students = _students(key)
     sis = _canvas_sis_ids() if any(not s.get("host_id") and s.get("canvas_id") for s in students) else {}
     s_filled = 0
     for s in students:
@@ -807,11 +894,11 @@ def from_blackbaud():
             s["host_id"] = sis[int(s["canvas_id"])]
             s_filled += 1
     if s_filled:
-        _save_students(year, students)
+        _save_students(key, students, "Student IDs from Canvas")
     msg = (f"From Blackbaud ({label}): emails for {t_filled} teacher{'s' if t_filled != 1 else ''}, "
            f"Blackbaud codes for {c_filled} course{'s' if c_filled != 1 else ''}; student IDs from Canvas for "
            f"{s_filled}. Only empty fields were filled.")
-    return jsonify({**_payload(year), "message": msg})
+    return jsonify({**_payload(key), "message": msg})
 
 
 # CSV columns the importer recognises, in lowercase without spaces or punctuation.
@@ -897,14 +984,15 @@ def import_students():
     then email, then name; new ones are added."""
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     rows, headers = read_csv(_text(body.get("csv"), 2_000_000))
     if not ({"host_id", "name", "first_name", "email"} & set(headers)):
         raise Refusal(400, "Couldn't find a student ID, name or email column. Columns found: "
                            + (", ".join(headers.values()) or "none recognised") + ".")
     incoming = bool(body.get("incoming"))
     lookup = _course_lookup(setup)
-    students = {s["id"]: s for s in _students(year)}
+    students = {s["id"]: s for s in _students(key)}
     added = matched = requests_added = 0
     unknown: dict[str, int] = {}
     replaced: set[str] = set()
@@ -950,9 +1038,9 @@ def import_students():
             if cid not in [q["course"] for q in reqs]:
                 reqs.append({"course": cid, "required": required, "alternates": []})
                 requests_added += 1
-    _save_students(year, [clean_student(s, setup) for s in students.values()])
+    _save_students(key, [clean_student(s, setup) for s in students.values()], "Imported a file")
     msg = f"{added} added, {matched} matched" + (f", {requests_added} requests" if "course" in headers else "") + "."
-    return jsonify({**_payload(year), "message": msg, "columns": headers,
+    return jsonify({**_payload(key), "message": msg, "columns": headers,
                     "unknown": sorted(({"course": k, "students": v} for k, v in unknown.items()),
                                       key=lambda x: -x["students"])})
 
@@ -964,16 +1052,17 @@ def apply_templates():
     grade's usual courses."""
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     by_grade = {t["grade"]: t["requests"] for t in setup["templates"]}
     n = 0
-    students = _students(year)
+    students = _students(key)
     for s in students:
         if not s["requests"] and by_grade.get(s["grade"]):
             s["requests"] = [dict(q) for q in by_grade[s["grade"]]]
             n += 1
-    _save_students(year, students)
-    return jsonify({**_payload(year), "message": f"Gave {n} student{'s' if n != 1 else ''} their grade's usual courses."})
+    _save_students(key, students, "Usual courses for students with no requests")
+    return jsonify({**_payload(key), "message": f"Gave {n} student{'s' if n != 1 else ''} their grade's usual courses."})
 
 
 # --- Building --------------------------------------------------------------------------------
@@ -984,18 +1073,24 @@ def apply_templates():
 def build():
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    setup = _setup(year)
-    students = _students(year)
+    key = _space(year)
+    setup = _setup(key)
+    students = _students(key)
     stops = [i["text"] for i in issues(setup, students) if i["level"] == "stop"]
     if stops:
         raise Refusal(400, "Not ready to build: " + " ".join(stops[:3]))
     limit = _n(body.get("time_limit"), setup["options"]["time_limit"], 10, MAX_TIME)
     result = schedule_solver.solve(problem(setup, students, limit))
     me = _me()
-    runs = sorted(_store().query(RUNS, "year", "==", year), key=lambda r: r.get("at", ""))
+    runs = sorted((r for r in _store().query(RUNS, "year", "==", year) if _space_of(r) == key),
+                  key=lambda r: r.get("at", ""))
     n = len(runs) + 1
-    doc = {"year": year, "at": _now(), "by": me["name"], "name": _text(body.get("name"), 80) or f"Build {n}",
-           "chosen": False, "result": result,
+    from . import schedule_versions
+
+    # The version it was built from is kept as long as the build is.
+    version = schedule_versions.keep_head(key)
+    doc = {"year": year, "space": key, "draft": draft_of(key), "version": version, "at": _now(), "by": me["name"],
+           "name": _text(body.get("name"), 80) or f"Build {n}", "chosen": False, "result": result,
            "students": {s["id"]: {"name": s["name"], "grade": s["grade"]} for s in students}}
     run_id = _store().create(RUNS, doc)
     # Keep the newest; a chosen one is always kept.
@@ -1004,7 +1099,7 @@ def build():
         _store().delete(RUNS, r["id"])
     current_app.logger.info("scheduler: built %s for %s in %ss (%s)", run_id, year,
                             (result.get("stats") or {}).get("seconds"), result.get("status"))
-    return jsonify({"run": _run_view(_store().get(RUNS, run_id)), **_payload(year)})
+    return jsonify({"run": _run_view(_store().get(RUNS, run_id)), **_payload(key)})
 
 
 def _run_view(r: dict) -> dict:
@@ -1038,12 +1133,12 @@ def update_run(run_id):
         if "chosen" in body:
             doc["chosen"] = bool(body["chosen"])
 
-    if body.get("chosen"):  # one chosen build a year
+    if body.get("chosen"):  # one chosen build a year (and one in each draft)
         for other in _store().query(RUNS, "year", "==", r["year"]):
-            if other["id"] != run_id and other.get("chosen"):
+            if other["id"] != run_id and other.get("chosen") and _space_of(other) == _space_of(r):
                 _store().update(RUNS, other["id"], lambda d: {**d, "chosen": False})
     _store().update(RUNS, run_id, fn)
-    return jsonify({"run": _run_view(_run(run_id)), **_payload(r["year"])})
+    return jsonify({"run": _run_view(_run(run_id)), **_payload(_space_of(r))})
 
 
 @bp.route("/api/scheduler/runs/<run_id>/delete", methods=["POST"])
@@ -1051,7 +1146,7 @@ def update_run(run_id):
 def delete_run(run_id):
     r = _run(run_id)
     _store().delete(RUNS, run_id)
-    return jsonify(_payload(r["year"]))
+    return jsonify(_payload(_space_of(r)))
 
 
 @bp.route("/api/scheduler/runs/<run_id>/pin", methods=["POST"])
@@ -1063,7 +1158,9 @@ def pin_run(run_id):
     body = request.get_json(silent=True) or {}
     r = _run(run_id)
     year = r["year"]
-    setup = _setup(year)
+    key = _space_of(r)
+    _writable(key)
+    setup = _setup(key)
     only = set(_ids(body.get("courses"), limit=400))
     what = body.get("what") or ["block", "teacher", "room"]
     pins = {(p["course"], p["section"]): p for p in setup["pins"]}
@@ -1079,16 +1176,17 @@ def pin_run(run_id):
     doc = {k: setup[k] for k in ("blocks", "rooms", "teachers", "courses", "rules", "duties", "pins", "templates",
                                  "options", "export")}
     doc.update(year=year, updated_by=_me()["name"], updated_at=_now())
-    _store().put(SETUP, year, doc)
-    return jsonify({**_payload(year), "message": f"{len(setup['pins'])} sections pinned for the next build."})
+    _put_setup(key, doc, f"Fixed sections from {r.get('name', 'a build')}")
+    return jsonify({**_payload(key), "message": f"{len(setup['pins'])} sections pinned for the next build."})
 
 
 @bp.route("/api/scheduler/conflicts")
 @_guard
 def conflicts():
     year = _year(request.args.get("year"))
-    setup = _setup(year)
-    students = _students(year)
+    key = _space(year)
+    setup = _setup(key)
+    students = _students(key)
     try:
         rows = schedule_solver.conflict_matrix(problem(setup, students), limit=60)
     except schedule_solver.ProblemError as e:
@@ -1139,12 +1237,13 @@ def _first_last(s: dict) -> tuple[str, str]:
 @_guard
 def export_requests():
     year = _year(request.args.get("year"))
-    setup = _setup(year)
+    key = _space(year)
+    setup = _setup(key)
     ex = setup["export"]
     cmap = {c["id"]: c for c in setup["courses"]}
     cols = _columns(setup, "requests")
     rows = []
-    for s in sorted(_students(year), key=lambda s: (-s["grade"], s["name"].lower())):
+    for s in sorted(_students(key), key=lambda s: (-s["grade"], s["name"].lower())):
         first, last = _first_last(s)
         rank = 0
         for q in s["requests"]:
@@ -1169,7 +1268,7 @@ def export_requests():
 def export_run(run_id, kind):
     r = _run(run_id)
     year = r["year"]
-    setup = _setup(year)
+    setup = _setup(_space_of(r))
     ex = setup["export"]
     result = r.get("result") or {}
     secs = result.get("sections") or []
@@ -1198,7 +1297,7 @@ def export_run(run_id, kind):
         return _csv(f"sections-{year}-{stamp}.csv", [c["header"] for c in cols], rows)
     if kind == "enrollments":
         cols = _columns(setup, "enrollments")
-        people = {s["id"]: s for s in _students(year)}
+        people = {s["id"]: s for s in _students(_space_of(r))}
         rows = []
         for s in secs:
             terms = ex["year_terms"] if s["term"] == "Y" and ex["year_terms"] else [ex["terms"].get(s["term"], s["term"])]
@@ -1237,7 +1336,9 @@ def export_run(run_id, kind):
 def build_for(year: str) -> dict | None:
     """The build a plan for `year` is checked against: the one chosen for
     the year, otherwise the newest that produced a schedule."""
-    runs = [r for r in _store().query(RUNS, "year", "==", year) if ((r.get("result") or {}).get("sections"))]
+    # Only the year's own builds: never one made in a draft.
+    runs = [r for r in _store().query(RUNS, "year", "==", year)
+            if (r.get("result") or {}).get("sections") and _space_of(r) == year]
     if not runs:
         return None
     chosen = [r for r in runs if r.get("chosen")]
@@ -1246,7 +1347,8 @@ def build_for(year: str) -> dict | None:
 
 def fit_years() -> list[str]:
     """School years with a schedule to check plans against."""
-    years = {r.get("year") for r in _store().all(RUNS) if (r.get("result") or {}).get("sections")}
+    years = {r.get("year") for r in _store().all(RUNS)
+             if (r.get("result") or {}).get("sections") and _space_of(r) == r.get("year")}
     return sorted(y for y in years if y)
 
 
