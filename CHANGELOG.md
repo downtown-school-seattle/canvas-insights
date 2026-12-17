@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- 4-year plan and Scheduler: advisors can check a plan (a sample plan for a
+  transfer family, or a student's) against next year's schedule with **Does
+  the 2027-28 plan fit the schedule?** It shows each course's block, section,
+  teacher, room and seats left; for anything that can't fit, why, and what in
+  the same subject fits instead. And plans brought into the Scheduler now come
+  in with academic-core courses required and the rest as electives, so
+  electives give way first. *(Hudson, suggested by CjO)*
+
 - Work recovery and planned absences: a new due date set through Insights
   now lands at the course's **default due time in Canvas** (9:00 AM, say)
   instead of 11:59 PM. Work recovery shows the time beside the date; for an
