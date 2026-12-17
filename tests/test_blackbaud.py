@@ -413,3 +413,26 @@ def test_setup_check_reports_blackbaud(bbapp, fake, admin):
     connect(bbapp, admin)
     lines = {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}
     assert lines["blackbaud"]["status"] == "ok" and "Insights Integration" in lines["blackbaud"]["detail"]
+
+
+def test_compare_reads_blackbaud_fresh_and_siblings_wait_on_a_suggested_link(bbapp, fake, admin):
+    school_data(bbapp, fake)
+    sky = bbapp.extensions["sky"]
+    # A second Algebra 1 class that Canvas doesn't have yet.
+    extra = [person(5050, "New", "Kid", "kid@school.test")]
+    sky.sections += [section(603, 603, "ALG1", "Algebra 1", "ALG1-5", 11, "1st Semester", extra),
+                     section(604, 603, "ALG1", "Algebra 1", "ALG1-5", 12, "2nd Semester", extra)]
+    connect(bbapp, admin)
+    y = year(bbapp)
+    admin.post("/api/blackbaud/config", {"changes": {"terms": {y: {"Full year": 77}}}})
+    plan = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    link = kinds(plan)["link"][0]
+    sib = next(r for r in kinds(plan)["section"] if r["lead"] == 603)
+    assert link["id"] in sib["needs"] and "“Algebra 1”" in sib["label"]
+    out = admin.post(f"/api/rosters/runs/{plan['id']}/apply", {"rows": [sib["id"]]}).get_json()
+    assert not out["applied"][sib["id"]]["ok"]                       # the link wasn't ticked
+    assert not [w for w in fake.writes if w[1] == "/api/v1/courses/101/sections"]
+    # A change in Blackbaud shows at the very next compare, not after the cache.
+    sky.sections = [s for s in sky.sections if s["section"]["lead_section_id"] != 603]
+    plan = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    assert not any(r["lead"] == 603 for r in plan["rows"])

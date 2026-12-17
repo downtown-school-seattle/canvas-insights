@@ -467,6 +467,7 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
         return rid
 
     course_of_key: dict[str, int] = {}
+    course_needs: dict[str, str] = {}      # a course known only through a suggested link waits on that link
     pending_course_row: dict[str, str] = {}
     account_rows: dict[int, str] = {}
 
@@ -483,7 +484,29 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
         if sec:
             course_of_key.setdefault(c["key"], sec["course_id"])
 
+    # Then an existing Canvas section with most of the same students, for
+    # each class that isn't in Canvas yet: found before any new section is
+    # planned, so a sibling class knows its course may come from that link.
     for c in side["classes"]:
+        c["candidate"] = None
+        if c["canvas_section"] or c["new"]:
+            continue
+        want = {u["id"] for u in (canvas_student(s) for s in c["students"]) if u}
+        best, score = None, 0.0
+        for s in cv["sections"].values() if want else []:
+            if s["id"] in claimed:
+                continue
+            have = {e["user_id"] for e in cv["enrollments"].get(s["id"], []) if e["type"] == "StudentEnrollment"}
+            if have:
+                j = len(want & have) / len(want | have)
+                if j > score:
+                    best, score = s, j
+        if best and score >= 0.5:
+            claimed.add(best["id"])
+            c["candidate"] = (best, score)
+
+    # Classes with a suggested link first, so their rows exist when siblings need them.
+    for c in sorted(side["classes"], key=lambda x: x["candidate"] is None):
         values = {"course": c["course"], "code": c["code"], "label": c["label"], "block": c["block"],
                   "identifier": c["identifier"], "term": c["span"], "year": year,
                   "teacher": ", ".join(t["name"] for t in c["teachers"])}
@@ -505,27 +528,16 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
                 if e["type"] == "StudentEnrollment":
                     enrolled[e["user_id"]] = e
         else:
-            # An existing Canvas section with most of the same students?
-            want = {u["id"] for u in (canvas_student(s) for s in c["students"]) if u}
-            best, score = None, 0.0
-            if want and not c["new"]:
-                for s in cv["sections"].values():
-                    if s["id"] in claimed:
-                        continue
-                    have = {e["user_id"] for e in cv["enrollments"].get(s["id"], []) if e["type"] == "StudentEnrollment"}
-                    if not have:
-                        continue
-                    j = len(want & have) / len(want | have)
-                    if j > score:
-                        best, score = s, j
-            if best and score >= 0.5:
-                claimed.add(best["id"])
+            best, score = c["candidate"] or (None, 0.0)
+            if best:
                 link_row = add("link", c, f"Link to the Canvas section “{best['name']}” "
                                f"({round(score * 100)}% the same students)", default=score >= 0.8,
                                section_id=best["id"], course_id=best["course_id"])
                 info["link"] = {"section_id": best["id"], "name": best["name"], "share": round(score * 100)}
                 sec = best
-                course_of_key.setdefault(c["key"], best["course_id"])
+                if c["key"] not in course_of_key:
+                    course_of_key[c["key"]] = best["course_id"]
+                    course_needs[c["key"]] = link_row
                 for e in cv["enrollments"].get(best["id"], []):
                     if e["type"] == "StudentEnrollment":
                         enrolled[e["user_id"]] = e
@@ -543,7 +555,9 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
                                          name=want_course, code=want_code, sis_id=sis_course, term_id=canvas_term,
                                          key=c["key"])
                         pending_course_row[c["key"]] = course_row
-                section_row = add("section", c, f"Create the section “{want_section}”", needs=[course_row],
+                into = (cv["courses"].get(course_id) or {}).get("name") if course_id else want_course
+                section_row = add("section", c, f"Create the section “{want_section}” in “{into}”",
+                                  needs=[course_row, course_needs.get(c["key"], "") if course_id else ""],
                                   name=want_section, sis_id=section_sis_id(c["lead"]), course_id=course_id or 0,
                                   key=c["key"])
         section_id = sec["id"] if sec else 0
@@ -607,6 +621,7 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
         raise Refusal(413, f"That's {len(rows)} changes, more than Insights handles at once. "
                            "Choose fewer school levels on Setup and compare again.")
     rows.sort(key=lambda r: (ORDER.index(r["kind"]), r["group"], r["label"]))
+    classes.sort(key=lambda i: (i["course"].lower(), i["label"]))
     counts: dict[str, int] = {}
     for r_ in rows:
         counts[r_["kind"]] = counts.get(r_["kind"], 0) + 1
@@ -921,6 +936,7 @@ def choices():
 def compare():
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
+    bb.forget_cache()  # always what Blackbaud has now, never a cached read
     plan = build_plan(year, _client(), bb.reader())
     me = _me()
     plan.update(at=_now(), stamp=time.time(), by=me["name"], by_id=me["id"], applied={})
@@ -1104,6 +1120,7 @@ def check():
     if not w.get("compared_at") or time.time() - float(w.get("checked_at") or 0) < RECHECK:
         return jsonify({"flagged": False})
     try:
+        bb.forget_cache()
         r = bb.reader()
         label = bb.year_label(r, w["year"])
         since = w["compared_at"]
