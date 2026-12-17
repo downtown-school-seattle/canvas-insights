@@ -176,8 +176,8 @@ def _blackbaud() -> dict:
 
     if not blackbaud.ready():
         return _line("blackbaud", "Blackbaud", "skip", "Not set up (optional).",
-                     "To check Canvas against Blackbaud and record planned absences there, follow "
-                     "Blackbaud → Setup in Insights, or docs/BLACKBAUD.md.")
+                     "To check Canvas against Blackbaud and record planned absences there, open "
+                     "Academics → Blackbaud → Setup in Insights' menu (Insights admins), or see docs/BLACKBAUD.md.")
     try:
         conn = blackbaud.connection()
     except StoreError:
