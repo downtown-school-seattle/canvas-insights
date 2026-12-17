@@ -19,6 +19,11 @@ planner also record credits and change the requirements; Canvas admins can
 do everything and read every student's courses from Canvas at once. Other
 staff and students can't open anyone else's plan.
 
+Sample plans: advisors can make plans that aren't anyone's (a transfer into
+10th grade, say), to plan out with a family what the years could look like.
+They have negative ids, live in their own collection (planner_samples) so
+nothing that reads students sees them, and never send anything.
+
 Storage: one Firestore document per student (planner_students), and one for
 the requirements and course list (planner_meta/config). Nothing about grades
 is read or kept: a course counts when its term is over, unless someone marks
@@ -45,6 +50,7 @@ from .store import StoreError, new_id
 bp = Blueprint("planner", __name__)
 
 STUDENTS = "planner_students"
+SAMPLES = "planner_samples"  # sample plans for families (negative ids), see is_sample
 META = "planner_meta"
 STALE = 6 * 3600
 PARALLEL = 6
@@ -224,7 +230,17 @@ def my_advisees(me: int) -> set[int]:
     return {int(sid) for sid, people in advisees().items() if any(a["id"] == me for a in people)}
 
 
+def is_sample(student_id: int) -> bool:
+    return student_id < 0
+
+
+def _coll(student_id: int) -> str:
+    return SAMPLES if is_sample(student_id) else STUDENTS
+
+
 def _can_see(acc: dict, student_id: int) -> bool:
+    if is_sample(student_id):
+        return acc["advisor"]
     if acc["me"] > 0 and acc["me"] == student_id:
         return True
     if acc["all"]:
@@ -728,7 +744,9 @@ def page():
 
 
 def _student_doc(student_id: int) -> dict:
-    doc = _store().get(STUDENTS, str(student_id))
+    doc = _store().get(_coll(student_id), str(student_id))
+    if doc is None and is_sample(student_id):
+        raise Refusal(404, "That sample plan has been deleted.")
     if doc is None:
         raise Refusal(404, "There's no plan for that student yet. It starts the first time they open it, or an admin reads every student from Canvas.")
     return doc
@@ -736,7 +754,15 @@ def _student_doc(student_id: int) -> dict:
 
 def _payload(doc: dict, acc: dict, cfg: dict) -> dict:
     out = summarize(doc, cfg)
-    out["advisor"] = advisor_of(doc.get("student_id") or 0)
+    sid = doc.get("student_id") or 0
+    if is_sample(sid):
+        out["advisor"] = None
+        out["sample"] = {"by": doc.get("by", ""), "created_at": doc.get("created_at", "")}
+        out["can"] = {"plan": acc["advisor"], "approve": False, "record": acc["advisor"], "refresh": False,
+                      "note": acc["advisor"], "sample": True}
+        out["log"] = list(reversed(doc.get("log") or []))[:40]
+        return out
+    out["advisor"] = advisor_of(sid)
     mine = acc["me"] == doc.get("student_id")
     out["can"] = {"plan": mine, "approve": acc["advisor"] and not mine, "record": acc["editor"],
                   "refresh": acc["admin"] or mine, "note": mine or acc["advisor"]}
@@ -796,7 +822,7 @@ def students(acc):
                     "mine": sorted(my_advisees(acc["me"])), "all": acc["all"]})
 
 
-@bp.route("/api/planner/students/<int:student_id>")
+@bp.route("/api/planner/students/<int(signed=True):student_id>")
 @_guard
 def student(acc, student_id):
     if not _can_see(acc, student_id):
@@ -817,7 +843,7 @@ def _change(student_id: int, fn, what: str) -> dict:
         doc["log"] = _log(doc, what)
         return doc
 
-    return _store().update(STUDENTS, str(student_id), change)
+    return _store().update(_coll(student_id), str(student_id), change)
 
 
 def _summer(p: dict) -> dict:
@@ -828,11 +854,11 @@ def _summer(p: dict) -> dict:
     return {"summer": True, "where": _text(p.get("where"), 120)}
 
 
-@bp.route("/api/planner/students/<int:student_id>/plan", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/plan", methods=["POST"])
 @_guard
 def save_plan(acc, student_id):
     """A student changes the courses planned for a future year."""
-    if acc["me"] != student_id:
+    if acc["me"] != student_id and not (is_sample(student_id) and acc["advisor"]):
         raise Refusal(403, "Only the student can change their plan. Advisors approve it or ask for changes.")
     body = request.get_json(silent=True) or {}
     label = _text(body.get("year"), 7)
@@ -871,7 +897,7 @@ def save_plan(acc, student_id):
     return jsonify(_payload(saved, acc, cfg))
 
 
-@bp.route("/api/planner/students/<int:student_id>/plan/submit", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/plan/submit", methods=["POST"])
 @_guard
 def submit_plan(acc, student_id):
     if acc["me"] != student_id:
@@ -897,11 +923,11 @@ def submit_plan(acc, student_id):
     return jsonify(_payload(saved, acc, config()))
 
 
-@bp.route("/api/planner/students/<int:student_id>/plan/decision", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/plan/decision", methods=["POST"])
 @_guard
 def decide_plan(acc, student_id):
-    if not acc["advisor"] or acc["me"] == student_id or not _can_see(acc, student_id):
-        raise Refusal(403, "Only advisors can approve plans.")
+    if not acc["advisor"] or acc["me"] == student_id or not _can_see(acc, student_id) or is_sample(student_id):
+        raise Refusal(403, "Only advisors can approve plans, and sample plans aren't approved.")
     body = request.get_json(silent=True) or {}
     label = _text(body.get("year"), 7)
     decision = body.get("decision")
@@ -954,11 +980,11 @@ def approve_plans(acc):
     return jsonify({"approved": approved, "skipped": skipped})
 
 
-@bp.route("/api/planner/students/<int:student_id>/records", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/records", methods=["POST"])
 @_guard
 def add_record(acc, student_id):
     """Credit and hours Canvas doesn't know about."""
-    if not acc["editor"]:
+    if not _may_record(acc, student_id):
         raise Refusal(403, "Only people named for the planner can record credit.")
     body = request.get_json(silent=True) or {}
     kind = body.get("kind")
@@ -998,10 +1024,10 @@ def add_record(acc, student_id):
     return jsonify(_payload(saved, acc, cfg))
 
 
-@bp.route("/api/planner/students/<int:student_id>/records/<rid>/delete", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/records/<rid>/delete", methods=["POST"])
 @_guard
 def delete_record(acc, student_id, rid):
-    if not acc["editor"]:
+    if not _may_record(acc, student_id):
         raise Refusal(403, "Only people named for the planner can change records.")
     doc = _student_doc(student_id)
     rec = next((r for r in doc.get("records") or [] if r.get("id") == rid), None)
@@ -1012,7 +1038,7 @@ def delete_record(acc, student_id, rid):
     return jsonify(_payload(saved, acc, config()))
 
 
-@bp.route("/api/planner/students/<int:student_id>/courses/<int:course_id>", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/courses/<int:course_id>", methods=["POST"])
 @_guard
 def override_course(acc, student_id, course_id):
     """Correct how one Canvas course counts for this student."""
@@ -1050,10 +1076,10 @@ def override_course(acc, student_id, course_id):
     return jsonify(_payload(saved, acc, cfg))
 
 
-@bp.route("/api/planner/students/<int:student_id>/profile", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/profile", methods=["POST"])
 @_guard
 def profile(acc, student_id):
-    if not acc["editor"]:
+    if not _may_record(acc, student_id):
         raise Refusal(403, "Only people named for the planner can change this.")
     body = request.get_json(silent=True) or {}
     changes = {}
@@ -1066,10 +1092,10 @@ def profile(acc, student_id):
     return jsonify(_payload(saved, acc, config()))
 
 
-@bp.route("/api/planner/students/<int:student_id>/notes", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/notes", methods=["POST"])
 @_guard
 def add_note(acc, student_id):
-    if not (acc["advisor"] or acc["me"] == student_id):
+    if not (acc["advisor"] or acc["me"] == student_id) or not _can_see(acc, student_id):
         raise Refusal(403, "You can only write on your own plan.")
     text = _text((request.get_json(silent=True) or {}).get("text"), 1500)
     if not text:
@@ -1082,9 +1108,11 @@ def add_note(acc, student_id):
     return jsonify(_payload(saved, acc, config()))
 
 
-@bp.route("/api/planner/students/<int:student_id>/refresh", methods=["POST"])
+@bp.route("/api/planner/students/<int(signed=True):student_id>/refresh", methods=["POST"])
 @_guard
 def refresh_one(acc, student_id):
+    if is_sample(student_id):
+        raise Refusal(400, "A sample plan has no Canvas courses to read.")
     if acc["me"] == student_id:
         doc = refresh_self()
     elif acc["admin"]:
@@ -1193,6 +1221,68 @@ def save_config(acc):
 
 
 # --- Advisees: who advises whom ------------------------------------------------------
+
+
+SAMPLE_KEEP = 200
+
+
+@bp.route("/api/planner/samples")
+@_guard
+def samples(acc):
+    """Sample plans, newest first. Every advisor sees them all."""
+    if not acc["advisor"]:
+        raise Refusal(403, "Only advisors can use sample plans.")
+    rows = []
+    for d in _store().all(SAMPLES):
+        rows.append({"id": d.get("student_id"), "name": d.get("name", ""), "class_of": d.get("class_of"),
+                     "entered_grade": d.get("entered_grade") or 9, "by": d.get("by", ""),
+                     "created_at": d.get("created_at", ""), "changed_at": (d.get("log") or [{}])[-1].get("at", "")})
+    rows.sort(key=lambda r: r["changed_at"] or r["created_at"], reverse=True)
+    return jsonify({"samples": rows})
+
+
+@bp.route("/api/planner/samples", methods=["POST"])
+@_guard
+def new_sample(acc):
+    """A plan that isn't anyone's yet: for showing a family (a possible
+    transfer, say) what the years could look like. Name it by situation."""
+    if not acc["advisor"]:
+        raise Refusal(403, "Only advisors can make sample plans.")
+    body = request.get_json(silent=True) or {}
+    name = _text(body.get("name"), 120)
+    if not name:
+        raise Refusal(400, "Give the sample a name, like “Transfer into 10th grade”.")
+    class_of = int(_num(body.get("class_of"), 2000, 2100, "Class year"))
+    entered = int(_num(body.get("entered_grade") or 9, 9, 12, "Grade they'd join in"))
+    store = _store()
+    if len(store.all(SAMPLES)) >= SAMPLE_KEEP:
+        raise Refusal(400, "There are too many sample plans. Delete some you're done with first.")
+    import secrets
+
+    sid = -secrets.randbelow(10**12) - 1
+    me = _me()
+    store.put(SAMPLES, str(sid), {"student_id": sid, "name": name, "class_of": class_of, "entered_grade": entered,
+                                  "sample": True, "by": me["name"], "by_id": me["id"], "created_at": _iso(_now()),
+                                  "plans": {}, "records": [], "overrides": {}, "notes": [], "history": [],
+                                  "log": [{"at": _iso(_now()), "by": me["name"], "what": "Made this sample plan"}]})
+    current_app.logger.info("planner: sample plan %s made by user %s", sid, me["id"])
+    return jsonify({"id": sid}), 201
+
+
+@bp.route("/api/planner/samples/<int(signed=True):student_id>/delete", methods=["POST"])
+@_guard
+def delete_sample(acc, student_id):
+    if not acc["advisor"] or not is_sample(student_id):
+        raise Refusal(403, "Only advisors can delete sample plans.")
+    _student_doc(student_id)
+    _store().delete(SAMPLES, str(student_id))
+    return jsonify({"ok": True})
+
+
+def _may_record(acc: dict, student_id: int) -> bool:
+    """Credit, class year and corrections: people named for the planner, or
+    any advisor on a sample plan."""
+    return acc["editor"] or (is_sample(student_id) and acc["advisor"])
 
 
 def _need_editor(acc):

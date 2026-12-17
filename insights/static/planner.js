@@ -217,7 +217,7 @@
     };
     const [cls, text] = map[s] || map.draft;
     const hasPlan = col.items.some((i) => i.source === "plan");
-    if (s === "draft" && !hasPlan) return null;
+    if (s === "draft" && (!hasPlan || plan.can.sample)) return null;
     const box = el("div", { class: "plan-state " + cls }, [el("span", { class: "state-dot", "aria-hidden": "true" }), el("strong", { text })]);
     if (s === "approved" && col.plan.decided_by) box.append(el("span", { class: "muted", text: " by " + col.plan.decided_by + ", " + when(col.plan.decided_at) }));
     if (col.plan.note) box.append(el("p", { class: "plan-note", text: col.plan.note }));
@@ -231,7 +231,7 @@
     const hasPlan = col.items.some((i) => i.source === "plan");
     if (can.plan) {
       out.append(addCourse(col));
-      if (hasPlan && col.plan.status !== "submitted" && col.plan.status !== "approved") {
+      if (hasPlan && !can.sample && col.plan.status !== "submitted" && col.plan.status !== "approved") {
         const msg = el("p", { class: "status", role: "status" });
         out.append(el("button", { class: "control primary send", type: "button", text: "Send to my advisor", on: { click: () =>
           act(msg, () => api(studentUrl() + "/plan/submit", { year: col.year })).then((o) => { if (o) announce("Sent. Your advisor will look at it."); }) } }), msg);
@@ -327,7 +327,7 @@
         items.append(itemBlock(i, col));
       }
       if (!col.items.length) {
-        items.append(el("li", { class: "blk-empty", text: col.before_entry ? "Before joining. Transfer credit shows here." : col.when === "future" ? (p.can.plan ? "Nothing planned yet." : "Nothing planned yet.") : "No courses in Canvas." }));
+        items.append(el("li", { class: "blk-empty", text: col.before_entry ? "Before joining. Transfer credit shows here." : col.when === "future" || p.can.sample ? "Nothing planned yet." : "No courses in Canvas." }));
       }
       return el("section", { class: "col when-" + col.when + (col.before_entry ? " before" : ""), "aria-label": "Grade " + col.grade + ", " + col.year }, [
         head, planStatus(col), items, columnActions(col)]);
@@ -465,7 +465,7 @@
       el("p", { class: "note-text", text: n.text }),
     ])));
     const parts = [el("h2", { class: "sheet-h", text: "Notes" }),
-      p.notes.length ? list : el("p", { class: "muted", text: can.approve ? "No notes yet. Notes here are seen by the student and every advisor." : "Questions for your advisor? Write them here. Advisors see your notes." })];
+      p.notes.length ? list : el("p", { class: "muted", text: p.can.sample ? "No notes yet. Notes here are seen by every advisor." : can.approve ? "No notes yet. Notes here are seen by the student and every advisor." : "Questions for your advisor? Write them here. Advisors see your notes." })];
     if (can.note) {
       const t = el("textarea", { rows: "2", maxlength: "1500", id: "noteText" });
       const msg = el("p", { class: "status", role: "status" });
@@ -484,7 +484,7 @@
     ent.value = String(p.student.entered_grade || 9);
     const msg = el("p", { class: "status", role: "status" });
     return el("details", { class: "sheet pad profile" }, [el("summary", { class: "sheet-h", text: "Class year and transfers" }),
-      el("p", { class: "muted", text: "The class year comes from the school email address unless it's set here. For a transfer student, choose the grade they joined in, then record their transfer credit above." }),
+      el("p", { class: "muted", text: p.can.sample ? "When this sample student would graduate, and the grade they'd join in. Record what they've taken elsewhere above." : "The class year comes from the school email address unless it's set here. For a transfer student, choose the grade they joined in, then record their transfer credit above." }),
       el("div", { class: "row wrap" }, [
         el("div", { class: "field" }, [el("label", { for: "classOf", text: "Class of" }), cls]),
         el("div", { class: "field" }, [el("label", { for: "entered", text: "Joined in" }), ent]),
@@ -501,9 +501,12 @@
 
   function drawPlan() {
     const p = plan;
-    const mine = p.can.plan;
-    $("title").textContent = mine ? "Your 4-year plan" : p.student.name;
-    $("kicker").textContent = (p.student.class_of ? "Class of " + p.student.class_of : "Class year not known") + (p.advisor && p.advisor.name ? ((p.advisor.ids || []).length > 1 ? " · Advisors: " : " · Advisor: ") + p.advisor.name : "");
+    const sample = !!p.can.sample;
+    const mine = p.can.plan && !sample;
+    $("title").textContent = sample ? p.student.name : mine ? "Your 4-year plan" : p.student.name;
+    $("kicker").textContent = sample
+      ? "Sample plan · Class of " + p.student.class_of + " · Joins in grade " + p.student.entered_grade + (p.sample.by ? " · Made by " + p.sample.by : "")
+      : (p.student.class_of ? "Class of " + p.student.class_of : "Class year not known") + (p.advisor && p.advisor.name ? ((p.advisor.ids || []).length > 1 ? " · Advisors: " : " · Advisor: ") + p.advisor.name : "");
     const actions = $("actions");
     actions.replaceChildren();
     if (p.can.refresh) {
@@ -516,10 +519,21 @@
     } else if (p.student.fetched_at) {
       actions.append(el("span", { class: "updated", text: "From Canvas " + when(p.student.fetched_at) }));
     }
-    const back = !mine && base.me.advisor ? el("p", { class: "back" }, [el("a", { href: "#students", text: "All students" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + p.student.id, text: "Profile" })]) : null;
+    if (sample) {
+      actions.append(el("button", { class: "control quiet", type: "button", text: "Delete sample", on: { click: async (e) => {
+        if (!window.confirm("Delete the sample plan “" + p.student.name + "”? This can't be undone.")) return;
+        const done = window.Insights.busy(e.target, "Deleting…");
+        try { await api("/api/planner/samples/" + p.student.id + "/delete", {}); location.hash = "samples"; }
+        catch (err) { done(); announce(err.message, true); }
+      } } }));
+    }
+    const back = sample ? el("p", { class: "back" }, el("a", { href: "#samples", text: "All sample plans" }))
+      : !mine && base.me.advisor ? el("p", { class: "back" }, [el("a", { href: "#students", text: "All students" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + p.student.id, text: "Profile" })]) : null;
     const err = el("p", { class: "status error", id: "planError", role: "alert", hidden: true });
     const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
-    const help = mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
+    const help = sample
+      ? el("p", { class: "hint first-time", text: "A sample plan isn't anyone's: use it to show a family what the years could look like. Record what they've taken elsewhere under Transfer or outside credit, then plan each year with “Add a course”. Nothing here is sent to anyone, and every advisor can see and change it." })
+      : mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
       ? el("p", { class: "hint first-time", text: "Your courses so far come from Canvas. Plan the years ahead with “Add a course”, then send each year to your advisor." }) : null;
     const next = p.columns.find((c) => c.when === "future" && !c.before_entry);
     if (!next) planView = "years";
@@ -721,7 +735,7 @@
     window.addEventListener("resize", window.__plannerFlow);
     flow.addEventListener("toggle", () => requestAnimationFrame(draw), true);
     return el("div", {}, [
-      el("p", { class: "hint flow-hint", text: can ? "Each row starts with what you've taken. Highlighted courses are the usual next step; the rest are open to you too. Your advisor approves the final list." : "What this student has taken in each subject, and what's planned for " + col.year + "." }),
+      el("p", { class: "hint flow-hint", text: plan.can.sample ? "Each row starts with what's been taken so far. Highlighted courses are the usual next step; the rest are open too." : can ? "Each row starts with what you've taken. Highlighted courses are the usual next step; the rest are open to you too. Your advisor approves the final list." : "What this student has taken in each subject, and what's planned for " + col.year + "." }),
       box]);
   }
 
@@ -850,6 +864,53 @@
     view.hidden = false;
   }
 
+  // --- Sample plans: for showing a family what the years could look like ---------------
+
+  async function drawSamples() {
+    $("title").textContent = "Sample plans";
+    $("kicker").textContent = SCHOOL;
+    $("actions").replaceChildren();
+    view.replaceChildren(status("", "Loading sample plans…")); view.hidden = false;
+    const mine = routeSeq;
+    let rows;
+    try { rows = (await api("/api/planner/samples")).samples; } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
+    if (mine !== routeSeq) return;
+    const year = Number((base.this_year || "").slice(0, 4)) || new Date().getFullYear();
+    const name = el("input", { id: "sName", type: "text", maxlength: "120", placeholder: "Transfer into 10th grade, Spanish 2" });
+    const entered = el("select", { id: "sEntered" }, [9, 10, 11, 12].map((g) => el("option", { value: String(g), text: "Grade " + g })));
+    const cls = el("input", { id: "sClass", type: "number", min: "2000", max: "2100", value: String(year + 4) });
+    // Joining in grade g next school year (starting year + 1) means graduating
+    // in June of year + 2 + (12 - g): grade 12 next year is the class of year + 2.
+    const classFor = (g) => String(year + 2 + (12 - g));
+    entered.addEventListener("change", () => { cls.value = classFor(Number(entered.value)); });
+    entered.value = "10"; cls.value = classFor(10);
+    const msg = el("p", { class: "status", role: "status" });
+    const make = el("button", { class: "control primary", type: "button", text: "Make sample plan", on: { click: async () => {
+      const done = window.Insights.busy(make, "Making…");
+      try {
+        const out = await api("/api/planner/samples", { name: name.value, class_of: cls.value, entered_grade: entered.value });
+        location.hash = "student/" + out.id;
+      } catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    const list = rows.length
+      ? el("ul", { class: "plain samples" }, rows.map((r) => el("li", {}, [
+        el("a", { href: "#student/" + r.id, text: r.name }),
+        el("span", { class: "muted", text: " · Class of " + r.class_of + ", joins in grade " + r.entered_grade + (r.by ? " · " + r.by : "") + (r.changed_at ? " · changed " + when(r.changed_at) : "") }),
+      ])))
+      : el("p", { class: "muted", text: "No sample plans yet." });
+    view.replaceChildren(
+      el("p", { class: "muted", text: "A sample plan isn't anyone's. Use one to show a family what the years could look like: record courses taken elsewhere as transfer credit, then plan each year. Every advisor can see them. Name them by situation rather than by family, and delete them when you're done." }),
+      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "New sample plan" }),
+        el("div", { class: "row wrap" }, [
+          el("div", { class: "field grow" }, [el("label", { for: "sName", text: "Name" }), name]),
+          el("div", { class: "field" }, [el("label", { for: "sEntered", text: "Joins in" }), entered]),
+          el("div", { class: "field" }, [el("label", { for: "sClass", text: "Class of" }), cls]),
+        ]),
+        el("div", { class: "form-foot" }, [make, msg])]),
+      el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Sample plans" }), list]),
+    );
+  }
+
   // --- Setup: requirements, rules and the course list -------------------------------
 
   function drawSetup() {
@@ -962,8 +1023,9 @@
     const tabs = [];
     if (base.plan) tabs.push(["mine", "My plan"]);
     if (me.advisor) tabs.push(["students", "Students"]);
+    if (me.advisor) tabs.push(["samples", "Sample plans"]);
     if (me.editor) tabs.push(["setup", "Setup"]);
-    const current = h.startsWith("student/") ? "students" : (tabs.find((t) => t[0] === h) || tabs[0] || [""])[0];
+    const current = h.startsWith("student/-") ? "samples" : h.startsWith("student/") ? "students" : (tabs.find((t) => t[0] === h) || tabs[0] || [""])[0];
     nav.replaceChildren(...tabs.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === current ? "page" : null, text: t })));
     nav.hidden = tabs.length < 2;
     $("loading").hidden = true;
@@ -974,6 +1036,7 @@
         if (mine === routeSeq) { plan = got; drawPlan(); }
       } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); }
     } else if (current === "students") drawStudents();
+    else if (current === "samples") drawSamples();
     else if (current === "setup") drawSetup();
     else if (base.plan) { plan = base.plan; drawPlan(); }
     else {
