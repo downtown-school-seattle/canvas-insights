@@ -292,6 +292,7 @@
         ticked = new Set(plan.rows.filter((r) => r.default).map((r) => r.id));
         kindFilter = "";
         D.watch = {};
+        say(msg, "");
         drawPlan();
       } catch (e) { say(msg, e.message, "error"); }
       done();
