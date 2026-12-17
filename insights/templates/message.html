@@ -4,5 +4,6 @@
 <main class="message">
   <h1>{{ title }}</h1>
   <p>{{ message }}</p>
+  {% if action_url %}<p><a class="control primary" href="{{ action_url }}">{{ action_text }}</a></p>{% endif %}
 </main>
 {% endblock %}

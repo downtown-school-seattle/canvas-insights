@@ -41,6 +41,7 @@ AREAS = {
     "counseling": "College counseling",
     "eap": "Academic support",
     "scheduler": "Scheduler",
+    "rosters": "Courses & rosters",
 }
 # The parts of Insights an admin can switch off for the whole school.
 FEATURES = {
@@ -54,6 +55,7 @@ FEATURES = {
     "counseling": "College counseling",
     "eap": "Academic support (EAP)",
     "scheduler": "Scheduler (next year's master schedule)",
+    "blackbaud": "Blackbaud (courses, rosters and attendance)",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year
@@ -194,7 +196,14 @@ def is_reviewer() -> bool:
 
 
 def my_areas() -> list[str]:
-    return [a for a in AREAS if can_edit(a) and (a not in FEATURES or feature_on(a))]
+    return [a for a in AREAS if can_edit(a) and (a not in FEATURES or feature_on(a)) and _area_in_use(a)]
+
+
+def _area_in_use(area: str) -> bool:
+    # Courses & rosters only once Blackbaud is set up (and switched on).
+    if area == "rosters":
+        return current_app.config["SETTINGS"].blackbaud_ready and feature_on("blackbaud")
+    return True
 
 
 def feature_on(name: str) -> bool:

@@ -219,6 +219,16 @@ def tools() -> list[dict]:
     if on("evals"):
         out.append({"key": "evals", "href": "/evals", "title": "Course evaluations",
                     "text": "Give feedback on your courses when they're open." if student else "Open evaluations in class and read your results."})
+    try:
+        from . import rosters
+
+        if rosters.sees_page():
+            out.append({"key": "blackbaud", "href": "/blackbaud", "title": "Blackbaud",
+                        "text": "Canvas courses and rosters checked against Blackbaud, planned absences recorded "
+                                "in its attendance, and setup." if rosters.can_run()
+                        else "Record planned absences in Blackbaud's attendance."})
+    except Exception:  # noqa: BLE001
+        pass
     if settings_store.my_areas():
         out.append({"key": "settings", "href": "/settings", "title": "Settings", "text": "School settings and who can do what."})
     return out
@@ -231,10 +241,10 @@ def data():
     me = _me()
     today = _today()
     items: list[dict] = []
-    from . import counseling, curriculum, eap, recovery
+    from . import counseling, curriculum, eap, recovery, rosters
 
     for part in (lambda: _requests(me["id"], today), recovery.home_items, eap.home_items, counseling.home_items,
-                 curriculum.home_items,
+                 curriculum.home_items, rosters.home_items,
                  lambda: _evals(me["id"]), lambda: _planner(me["id"])):
         try:
             items += part()

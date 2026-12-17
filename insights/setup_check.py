@@ -159,6 +159,7 @@ def _deployment() -> list[dict]:
                          f"Last ran {when[:16].replace('T', ' ')} UTC" + ("" if last.get("ok", True) else ", with errors") + "."
                          + "".join(f" {name.capitalize()}: {err}" for name, err in failed.items()),
                          "" if ok else "Check the job's logs in Cloud Run (Jobs → insights-nightly)."))
+    out.append(_blackbaud())
     pending = settings_store.deployment_choices()
     out.append(_line("choices", "School choices kept in Insights", "warn" if pending else "ok",
                      ("Only in the deployment's settings: " + ", ".join(c["label"] for c in pending) + "."
@@ -166,6 +167,34 @@ def _deployment() -> list[dict]:
                      "Choose Keep in Insights, then you can remove SCHOOL_PROFILE (and choices in SCHOOL_SETTINGS) "
                      "from deploy/env.yaml." if pending else ""))
     return out
+
+
+def _blackbaud() -> dict:
+    """Blackbaud is optional: off until its keys are set; then connected and
+    renewing, or a step to finish on the Blackbaud page's Setup."""
+    from . import blackbaud
+
+    if not blackbaud.ready():
+        return _line("blackbaud", "Blackbaud", "skip", "Not set up (optional).",
+                     "To check Canvas against Blackbaud and record planned absences there, follow "
+                     "Blackbaud → Setup in Insights, or docs/BLACKBAUD.md.")
+    try:
+        conn = blackbaud.connection()
+    except StoreError:
+        conn = None
+    if not conn:
+        return _line("blackbaud", "Blackbaud", "warn", "The keys are set, but nobody has connected Blackbaud yet.",
+                     "An Insights admin connects it on the Blackbaud page, Setup, step 6.")
+    expires = conn.get("refresh_expires_at") or ""
+    soon = False
+    if expires:
+        left = (datetime.fromisoformat(expires.replace("Z", "+00:00")) - datetime.now(timezone.utc)).days
+        soon = left < 30
+    return _line("blackbaud", "Blackbaud", "warn" if soon else "ok",
+                 f"Connected as {(conn.get('user') or {}).get('name', '?')}"
+                 + (f" ({conn['environment']})" if conn.get("environment") else "")
+                 + (f"; the connection lapses on {expires[:10]} unless it's used before then." if expires else "."),
+                 "Connect again on the Blackbaud page, Setup, before it lapses." if soon else "")
 
 
 @bp.route("/api/setup/check")

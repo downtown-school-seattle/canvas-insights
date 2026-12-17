@@ -393,7 +393,8 @@
       el("div", { class: "sched-row" }, [
         el("button", { type: "button", class: "control primary", text: "Bring in 4-year plans for " + D.year, on: { click: act("/api/scheduler/students/from-plans", {}, "Reading plans…") } }),
         el("a", { class: "control", href: "#student/new", text: "Add a student" }),
-        S().templates.length ? el("button", { type: "button", class: "control", text: "Give students with no requests their grade's usual courses", on: { click: act("/api/scheduler/students/templates", {}, "Filling in…") } }) : null]),
+        S().templates.length ? el("button", { type: "button", class: "control", text: "Give students with no requests their grade's usual courses", on: { click: act("/api/scheduler/students/templates", {}, "Filling in…") } }) : null,
+        D.blackbaud ? el("button", { type: "button", class: "control", text: "Fill in IDs and codes from Blackbaud", title: "Teachers' emails and courses' Blackbaud codes from this year's Blackbaud classes, and students' IDs from Canvas. Only empty fields are filled.", on: { click: act("/api/scheduler/from-blackbaud", {}, "Reading Blackbaud…") } }) : null]),
       el("div", { class: "sched-row import-row" }, [el("span", { text: "Import a CSV file:" }), kind, file]),
       el("p", { class: "hint", text: "Columns are found by name: an ID (host ID, student ID), first and last name or name, email, grade, and for requests the course code or name, with alternate and priority columns if the file has them." }),
       msg, unknownBox]);

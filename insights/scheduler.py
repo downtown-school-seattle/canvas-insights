@@ -461,7 +461,31 @@ def _payload(year: str) -> dict:
             "runs": [_run_meta(r) for r in runs], "issues": issues(setup, students),
             "demand": demand(setup, students), "fields": EXPORT_FIELDS, "max_time": MAX_TIME,
             "has_previous": any(y < year for y in years if _store().get(SETUP, y)),
-            "me": _me()}
+            "me": _me(), "blackbaud": _blackbaud_connected()}
+
+
+def _blackbaud_connected() -> bool:
+    try:
+        from . import blackbaud
+
+        return blackbaud.on() and blackbaud.connection() is not None
+    except Exception:  # noqa: BLE001 - never breaks the page
+        return False
+
+
+def _canvas_sis_ids() -> dict[int, str]:
+    """Students' Canvas SIS user IDs (the school's student IDs), if the
+    signed-in person's Canvas role can see them. Empty otherwise."""
+    from . import planner
+    from .canvas import CanvasError
+
+    try:
+        client = planner._client()
+        account = (session.get("desk") or {}).get("account_id") or "1"
+        users = client.get_all(f"/accounts/{account}/users", {"enrollment_type": "student", "per_page": 100})
+    except CanvasError:
+        return {}
+    return {int(u["id"]): str(u["sis_user_id"]) for u in users if u.get("id") and u.get("sis_user_id")}
 
 
 @bp.route("/api/scheduler")
@@ -707,13 +731,87 @@ def from_plans():
         else:
             added += 1
             students[sid] = clean_student(base, setup)
+    # Students' IDs in the information system: Canvas's SIS IDs hold them.
+    sis = _canvas_sis_ids() if any(not s.get("host_id") and s.get("canvas_id") for s in students.values()) else {}
+    filled = 0
+    for s in students.values():
+        if not s.get("host_id") and s.get("canvas_id") and sis.get(int(s["canvas_id"])):
+            s["host_id"] = sis[int(s["canvas_id"])]
+            filled += 1
     _save_students(year, list(students.values()))
     msg = f"From 4-year plans: {added} added, {updated} updated."
+    if filled:
+        msg += f" Student IDs filled in from Canvas for {filled}."
     if skipped:
         msg += f" {skipped} plan{'s' if skipped != 1 else ''} for {year} not counted yet (not {' or '.join(sorted(statuses))})."
     return jsonify({**_payload(year), "message": msg,
                     "unknown": sorted(({"course": k, "students": v} for k, v in unknown.items()),
                                       key=lambda x: -x["students"])})
+
+
+@bp.route("/api/scheduler/from-blackbaud", methods=["POST"])
+@_guard
+def from_blackbaud():
+    """Fill in what the exports need from Blackbaud's classes this year:
+    teachers' emails, courses' codes in Blackbaud, and students' IDs (from
+    Canvas's SIS IDs). Only empty fields are filled; nothing is changed in
+    Blackbaud or Canvas. Matched by name or email."""
+    from . import blackbaud as bb
+    from . import planner
+    from .rosters import config as rosters_config
+
+    body = request.get_json(silent=True) or {}
+    year = _year(body.get("year"))
+    setup = _setup(year)
+    try:
+        r = bb.reader()
+        first = planner.year_of(planner._today())
+        label = bb.year_label(r, _year_label(first))
+        sections = bb.academic_rosters(r, label, rosters_config()["levels"])
+    except bb.BlackbaudError as e:
+        raise Refusal(e.status if e.status < 500 else 502, e.message)
+    norm = planner._norm
+    teachers_bb = {}
+    courses_bb = {}
+    for sec in sections:
+        for t in sec["teachers"]:
+            teachers_bb.setdefault(norm(t["name"]), t)
+        if sec["code"]:
+            courses_bb.setdefault(norm(sec["course"]), sec["code"])
+            courses_bb.setdefault(sec["code"].lower(), sec["code"])
+    t_filled = c_filled = 0
+    for t in setup["teachers"]:
+        hit = teachers_bb.get(norm(t.get("name", "")))
+        if hit and not t.get("email") and hit["email"]:
+            t["email"] = hit["email"]
+            t_filled += 1
+    for c in setup["courses"]:
+        if c.get("bb_code"):
+            continue
+        code = courses_bb.get(norm(c.get("name", ""))) or courses_bb.get((c.get("code") or "").lower())
+        if code and code != c.get("code"):
+            c["bb_code"] = code
+            c_filled += 1
+        elif code:
+            c["bb_code"] = code
+    me = _me()
+    doc = {k: setup[k] for k in ["blocks", "rooms", "teachers", "courses", "rules", "duties", "pins", "templates",
+                                 "options", "export"]}
+    doc.update(year=year, updated_by=me["name"], updated_at=_now())
+    _store().put(SETUP, year, doc)
+    students = _students(year)
+    sis = _canvas_sis_ids() if any(not s.get("host_id") and s.get("canvas_id") for s in students) else {}
+    s_filled = 0
+    for s in students:
+        if not s.get("host_id") and s.get("canvas_id") and sis.get(int(s["canvas_id"])):
+            s["host_id"] = sis[int(s["canvas_id"])]
+            s_filled += 1
+    if s_filled:
+        _save_students(year, students)
+    msg = (f"From Blackbaud ({label}): emails for {t_filled} teacher{'s' if t_filled != 1 else ''}, "
+           f"Blackbaud codes for {c_filled} course{'s' if c_filled != 1 else ''}; student IDs from Canvas for "
+           f"{s_filled}. Only empty fields were filled.")
+    return jsonify({**_payload(year), "message": msg})
 
 
 # CSV columns the importer recognises, in lowercase without spaces or punctuation.

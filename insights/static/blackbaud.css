@@ -1,0 +1,58 @@
+/* Blackbaud: the setup guide, Courses & rosters, and attendance. */
+
+.guide { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.guide > li { counter-increment: step; display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px;
+  background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); margin: 0 0 12px; }
+.guide > li::before { content: counter(step); flex: 0 0 32px; height: 32px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-weight: 700; background: #e8ecef; color: #45494f; }
+.guide > li.st-ok::before { content: "✓"; background: #e3f1e5; color: #1d6b31; }
+.guide > li.st-warn::before { background: #fbf0d9; color: #8a5a00; }
+.guide > li.st-todo { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.guide > li > div { flex: 1; min-width: 0; }
+.guide h2 { font-size: 17px; margin: 4px 0 6px; }
+.guide .step-state { font-size: 13px; color: var(--pencil); margin: 0 0 8px; }
+.guide ol, .guide ul { margin: 8px 0; padding-left: 20px; }
+.guide li li { margin: 4px 0; }
+.copy-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.copy-row code { background: var(--ink-wash); padding: 4px 8px; border-radius: 6px; font-size: 13px; word-break: break-all; }
+.copy-row .what { min-width: 11em; color: var(--pencil); font-size: 13px; }
+.roles { margin: 8px 0; }
+.roles li { margin: 4px 0; }
+.roles .have { color: #1d6b31; font-weight: 600; }
+.roles .missing { color: var(--red); font-weight: 600; }
+.progress-line { margin: 10px 0 0; }
+
+.bb-choices { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.bb-choices .field { margin: 0; }
+.term-map td, .term-map th { padding: 6px 10px 6px 0; text-align: left; vertical-align: middle; }
+.levels label { display: inline-flex; gap: 6px; margin: 0 16px 6px 0; align-items: center; }
+
+.plan-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; }
+.plan-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.plan-group { border-top: 1px solid var(--rule); padding: 10px 0; }
+.plan-group:first-child { border-top: 0; }
+.plan-group h3 { font-size: 15px; margin: 0 0 6px; }
+.plan-rows { list-style: none; margin: 0; padding: 0; }
+.plan-rows li { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; }
+.plan-rows label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; flex: 1; }
+.plan-rows .kind { flex: 0 0 9.5em; width: auto; height: auto; display: inline-block; text-align: center; white-space: nowrap;
+  font-size: 11px; line-height: 18px; text-transform: uppercase; letter-spacing: .03em; padding: 1px 6px; margin-top: 1px;
+  border-radius: 4px; background: var(--ink-wash); color: var(--ink); }
+.plan-rows label > span:last-child { flex: 1; min-width: 0; }
+.plan-rows .kind.k-drop { background: var(--red-wash); color: var(--red); }
+.plan-rows .kind.k-link, .plan-rows .kind.k-rename_course, .plan-rows .kind.k-rename_section { background: var(--amber-wash); color: var(--amber); }
+.plan-rows .result { font-size: 13px; color: var(--pencil); }
+.plan-rows .result.ok { color: #1d6b31; }
+.plan-rows .result.fail { color: var(--red); }
+.apply-bar { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule); padding: 12px 0;
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.problems li { margin: 3px 0; }
+.class-table td, .class-table th { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; font-size: 14px; }
+.class-table select { max-width: 22em; }
+
+.absence-table td, .absence-table th { padding: 8px 10px 8px 0; text-align: left; vertical-align: top; font-size: 14px; }
+.preview { background: var(--ink-wash); border-radius: var(--radius); padding: 10px 14px; margin: 8px 0; }
+.preview dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 8px; }
+.preview dt { color: var(--pencil); }
+.preview dd { margin: 0; }
+.signin-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }

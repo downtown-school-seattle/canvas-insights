@@ -65,6 +65,10 @@ GROUPS = [
         ("/demo/scheduler", "Morgan, a dean", "Scheduler",
          "Next year's master schedule: courses, teachers, rooms and rules, students' requests from 4-year plans "
          "and incoming students, then a schedule built to fit as many requests as possible, ready to export.", True),
+        ("/demo/blackbaud", "Avery, an administrator", "Blackbaud",
+         "Connecting Blackbaud step by step, then Courses & rosters: Canvas's courses and class lists compared with "
+         "Blackbaud, changed only where you tick a change. Also recording planned absences in Blackbaud's attendance.",
+         True),
         ("/demo/planner/advisor", "Riley, an advisor", "4-year plans",
          "Your advisees' plans and the ones waiting for your approval.", False),
         ("/demo/planner/admin", "Avery, an administrator", "4-year plans",

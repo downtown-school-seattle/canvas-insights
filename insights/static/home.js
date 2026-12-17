@@ -72,6 +72,11 @@
   function watch(d) {
     if (!d || d.me.student) return;
     I.api("/api/watch/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+    // And, for the people who run Courses & rosters, whether Blackbaud's
+    // class rosters changed since the last compare (rosters.py).
+    if ((d.tools || []).some((t) => t.key === "blackbaud")) {
+      I.api("/api/rosters/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+    }
   }
 
   I.cached("/api/home", 20000, draw).then((d) => { draw(d); watch(d); })

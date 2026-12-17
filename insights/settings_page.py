@@ -88,7 +88,17 @@ def read():
     if not areas:
         return _error(403, "forbidden", "You don't have any settings to change.")
     return jsonify({"admin": ss.is_admin(), "areas": [_area(a) for a in areas], "history": _history(areas),
-                    "me": ss.my_id(), "admins_listed": bool(ss.admin_ids())})
+                    "me": ss.my_id(), "admins_listed": bool(ss.admin_ids()), "blackbaud": _blackbaud_connected()})
+
+
+def _blackbaud_connected() -> bool:
+    """Blackbaud is set up and connected, so the planner can read advisories."""
+    try:
+        from . import blackbaud
+
+        return blackbaud.on() and blackbaud.connection() is not None
+    except Exception:  # noqa: BLE001 - never breaks Settings
+        return False
 
 
 def _checked_post(area: str, lists: bool = False):

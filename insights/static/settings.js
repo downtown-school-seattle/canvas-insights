@@ -401,7 +401,20 @@
         el("div", { class: "table-wrap advisee-table" }, el("table", {}, [head, tbody])), msg,
         el("details", { class: "paste-box" }, [el("summary", { text: "Paste a list from your student information system or a spreadsheet" }),
           el("p", { class: "hint", text: "Export advisees with the student's name or email and the advisor's name, copy the rows, and paste them here. A student with two advisors can be on two lines or have both in one line. Each student pasted gets exactly the advisors named. Advisors must be on the list above. You'll see what matched before anything is saved." }),
-          paste, el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Check the list", on: { click: () => run(false) } })), pmsg]));
+          paste, el("div", { class: "form-foot" }, [
+            el("button", { type: "button", class: "control", text: "Check the list", on: { click: () => run(false) } }),
+            data.blackbaud ? el("button", { type: "button", class: "control", text: "Read advisories from Blackbaud", on: { click: async (ev) => {
+              const btn = ev.target, label = btn.textContent;
+              btn.disabled = true; btn.textContent = "Reading Blackbaud…";
+              const done = () => { btn.disabled = false; btn.textContent = label; };
+              try {
+                const out = await api("/api/blackbaud/advisees");
+                paste.value = out.text;
+                pmsg.replaceChildren(status("", "Read " + plural(out.students, "student") + " in " + plural(out.groups, "advisory", "advisories") + " (" + out.year + ") from Blackbaud. Checking…"));
+                await run(false);
+              } catch (e) { pmsg.replaceChildren(status("error", e.message)); }
+              done();
+            } } }) : null]), pmsg]));
       rows();
     }
     load();
@@ -709,6 +722,7 @@
     if (area.key === "recovery") return peopleBlock("recovery", "Coordinators", "Coordinators start work recovery plans, see every plan and remind teachers. Insights admins can too. Teachers see only their own students' plans; students see their own.", area.editors);
     if (area.key === "eap") return peopleBlock("eap", "Academic support team", "Only these people (for example the Academic Dean and the Director of Student Support) start plans, see every plan and the team's notes, and log contact with families. Insights admins can too. Advisors read their advisees' plans; teachers see a plan only when asked for input.", area.editors);
     if (area.key === "scheduler") return peopleBlock("scheduler", "Schedulers", "The people who build next year's master schedule (often the Academic Dean). They set up blocks, rooms, teachers and courses, bring in students' requests, build schedules and export them for the school's information system. Insights admins can too. Nobody else sees the scheduler.", area.editors);
+    if (area.key === "rosters") return peopleBlock("rosters", "Courses & rosters", "The people who keep Canvas's courses and class lists in step with Blackbaud (often the registrar or whoever uploads courses to Canvas now). They compare Canvas with Blackbaud, choose which changes to make, and make them with their own Canvas sign-in, which needs a Canvas admin role. Insights admins can too.", area.editors);
     if (area.key === "counseling") return peopleBlock("counseling", "Counselors", "Counselors see every student's college counseling page: questionnaire answers, college lists and recommendation letters. Insights admins can too.", area.editors);
     if (area.key === "evals") return peopleBlock("evals", "Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here.", area.editors);
     return peopleBlock(area.key, "Who can change these", "Insights admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
@@ -763,6 +777,7 @@
       : area.key === "recovery" ? roleArea("recovery", "Work recovery", "Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part.", "/recovery", "Open work recovery")
       : area.key === "eap" ? eapArea(area)
       : area.key === "counseling" ? counselingArea(area)
+      : area.key === "rosters" ? roleArea("rosters", "Courses & rosters", "Checks Canvas's courses, sections and class lists against Blackbaud. Nothing changes until someone ticks a change and applies it; removing a student only makes their enrollment inactive, and a run can be undone. Connecting Blackbaud, and the school's choices, are on the Blackbaud page's Setup.", "/blackbaud", "Open Blackbaud")
       : area.key === "scheduler" ? roleArea("scheduler", "Scheduler", "Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports.", "/scheduler", "Open the scheduler")
       : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));

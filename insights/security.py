@@ -25,8 +25,10 @@ class TokenBox:
     sealed separately with a key derived from SESSION_SECRET.
     """
 
-    def __init__(self, session_secret: str):
-        self._fernet = Fernet(base64.urlsafe_b64encode(_derive(session_secret, b"canvas-token")))
+    def __init__(self, session_secret: str, purpose: bytes = b"canvas-token"):
+        # A different purpose gives a different key, so a token sealed for
+        # one use (Blackbaud's, say) can never be opened as another's.
+        self._fernet = Fernet(base64.urlsafe_b64encode(_derive(session_secret, purpose)))
 
     def seal(self, payload: dict) -> str:
         return self._fernet.encrypt(json.dumps(payload).encode()).decode()

@@ -37,7 +37,8 @@ from flask import Response, redirect, render_template_string, request, session  
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
-from scripts import curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo, scheduler_demo  # noqa: E402
+from scripts import (blackbaud_demo, curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo,  # noqa: E402
+                     scheduler_demo)
 from insights import curriculum  # noqa: E402
 from tests.fake_canvas import SECOND_COURSE_ID  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
@@ -55,6 +56,7 @@ app = create_app(
         tool_private_key_pem=pem(make_key()),
         school=SchoolSettings(name="Demo School", section_label_pattern=r"(Block ?\d+)",
                               departments=curriculum_demo.DEPARTMENTS),
+        **blackbaud_demo.SETTINGS,  # a fake Blackbaud (tests/fake_sky.py), for /demo/blackbaud
     ),
     http=fake_session(fake),
 )
@@ -340,6 +342,12 @@ def demo_scheduler():
     scheduler_demo.seed(app.extensions["request_store"])
     p = flows_demo.DEAN
     return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/scheduler")
+
+
+@app.route("/demo/blackbaud")
+def demo_blackbaud():
+    blackbaud_demo.seed(app, fake)
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/blackbaud#setup")
 
 
 @app.route("/demo/eap/advisor")

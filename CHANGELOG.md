@@ -9,6 +9,34 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- New **Blackbaud** page (Academics > Blackbaud), optional, with a
+  step-by-step **Setup** guide in Insights: what to register in SKY
+  Developer (with the values to copy), the subscription key, allowing the
+  app in the school's Blackbaud, the roles for an account made for Insights,
+  **Connect**, **Check access**, and the school's choices (levels, which
+  Canvas term each Blackbaud term goes in, names for new courses and
+  sections). Then:
+  **Courses & rosters** compares Canvas's courses, sections and class lists
+  with Blackbaud's classes and lists what differs: new courses and sections,
+  students and teachers to add, links to sections uploaded by hand, and
+  students no longer in a class. Nothing changes until someone ticks changes
+  and applies them, as themselves in Canvas; removing a student only makes
+  the enrollment inactive, and a run can be undone. Nothing is ever deleted
+  in Canvas, and nothing runs on a schedule (Home says when Blackbaud's
+  rosters changed since the last compare). An alternative to the paid
+  integration and to uploading SIS files by hand.
+  **Attendance:** planned absences can be recorded in Blackbaud's attendance,
+  one record each, shown before it's sent, with the recorder's own Blackbaud
+  sign-in. That is the only change Insights makes in Blackbaud; the school's
+  connection can only read (a test checks).
+  Also: **Read advisories from Blackbaud** for the planner's advisees, the
+  Scheduler's **Fill in IDs and codes from Blackbaud**, and students' IDs
+  filled in from Canvas's SIS IDs when plans are brought into the Scheduler.
+  **Upgrading:** none unless you use it. To use it, see docs/BLACKBAUD.md
+  (`python3 scripts/setup.py blackbaud`); if your Canvas developer key
+  enforces scopes, add the Courses & rosters scopes in docs/SETUP.md.
+  *(Hudson)*
+
 - 4-year plan and Scheduler: advisors can check a plan (a sample plan for a
   transfer family, or a student's) against next year's schedule with **Does
   the 2027-28 plan fit the schedule?** It shows each course's block, section,

@@ -45,6 +45,10 @@ hours). More in [Trying the demo](docs/DEMO.md).
   (4-year plans, or a file from the SIS for incoming students), with
   teachers, rooms, rules and study hall placed together, exported for the
   SIS to import.
+- **Blackbaud (optional):** Canvas's courses, sections and class lists
+  compared with Blackbaud's classes and changed only where someone ticks a
+  change; planned absences recorded in Blackbaud's attendance; advisories for
+  the planner. Set up step by step in Insights (docs/BLACKBAUD.md).
 - **College counseling:** questionnaires, college lists, letter requests and
   counselor notes; each part can be switched off for schools that use
   another platform.
@@ -78,6 +82,9 @@ Nothing in Insights is written or suggested by AI.
   settings people changed; and weekly usage counts, where each person is a
   code that changes every week. Grades, submissions and Canvas comments are
   never stored. docs/SETUP.md says what each part keeps.
+- **Blackbaud, if connected, is read with an account made for Insights**, and
+  the only change made there is an attendance record sent by the person
+  recording it, with their own Blackbaud sign-in (docs/BLACKBAUD.md).
 - **Each person sees only their part.** Students see only their own
   requests, plans and questionnaires; teachers see what involves their own
   classes; the people a school names for each area see that area.
@@ -148,6 +155,7 @@ Code map:
 | `insights/recovery.py`, `eap.py` | Work recovery and academic support plans |
 | `insights/planner.py` | 4-year planner |
 | `insights/scheduler.py`, `schedule_solver.py` | Scheduler: setup, imports, exports, and the solver |
+| `insights/blackbaud.py`, `rosters.py`, `attendance.py` | Blackbaud (SKY API): connecting, Courses & rosters, attendance |
 | `insights/counseling.py` | College counseling |
 | `insights/evals.py` | Course evaluations |
 | `insights/curriculum.py` | Scope & sequence |
