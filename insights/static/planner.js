@@ -556,6 +556,44 @@
       el("ul", { class: "plain" }, p.log.map((h) => el("li", {}, [el("span", { class: "when", text: when(h.at) }), " " + h.by + ": " + h.what])))]);
   }
 
+  // Does a year's plan fit that year's schedule (built in the Scheduler)?
+  // For advisors: a section of each course with a seat, none at once.
+  function fitPanel(p) {
+    const years = (p.fit_years || []).filter((y) => p.columns.some((c) => c.year === y && c.items.some((i) => i.source === "plan")));
+    if (!years.length) return null;
+    const out = el("div", { class: "fit-result" });
+    const buttons = years.map((y) => el("button", { type: "button", class: "control", text: "Does the " + y + " plan fit the schedule?", on: { click: async (e) => {
+      const done = window.Insights.busy(e.target, "Checking…");
+      try { showFit(out, await api(studentUrl() + "/fit?year=" + encodeURIComponent(y))); }
+      catch (err) { out.replaceChildren(el("p", { class: "status error", text: err.message })); }
+      finally { done(); }
+    } } }));
+    return el("section", { class: "sheet pad fit-panel" }, [el("h2", { class: "sheet-h", text: "Next year's schedule" }),
+      el("p", { class: "muted", text: "Checks this plan against the schedule being built for the year: a section of each course with a seat, none meeting at once." }),
+      el("div", { class: "fit-actions" }, buttons), out]);
+  }
+
+  function showFit(box, f) {
+    const parts = [];
+    const from = "From " + (f.build.chosen ? "the chosen schedule" : "the latest schedule") + ", “" + f.build.name + "”.";
+    if (f.fits) parts.push(el("p", { class: "status ok", text: "It fits: every course has a section with a seat, none at the same time. " + from }));
+    else parts.push(el("p", { class: "status waiting-note", text: (f.unplaced.length ? plural(f.unplaced.length, "course") + " can't fit as planned. " : "") +
+      (f.not_offered.length ? "Not on next year's schedule: " + f.not_offered.join(", ") + ". " : "") + from }));
+    if (f.placed.length) {
+      parts.push(el("div", { class: "table-wrap" }, el("table", { class: "fit-t" }, [
+        el("thead", {}, el("tr", {}, ["Block", "Course", "Teacher", "Room", "Seats left"].map((t) => el("th", { scope: "col", text: t })))),
+        el("tbody", {}, f.placed.map((x) => el("tr", {}, [el("td", { text: x.block_name + (x.day ? " · " + x.day : "") + (x.term !== "Y" ? " (" + x.term + ")" : "") }),
+          el("td", { text: x.name + " · section " + x.section }), el("td", { text: x.teacher }), el("td", { text: x.room }), el("td", { class: "num", text: String(x.seats_left) })])))])));
+    }
+    for (const u of f.unplaced) {
+      parts.push(el("div", { class: "fit-miss" }, [el("p", {}, [el("strong", { text: u.name }), u.core ? el("span", { class: "muted", text: " (academic core)" }) : null, u.reason ? " " + u.reason : " can't fit."]),
+        u.options.length ? el("p", { class: "small" }, ["Fits instead: ", u.options.map((o) => o.name + " (" + o.block_name + ", " + plural(o.seats_left, "seat") + ")").join("; ")])
+          : el("p", { class: "small muted", text: "Nothing else in the subject fits the free blocks." })]));
+    }
+    if (f.free_blocks.length) parts.push(el("p", { class: "small muted", text: "Free: " + f.free_blocks.join(", ") + "." }));
+    box.replaceChildren(...parts);
+  }
+
   function drawPlan() {
     const p = plan;
     const sample = !!p.can.sample;
@@ -597,6 +635,7 @@
     const toggle = next ? el("div", { class: "view-toggle", role: "group", "aria-label": "How to show the plan" }, [["years", "Four years"], ["next", "Plan " + next.year]].map(([k, t]) =>
       el("button", { type: "button", class: "control" + (planView === k ? " on" : ""), "aria-pressed": planView === k ? "true" : "false", text: t, on: { click: () => { planView = k; drawPlan(); } } }))) : null;
     view.replaceChildren(...[back, err, awaiting, summaryLine(p), help, toggle, planView === "next" ? nextYear(p, next) : wall(p),
+      fitPanel(p),
       el("div", { class: "below" }, [requirementsPanel(p), servicePanel(p)]),
       recordsPanel(p), profilePanel(p), notesPanel(p), logPanel(p)].filter(Boolean));
     view.hidden = false;

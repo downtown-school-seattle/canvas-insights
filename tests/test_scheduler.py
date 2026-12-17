@@ -88,7 +88,9 @@ def test_students_from_plans_files_and_by_hand(rapp, fake, admin):  # noqa: F811
     store = rapp.extensions["request_store"]
     store.put("planner_students", str(DEVON), {"student_id": DEVON, "name": "Devon Dogwood", "email": "devond28@school.test",
                                                "plans": {y: {"status": "approved", "courses": [
-                                                   {"code": "ENG10", "name": "English 10"}, {"code": "SCI-CHEM", "name": "Chemistry"},
+                                                   {"code": "ENG10", "name": "English 10", "subject": "english"},
+                                                   {"code": "SCI-CHEM", "name": "Chemistry", "subject": "science"},
+                                                   {"code": "ART", "name": "Art", "subject": "art"},
                                                    {"code": "GOA1", "name": "Online", "provider": "goa"},
                                                    {"code": "XX9", "name": "Not offered"}]}}})
     store.put("planner_students", "77", {"student_id": 77, "name": "Sky Draft", "email": "skyd29@school.test",
@@ -97,7 +99,9 @@ def test_students_from_plans_files_and_by_hand(rapp, fake, admin):  # noqa: F811
     assert "1 added" in out["message"] and "1 plan" in out["message"]
     assert out["unknown"] == [{"course": "XX9", "students": 1}]
     devon = out["students"][0]
-    assert devon["name"] == "Devon Dogwood" and [q["course"] for q in devon["requests"]] == ["eng", "chem"]
+    assert devon["name"] == "Devon Dogwood" and [q["course"] for q in devon["requests"]] == ["eng", "chem", "art"]
+    # The academic core is required; art can give way if it must.
+    assert [q["required"] for q in devon["requests"]] == [True, True, False]
     assert devon["source"] == "plan" and devon["canvas_id"] == DEVON
     assert devon["grade"] == 12 - (2028 - (int(y[:4]) + 1))
 
@@ -242,3 +246,49 @@ def test_csv_reading():
     assert rows_ == [{"host_id": "12", "last_name": "Ng", "first_name": "Al", "grade": "Grade 10"}]
     assert scheduler._grade("Grade 10") == 10 and scheduler._grade("Senior") == 12
     assert scheduler._safe("=SUM(A1)") == "'=SUM(A1)" and scheduler._safe("-3") == "-3"
+
+
+def test_an_advisor_checks_a_plan_against_the_schedule(rapp, fake, admin):  # noqa: F811
+    y = year(rapp)
+    d = setup_school(admin, y)
+    courses = d["setup"]["courses"] + [{"id": "phys", "code": "S300", "name": "Physics", "teachers": [{"id": "ana"}],
+                                         "capacity": 10}]
+    blocks = d["setup"]["blocks"] + [{"id": "4", "name": "Block 4", "day": "B"}]
+    admin.post("/api/scheduler/setup", {"year": y, "changes": {"blocks": blocks, "courses": courses}})
+    for i in range(4):
+        admin.post("/api/scheduler/students", {"year": y, "student": {"id": f"s{i}", "name": f"S {i}", "requests": [
+            {"course": "eng"}, {"course": "chem"}, {"course": "art"}, {"course": "phys"}]}})
+    store = rapp.extensions["request_store"]
+    store.put("planner_students", str(DEVON), {"student_id": DEVON, "name": "Devon Dogwood", "email": "devond28@school.test",
+                                               "plans": {y: {"status": "draft", "courses": [
+                                                   {"code": "ENG10", "name": "English 10", "subject": "english"},
+                                                   {"code": "SCI-CHEM", "name": "Chemistry", "subject": "science"},
+                                                   {"code": "ART", "name": "Art", "subject": "art"}, {"code": "XX9", "name": "Woodshop"}]}}})
+    url = f"/api/planner/students/{DEVON}/fit?year={y}"
+    assert admin.get(url).status_code == 404  # nothing built yet
+    assert admin.get(f"/api/planner/students/{DEVON}").get_json()["fit_years"] == []
+    run = admin.post("/api/scheduler/build", {"year": y, "time_limit": 10}).get_json()["run"]
+    assert admin.get(f"/api/planner/students/{DEVON}").get_json()["fit_years"] == [y]
+
+    f = admin.get(url).get_json()
+    assert f["build"]["name"] == run["name"] and not f["fits"] and f["not_offered"] == ["Woodshop"]
+    assert sorted(x["course"] for x in f["placed"]) == ["art", "chem", "eng"] and not f["unplaced"]
+    assert all(x["seats_left"] > 0 for x in f["placed"])
+
+    # Chemistry full: it can't be placed, and Physics (also science) is offered instead.
+    def fill(doc):
+        for sec in doc["result"]["sections"]:
+            if sec["course"] == "chem":
+                sec["size"] = sec["capacity"]
+        return doc
+
+    store.update("scheduler_runs", run["id"], fill)
+    f = admin.get(url).get_json()
+    miss = f["unplaced"][0]
+    assert miss["course"] == "chem" and miss["core"] and "full" in miss["reason"]
+    assert [o["course"] for o in miss["options"]] == ["phys"]
+
+    # Students and teachers can't check; the student can't even see the years.
+    student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devond28@school.test", "Devon Dogwood")
+    assert student.get(url).status_code == 403
+    assert "fit_years" not in (student.get("/api/planner").get_json()["plan"] or {})

@@ -11,9 +11,14 @@ def seed(store) -> None:
         return
     teachers = [{"email": "", "host_id": f"F{i + 100}", "max_sections": 6, "max_per_day": 0, "unavailable": [],
                  "prefer_free": [], "home_room": "", "note": "", **t} for i, t in enumerate(schedule_sample.TEACHERS)]
+    # The 4-year planner demo's codes, as the codes in the information system,
+    # so plans match these courses.
+    sis = {"eng9": "E100", "eng10": "E200", "eng11": "E300", "eng12": "E410", "span1": "L101", "span2": "L201",
+           "span3": "L301", "advspan": "L401", "alg1": "M100", "geo": "M200", "alg2": "M300", "precalc": "M400",
+           "stats": "M450", "phys": "S100", "chem": "S200", "bio": "S300", "world": "H100", "ushist": "H200"}
     courses = []
     for c in schedule_sample.COURSES:
-        courses.append({"bb_code": "", "term": "Y", "sections_max": c.get("sections", 1), "min_size": 0, "blocks": [],
+        courses.append({"bb_code": sis.get(c["id"], ""), "term": "Y", "sections_max": c.get("sections", 1), "min_size": 0, "blocks": [],
                         "prefer_blocks": [], "needs": [], "rooms": [], "spread": True, "note": "",
                         **c, "teachers": [{"id": t, "max": 20} for t in c["teachers"]]})
     courses[[c["id"] for c in courses].index("chem")]["note"] = "Blocks 1 and 4 so labs don't need resetting around Biology"

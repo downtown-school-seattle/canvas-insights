@@ -761,8 +761,11 @@ def _payload(doc: dict, acc: dict, cfg: dict) -> dict:
         out["can"] = {"plan": acc["advisor"], "approve": False, "record": acc["advisor"], "refresh": False,
                       "note": acc["advisor"], "sample": True}
         out["log"] = list(reversed(doc.get("log") or []))[:40]
+        out["fit_years"] = _fit_years()
         return out
     out["advisor"] = advisor_of(sid)
+    if acc["advisor"]:
+        out["fit_years"] = _fit_years()
     mine = acc["me"] == doc.get("student_id")
     out["can"] = {"plan": mine, "approve": acc["advisor"] and not mine, "record": acc["editor"],
                   "refresh": acc["admin"] or mine, "note": mine or acc["advisor"]}
@@ -771,6 +774,43 @@ def _payload(doc: dict, acc: dict, cfg: dict) -> dict:
     else:
         out["log"] = list(reversed(doc.get("log") or []))[:40]
     return out
+
+
+def _fit_years() -> list[str]:
+    """Years with a schedule built in the Scheduler, to check plans against."""
+    if not settings_store.feature_on("scheduler"):
+        return []
+    from .scheduler import fit_years
+
+    try:
+        return fit_years()
+    except StoreError:
+        return []
+
+
+@bp.route("/api/planner/students/<int(signed=True):student_id>/fit")
+@_guard
+def plan_fit(acc, student_id):
+    """Whether a plan's courses for a year fit that year's schedule (the one
+    chosen in the Scheduler): a section of each with a seat, none at once.
+    For advisors, to tell a family or a student what's possible."""
+    if not acc["advisor"] or not _can_see(acc, student_id):
+        raise Refusal(403, "Only advisors can check a plan against the schedule.")
+    if not settings_store.feature_on("scheduler"):
+        raise Refusal(404, "The scheduler is switched off.")
+    label = _text(request.args.get("year"), 7)
+    doc = _student_doc(student_id)
+    plan = (doc.get("plans") or {}).get(label) or {}
+    if not plan.get("courses"):
+        raise Refusal(400, f"Add courses to the {label} plan first.")
+    cfg = config()
+    from .scheduler import check_plan
+
+    out = check_plan(label, plan["courses"], {r["id"] for r in cfg["requirements"] if r.get("core")},
+                     lambda code, name: classify(code, name, cfg)["subject"])
+    if out["build"] is None:
+        raise Refusal(404, f"There's no schedule for {label} yet.")
+    return jsonify(out)
 
 
 @bp.route("/api/planner")

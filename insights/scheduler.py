@@ -666,6 +666,7 @@ def from_plans():
     statuses = set(setup["options"]["plan_statuses"])
     lookup = _course_lookup(setup)
     cfg = planner.config()
+    core = {r["id"] for r in cfg["requirements"] if r.get("core")}
     first = int(year[:4])
     students = {s["id"]: s for s in _students(year)}
     added = updated = 0
@@ -687,7 +688,9 @@ def from_plans():
                 unknown[label] = unknown.get(label, 0) + 1
                 continue
             if cid not in [r["course"] for r in reqs]:
-                reqs.append({"course": cid, "required": True, "alternates": []})
+                # The academic core (English, math, …) is required; the rest can give way if they must.
+                subject = pc.get("subject") or planner.classify(pc.get("code") or "", pc.get("name") or "", cfg)["subject"]
+                reqs.append({"course": cid, "required": subject in core, "alternates": []})
         class_of = planner._class_of(doc.get("email") or "", cfg)
         sid = f"c-{doc.get('student_id')}"
         old = students.get(sid) or next((s for s in students.values() if s.get("canvas_id") == doc.get("student_id")), None)
@@ -1128,3 +1131,142 @@ def export_run(run_id, kind):
                 for t in sorted(by, key=lambda t: (tmap.get(t) or {}).get("name", t))]
         return _csv(f"master-schedule-{year}-{stamp}.csv", ["Teacher"] + [b["name"] for b in blocks], rows)
     raise Refusal(404, "There's no export by that name.")
+
+
+# --- Does a plan fit? (the 4-year planner asks) -----------------------------------------------
+
+
+def build_for(year: str) -> dict | None:
+    """The build a plan for `year` is checked against: the one chosen for
+    the year, otherwise the newest that produced a schedule."""
+    runs = [r for r in _store().query(RUNS, "year", "==", year) if ((r.get("result") or {}).get("sections"))]
+    if not runs:
+        return None
+    chosen = [r for r in runs if r.get("chosen")]
+    return (chosen or sorted(runs, key=lambda r: r.get("at", ""), reverse=True))[0]
+
+
+def fit_years() -> list[str]:
+    """School years with a schedule to check plans against."""
+    years = {r.get("year") for r in _store().all(RUNS) if (r.get("result") or {}).get("sections")}
+    return sorted(y for y in years if y)
+
+
+def check_plan(year: str, plan_courses: list[dict], core: set[str], subject_of) -> dict:
+    """Whether a plan's courses for `year` fit the schedule: a section of
+    each, with a seat, none meeting at once. Core courses are placed first;
+    for any that can't be, why, and courses in the same subject that would
+    fit instead. `subject_of(code, name)` gives a course's planner subject."""
+    run = build_for(year)
+    if not run:
+        return {"year": year, "build": None}
+    setup = _setup(year)
+    lookup = _course_lookup(setup)
+    cmap = {c["id"]: c for c in setup["courses"]}
+    bmap = {b["id"]: b for b in setup["blocks"]}
+    order = {b["id"]: i for i, b in enumerate(setup["blocks"])}
+    rmap = {r["id"]: r["name"] for r in setup["rooms"]}
+    secs = run["result"]["sections"]
+    by_course: dict[str, list[dict]] = {}
+    for s in secs:
+        by_course.setdefault(s["course"], []).append(s)
+
+    wanted, not_offered, seen = [], [], set()
+    for pc in plan_courses:
+        if pc.get("summer") or pc.get("provider"):
+            continue
+        cid = lookup.get((pc.get("code") or "").lower()) or lookup.get((pc.get("name") or "").lower())
+        name = pc.get("name") or pc.get("code") or "?"
+        if not cid or cid not in by_course:
+            not_offered.append(name)
+            continue
+        if cid in seen:
+            continue
+        seen.add(cid)
+        subject = pc.get("subject") or subject_of(pc.get("code") or "", name)
+        wanted.append({"course": cid, "name": cmap[cid]["name"], "subject": subject, "core": subject in core})
+    wanted.sort(key=lambda w: (not w["core"], len(by_course[w["course"]])))
+
+    def slots(s):
+        return {(s["block"], t) for t in schedule_solver.TERMS[s["term"]]}
+
+    def seats(s):
+        return s.get("capacity", 0) - s.get("size", len(s.get("students") or []))
+
+    # A small search: every way of placing each course (or leaving it out),
+    # keeping the arrangement that places the most (core first).
+    best = {"score": (-1, -1, -1), "pick": {}}
+
+    def search(i, used, pick, score):
+        if i == len(wanted):
+            if score > best["score"]:
+                best["score"], best["pick"] = score, dict(pick)
+            return
+        # Stop when even placing everything left can't beat the best so far.
+        if (score[0] + sum(1 for w in wanted[i:] if w["core"]), score[1] + len(wanted) - i) < best["score"][:2]:
+            return
+        w = wanted[i]
+        for s in sorted(by_course[w["course"]], key=lambda s: -seats(s)):
+            if seats(s) <= 0 or slots(s) & used:
+                continue
+            pick[w["course"]] = s
+            search(i + 1, used | slots(s), pick, (score[0] + w["core"], score[1] + 1, score[2] + min(seats(s), 5)))
+            del pick[w["course"]]
+        search(i + 1, used, pick, score)
+
+    search(0, set(), {}, (0, 0, 0))
+    pick = best["pick"]
+    used = set().union(*(slots(s) for s in pick.values())) if pick else set()
+
+    def where(s):
+        b = bmap.get(s["block"]) or {}
+        return {"course": s["course"], "name": s["name"], "section": s["n"], "block": s["block"],
+                "block_name": b.get("name", s["block"]), "day": b.get("day", ""), "term": s["term"],
+                "teacher": s.get("teacher_name", ""), "room": rmap.get(s.get("room"), ""), "seats_left": seats(s)}
+
+    def step(c):  # "L201" -> ("L", 201), from the information system's code or ours
+        for code in (c.get("bb_code"), c.get("code")):
+            m = re.fullmatch(r"([A-Za-z]+)\s?-?(\d+)", code or "")
+            if m:
+                return m.group(1).upper(), int(m.group(2))
+        return None
+
+    def below(c, than):
+        a, b = step(c), step(than)
+        return bool(a and b and a[0] == b[0] and a[1] < b[1])
+
+    def subject(c):  # by our code, or the information system's
+        found = subject_of(c.get("code", ""), c.get("name", ""))
+        return subject_of(c["bb_code"], c.get("name", "")) if found == "electives" and c.get("bb_code") else found
+
+    placed = sorted((where(s) for s in pick.values()), key=lambda x: (order.get(x["block"], 99), x["term"]))
+    unplaced = []
+    for w in wanted:
+        if w["course"] in pick:
+            continue
+        why = []
+        for s in sorted(by_course[w["course"]], key=lambda s: order.get(s["block"], 99)):
+            b = (bmap.get(s["block"]) or {}).get("name", s["block"])
+            clash = next((p for p in pick.values() if slots(p) & slots(s)), None)
+            if seats(s) <= 0:
+                why.append(f"{b}: full")
+            elif clash:
+                why.append(f"{b}: {clash['name']}")
+        # Others in the subject with a seat in a block still free.
+        options = []
+        for cid, ss in by_course.items():
+            c = cmap.get(cid) or {}
+            if cid == w["course"] or cid in pick or subject(c) != w["subject"]:
+                continue
+            if below(c, cmap[w["course"]]):
+                continue  # not a step back down a sequence (Spanish 1 for Advanced Spanish)
+            s = next((s for s in ss if seats(s) > 0 and not (slots(s) & used)), None)
+            if s:
+                options.append(where(s))
+        unplaced.append({**w, "reason": "meets in " + "; ".join(why) + "." if why else "",
+                         "options": options[:4]})
+    free = [bmap[b]["name"] for b in sorted(bmap, key=lambda b: order[b])
+            if not any(b == u[0] for u in used)]
+    return {"year": year, "build": {"name": run.get("name", ""), "at": run.get("at", ""), "chosen": bool(run.get("chosen"))},
+            "fits": not unplaced and not not_offered, "placed": placed, "unplaced": unplaced,
+            "not_offered": not_offered, "free_blocks": free}

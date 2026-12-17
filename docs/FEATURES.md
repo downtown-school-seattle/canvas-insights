@@ -443,7 +443,9 @@ start from, or replaces it.
     do it, the most blocks a person, and a room kept for it.
 * **Students and requests.** **Bring in 4-year plans** turns each student's
   plan for the year into requests (approved plans by default; sent plans and
-  drafts can count too, on Rules & study hall). A CSV exported from your SIS
+  drafts can count too, on Rules & study hall). Courses in the academic core
+  (as the planner marks it) come in as required; the rest as electives, which
+  give way first if not everything fits. A CSV exported from your SIS
   adds **incoming students** who aren't in Canvas yet, or **course
   requests** made there (a row per request, with alternate and priority
   columns if it has them); columns are found by their names. Students can be
@@ -469,6 +471,13 @@ start from, or replaces it.
   build's blocks, teachers and rooms for the next build, so part of a
   schedule can be fixed while the rest is reworked. Settings that make a
   schedule impossible are named before building.
+* **Checking a plan.** On any 4-year plan, including sample plans for
+  families, advisors see **Does the 2027-28 plan fit the schedule?** once a
+  schedule has been built for that year. It uses the chosen build (or the
+  newest) and finds a section of each planned course with a seat, none at
+  once, academic core first. For a course that can't fit, it says why (full,
+  or which course meets then) and which courses in the same subject would fit
+  instead, never a step back down a sequence. Students don't see it.
 * **Exports** (CSV): sections, student enrollments (a row a term for
   full-year courses) and a master grid from a build; every student's course
   requests at any time. Column names start from the SIS import templates

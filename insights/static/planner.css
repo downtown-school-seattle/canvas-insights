@@ -359,3 +359,12 @@ table.plans .pick-cell { width: 1%; min-width: 0; padding-right: 0; white-space:
 .fgroup { padding: 14px 14px 6px; border-top: 2px solid var(--rule-strong); font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pencil); }
 .fchip.before { background: transparent; border-style: dotted; color: var(--pencil); }
 .fchip.before .fchip-code { font-weight: 500; }
+
+/* Does a plan fit next year's schedule? */
+.fit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.fit-t { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 10px; }
+.fit-t th, .fit-t td { text-align: left; padding: 6px 10px; border-top: 1px solid var(--rule); }
+.fit-t thead th { border-top: 0; font-size: 12.5px; color: var(--pencil); }
+.fit-t .num { text-align: right; }
+.fit-miss { padding: 8px 12px; margin: 6px 0; border-left: 3px solid var(--amber); background: var(--amber-wash); border-radius: 4px; }
+.fit-miss p { margin: 2px 0; }
