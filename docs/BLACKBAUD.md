@@ -77,12 +77,10 @@ behind them.
 5. **Make an account in Blackbaud for Insights.** A platform manager adds a
    user (for example *Insights Integration*) with its own Blackbaud ID email
    that someone at the school can open. Give it only:
-   - **SKY API Data Sync**: lets an application read through the SKY API.
+   - **SKY API Data Sync**: lets an application read through the SKY API,
+     including students' host and student IDs.
    - **Schedule Manager**: years, terms, class and advisory rosters, and
      blocks.
-   - **Contact Card Manager**, only if Canvas's SIS user IDs are Blackbaud
-     *host* IDs (reading students' host IDs needs it). If they're Blackbaud
-     user IDs, leave it out.
 6. **Connect.** An Insights admin chooses **Connect Blackbaud** on Setup.
    Blackbaud's sign-in opens in a new tab: sign in **as the account from step
    5** (a private window helps) and allow access. Setup then shows who it's
@@ -93,8 +91,8 @@ behind them.
 8. **The school's choices** (on Setup):
    - the school levels to bring in;
    - which Canvas term each Blackbaud term goes in, per school year;
-   - whether Canvas's SIS user IDs are Blackbaud user IDs or host IDs
-     (Insights works it out at the first compare);
+   - whether Canvas's SIS user IDs are Blackbaud user IDs, host IDs or
+     student IDs (Insights works it out at the first compare);
    - names for new courses (`{course}`), course codes (`{code}`) and sections
      (`{course} ({label})`, where the label is the block, or Blackbaud's
      section identifier), and courses never brought in (advisory, say);
@@ -122,8 +120,12 @@ behind them.
   `bb-<lead section ID>`, which doesn't change if the class moves blocks.
 - Classes of the same course and length share one Canvas course with SIS ID
   `<year>-<course code>` (`2027-28-ALG1`); a one-term course adds its term.
-- **Students** match on Canvas's SIS user ID. **Teachers** match on email, so
-  they need no SIS ID.
+- **Students** match on Canvas's SIS user ID: Blackbaud's user ID (on every
+  roster), or the host ID or student ID, read from the extended user list
+  (`/v1/users/extended`, base role 14; the plain `/v1/users` list leaves both
+  out). IDs match ignoring spaces, case and leading zeros (`1234` = `001234`).
+  If fewer than half of a compare's students match, the compare says so.
+  **Teachers** match on email, so they need no SIS ID.
 - An **existing Canvas section** (from earlier uploads) with mostly the same
   students is offered as a **link** (ticked at 80% or more). Linked once, it
   keeps its own SIS ID. Classes can also be paired by hand, or told to get a

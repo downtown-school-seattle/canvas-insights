@@ -162,13 +162,66 @@ def test_check_access_says_what_is_missing(bbapp, fake, admin):
     lines = {l["label"]: l for l in admin.post("/api/blackbaud/check", {"year": year(bbapp)}).get_json()["lines"]}
     assert lines["School levels"]["status"] == "ok"
     assert lines[next(k for k in lines if k.startswith("Class rosters"))]["detail"] == "4 sections"
-    assert lines["Students' host IDs"]["status"] == "warn" and "Contact Card Manager" in lines["Students' host IDs"]["fix"]
+    assert lines["Students' host and student IDs"]["detail"] == "0 students: 0 with a host ID, 0 with a student ID"
     assert lines["Canvas terms"]["status"] == "ok"
     # Setup remembers the last check, so the step shows as done (a warning alone doesn't fail it).
     last = admin.get("/api/blackbaud").get_json()["access_check"]
     assert last["ok"] is True and last["by"]
     sky = bbapp.extensions["sky"]
     assert all(m == "GET" or p == "/token" for m, p in sky.calls)
+
+
+def host_id_school(app, fake, field="host_id"):
+    """Canvas's SIS user IDs are Blackbaud host (or student) IDs, some
+    written without their leading zeros; Blackbaud's plain user list leaves
+    them out, only the extended one has them."""
+    school_data(app, fake)
+    sky = app.extensions["sky"]
+    sky.students = [{"id": uid + 4000, "first_name": "Student", "last_name": str(uid - 1000), "email": f"s{uid}@school.test",
+                     field: f"00{uid - 1000:03d}"} for uid in range(1001, 1011)]
+    for u in fake.account_users:
+        if 1001 <= u["id"] <= 1010:
+            u["sis_user_id"] = f"{u['id'] - 1000:03d}" if u["id"] % 2 else f"00{u['id'] - 1000:03d}"
+
+
+@pytest.mark.parametrize("field", ["host_id", "student_id"])
+def test_students_match_on_host_or_student_ids(bbapp, fake, admin, field):
+    host_id_school(bbapp, fake, field)
+    sky = bbapp.extensions["sky"]
+    sky.repeat_marker = True
+    connect(bbapp, admin)
+    y = year(bbapp)
+    admin.post("/api/blackbaud/config", {"changes": {"terms": {y: {"Full year": 77}}}})
+    plan = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    assert plan["student_id"] == field                    # worked out, and saved for next time
+    assert admin.get("/api/blackbaud").get_json()["config"]["student_id"] == field
+    k = kinds(plan)
+    # The same changes as when Canvas holds Blackbaud user IDs: nobody new, nobody dropped wrongly.
+    assert {r["name"] for r in k["enroll"]} == {"Student 10", "Student 1"}
+    assert [r["label"] for r in k["drop"]] == ["Make Extra Person's enrollment inactive (not in Blackbaud's class)"]
+    assert not plan["problems"]
+    # Told the wrong kind of ID, the compare says so rather than quietly adding everyone.
+    admin.post("/api/blackbaud/config", {"changes": {"student_id": "user_id"}})
+    bad = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    assert any(p.startswith("Only 0 of 10 Blackbaud students matched") for p in bad["problems"])
+    assert ("GET", "/school/v1/users/extended") in sky.calls and ("GET", "/school/v1/users") not in sky.calls
+    # Check access counts them.
+    lines = {l["label"]: l for l in admin.post("/api/blackbaud/check", {"year": y}).get_json()["lines"]}
+    want = "10 students: 10 with a host ID, 0 with a student ID" if field == "host_id" else \
+        "10 students: 0 with a host ID, 10 with a student ID"
+    assert lines["Students' host and student IDs"]["detail"] == want
+
+
+def test_extended_users_page_by_the_last_users_id(bbapp, fake, admin):
+    sky = bbapp.extensions["sky"]
+    sky.students = [{"id": 10000 + i, "first_name": "S", "last_name": str(i), "host_id": str(i)} for i in range(2500)]
+    for repeat in (False, True):
+        sky.repeat_marker = repeat
+        connect(bbapp, admin)
+        with bbapp.test_request_context():
+            got = bb.students(bb.reader())
+            bb.forget_cache()
+        assert len(got) == 2500 and got[12499]["host_id"] == "2499"
 
 
 def test_setup_choices_are_checked(bbapp, fake, admin):

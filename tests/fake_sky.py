@@ -26,7 +26,8 @@ class FakeSky(requests.adapters.BaseAdapter):
         self.sections: list[dict] = []      # SectionRosterModel items
         self.advisories: list[dict] = []
         self.changed: list[dict] = []       # what last_modified returns
-        self.students: list[dict] = []      # /v1/users for the Student role
+        self.students: list[dict] = []      # /v1/users/extended for base role 14 (students)
+        self.repeat_marker = False          # Blackbaud's habit of repeating the marker user on the next page
         self.blocks: dict[int, str] = {}
         self.refreshes = 0
 
@@ -97,12 +98,18 @@ class FakeSky(requests.adapters.BaseAdapter):
         if path == "/v1/terms":
             return self._resp(request, 200, {"count": 2, "value": self.terms()})
         if path == "/v1/roles":
-            return self._resp(request, 200, {"count": 1, "value": [{"id": 14, "name": "Student"}, {"id": 15, "name": "Teacher"}]})
-        if path == "/v1/users":
-            if "Contact Card Manager" not in self.service_roles:
-                return self._resp(request, 403, {"message": "Requires Contact Card Manager"})
-            start = int(q.get("marker", ["1"])[0]) - 1
-            return self._resp(request, 200, {"count": len(self.students), "value": self.students[start:start + 100]})
+            return self._resp(request, 200, {"count": 2, "value": [{"id": 60473, "base_role_id": 14, "name": "Student"},
+                                                                   {"id": 60474, "base_role_id": 15, "name": "Teacher"}]})
+        if path == "/v1/users":   # Blackbaud's plain list leaves host and student IDs out
+            return self._resp(request, 200, {"count": len(self.students), "value": [
+                {k: v for k, v in u.items() if k not in ("host_id", "student_id")} for u in self.students[:100]]})
+        if path == "/v1/users/extended":
+            if q.get("base_role_ids") != ["14"]:
+                return self._resp(request, 200, {"count": 0, "value": []})
+            ids = [u["id"] for u in self.students]
+            marker = int(q["marker"][0]) if q.get("marker") else None
+            start = 0 if marker is None else ids.index(marker) + (0 if self.repeat_marker else 1)
+            return self._resp(request, 200, {"count": len(self.students), "value": self.students[start:start + 1000]})
         if path == "/v1/academics/rosters":
             return self._resp(request, 200, self.changed if q.get("last_modified") else self.sections)
         if path == "/v1/advisories/rosters":

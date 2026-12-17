@@ -78,7 +78,7 @@ ORDER = ["account", "link", "course", "section", "blueprint", "copy", "rename_co
          "enroll", "reactivate", "drop", "sync"]
 DEFAULTS = {
     "levels": [],                       # Blackbaud school level IDs (empty: every level)
-    "student_id": "",                   # "user_id" or "host_id": what Canvas's SIS user ID holds
+    "student_id": "",                   # "user_id", "host_id" or "student_id": what Canvas's SIS user ID holds
     "terms": {},                        # {"2027-28": {"Full year": canvas term id, "1st Semester": id, ...}}
     "account_id": 0,                    # Canvas account (or sub-account) new courses go in; 0: the root
     "course_name": "{course}",
@@ -242,7 +242,7 @@ def clean_config(changes: dict, current: dict) -> dict:
         if k == "levels":
             out[k] = sorted({int(x) for x in v or [] if str(x).lstrip("-").isdigit()})
         elif k == "student_id":
-            if v not in ("", "user_id", "host_id"):
+            if v not in ("", *ID_FIELDS):
                 raise Refusal(400, "Choose Blackbaud's user ID or host ID.")
             out[k] = v
         elif k == "terms":
@@ -467,33 +467,54 @@ def _canvas_side(client: CanvasClient, term_ids: set[int]) -> dict:
 
 
 def _people_index(users: list[dict]) -> dict:
-    by_sis, by_mail = {}, {}
+    by_sis, by_key, by_mail = {}, {}, {}
     for u in users:
         if u.get("sis_user_id"):
             by_sis[str(u["sis_user_id"]).strip()] = u
+            by_key[id_key(u["sis_user_id"])] = u
         for key in (u.get("login_id"), u.get("email")):
             if key:
                 by_mail.setdefault(str(key).strip().lower(), u)
-    return {"sis": by_sis, "mail": by_mail}
+    return {"sis": by_sis, "key": by_key, "mail": by_mail}
+
+
+# What Canvas's SIS user ID can hold for a student.
+ID_FIELDS = ("user_id", "host_id", "student_id")
+ID_NAMES = {"user_id": "Blackbaud user IDs", "host_id": "Blackbaud host IDs", "student_id": "Blackbaud student IDs"}
+
+
+def id_key(value) -> str:
+    """An ID as compared: no spaces, any case, and a number without its
+    leading zeros (Canvas "1234" matches Blackbaud "001234")."""
+    s = str(value or "").strip().lower()
+    return (s.lstrip("0") or "0") if s.isdigit() else s
+
+
+def external_ids(r: bb.Reader, field: str) -> dict[int, str]:
+    """{Blackbaud user id: its host ID or student ID}."""
+    return {i: v[field] for i, v in bb.students(r).items() if v.get(field)}
 
 
 def detect_student_id(classes: list[dict], people: dict, r: bb.Reader | None) -> tuple[str, dict]:
-    """Whether Canvas's SIS user IDs are Blackbaud user IDs or host IDs.
-    User IDs are on every roster; host IDs need reading students (Contact
-    Card Manager role), so they're only read if user IDs don't match."""
+    """Which Blackbaud ID Canvas's SIS user IDs hold: the user ID (on every
+    roster), or the host ID or student ID (read from the students' records,
+    only if user IDs don't match)."""
     ids = {s["id"] for c in classes for s in c["students"]}
     if not ids:
         return "", {}
-    by_user = sum(1 for i in ids if str(i) in people["sis"])
+    by_user = sum(1 for i in ids if id_key(i) in people["key"])
     if by_user >= max(1, len(ids) // 2):
         return "user_id", {}
     if r is None:
         return "", {}
-    hosts = {i: v["host_id"] for i, v in bb.students(r).items() if v.get("host_id")}
-    by_host = sum(1 for i in ids if hosts.get(i) and hosts[i] in people["sis"])
-    if by_host > by_user:
-        return "host_id", hosts
-    return ("user_id" if by_user else ""), {}
+    found = bb.students(r)
+    best, best_n, best_map = ("user_id" if by_user else ""), by_user, {}
+    for field in ("host_id", "student_id"):
+        m = {i: v[field] for i, v in found.items() if v.get(field)}
+        n = sum(1 for i in ids if m.get(i) and id_key(m[i]) in people["key"])
+        if n > best_n:
+            best, best_n, best_map = field, n, m
+    return best, best_map
 
 
 # --- The plan --------------------------------------------------------------------------------------
@@ -524,12 +545,21 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
     field, hosts = cfg["student_id"], {}
     if not field:
         field, hosts = detect_student_id(side["classes"], people, r)
-    elif field == "host_id":
-        hosts = {i: v["host_id"] for i, v in bb.students(r).items() if v.get("host_id")}
+    elif field != "user_id":
+        hosts = external_ids(r, field)
 
     def canvas_student(s: dict):
         key = str(s["id"]) if field == "user_id" else hosts.get(s["id"], "")
-        return people["sis"].get(key) if key else None
+        return people["key"].get(id_key(key)) if key else None
+
+    # If most students don't match, say so plainly: likely the wrong ID.
+    everyone = {s["id"]: s for c in side["classes"] for s in c["students"]}
+    if len(everyone) >= 5:
+        matched = sum(1 for s in everyone.values() if canvas_student(s))
+        if matched < len(everyone) // 2:
+            problems.append(f"Only {matched} of {len(everyone)} Blackbaud students matched a Canvas SIS user ID "
+                            f"(as {ID_NAMES.get(field, 'any Blackbaud ID')}). Check Setup → Your school's choices → "
+                            "“Canvas's SIS user IDs are”, and Check access for students' host and student IDs.")
 
     links = (_store().get(LINKS, year) or {}).get("map") or {}
     by_sis_section = {s["sis_id"]: s for s in cv["sections"].values() if s["sis_id"]}
@@ -680,7 +710,7 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
                         account_rows[s["id"]] = add(
                             "account", None, f"Create a Canvas account for {s['name']} ({s['email']})",
                             bb_id=s["id"], name=s["name"], first=s["first_name"], last=s["last_name"],
-                            email=s["email"], sis_id=str(s["id"]) if field != "host_id" else hosts.get(s["id"], ""))
+                            email=s["email"], sis_id=str(s["id"]) if field in ("user_id", "") else hosts.get(s["id"], ""))
                     add("enroll", c, f"Add {s['name']}", needs=[*base_needs, account_rows[s["id"]]],
                         bb_id=s["id"], user_id=0, section_id=section_id, name=s["name"])
                 else:
@@ -945,17 +975,15 @@ def overview():
         "setup": {"redirect_url": s.blackbaud_redirect_url, "application_id": s.blackbaud_client_id,
                   "tool_url": s.tool_base_url, "canvas_scopes": canvas_scopes_missing(),
                   "scopes_enforced": bool(s.api_scopes)},
-        "roles": {"read": READ_ROLES, "host_ids": HOST_ID_ROLE, "attendance": ATTENDANCE_ROLE},
+        "roles": {"read": READ_ROLES, "attendance": ATTENDANCE_ROLE},
     })
 
 
 # The Blackbaud roles the Insights account needs, and why (shown on Setup).
 READ_ROLES = [
-    {"name": "SKY API Data Sync", "why": "Lets an application read through the SKY API at all (school levels, roles)."},
+    {"name": "SKY API Data Sync", "why": "Lets an application read through the SKY API at all (school levels, roles, and students' host and student IDs)."},
     {"name": "Schedule Manager", "why": "Years, terms, class and advisory rosters, and which block each class meets in."},
 ]
-HOST_ID_ROLE = {"name": "Contact Card Manager",
-                "why": "Only if Canvas's SIS user IDs are Blackbaud host IDs: reading students' host IDs needs it."}
 ATTENDANCE_ROLE = {"name": "Attendance Manager",
                    "why": "For each person who records planned absences in Blackbaud, on their own account."}
 
@@ -1051,9 +1079,15 @@ def check_access():
         attempt(f"Advisory rosters in {label}",
                 lambda: n(len(bb.advisories(r, label, config()['levels'])), "advisory", "advisories"),
                 "Give Insights' account the Schedule Manager (or Advisory Group Manager) role.", optional=True)
-    attempt("Students' host IDs", lambda: n(len(bb.students(r)), "student"),
-            "Only needed if Canvas's SIS user IDs are Blackbaud host IDs: give Insights' account the "
-            "Contact Card Manager role.", optional=True)
+    def student_ids():
+        found = bb.students(r)
+        hosts = sum(1 for v in found.values() if v["host_id"])
+        sids = sum(1 for v in found.values() if v["student_id"])
+        return f"{n(len(found), 'student')}: {hosts} with a host ID, {sids} with a student ID"
+
+    attempt("Students' host and student IDs", student_ids,
+            "Only needed if Canvas's SIS user IDs are Blackbaud host or student IDs: give Insights' account the "
+            "SKY API Data Sync role.", optional=True)
     attempt("Attendance excuses", lambda: n(len(bb.excuse_types(r)), "excuse"),
             "Give Insights' account the SKY API Basic or a manager role.", optional=True)
     try:
