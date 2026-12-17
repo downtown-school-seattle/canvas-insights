@@ -15,6 +15,7 @@
   {"key": "eap", "group": "support", "href": url_for('eap.page'), "text": "Academic support", "show": nav.eap or current == 'eap'},
   {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
   {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
+  {"key": "scheduler", "group": "academics", "href": url_for('scheduler.page'), "text": "Scheduler", "show": nav.scheduler or current == 'scheduler'},
   {"key": "evals", "group": "academics", "href": url_for('evals.page'), "text": "Course evaluations", "show": nav.evals or current == 'evals'},
   {"key": "counseling", "group": "", "href": url_for('counseling.page'), "text": "College counseling", "show": nav.counseling or current == 'counseling'},
 ] %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Scheduler · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='scheduler.css') }}">{% endblock %}
+{% block body %}
+<div class="app scheduler" id="app">
+  {% set current = "scheduler" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Scheduler</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Scheduler" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Only the people who build the schedule see this page. Requests come from approved 4-year plans, files from the school's information system, or are typed in; nothing is sent to students or families. Schedules are built by an optimizer that weighs every request at once. Nothing here is written by AI.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='scheduler.js') }}" defer></script>
+{% endblock %}

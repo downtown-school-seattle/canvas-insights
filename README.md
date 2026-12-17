@@ -41,6 +41,10 @@ hours). More in [Trying the demo](docs/DEMO.md).
   school names, with input from teachers and the student.
 - **4-year plan:** credits toward graduation from Canvas course history,
   next year's plan, advisor approval, summer and outside courses.
+- **Scheduler:** next year's master schedule built from students' requests
+  (4-year plans, or a file from the SIS for incoming students), with
+  teachers, rooms, rules and study hall placed together, exported for the
+  SIS to import.
 - **College counseling:** questionnaires, college lists, letter requests and
   counselor notes; each part can be switched off for schools that use
   another platform.
@@ -143,6 +147,7 @@ Code map:
 | `insights/desk.py` | Requests: absences and test accommodations |
 | `insights/recovery.py`, `eap.py` | Work recovery and academic support plans |
 | `insights/planner.py` | 4-year planner |
+| `insights/scheduler.py`, `schedule_solver.py` | Scheduler: setup, imports, exports, and the solver |
 | `insights/counseling.py` | College counseling |
 | `insights/evals.py` | Course evaluations |
 | `insights/curriculum.py` | Scope & sequence |

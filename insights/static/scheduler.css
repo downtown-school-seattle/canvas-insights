@@ -1,0 +1,79 @@
+/* Scheduler: setup forms, the build's master grid, and the student list. */
+
+.scheduler .year-pick { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--pencil); }
+.scheduler .sub-views { margin: 8px 0 12px; }
+.scheduler .figure.hot .value { color: var(--red); }
+.scheduler .pad-h { padding: 14px 16px 0; }
+
+.sched-issues { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 4px; }
+.sched-issues li { padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.issue-stop { color: var(--red); }
+.sched-issues .issue-stop { background: var(--red-wash); }
+.issue-warn { color: var(--amber); }
+.sched-issues .issue-warn { background: var(--amber-wash); }
+.hot-tag { background: var(--red-wash); color: var(--red); }
+.chosen-tag { background: #e3f1e5; color: #2f6b3a; margin-left: 6px; }
+.kind-tag + .kind-tag { margin-left: 4px; }
+
+.sched-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sched-t th, .sched-t td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--rule); vertical-align: top; }
+.sched-t thead th { border-top: 0; font-size: 12.5px; color: var(--pencil); font-weight: 600; }
+.sched-t .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sched-t tr.over td, .sched-t tr.over th { background: var(--red-wash); }
+.edit-t input[type="text"] { width: 100%; min-width: 8em; }
+.edit-t td { vertical-align: middle; }
+
+.sched-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.sched-label { font-weight: 600; font-size: 13px; color: var(--graphite); }
+.sched-field .hint { font-size: 12.5px; }
+.edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 18px; padding: 12px 0 4px; }
+.edit-grid .wide { grid-column: 1 / -1; }
+.edit-grid input[type="text"], .edit-grid input[type="email"], .edit-grid select { width: 100%; }
+.edit-cards { display: flex; flex-direction: column; margin: 6px 0 10px; }
+.edit-card { border-top: 1px solid var(--rule); padding: 8px 2px; }
+.edit-card:last-child { border-bottom: 1px solid var(--rule); }
+.edit-card > summary { cursor: pointer; padding: 4px 0; }
+.edit-card.flat { padding: 4px 0; }
+.sched-save { margin-top: 12px; }
+
+.pick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border: 1px solid var(--rule-strong); border-radius: 999px; font-size: 13.5px; background: var(--sheet); cursor: pointer; }
+.pick-chip:has(input:checked) { border-color: var(--ink); background: var(--ink-wash); }
+.pick-chip input { margin: 0; }
+.pick-chip.with-num label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.pick-chip.with-num input[type="number"] { width: 4.2em; padding: 1px 4px; font-size: 13px; }
+
+.course-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.course-chips select { max-width: 16em; }
+.rule-row { display: grid; grid-template-columns: 13em minmax(0, 1fr) minmax(8em, 14em) auto; gap: 8px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
+.req-editor { display: flex; flex-direction: column; gap: 6px; }
+.req-line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--rule); border-radius: var(--radius); }
+.req-course { font-weight: 600; min-width: 10em; }
+.req-editor > select { max-width: 20em; }
+.tpl-row { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.import-row { margin-top: 10px; align-items: center; }
+
+/* The master grid: a row per teacher (or room), a column per block. */
+.sched-grid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; min-width: 760px; }
+.sched-grid th, .sched-grid td { border: 1px solid var(--rule); padding: 6px 8px; vertical-align: top; text-align: left; }
+.sched-grid thead th { background: #f4f4f1; font-size: 12.5px; }
+.sched-grid tbody th { width: 11em; font-weight: 600; background: #fafaf8; }
+.sched-grid td { height: 3.4em; }
+.cell-sec { display: flex; flex-direction: column; line-height: 1.3; padding: 2px 0; }
+.cell-sec + .cell-sec { border-top: 1px dashed var(--rule); margin-top: 3px; padding-top: 4px; }
+.cell-sec.over strong { color: var(--red); }
+.cell-duty { color: var(--pencil); font-style: italic; }
+.students-grid tbody th { width: 12em; }
+.students-grid td { height: auto; }
+.unmet-list li { padding: 6px 0; border-top: 1px solid var(--rule); }
+.unmet-list li:first-child { border-top: 0; }
+
+@media (max-width: 700px) {
+  .rule-row { grid-template-columns: 1fr; }
+  .tpl-row { grid-template-columns: 1fr; }
+}
+
+.sched-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 8px 0; }
+.sched-row > .control, .sched-row > a.control { white-space: nowrap; }
+.sched-row > input[type="text"] { width: 14em; }
+.sched-row .sched-field { flex: 0 1 16em; }

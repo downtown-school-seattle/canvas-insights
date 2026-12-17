@@ -40,6 +40,7 @@ AREAS = {
     "recovery": "Work recovery",
     "counseling": "College counseling",
     "eap": "Academic support",
+    "scheduler": "Scheduler",
 }
 # The parts of Insights an admin can switch off for the whole school.
 FEATURES = {
@@ -52,6 +53,7 @@ FEATURES = {
     "recovery": "Work recovery",
     "counseling": "College counseling",
     "eap": "Academic support (EAP)",
+    "scheduler": "Scheduler (next year's master schedule)",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year

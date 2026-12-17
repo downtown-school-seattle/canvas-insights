@@ -19,6 +19,7 @@ which.
 - [Work recovery](#work-recovery)
 - [Academic support](#academic-support)
 - [4-year planner](#4-year-planner)
+- [Scheduler](#scheduler)
 - [College counseling](#college-counseling)
 - [Course evaluations](#course-evaluations)
 - [Scope & sequence](#scope--sequence)
@@ -405,6 +406,78 @@ Advisors' student list then opens on "My advisees", a sent plan goes to
 each of the student's advisors as a Canvas message and onto their Home page, and
 advisors can read their advisees' work recovery plans. Untick "Advisors can
 open every student's plan" to limit advisors to their own advisees.
+
+## Scheduler
+
+Builds next year's master schedule from what students asked for: which
+block each section meets in, who teaches it, which students sit in it, who
+supervises study hall, and which room each section uses, all weighed at
+once. It's for the people who build the schedule (often the Academic Dean),
+and it exports files your student information system imports. Your SIS's
+own scheduler can still do the final steps; this gives it a schedule to
+start from, or replaces it.
+
+* **Who sees what.** Only the people named for **Scheduler** on the Settings
+  page, and Insights admins. Nobody else sees the page, and nothing is sent
+  to students, families or teachers.
+* **Setting up a year.** Start by copying an earlier year's setup, or from
+  this year's courses in Insights (each Canvas course in the scope &
+  sequence is a section, its teachers the teachers, plus anything on the
+  4-year planner's course list still offered). Then adjust:
+  * **Blocks** in the rotation, with a day name (A and B days, say).
+  * **Rooms** with their seats, features a course can need (like *lab*),
+    and blocks they're not available.
+  * **Teachers**: the most sections they teach, the most in a day, blocks
+    they can't teach (part-time, another role), blocks they'd like free
+    (kept free when it costs students nothing, for a later start, say) and
+    a home room their sections go in when they can.
+  * **Courses**: sections (and *up to*, so the scheduler opens more if
+    requests need them), seats, a smallest size, full year or a semester,
+    who can teach it, blocks it must or should meet in (Chemistry best in
+    blocks 1 and 4 so labs don't need resetting, say), a room feature or
+    particular rooms it needs, and its code in your SIS if that differs.
+  * **Rules** between courses: never in the same block (two courses most
+    of the same students take) or always together (a pair of semester
+    courses taught as one block).
+  * **Study hall and other supervision**: how many people a block, who can
+    do it, the most blocks a person, and a room kept for it.
+* **Students and requests.** **Bring in 4-year plans** turns each student's
+  plan for the year into requests (approved plans by default; sent plans and
+  drafts can count too, on Rules & study hall). A CSV exported from your SIS
+  adds **incoming students** who aren't in Canvas yet, or **course
+  requests** made there (a row per request, with alternate and priority
+  columns if it has them); columns are found by their names. Students can be
+  added and edited by hand, with alternates in order, blocks they can't be
+  in class (an internship, a late start), and whether a request is required.
+  Each grade's **usual courses** fill in incoming students who haven't
+  chosen yet.
+* **Building.** The schedule is a mixed-integer program solved by HiGHS: no
+  student is in two places, no teacher teaches two sections at once or when
+  they're away, sections fit their rooms and seats, and supervision is
+  covered. Within that it meets as many requests as it can (required ones
+  first; older students first, unless switched off), uses alternates only
+  when it must, keeps sections of a course in different blocks and sizes
+  even, and keeps teachers' preferred blocks free. A build takes up to 90
+  seconds (60 by default). For most schools it finds the best schedule and
+  says so; with many students asking for different things it improves the
+  schedule a part at a time for the whole time allowed.
+* **Builds.** Each is kept (the newest 30, and the one chosen) to compare:
+  share of requests met, students who got everything, required requests not
+  met, and the master grid by teacher and by room, every student's schedule,
+  and each request not met with why (which of the student's courses meets in
+  the blocks it does, or that it was full). **Pin these sections** keeps a
+  build's blocks, teachers and rooms for the next build, so part of a
+  schedule can be fixed while the rest is reworked. Settings that make a
+  schedule impossible are named before building.
+* **Exports** (CSV): sections, student enrollments (a row a term for
+  full-year courses) and a master grid from a build; every student's course
+  requests at any time. Column names start from the SIS import templates
+  (`section_identifier`, `host_id`, `school_year_label`, …) and are changed on
+  the **Export** tab to match your school's import, with fixed values where
+  the import needs them.
+* **What's stored.** Firestore collections `scheduler` (each year's setup),
+  `scheduler_students` (each year's students, their SIS IDs, grades and
+  requests) and `scheduler_runs` (builds). Nothing about grades.
 
 ## College counseling
 

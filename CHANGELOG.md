@@ -9,6 +9,20 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- New **Scheduler** (Academics > Scheduler): builds next year's master
+  schedule from students' requests. Set up blocks, rooms, teachers (sections,
+  blocks they can't teach or would like free), courses (sections, seats,
+  blocks they must or should meet in, lab rooms) and rules, plus study hall
+  supervision. Requests come from approved 4-year plans, a CSV from the SIS
+  (incoming students not yet in Canvas, or requests made there), or by hand,
+  with alternates. One build places sections, teachers, students, study hall
+  and rooms together to meet as many requests as possible, shows the master
+  grid, every student's schedule and why any request wasn't met, and exports
+  sections, enrollments and course requests as CSVs with the SIS's column
+  names. Only the people named for Scheduler on Settings, and admins, see it.
+  **Upgrading:** none (the new `scipy` requirement installs with the deploy).
+  *(Hudson)*
+
 - Planned absences and work recovery: when a teacher approves their part of
   an absence plan or fills in their part of a recovery plan, Insights keeps
   the Canvas work it showed them. If Canvas changes afterwards (a new

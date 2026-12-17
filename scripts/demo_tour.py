@@ -62,6 +62,9 @@ GROUPS = [
         ("/demo/curriculum", "A curriculum lead", "Scope & sequence",
          "Every course's unit plan by department, with vertical alignment, progress and shared lists "
          "of skills and themes.", True),
+        ("/demo/scheduler", "Morgan, a dean", "Scheduler",
+         "Next year's master schedule: courses, teachers, rooms and rules, students' requests from 4-year plans "
+         "and incoming students, then a schedule built to fit as many requests as possible, ready to export.", True),
         ("/demo/planner/advisor", "Riley, an advisor", "4-year plans",
          "Your advisees' plans and the ones waiting for your approval.", False),
         ("/demo/planner/admin", "Avery, an administrator", "4-year plans",
