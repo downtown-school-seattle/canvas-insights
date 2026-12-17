@@ -153,6 +153,12 @@ def csrf_token() -> str:
     return session["csrf"]
 
 
+def _due_time(client: CanvasClient, course_id: int) -> str:
+    from .sources import default_due_time
+
+    return default_due_time(client, course_id, current_app.extensions.setdefault("due_times", {}))
+
+
 def _csrf_ok() -> bool:
     sent = request.headers.get("X-CSRF-Token", "")
     return bool(session.get("csrf")) and hmac.compare_digest(sent, session["csrf"]) and request.is_json
@@ -487,9 +493,12 @@ def absence(doc_id: str):
         # Plans for work no longer in the window (moved or deleted) stay visible.
         listed = {str(it["id"]) for it in items}
         gone = [{"id": int(aid), **p} for aid, p in c["plans"].items() if aid not in listed]
+        decides = int(cid) in teaching
         courses.append({**{k: v for k, v in c.items() if k not in ("plans", "new_due")},
                         "course_id": int(cid), "items": items, "items_note": items_note, "other_plans": gone,
-                        "can_decide": int(cid) in teaching})
+                        "can_decide": decides,
+                        # New due dates start at the course's default time in Canvas.
+                        "due_time": _due_time(client, int(cid)) if decides else ""})
     return jsonify({**_absence_summary(doc), "note": doc["note"], "relation": relation,
                     "returns_on": str(date.fromisoformat(doc["end"]) + timedelta(days=1)),
                     "courses": courses, "canvas_url": _settings().canvas_base_url})

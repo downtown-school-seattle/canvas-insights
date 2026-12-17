@@ -121,6 +121,8 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:POST|/api/v1/conversations`
    - `url:POST|/api/v1/courses/:course_id/assignments/:assignment_id/overrides`
    - `url:PUT|/api/v1/courses/:course_id/assignments/:assignment_id/submissions/:user_id`
+   - `url:GET|/api/v1/courses/:course_id/settings` (the course's default due
+     time, so new due dates match Canvas's; without it they're 11:59 PM)
 
    Academic support times on the student's Canvas Calendar (check-ins, office
    hours, tutoring):

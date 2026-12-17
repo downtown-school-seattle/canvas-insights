@@ -438,6 +438,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
             f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),
             f"{c}/modules": lambda: self._paged(request, data.get("modules", [])),
+            # The course's default due time (Canvas's own default unless a test sets one).
+            f"{c}/settings": lambda: self._response(request, 200, {"default_due_time": data.get("default_due_time", "23:59:59")}),
         }
         q = parse_qs(urlparse(request.url).query)
         state = q.get("collaboration_state", ["collaborative"])[0]

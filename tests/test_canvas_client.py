@@ -81,3 +81,28 @@ def test_canvas_error_messages_in_every_shape():
     assert _canvas_message(R('{"message": "Gone"}')) == "Gone"
     assert _canvas_message(R('"just a string"')) == "just a string"
     assert _canvas_message(R("<html>oops</html>")) == "<html>oops</html>"
+
+
+def test_a_courses_default_due_time():
+    from insights.canvas import CanvasError
+    from insights.sources import default_due_time
+
+    class Client:
+        base_url = "https://canvas.test"
+
+        def __init__(self, answer):
+            self.answer, self.calls = answer, 0
+
+        def get(self, path):
+            self.calls += 1
+            if isinstance(self.answer, Exception):
+                raise self.answer
+            return self.answer
+
+    c = Client({"default_due_time": "09:00:00"})
+    cache = {}
+    assert default_due_time(c, 5, cache) == "09:00"
+    assert default_due_time(c, 5, cache) == "09:00" and c.calls == 1  # kept for a while
+    assert default_due_time(Client({"default_due_time": "8:30"}), 6) == "08:30"
+    for odd in ({}, {"default_due_time": "noon"}, {"default_due_time": "25:00:00"}, CanvasError("nope", 403)):
+        assert default_due_time(Client(odd), 7) == "23:59"

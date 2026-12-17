@@ -599,7 +599,13 @@ def course_work(doc_id, course_id):
     for r in canvas_work(doc, _client(), course_id):
         old = existing.get(r["assignment_id"])
         rows.append({**r, **({k: old.get(k) for k in ("id", "decision", "due", "note", "student_done") if k in old} if old else {})})
-    return jsonify({"items": rows})
+    return jsonify({"items": rows, "due_time": _due_time(_client(), course_id)})
+
+
+def _due_time(client: CanvasClient, course_id: int) -> str:
+    from .sources import default_due_time
+
+    return default_due_time(client, course_id, current_app.extensions.setdefault("due_times", {}))
 
 
 def _clean_items(raw, canvas_ids: set) -> list[dict]:
@@ -652,6 +658,7 @@ def save_course(doc_id, course_id):
     if share and body.get("canvas") and not not_needed:
         client = _client()
         tz = _tz()
+        due_time = _due_time(client, course_id)  # Canvas's default for the course, as a date-only due date gets there
         for i in items:
             if not i["assignment_id"]:
                 continue
@@ -661,7 +668,7 @@ def save_course(doc_id, course_id):
                                {"submission[excuse]": "true"})
                     applied["excused"].append(i["assignment_id"])
                 elif i["decision"] in ("required", "modified") and i["due"]:
-                    due = datetime.combine(date.fromisoformat(i["due"]), datetime.strptime("23:59", "%H:%M").time(), tz)
+                    due = datetime.combine(date.fromisoformat(i["due"]), datetime.strptime(due_time, "%H:%M").time(), tz)
                     client.post(f"/courses/{course_id}/assignments/{i['assignment_id']}/overrides", {
                         "assignment_override[student_ids][]": [doc["student_id"]],
                         "assignment_override[title]": f"Work recovery: {doc.get('student_name', '')}"[:255],

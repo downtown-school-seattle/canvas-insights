@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Work recovery and planned absences: a new due date set through Insights
+  now lands at the course's **default due time in Canvas** (9:00 AM, say)
+  instead of 11:59 PM. Work recovery shows the time beside the date; for an
+  absence, the time starts at that default and can be changed.
+  **Upgrading:** if your Canvas developer key enforces scopes, add
+  `url:GET|/api/v1/courses/:course_id/settings` to it (docs/SETUP.md);
+  without it, new due dates stay at 11:59 PM. *(Hudson, suggested by a
+  teacher)*
+
 - New **Scheduler** (Academics > Scheduler): builds next year's master
   schedule from students' requests. Set up blocks, rooms, teachers (sections,
   blocks they can't teach or would like free), courses (sections, seats,
