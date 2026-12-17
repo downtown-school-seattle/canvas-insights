@@ -91,6 +91,7 @@ DEFAULTS = {
     "excuse_comment": "Planned absence (Insights)",
     # Getting new courses ready for teachers:
     "blueprints": [],                   # [{"pattern", "course_id", "name"}]: courses whose code or name matches get that blueprint
+    "record_attendance": False,         # planned absences can be recorded in Blackbaud's attendance (an admin turns it on)
     "copy_last_year": False,            # a new course without a blueprint starts with last year's course of the same code
     "course_dates": False,              # a one-term course opens and closes with its Blackbaud term
 }
@@ -135,9 +136,13 @@ def can_run() -> bool:
 
 
 def can_record() -> bool:
-    """Who can record planned absences in Blackbaud: Insights admins, the
-    people who run Requests, and those who can see every planned absence."""
+    """Who can record planned absences in Blackbaud: nobody unless an
+    Insights admin has turned it on (families report absences to Blackbaud
+    the usual way); then Insights admins, the people who run Requests, and
+    those who can see every planned absence."""
     try:
+        if not config()["record_attendance"]:
+            return False
         return (settings_store.is_admin() or settings_store.can_edit("requests")
                 or settings_store.my_id() in settings_store.editor_ids("absence_viewers"))
     except Exception:  # noqa: BLE001
@@ -993,6 +998,20 @@ def save_attendance_choice():
     body = request.get_json(silent=True) or {}
     changes = {k: v for k, v in (body.get("changes") or {}).items() if k in ("excuse_type_id", "excuse_comment")}
     return jsonify({"config": save_config(changes, _me()["name"])})
+
+
+@bp.route("/api/blackbaud/attendance-switch", methods=["POST"])
+@_guard("admin")
+def attendance_switch():
+    """Insights admins only: allow (or stop) recording planned absences in
+    Blackbaud's attendance. Off unless turned on."""
+    on = (request.get_json(silent=True) or {}).get("on") is True
+    store = _store()
+    if store.get(bb.COLLECTION, CONFIG) is None:
+        store.put(bb.COLLECTION, CONFIG, {})
+    store.update(bb.COLLECTION, CONFIG, lambda d: {**d, "record_attendance": on, "updated_by": _me()["name"],
+                                                    "updated_at": _now()})
+    return jsonify({"config": config(), "can_record": can_record()})
 
 
 @bp.route("/api/blackbaud/check", methods=["POST"])

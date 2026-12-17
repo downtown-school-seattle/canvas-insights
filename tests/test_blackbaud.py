@@ -331,9 +331,28 @@ def absence(app, **extra):
         return app.extensions["request_store"].create(ABSENCES, doc)
 
 
+def test_attendance_is_off_until_an_admin_turns_it_on(bbapp, fake, admin):
+    school_data(bbapp, fake)
+    connect(bbapp, admin)
+    doc_id = absence(bbapp)
+    # Off by default: nobody, admins included, can list or record.
+    assert admin.get("/api/blackbaud").get_json()["can_record"] is False
+    assert admin.get("/api/attendance").status_code == 403
+    assert admin.post(f"/api/attendance/{doc_id}", {"excuse_type_id": 3, "confirm": True}).status_code == 403
+    assert not bbapp.extensions["sky"].attendance
+    # Only an Insights admin turns it on (or off).
+    registrar = Person(bbapp, fake, 2003, INSTRUCTOR_ROLE, "dean@school.test", "Dana Dean")
+    assert registrar.post("/api/blackbaud/attendance-switch", {"on": True}).status_code == 403
+    assert admin.post("/api/blackbaud/attendance-switch", {"on": True}).get_json()["can_record"] is True
+    assert admin.get("/api/attendance").status_code == 200
+    assert admin.post("/api/blackbaud/attendance-switch", {"on": False}).get_json()["can_record"] is False
+    assert admin.get("/api/attendance").status_code == 403
+
+
 def test_recording_a_planned_absence(bbapp, fake, admin):
     school_data(bbapp, fake)
     connect(bbapp, admin)
+    admin.post("/api/blackbaud/attendance-switch", {"on": True})
     doc_id = absence(bbapp)
     sky = bbapp.extensions["sky"]
     d = admin.get("/api/attendance").get_json()
@@ -362,6 +381,7 @@ def test_recording_a_planned_absence(bbapp, fake, admin):
 
 
 def test_only_attendance_people_record(bbapp, fake, admin):
+    admin.post("/api/blackbaud/attendance-switch", {"on": True})
     teacher = Person(bbapp, fake, 2003, INSTRUCTOR_ROLE, "dean@school.test", "Dana Dean")
     assert teacher.get("/api/attendance").status_code == 403
     from .test_recovery_counseling import name_people

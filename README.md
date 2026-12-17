@@ -48,7 +48,8 @@ hours). More in [Trying the demo](docs/DEMO.md).
   timeline, side-by-side comparison of setups and builds, and merging back.
 - **Blackbaud (optional):** Canvas's courses, sections and class lists
   compared with Blackbaud's classes and changed only where someone ticks a
-  change; planned absences recorded in Blackbaud's attendance; advisories for
+  change; optionally (off unless turned on) planned absences recorded in
+  Blackbaud's attendance; advisories for
   the planner. Set up step by step in Insights (docs/BLACKBAUD.md).
 - **College counseling:** questionnaires, college lists, letter requests and
   counselor notes; each part can be switched off for schools that use
@@ -84,8 +85,9 @@ Nothing in Insights is written or suggested by AI.
   code that changes every week. Grades, submissions and Canvas comments are
   never stored. docs/SETUP.md says what each part keeps.
 - **Blackbaud, if connected, is read with an account made for Insights**, and
-  the only change made there is an attendance record sent by the person
-  recording it, with their own Blackbaud sign-in (docs/BLACKBAUD.md).
+  nothing changes there unless an admin turns on recording planned absences;
+  then each record is sent by the person recording it, with their own
+  Blackbaud sign-in (docs/BLACKBAUD.md).
 - **Each person sees only their part.** Students see only their own
   requests, plans and questionnaires; teachers see what involves their own
   classes; the people a school names for each area see that area.
