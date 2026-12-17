@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- 4-year plan: sample plans now **fill themselves in**. From what's been
+  recorded or planned so far, each later year gets the usual next course in
+  each subject, marked *Suggested*. Change any year and the suggestions after
+  it are redone; a removed suggestion stays removed. Transfer and other credit
+  can name **Same as our course**, so what comes next follows from it (for
+  real students too). *(Hudson, suggested by CjO)*
+
 - Academic support: a student's current teachers now read their whole plan
   (never the family log or the team's notes on causes), listed under **Your
   students**, and teachers, the advisor and the team can add quick notes like

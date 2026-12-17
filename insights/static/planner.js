@@ -70,7 +70,8 @@
   async function act(msg, fn) {
     if (msg) { msg.textContent = "Saving…"; msg.className = "status"; }
     try {
-      const out = await fn();
+      let out = await fn();
+      if (out && out.columns && out.can && out.can.sample) out = await reflow(out);
       if (out && out.columns) { plan = out; drawPlan(); }
       return out;
     } catch (e) {
@@ -153,6 +154,7 @@
     if (item.lab && item.subject === "science") tags.push("Lab");
     if (item.kind === "transfer") tags.push("Transfer" + (item.school ? ": " + item.school : ""));
     if (isGoa(item)) tags.push("Global Online Academy");
+    if (item.auto) tags.push("Suggested");
     if (item.summer) tags.push("Over the summer" + (item.where ? ": " + item.where : ""));
     if (item.kind === "summer") tags.push("Summer" + (item.school ? ": " + item.school : ""));
     if (item.source === "record" && item.hours) tags.push(fmt(item.hours) + " hours");
@@ -163,14 +165,58 @@
       blk.append(el("button", { class: "blk-x", type: "button", "aria-label": "Remove " + canvasName(item) + " from the plan", text: "×", on: { click: () => {
         const label = col.year;
         const courses = col.items.filter((i) => i.source === "plan" && i.id !== item.id).map(planCourse);
-        act(null, () => api(studentUrl() + "/plan", { year: label, courses })).then((out) => { if (out) announce(canvasName(item) + " removed."); });
+        const body = { year: label, courses };
+        // A suggestion removed stays removed: nothing's suggested in that subject that year.
+        if (item.auto) body.no_flow = [...new Set((col.plan.no_flow || []).concat([item.subject]))];
+        act(null, () => api(studentUrl() + "/plan", body)).then((out) => { if (out) announce(canvasName(item) + " removed."); });
       } } }));
     }
     if (item.source === "canvas" && can.record) blk.append(overrideEditor(item));
     return blk;
   }
 
-  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits, provider: i.provider || "", summer: !!i.summer, where: i.where || "" }; }
+  function planCourse(i) { return { id: i.id, code: i.code, name: i.name, subject: i.subject, credits: i.credits, provider: i.provider || "", summer: !!i.summer, where: i.where || "", auto: !!i.auto }; }
+
+  // Sample plans fill themselves in: from what's been taken or planned so far,
+  // each later year gets the usual next course in each subject (marked
+  // "Suggested"). Courses someone chose stay put; removing a suggestion keeps
+  // that subject empty for that year; changing an earlier year redoes the
+  // suggestions after it.
+  function flowPlan(p) {
+    const cols = p.columns;
+    const taken = new Set(beforeEntry().map((c) => c.code.toLowerCase()));
+    const active = new Set();  // subjects with a numbered course so far
+    const note = (i) => { const c = (i.code || "").toLowerCase(); if (c) { taken.add(c); if (codeStep(i.code)) active.add(i.subject); } };
+    const changes = [];
+    for (const col of cols) {
+      const plannable = !col.before_entry && col.when !== "past";
+      if (!plannable) { col.items.filter((i) => i.status !== "none").forEach(note); continue; }
+      const fixed = col.items.filter((i) => !(i.source === "plan" && i.auto));
+      const have = new Set(fixed.map((i) => i.subject));
+      const skip = new Set(col.plan.no_flow || []);
+      const plannedHere = new Set(fixed.map((i) => (i.code || "").toLowerCase()).filter(Boolean));
+      const autos = [];
+      for (const subject of active) {
+        if (have.has(subject) || skip.has(subject)) continue;
+        const pick = options(subject, taken, plannedHere).find((o) => o.rank === "next");
+        if (pick) { autos.push({ ...pick.c, id: "", auto: true }); plannedHere.add(pick.c.code.toLowerCase()); }
+      }
+      const before = col.items.filter((i) => i.source === "plan" && i.auto).map((i) => i.code).sort().join("|");
+      const after = autos.map((i) => i.code).sort().join("|");
+      if (before !== after) changes.push({ year: col.year, courses: fixed.filter((i) => i.source === "plan").map(planCourse).concat(autos) });
+      fixed.concat(autos).forEach(note);
+    }
+    return changes;
+  }
+
+  async function reflow(out) {
+    for (let n = 0; n < 4; n++) {  // each year's suggestions can change the next year's
+      const changes = flowPlan(out);
+      if (!changes.length) break;
+      for (const ch of changes) out = await api("/api/planner/students/" + out.student.id + "/plan", ch);
+    }
+    return out;
+  }
   const summerLabel = (col) => "Summer before grade " + col.grade;
   const isGoa = (c) => c && c.provider === "goa";
   function studentUrl() { return "/api/planner/students/" + plan.student.id; }
@@ -226,7 +272,7 @@
 
   function columnActions(col) {
     const can = plan.can;
-    if (col.when === "past") return null;
+    if (col.when === "past" || col.before_entry) return null;
     const out = el("div", { class: "col-actions" });
     const hasPlan = col.items.some((i) => i.source === "plan");
     if (can.plan) {
@@ -417,10 +463,21 @@
       year: el("select", { id: "ry" }, [el("option", { value: "", text: "Not a particular year" }), ...years.map((y) => el("option", { value: y, text: y }))]),
       lab: el("input", { type: "checkbox", id: "rl" }),
       note: el("input", { type: "text", id: "rn", maxlength: "600" }),
+      code: el("select", { id: "rcode" }, [el("option", { value: "", text: "None of ours" }),
+        ...(base.before_entry || []).concat(base.catalog || []).filter((c) => c.code && !isGoa(c)).map((c) => el("option", { value: c.code, text: c.name + " (" + c.code + ")" }))]),
     };
+    f.code.addEventListener("change", () => {
+      const c = (base.before_entry || []).concat(base.catalog || []).find((x) => x.code === f.code.value);
+      if (!c) return;
+      if (!f.title.value) f.title.value = c.name;
+      f.subject.value = c.subject;
+      if (c.credits) f.credits.value = String(c.credits);
+      f.lab.checked = !!c.lab;
+    });
     f.year.value = base.this_year;
     const lab = (id, text, input, cls) => el("div", { class: "field " + (cls || "") }, [el("label", { for: id, text }), input]);
     const wrap = {
+      code: lab("rcode", "Same as our course", f.code),
       title: lab("rt", "Course or activity", f.title), school: lab("rs", "School", f.school),
       subject: lab("rsub", "Counts toward", f.subject), credits: lab("rc", "Credits", f.credits),
       hours: lab("rh", "Hours", f.hours), year: lab("ry", "School year", f.year),
@@ -430,10 +487,10 @@
     const shape = () => {
       const k = f.kind.value;
       const show = {
-        transfer: ["title", "school", "subject", "credits", "year", "lab", "note"],
-        credit: ["title", "subject", "credits", "year", "lab", "note"],
+        transfer: ["code", "title", "school", "subject", "credits", "year", "lab", "note"],
+        credit: ["code", "title", "subject", "credits", "year", "lab", "note"],
         goa: ["title", "subject", "credits", "year", "lab", "note"],
-        summer: ["title", "school", "subject", "credits", "year", "lab", "note"],
+        summer: ["code", "title", "school", "subject", "credits", "year", "lab", "note"],
         pe: ["title", "hours", "year", "note"],
         service: ["title", "hours", "year", "note"],
         waiver: ["subject", "credits", "note"],
@@ -449,7 +506,7 @@
     shape();
     const msg = el("p", { class: "status", role: "status" });
     const submit = () => {
-      const body = { kind: f.kind.value, title: f.title.value, school: f.school.value, subject: f.subject.value, credits: f.credits.value,
+      const body = { kind: f.kind.value, code: wrap.code.hidden ? "" : f.code.value, title: f.title.value, school: f.school.value, subject: f.subject.value, credits: f.credits.value,
         hours: f.hours.value, year: f.year.value, lab: f.lab.checked, note: f.note.value };
       act(msg, () => api(studentUrl() + "/records", body)).then((o) => { if (o) announce("Recorded."); });
     };
@@ -532,7 +589,7 @@
     const err = el("p", { class: "status error", id: "planError", role: "alert", hidden: true });
     const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
     const help = sample
-      ? el("p", { class: "hint first-time", text: "A sample plan isn't anyone's: use it to show a family what the years could look like. Record what they've taken elsewhere under Transfer or outside credit, then plan each year with “Add a course”. Nothing here is sent to anyone, and every advisor can see and change it." })
+      ? el("p", { class: "hint first-time", text: "A sample plan isn't anyone's: use it to show a family what the years could look like. Record what they've taken elsewhere (choose “Same as our course” where one matches), or add their first year's courses: the later years fill in with the usual next course in each subject, marked Suggested. Add or remove courses to change it; a removed suggestion stays removed. Nothing here is sent to anyone, and every advisor can see and change it." })
       : mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
       ? el("p", { class: "hint first-time", text: "Your courses so far come from Canvas. Plan the years ahead with “Add a course”, then send each year to your advisor." }) : null;
     const next = p.columns.find((c) => c.when === "future" && !c.before_entry);

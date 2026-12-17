@@ -486,3 +486,28 @@ def test_sample_plans_for_families(papp, fake, student, advisor, admin, teacher)
     assert advisor.post(f"/api/planner/samples/{DEVON}/delete").status_code == 403  # only samples
     assert advisor.post(f"/api/planner/samples/{sid}/delete").get_json() == {"ok": True}
     assert advisor.get(url).status_code == 404
+
+
+def test_sample_plans_keep_suggestions_and_what_not_to_suggest(papp, fake, student, advisor, admin):
+    student.get("/api/planner")
+    admin.post("/api/planner/config", {"catalog": [
+        {"code": "E100", "name": "English 9", "subject": "english", "credits": 1},
+        {"code": "E200", "name": "English 10", "subject": "english", "credits": 1}]})
+    sid = advisor.post("/api/planner/samples", {"name": "Transfer", "class_of": this_year() + 3,
+                                                "entered_grade": 10}).get_json()["id"]
+    url = f"/api/planner/students/{sid}"
+    # Transfer credit can name the same course of ours, so what comes next follows from it.
+    assert advisor.post(url + "/records", {"kind": "transfer", "code": "Z999", "subject": "english",
+                                           "credits": 1}).status_code == 400
+    r = advisor.post(url + "/records", {"kind": "transfer", "code": "E100", "subject": "english", "credits": 1,
+                                        "year": label(this_year())})
+    rec = next(i for c in r.get_json()["columns"] for i in c["items"] if i.get("kind") == "transfer")
+    assert rec["code"] == "E100" and rec["name"] == "English 9"
+    # A suggested course is kept as one; a removed suggestion is remembered for that year.
+    nxt = label(this_year() + 1)
+    r = advisor.post(url + "/plan", {"year": nxt, "courses": [{"code": "E200", "auto": True}], "no_flow": ["math", "nope"]})
+    col = next(c for c in r.get_json()["columns"] if c["year"] == nxt)
+    assert col["items"][0]["auto"] is True and col["plan"]["no_flow"] == ["math"]
+    r = advisor.post(url + "/plan", {"year": nxt, "courses": [{"code": "E200"}]})
+    col = next(c for c in r.get_json()["columns"] if c["year"] == nxt)
+    assert col["items"][0]["auto"] is False and col["plan"]["no_flow"] == ["math"]  # kept when not sent
