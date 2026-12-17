@@ -5,6 +5,7 @@
     python3 scripts/setup.py update     update to the newest release (or: update v1.2.0)
     python3 scripts/setup.py autodeploy deploy each new release from GitHub by itself
     python3 scripts/setup.py notices    add the job that emails teachers right away
+    python3 scripts/setup.py blackbaud  enter or change Blackbaud's SKY API keys (optional)
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -275,10 +276,18 @@ def make_secrets(project: str, app_sa: str) -> None:
                "--role=roles/secretmanager.secretAccessor", "--format=none", project=project)
 
 
+# Optional: Blackbaud's SKY API (docs/BLACKBAUD.md). Only passed to the app
+# once they exist, so a deploy never drops them.
+BLACKBAUD_SECRETS = {"BLACKBAUD_CLIENT_SECRET": "insights-blackbaud-secret",
+                     "BLACKBAUD_SUBSCRIPTION_KEY": "insights-blackbaud-key"}
+
+
 def deploy_app(project: str, region: str, app_sa: str) -> None:
+    wanted = dict(SECRETS)
+    wanted.update({k: v for k, v in BLACKBAUD_SECRETS.items() if secret_exists(project, v)})
     gcloud("run", "deploy", "canvas-insights", "--source", str(ROOT), "--region", region,
            "--allow-unauthenticated", "--service-account", app_sa, "--env-vars-file", str(ENV),
-           "--set-secrets", ",".join(f"{k}={v}:latest" for k, v in SECRETS.items()), project=project)
+           "--set-secrets", ",".join(f"{k}={v}:latest" for k, v in wanted.items()), project=project)
 
 
 def deploy_job(project: str, region: str, job_sa: str, timezone: str, app_sa: str) -> None:
@@ -328,6 +337,40 @@ def notices() -> None:
     deploy_notices(project, region, job_sa, app_sa)
     say("\nDone. Teachers who have opened Insights now get an email when something needs them, from "
         "REMINDER_SENDER (or the calendar organizer), using the summary email's Gmail delegation.")
+
+
+def blackbaud() -> None:
+    """Enter (or change) the SKY application's ID and secret and the
+    subscription key, then redeploy. Insights' Blackbaud → Setup page walks
+    through getting them, and shows this command at step 3."""
+    project, region, _ = choose_project()
+    env = read_env()
+    tool = env.get("TOOL_BASE_URL", "https://<your Insights address>")
+    step("Blackbaud's SKY API keys")
+    say(f"""In SKY Developer (https://developer.blackbaud.com/apps), the application for Insights needs
+   Website URL:   {tool}
+   Redirect URI:  {tool}/blackbaud/callback
+ Copy its Application ID and Application secret, and from My subscriptions the
+ SKY API Standard Edition primary key. (Insights' Blackbaud → Setup page shows the same.)""")
+    client_id = ask("Application ID", env.get("BLACKBAUD_CLIENT_ID", ""), env="BLACKBAUD_CLIENT_ID")
+    secret = ask("Application secret (not shown as you type)", secret=True, env="BLACKBAUD_CLIENT_SECRET")
+    key = ask("Subscription key (primary key; not shown)", secret=True, env="BLACKBAUD_SUBSCRIPTION_KEY")
+    if not re.fullmatch(r"[0-9a-fA-F-]{20,}", client_id or "") or not secret or not key:
+        sys.exit("The Application ID looks like 1a2b3c4d-…, and the secret and key can't be empty. "
+                 "Run  python3 scripts/setup.py blackbaud  to try again.")
+    app_sa, _ = accounts(project, region)
+    for name, value in ((BLACKBAUD_SECRETS["BLACKBAUD_CLIENT_SECRET"], secret),
+                        (BLACKBAUD_SECRETS["BLACKBAUD_SUBSCRIPTION_KEY"], key)):
+        put_secret(project, name, value)
+        gcloud("secrets", "add-iam-policy-binding", name, f"--member=serviceAccount:{app_sa}",
+               "--role=roles/secretmanager.secretAccessor", "--format=none", project=project)
+    write_env({"BLACKBAUD_CLIENT_ID": client_id})
+    # Only the app gets them: the nightly job never reads Blackbaud.
+    gcloud("run", "services", "update", "canvas-insights", "--region", region,
+           "--update-env-vars", f"BLACKBAUD_CLIENT_ID={client_id}",
+           "--update-secrets", ",".join(f"{k}={v}:latest" for k, v in BLACKBAUD_SECRETS.items()), project=project)
+    say("\nDone. In Insights, open Blackbaud → Setup and carry on from step 4 (allow the application in "
+        "your school's Blackbaud), then Connect.")
 
 
 def healthy(tool: str) -> bool:
@@ -549,7 +592,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -561,6 +604,8 @@ def main(argv: list[str] | None = None) -> None:
         autodeploy()
     elif a.action == "notices":
         notices()
+    elif a.action == "blackbaud":
+        blackbaud()
     else:
         setup(only_canvas=a.action == "canvas")
 

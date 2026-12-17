@@ -17,7 +17,8 @@ You need:
 - [The quick way: the setup script](#the-quick-way-the-setup-script)
 - [By hand](#by-hand): steps 1 to 7
 - [Nightly job](#nightly-job-reminders-clean-up-and-dashboards)
-- [Optional extras](#optional-extras): calendar invites, backups and alerts
+- [Optional extras](#optional-extras): calendar invites, backups and alerts,
+  Blackbaud
 - [Setup check](#setup-check)
 - [Your school's choices](#your-schools-choices)
 - [Updating](#updating)
@@ -139,6 +140,21 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:DELETE|/api/v1/groups/:group_id`
    - `url:PUT|/api/v1/group_categories/:group_category_id`
    - `url:DELETE|/api/v1/group_categories/:group_category_id`
+
+   Courses & rosters (optional; Blackbaud → Setup lists any that are missing):
+   creating courses, sections and Canvas accounts from Blackbaud's classes,
+   adding students and teachers, making an enrollment inactive or switching it
+   back on, and renaming what Insights created. Made as the person who applies
+   them, who needs a Canvas admin role:
+   - `url:GET|/api/v1/accounts/:account_id/terms`
+   - `url:POST|/api/v1/accounts/:account_id/courses`
+   - `url:POST|/api/v1/courses/:course_id/sections`
+   - `url:POST|/api/v1/sections/:section_id/enrollments`
+   - `url:PUT|/api/v1/courses/:course_id/enrollments/:id/reactivate`
+   - `url:DELETE|/api/v1/courses/:course_id/enrollments/:id`
+   - `url:PUT|/api/v1/courses/:id`
+   - `url:PUT|/api/v1/sections/:id`
+   - `url:POST|/api/v1/accounts/:account_id/users`
 
    After updating Insights, check the changelog for new scopes: a call Canvas
    doesn't allow fails for that one feature.
@@ -403,6 +419,13 @@ who can deploy code or act as these service accounts could use the
 delegation.
 
 ## Optional extras
+
+### Blackbaud
+
+To check Canvas's courses and class lists against Blackbaud Education
+Management and record planned absences in its attendance, follow
+**Blackbaud → Setup** in Insights, or [BLACKBAUD.md](BLACKBAUD.md). The keys
+are entered with `python3 scripts/setup.py blackbaud`.
 
 ### Calendar invites
 

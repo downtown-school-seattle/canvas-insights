@@ -20,6 +20,7 @@ which.
 - [Academic support](#academic-support)
 - [4-year planner](#4-year-planner)
 - [Scheduler](#scheduler)
+- [Blackbaud: courses, rosters and attendance](#blackbaud-courses-rosters-and-attendance)
 - [College counseling](#college-counseling)
 - [Course evaluations](#course-evaluations)
 - [Scope & sequence](#scope--sequence)
@@ -487,6 +488,47 @@ start from, or replaces it.
 * **What's stored.** Firestore collections `scheduler` (each year's setup),
   `scheduler_students` (each year's students, their SIS IDs, grades and
   requests) and `scheduler_runs` (builds). Nothing about grades.
+
+## Blackbaud: courses, rosters and attendance
+
+Optional; set up step by step on **Blackbaud → Setup** (Insights admins), or
+see [BLACKBAUD.md](BLACKBAUD.md). Name the people who keep Canvas's courses
+in step (often the registrar) on **Settings → Courses & rosters**; they need
+a Canvas admin role, since changes are made with their own Canvas sign-in.
+
+* **Courses & rosters.** **Compare** reads a school year's classes from
+  Blackbaud and the courses in the Canvas terms chosen on Setup, and lists
+  what differs: courses and sections to create, students and teachers to
+  add, enrollments to switch back on, existing sections to link (most of the
+  same students; ticked at 80% or more), students no longer in a class
+  (**Make inactive**, unticked), and names that differ (unticked). The
+  person ticks what to do and applies it. Every change is kept with the
+  compare, made once, and can be undone (Earlier compares → Undo). Insights
+  never deletes anything in Canvas and only touches courses in the chosen
+  terms. Only the newest compare can be applied.
+* **Matching.** A Blackbaud class (a section and its later terms) is one
+  Canvas section, SIS ID `bb-` and the lead section's ID; classes of one
+  course and length share a course, SIS ID year and course code. Students
+  match on Canvas's SIS user ID (Blackbaud's user ID or host ID, worked out
+  at the first compare); teachers on email. Classes can be paired by hand.
+* **Home.** For the people who run it, Home says when Blackbaud's class
+  rosters changed since the last compare (checked at most every three hours
+  while they're using Insights). Nothing runs on a schedule.
+* **Attendance.** Insights admins, Requests' editors and the people who can
+  see every planned absence see planned absences on the **Attendance** tab
+  and can record each one in Blackbaud's attendance, once, after seeing
+  exactly what will be sent, with their own Blackbaud sign-in (Attendance
+  Manager role), kept for an hour at most.
+* **Elsewhere.** Settings → 4-year planner → Advisees can **Read advisories
+  from Blackbaud** (shown before anything is saved). The Scheduler can **Fill
+  in IDs and codes from Blackbaud** (teachers' emails, courses' Blackbaud
+  codes; only empty fields).
+* **What's stored.** The connection's tokens, encrypted (collection
+  `blackbaud`); the setup choices; links to existing Canvas sections
+  (`rosters_links`); the last few compares with what was applied
+  (`rosters_runs`: names and Canvas IDs, never grades); on a planned
+  absence, who recorded it in Blackbaud and when; a person's own Blackbaud
+  sign-in for an hour (`blackbaud_people`).
 
 ## College counseling
 

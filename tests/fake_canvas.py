@@ -289,6 +289,10 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         # each course {"id", "course_code", "name", "term": {...}, "state": "active"|"completed"}.
         self.histories: dict[int, list[dict]] = {}
         self.students: list[dict] = []  # the account's students: {"id", "name", "email"}
+        # Courses & rosters: the account's terms, and everyone in the account
+        # ({"id", "name", "sis_user_id", "login_id", "email"}).
+        self.terms: list[dict] = []
+        self.account_users: list[dict] = []
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -409,6 +413,10 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         if path == f"/api/v1/accounts/{ACCOUNT_ID}/users" and \
                 parse_qs(urlparse(request.url).query).get("enrollment_type") == ["student"]:
             return self._paged(request, self.students)
+        if path == f"/api/v1/accounts/{ACCOUNT_ID}/users" and self.account_users:
+            return self._paged(request, self.account_users)
+        if path == f"/api/v1/accounts/{ACCOUNT_ID}/terms":
+            return self._response(request, 200, {"enrollment_terms": self.terms})
 
         if path == "/api/v1/courses":  # the signed-in person's own courses
             q = parse_qs(urlparse(request.url).query)
@@ -495,9 +503,71 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                 return d
         return None
 
+    @staticmethod
+    def blank_course(course: dict) -> dict:
+        return {"course": course, "sections": [], "enrollments": [], "assignments": [], "submissions": [],
+                "groups": [], "categories": [], "cat_groups": {}, "group_users": {}, "grading_periods": [],
+                "term": {}}
+
+    def _rosters_write(self, request, path, form):
+        """Courses & rosters' changes: courses, sections, enrollments, users."""
+        ok = lambda body: self._response(request, 200, body)  # noqa: E731
+        if path == f"/api/v1/accounts/{ACCOUNT_ID}/courses" and request.method == "POST":
+            self.next_id += 1
+            c = {"id": self.next_id, "name": form["course[name]"], "course_code": form.get("course[course_code]", ""),
+                 "sis_course_id": form.get("course[sis_course_id]", ""),
+                 "enrollment_term_id": int(form.get("course[term_id]") or 0), "workflow_state": "unpublished"}
+            self.courses[c["id"]] = self.blank_course(c)
+            return ok(c)
+        if (m := re.fullmatch(r"/api/v1/courses/(\d+)/sections", path)) and request.method == "POST":
+            self.next_id += 1
+            sec = {"id": self.next_id, "name": form["course_section[name]"],
+                   "sis_section_id": form.get("course_section[sis_section_id]", "")}
+            self.courses[int(m.group(1))]["sections"].append(sec)
+            return ok({**sec, "course_id": int(m.group(1))})
+        if (m := re.fullmatch(r"/api/v1/sections/(\d+)/enrollments", path)) and request.method == "POST":
+            sid = int(m.group(1))
+            cid = next(c for c, d in self.courses.items() if any(x["id"] == sid for x in d["sections"]))
+            self.next_id += 1
+            uid = int(form["enrollment[user_id]"])
+            name = next((u["name"] for u in self.account_users if u["id"] == uid), "")
+            e = {"id": self.next_id, "user_id": uid, "course_section_id": sid, "type": form["enrollment[type]"],
+                 "enrollment_state": form.get("enrollment[enrollment_state]", "active"), "user": {"id": uid, "name": name}}
+            self.courses[cid]["enrollments"].append(e)
+            return ok({**e, "course_id": cid})
+        if m := re.fullmatch(r"/api/v1/courses/(\d+)/enrollments/(\d+)(/reactivate)?", path):
+            d = self.courses[int(m.group(1))]
+            e = next(x for x in d["enrollments"] if x.get("id") == int(m.group(2)))
+            if m.group(3) and request.method == "PUT":
+                e["enrollment_state"] = "active"
+            elif request.method == "DELETE" and form.get("task") in ("inactivate", "deactivate"):
+                e["enrollment_state"] = "inactive"
+            else:
+                return self._response(request, 400, {"errors": [{"message": "not a change the fake allows"}]})
+            return ok({**e, "course_id": int(m.group(1))})
+        if (m := re.fullmatch(r"/api/v1/sections/(\d+)", path)) and request.method == "PUT":
+            for d in self.courses.values():
+                for sec in d["sections"]:
+                    if sec["id"] == int(m.group(1)):
+                        sec["name"] = form["course_section[name]"]
+                        return ok(sec)
+        if (m := re.fullmatch(r"/api/v1/courses/(\d+)", path)) and request.method == "PUT":
+            self.courses[int(m.group(1))]["course"]["name"] = form["course[name]"]
+            return ok(self.courses[int(m.group(1))]["course"])
+        if path == f"/api/v1/accounts/{ACCOUNT_ID}/users" and request.method == "POST":
+            self.next_id += 1
+            u = {"id": self.next_id, "name": form["user[name]"], "sis_user_id": form["pseudonym[sis_user_id]"],
+                 "login_id": form["pseudonym[unique_id]"], "email": form.get("communication_channel[address]", "")}
+            self.account_users.append(u)
+            return ok(u)
+        return None
+
     def _write(self, request, path):
         form = {k: v[0] for k, v in parse_qs(request.body or "").items()}
         self.writes.append((request.method, path, form))
+        done = self._rosters_write(request, path, form)
+        if done is not None:
+            return done
         denied = self._response(request, 401, {"status": "unauthorized",
                                                "errors": [{"message": "user not authorized to perform that action"}]})
         if path == "/api/v1/calendar_events" and request.method == "POST":

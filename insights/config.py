@@ -356,6 +356,12 @@ class Settings:
     # Course evaluation responses are appended nightly to this table
     # ("dataset.table"), in the columns the school has always used.
     evals_bigquery_table: str = ""
+    # Blackbaud (SKY API), optional: the SKY application's ID and secret
+    # (developer.blackbaud.com), and the subscription key for the School API.
+    # Leave them empty and nothing reads or writes Blackbaud.
+    blackbaud_client_id: str = ""
+    blackbaud_client_secret: str = ""
+    blackbaud_subscription_key: str = ""
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None, secrets: bool = True) -> "Settings":
@@ -365,6 +371,7 @@ class Settings:
         env = dict(os.environ if env is None else env)
         optional = () if secrets else ("SESSION_SECRET", "TOOL_PRIVATE_KEY", "API_CLIENT_SECRET",
                                        "TOOL_BASE_URL", "LTI_CLIENT_ID", "API_CLIENT_ID")
+        # The nightly job never reads Blackbaud, so it never gets its secrets.
 
         def need(name: str) -> str:
             value = env.get(name, "").strip()
@@ -401,6 +408,9 @@ class Settings:
             bigquery_dataset=env.get("BIGQUERY_DATASET", "").strip(),
             reminder_sender=env.get("REMINDER_SENDER", "").strip(),
             evals_bigquery_table=env.get("EVALS_BIGQUERY_TABLE", "").strip(),
+            blackbaud_client_id=env.get("BLACKBAUD_CLIENT_ID", "").strip() if secrets else "",
+            blackbaud_client_secret=env.get("BLACKBAUD_CLIENT_SECRET", "").strip() if secrets else "",
+            blackbaud_subscription_key=env.get("BLACKBAUD_SUBSCRIPTION_KEY", "").strip() if secrets else "",
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
             school=SchoolSettings.from_toml_text(
@@ -427,3 +437,12 @@ class Settings:
     @property
     def oauth_redirect_url(self) -> str:
         return f"{self.tool_base_url}/oauth/callback"
+
+    @property
+    def blackbaud_redirect_url(self) -> str:
+        return f"{self.tool_base_url}/blackbaud/callback"
+
+    @property
+    def blackbaud_ready(self) -> bool:
+        """All three Blackbaud values are set, so Insights can connect."""
+        return bool(self.blackbaud_client_id and self.blackbaud_client_secret and self.blackbaud_subscription_key)

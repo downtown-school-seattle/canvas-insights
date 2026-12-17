@@ -1,0 +1,488 @@
+// Blackbaud: a step-by-step setup guide, Courses & rosters (Canvas checked
+// against Blackbaud, changed only where someone ticks a change), and
+// recording planned absences in Blackbaud's attendance.
+(function () {
+  "use strict";
+
+  const I = window.Insights;
+  const { el, status, plural, api } = I;
+  const $ = (id) => document.getElementById(id);
+  const view = $("view");
+  const nav = $("views");
+  let D = null;            // /api/blackbaud
+  let choices = null;      // /api/blackbaud/choices, for the year on Setup
+  let plan = null;         // the comparison on screen
+  let ticked = new Set();
+  let kindFilter = "";
+  let year = "";
+
+  const KINDS = {
+    account: "Canvas account", link: "Link", course: "New course", section: "New section", rename_course: "Rename",
+    rename_section: "Rename", teacher: "Teacher", enroll: "Add student", reactivate: "Switch back on", drop: "Make inactive",
+  };
+
+  function say(node, text, kind) { node.textContent = text; node.className = "status" + (kind ? " " + kind : ""); }
+  function busy(btn, label) { return I.busy(btn, label); }
+  function sheet(title, children, hint) {
+    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...[].concat(children || [])]);
+  }
+  function copyRow(what, value) {
+    const btn = el("button", { type: "button", class: "control quiet", text: "Copy" });
+    btn.addEventListener("click", () => I.copyText(value, btn));
+    return el("div", { class: "copy-row" }, [el("span", { class: "what", text: what }), el("code", { text: value || "(not set yet)" }), value ? btn : null]);
+  }
+  function linkOut(href, text) { return el("a", { href, target: "_blank", rel: "noopener", text }); }
+  function when(iso) { return iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; }
+
+  async function load() {
+    D = await api("/api/blackbaud");
+    year = year || D.year;
+    tabs();
+    route();
+  }
+
+  function tabs() {
+    const items = [];
+    if (D.can_run) items.push(["rosters", "Courses & rosters"]);
+    if (D.can_record) items.push(["attendance", "Attendance"]);
+    if (D.can_run || D.admin) items.push(["setup", "Setup"]);
+    const cur = current();
+    nav.replaceChildren(...items.map(([k, t]) => el("a", { href: "#" + k, "aria-current": k === cur ? "page" : null, text: t })));
+    nav.hidden = items.length < 2;
+  }
+
+  function current() {
+    const h = (location.hash || "").slice(1);
+    if (["rosters", "attendance", "setup"].includes(h)) {
+      if (h === "rosters" && !D.can_run) return D.can_record ? "attendance" : "setup";
+      if (h === "attendance" && !D.can_record) return "rosters";
+      return h;
+    }
+    if (!D.connection && (D.can_run || D.admin)) return "setup";
+    return D.can_run ? "rosters" : "attendance";
+  }
+
+  function route() {
+    tabs();
+    const v = current();
+    $("loading").hidden = true;
+    view.hidden = false;
+    if (v === "setup") return drawSetup();
+    if (v === "attendance") return drawAttendance();
+    return drawRosters();
+  }
+  window.addEventListener("hashchange", () => { if (D) route(); });
+
+  // --- Setup: the guide ---------------------------------------------------------------------
+
+  function step(state, title, body) {
+    const label = { ok: "Done", warn: "Needs a look", todo: "Next", wait: "Not yet" }[state] || "";
+    return el("li", { class: "st-" + state }, el("div", {}, [el("h2", { text: title }), el("p", { class: "step-state", text: label }), ...[].concat(body)]));
+  }
+
+  function rolesList(have) {
+    const mine = new Set((have || []).map((r) => r.toLowerCase()));
+    const row = (r, optional) => el("li", {}, [
+      el("strong", { text: r.name }), optional ? " (if needed)" : "", " — ", r.why, " ",
+      have ? (mine.has(r.name.toLowerCase()) ? el("span", { class: "have", text: "✓ has it" }) : el("span", { class: optional ? "muted" : "missing", text: optional ? "not given" : "missing" })) : null]);
+    return el("ul", { class: "roles" }, [...D.roles.read.map((r) => row(r, false)), row(D.roles.host_ids, true)]);
+  }
+
+  async function openSignin(purpose, msg) {
+    try {
+      const out = await api("/api/blackbaud/link", { purpose });
+      window.open(out.url, "_blank", "noopener");
+      say(msg, "Blackbaud's sign-in opened in a new tab. When it says you're done, come back and choose Check again.", "");
+    } catch (e) { say(msg, e.message, "error"); }
+  }
+
+  function drawSetup() {
+    $("title").textContent = "Connect Blackbaud";
+    const s = D.setup;
+    const conn = D.connection;
+    const ready = D.ready;
+    const missingRoles = conn ? D.roles.read.filter((r) => !(conn.roles || []).map((x) => x.toLowerCase()).includes(r.name.toLowerCase())) : [];
+    const firstOpen = !ready ? 1 : !conn ? 6 : 8;
+    const st = (n, done) => done ? "ok" : (n === firstOpen ? "todo" : "wait");
+
+    const connectMsg = el("p", { class: "status", role: "status" });
+    const checkBox = el("div");
+    const checkBtn = el("button", { type: "button", class: "control", text: "Check access", on: { click: async (ev) => {
+      const done = busy(ev.target, "Checking…");
+      try {
+        const out = await api("/api/blackbaud/check", { year });
+        const icon = { ok: "✓", warn: "!", fail: "✕" };
+        checkBox.replaceChildren(el("ul", { class: "plain check-lines" }, out.lines.map((l) => el("li", { class: "check-line st-" + l.status }, [
+          el("span", { class: "check-icon", "aria-hidden": "true", text: icon[l.status] || "" }),
+          el("div", {}, [el("strong", { text: l.label }), l.detail ? el("p", { class: "check-detail", text: l.detail }) : null,
+            l.status !== "ok" && l.fix ? el("p", { class: "hint", text: l.fix }) : null])]))));
+      } catch (e) { checkBox.replaceChildren(status("error", e.message)); }
+      done();
+    } } });
+
+    const steps = [
+      step(st(1, ready), "Register Insights with Blackbaud", [
+        el("p", {}, ["Someone at the school with a Blackbaud ID signs in at ", linkOut("https://developer.blackbaud.com/apps", "SKY Developer → My applications"),
+          ", chooses ", el("strong", { text: "Add" }), ", and fills in:"]),
+        copyRow("Application name", "Insights for Canvas"),
+        copyRow("Website URL", s.tool_url),
+        copyRow("Redirect URI", s.redirect_url),
+        el("p", { class: "hint", text: "The redirect URI must match exactly. Save, then keep the page open: step 3 needs the Application ID and the Application secret (Show)." }),
+      ]),
+      step(st(2, ready), "Get a SKY API subscription key", [
+        el("p", {}, ["Still in SKY Developer, open your profile → ", linkOut("https://developer.blackbaud.com/subscriptions", "My subscriptions"),
+          ". Subscribe to ", el("strong", { text: "SKY API Standard Edition" }), " if it isn't listed, then copy its ", el("strong", { text: "Primary key" }), "."]),
+        el("p", { class: "hint", text: "The standard edition allows 25,000 calls a day. A full compare at a small school uses a few hundred." }),
+      ]),
+      step(st(3, ready), "Give Insights the three values", [
+        ready ? status("ok", "Insights has the Application ID, the secret and the subscription key.")
+          : el("p", {}, ["Whoever deployed Insights opens Google Cloud Shell in the Insights folder and runs the command below. It asks for the three values, keeps the secret and the key in Secret Manager, and redeploys."]),
+        copyRow("In Cloud Shell", "python3 scripts/setup.py blackbaud"),
+        ready ? null : el("p", { class: "hint", text: "By hand instead: BLACKBAUD_CLIENT_ID in deploy/env.yaml, and BLACKBAUD_CLIENT_SECRET and BLACKBAUD_SUBSCRIPTION_KEY as secrets (docs/BLACKBAUD.md). Reload this page after the redeploy." }),
+      ]),
+      step(conn ? "ok" : (ready ? "warn" : "wait"), "Allow the application in your school's Blackbaud", [
+        el("p", {}, ["A Blackbaud ", el("strong", { text: "Marketplace admin" }), " at the school goes to ", linkOut("https://app.blackbaud.com/marketplace/manage", "Marketplace → Manage"),
+          ", chooses ", el("strong", { text: "Connect app" }), ", pastes the Application ID, and connects it."]),
+        copyRow("Application ID", s.application_id),
+        el("p", { class: "hint", text: "Without this, step 6 ends on a Blackbaud page saying the application isn't allowed." }),
+      ]),
+      step(conn && !missingRoles.length ? "ok" : (conn ? "warn" : (ready ? "warn" : "wait")), "Make an account in Blackbaud for Insights", [
+        el("p", { text: "A platform manager adds a user in Education Management just for Insights (for example “Insights Integration”), signed in with its own Blackbaud ID email that a person at the school can open. Nobody uses it day to day: Insights reads Blackbaud as this account. Give it only these roles:" }),
+        rolesList(conn ? conn.roles : null),
+        el("p", { class: "hint", text: "Insights only ever reads with this account; it can't send anything else (the code allows GET requests only). The people who record attendance use their own accounts with the Attendance Manager role." }),
+      ]),
+      step(st(6, !!conn), "Connect", [
+        conn ? el("div", {}, [status("ok", "Connected as " + ((conn.user || {}).name || "?") + (conn.environment ? " (" + conn.environment + ")" : "") + " by " + (conn.connected_by || "?") + ", " + when(conn.connected_at) + "."),
+          conn.refresh_expires_at ? el("p", { class: "hint", text: "The connection renews itself whenever Insights uses it, and lapses on " + I.shortDate(conn.refresh_expires_at) + " if it's never used before then." }) : null,
+          missingRoles.length ? status("error", "This account doesn't have " + missingRoles.map((r) => r.name).join(" or ") + " yet. Add the role, then connect again.") : null])
+          : el("p", {}, ["An Insights admin chooses ", el("strong", { text: "Connect Blackbaud" }), " and, in the tab that opens, signs in to Blackbaud ", el("strong", { text: "as the account from step 5" }), " (sign out of your own Blackbaud first, or use a private window) and allows access."]),
+        D.admin ? el("div", { class: "copy-row" }, [
+          el("button", { type: "button", class: "control" + (conn ? "" : " primary"), text: conn ? "Connect again" : "Connect Blackbaud", disabled: !ready, on: { click: () => openSignin("connect", connectMsg) } }),
+          el("button", { type: "button", class: "control quiet", text: "Check again", on: { click: () => { load().catch((e) => say(connectMsg, e.message, "error")); } } }),
+          conn ? el("button", { type: "button", class: "control danger-quiet", text: "Disconnect", on: { click: async () => {
+            if (!window.confirm("Disconnect Blackbaud? Courses & rosters and attendance stop until someone connects again.")) return;
+            try { await api("/api/blackbaud/disconnect", {}); await load(); } catch (e) { say(connectMsg, e.message, "error"); }
+          } } }) : null]) : el("p", { class: "hint", text: "Only Insights admins connect Blackbaud." }),
+        connectMsg,
+      ]),
+      step(conn ? "todo" : "wait", "Check what Insights can read", [
+        el("p", { text: "Tries each read Insights needs, once, and says what to do about any that fail. Nothing is changed anywhere." }),
+        el("div", { class: "copy-row" }, [checkBtn]), checkBox,
+      ]),
+      step(conn && (D.config.terms || {})[year] ? "ok" : (conn ? "todo" : "wait"), "Your school's choices", [choicesBlock()]),
+      step(s.canvas_scopes.length ? "warn" : "ok", "Canvas permissions", [
+        el("p", { text: "Courses & rosters makes its changes in Canvas as the person who applies them, so they need a Canvas admin role. Name them on Settings → Courses & rosters." }),
+        s.scopes_enforced && s.canvas_scopes.length ? el("div", {}, [
+          el("p", { text: "Your Canvas API key limits what Insights may do. In Canvas → Admin → Developer Keys, edit Insights' API key and tick these too, then add them to API_SCOPES in deploy/env.yaml and redeploy:" }),
+          el("ul", {}, s.canvas_scopes.map((x) => el("li", {}, el("code", { text: x })))),
+          copyRow("All of them", s.canvas_scopes.join(" "))])
+          : status("ok", s.scopes_enforced ? "The API key already allows everything Courses & rosters does." : "The API key doesn't limit scopes, so nothing to add."),
+      ]),
+      step(D.config.excuse_type_id ? "ok" : "wait", "Attendance (optional)", [
+        el("p", { text: "Planned absences can be recorded in Blackbaud's attendance, one record per absence, by the people who see every planned absence (Settings → Requests) and Insights admins. Each needs the Attendance Manager role on their own Blackbaud account. Choose the excuse to use on the Attendance tab." }),
+      ]),
+    ];
+    view.replaceChildren(
+      el("p", { class: "lede muted", text: "Ten steps, most of them once. Steps 1–5 happen in Blackbaud and Google Cloud; Insights shows what to copy at each one." }),
+      el("ol", { class: "guide" }, steps),
+      D.connection && D.can_run ? el("p", {}, el("a", { class: "control primary", href: "#rosters", text: "Go to Courses & rosters" })) : null,
+    );
+    if (conn) loadChoices();
+  }
+
+  // The school's choices (step 8).
+  const choicesBox = el("div");
+  function choicesBlock() {
+    if (!D.connection) return el("p", { class: "muted", text: "Once Blackbaud is connected: which school levels to bring in, which Canvas term each Blackbaud term goes in, and how new courses and sections are named." });
+    return choicesBox;
+  }
+
+  async function loadChoices() {
+    choicesBox.replaceChildren(status("", "Reading Blackbaud and Canvas…"));
+    try {
+      choices = await api("/api/blackbaud/choices?year=" + encodeURIComponent(year));
+      drawChoices();
+    } catch (e) { choicesBox.replaceChildren(status("error", e.message)); }
+  }
+
+  function drawChoices() {
+    const cfg = JSON.parse(JSON.stringify(D.config));
+    const msg = el("p", { class: "status", role: "status" });
+    const yearSel = el("input", { type: "text", value: year, size: "7", "aria-label": "School year", on: { change: (e) => { year = e.target.value.trim(); loadChoices(); } } });
+    const levels = el("div", { class: "levels" }, choices.levels.length ? choices.levels.map((lv) => {
+      const box = el("input", { type: "checkbox", checked: cfg.levels.includes(lv.id) });
+      box.addEventListener("change", () => { cfg.levels = box.checked ? [...cfg.levels, lv.id] : cfg.levels.filter((x) => x !== lv.id); });
+      return el("label", {}, [box, lv.name]);
+    }) : el("span", { class: "muted", text: "No school levels read." }));
+    const mapping = Object.assign({}, (cfg.terms || {})[year] || {});
+    const termRows = (choices.blackbaud_terms || []).map((name) => {
+      const sel = el("select", { "aria-label": "Canvas term for " + name }, [el("option", { value: "", text: name === "Full year" ? "Choose…" : "Same as Full year" }),
+        ...choices.canvas_terms.map((t) => el("option", { value: String(t.id), text: t.name + (t.start ? " (" + t.start + ")" : "") }))]);
+      sel.value = mapping[name] ? String(mapping[name]) : "";
+      sel.addEventListener("change", () => { if (sel.value) mapping[name] = Number(sel.value); else delete mapping[name]; });
+      return el("tr", {}, [el("th", { scope: "row", text: name }), el("td", {}, sel)]);
+    });
+    const input = (key, label, hint, attrs) => {
+      const i = el("input", Object.assign({ type: "text", value: cfg[key] }, attrs || {}));
+      i.addEventListener("input", () => { cfg[key] = i.type === "number" ? Number(i.value || 0) : i.value; preview(); });
+      return I.field(label, i, hint);
+    };
+    const sample = el("p", { class: "hint" });
+    const fill = (p, v) => p.replace(/\{(\w+)\}/g, (m, k) => v[k] || "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
+    const preview = () => {
+      const v = { course: "Algebra 1", code: "ALG1", label: "Block 2", block: "Block 2", identifier: "ALG1-2", term: "Full year", teacher: "Ana Ruiz", year };
+      sample.textContent = "For example: course “" + fill(cfg.course_name, v) + "” (" + fill(cfg.course_code, v) + "), section “" + fill(cfg.section_name, v) + "”.";
+    };
+    const accounts = el("input", { type: "checkbox", checked: cfg.new_accounts, on: { change: (e) => { cfg.new_accounts = e.target.checked; } } });
+    const save = el("button", { type: "button", class: "control primary", text: "Save choices", on: { click: async (ev) => {
+      const done = busy(ev.target, "Saving…");
+      try {
+        const out = await api("/api/blackbaud/config", { changes: { levels: cfg.levels, terms: { [year]: mapping }, course_name: cfg.course_name,
+          course_code: cfg.course_code, section_name: cfg.section_name, skip: cfg.skip, account_id: cfg.account_id,
+          new_accounts: cfg.new_accounts, auth_provider: cfg.auth_provider, student_id: cfg.student_id } });
+        D.config = out.config;
+        say(msg, "Saved.", "ok");
+      } catch (e) { say(msg, e.message, "error"); }
+      done();
+    } } });
+    const idSel = el("select", { "aria-label": "Canvas SIS user IDs are" }, [["", "Work it out at the first compare"], ["user_id", "Blackbaud user IDs"], ["host_id", "Blackbaud host IDs"]].map(([v, t]) => el("option", { value: v, text: t })));
+    idSel.value = cfg.student_id || "";
+    idSel.addEventListener("change", () => { cfg.student_id = idSel.value; });
+    choicesBox.replaceChildren(
+      choices.errors.length ? status("error", choices.errors.join(" ")) : null,
+      el("div", { class: "bb-choices" }, [I.field("School year", yearSel, "Blackbaud calls it " + (choices.blackbaud_year || "…") + ". Terms are chosen per year."),
+        I.field("Canvas's SIS user IDs are", idSel, "Your Canvas SIS IDs hold Blackbaud's student ID: which one?")]),
+      el("h3", { class: "sub-h", text: "School levels to bring into Canvas" }), levels,
+      el("p", { class: "hint", text: "None ticked means every level." }),
+      el("h3", { class: "sub-h", text: "Which Canvas term each Blackbaud term goes in (" + year + ")" }),
+      choices.canvas_terms.length ? el("table", { class: "term-map" }, el("tbody", {}, termRows))
+        : status("error", "No Canvas terms read. Courses & rosters reads Canvas as you, which needs a Canvas admin role."),
+      el("p", { class: "hint", text: "Full year is for classes that run more than one term. A one-term class goes in its term's Canvas term, or Full year's if you leave it." }),
+      el("h3", { class: "sub-h", text: "Names for new courses and sections" }),
+      el("div", { class: "bb-choices" }, [
+        input("course_name", "Course name", "{course} {code} {term} {year}"),
+        input("course_code", "Course code", "{code} {course} {year}"),
+        input("section_name", "Section name", "{course} {label} (the block, or Blackbaud's section identifier) {block} {identifier} {teacher}"),
+        input("skip", "Courses never brought into Canvas", "A pattern on the course code or name, e.g. ^(ADV|STUDY)", { placeholder: "e.g. Advisory|Study hall" }),
+        input("account_id", "Canvas account for new courses", "Its number in Canvas (Admin → the account's address). 0 for the main account.", { type: "number", min: "0" })]),
+      sample,
+      el("h3", { class: "sub-h", text: "Students with no Canvas account" }),
+      el("label", { class: "check" }, [accounts, " Offer to create their Canvas accounts (login: their school email; SIS ID: their Blackbaud student ID)"]),
+      input("auth_provider", "Their login method", "Canvas's authentication provider ID (Admin → Authentication), e.g. google. Empty: Canvas's default."),
+      el("div", { class: "form-foot" }, [save, msg]));
+    preview();
+  }
+
+  // --- Courses & rosters -----------------------------------------------------------------------
+
+  function drawRosters() {
+    $("title").textContent = "Courses & rosters";
+    if (!D.connection) {
+      view.replaceChildren(sheet("Connect Blackbaud first", [el("p", { text: "Courses & rosters reads Blackbaud's classes through the school's connection." }), el("a", { class: "control primary", href: "#setup", text: "Open the setup guide" })]));
+      return;
+    }
+    const msg = el("p", { class: "status", role: "status" });
+    const yearIn = el("input", { type: "text", value: year, size: "7", "aria-label": "School year" });
+    const compareBtn = el("button", { type: "button", class: "control primary", text: "Compare Canvas with Blackbaud", on: { click: async (ev) => {
+      year = yearIn.value.trim();
+      const done = busy(ev.target, "Reading Blackbaud and Canvas…");
+      say(msg, "Reading every class in Blackbaud and every course in the Canvas term. This can take a minute.");
+      try {
+        plan = await api("/api/rosters/compare", { year });
+        ticked = new Set(plan.rows.filter((r) => r.default).map((r) => r.id));
+        kindFilter = "";
+        D.watch = {};
+        drawPlan();
+      } catch (e) { say(msg, e.message, "error"); }
+      done();
+    } } });
+    const w = D.watch || {};
+    view.replaceChildren(
+      w.changed ? status("error", "Blackbaud's class rosters for " + w.year + " changed since the last compare (" + plural(w.changed, "section") + "). Compare again to see what that means for Canvas.") : null,
+      sheet("Compare", [
+        el("p", { text: "Reads the year's classes from Blackbaud and the courses in the Canvas terms chosen on Setup, and lists what's different. Nothing changes in Canvas until you tick changes and apply them." }),
+        el("div", { class: "plan-head" }, [el("label", { text: "School year " }), yearIn, compareBtn]), msg]),
+      runsBlock(),
+      el("div", { id: "plan" }),
+    );
+  }
+
+  function runsBlock() {
+    if (!D.runs.length) return null;
+    return sheet("Earlier compares", el("div", { class: "table-wrap" }, el("table", { class: "class-table" }, [
+      el("thead", {}, el("tr", {}, ["When", "Year", "By", "Changes listed", "Made", ""].map((t) => el("th", { scope: "col", text: t })))),
+      el("tbody", {}, D.runs.map((r) => el("tr", {}, [el("td", { text: when(r.at) }), el("td", { text: r.year }), el("td", { text: r.by }),
+        el("td", { text: String(r.rows) }), el("td", { text: r.applied + (r.failed ? " (" + r.failed + " didn't work)" : "") + (r.undone ? ", undone" : "") }),
+        el("td", {}, [el("button", { type: "button", class: "control quiet", text: "Open", on: { click: async () => {
+          try { plan = await api("/api/rosters/runs/" + r.id); plan.id = r.id; ticked = new Set(); kindFilter = ""; drawPlan(); } catch (e) { window.alert(e.message); }
+        } } }),
+        r.applied && !r.undone ? el("button", { type: "button", class: "control danger-quiet", text: "Undo", on: { click: (ev) => undoRun(r.id, ev.target) } }) : null])]))),
+    ])));
+  }
+
+  async function undoRun(id, btn) {
+    if (!window.confirm("Undo this run? Enrollments it added become inactive, ones it made inactive are switched back on, names go back and links are removed. Courses, sections and accounts it created stay in Canvas for you to delete there.")) return;
+    const done = busy(btn, "Undoing…");
+    try {
+      let out;
+      do { out = await api("/api/rosters/runs/" + id + "/undo", {}); } while (out.left > 0);
+      await load();
+    } catch (e) { window.alert(e.message); }
+    done();
+  }
+
+  function drawPlan() {
+    const box = $("plan") || el("div", { id: "plan" });
+    if (!box.isConnected) view.append(box);
+    const applied = plan.applied || {};
+    const rows = plan.rows.filter((r) => !kindFilter || r.kind === kindFilter);
+    const counts = plan.counts || {};
+    const kinds = el("div", { class: "plan-kinds", role: "group", "aria-label": "Show" }, [
+      el("button", { type: "button", class: "chip", "aria-pressed": String(!kindFilter), on: { click: () => { kindFilter = ""; drawPlan(); } } }, ["Everything ", el("span", { class: "count", text: String(plan.rows.length) })]),
+      ...Object.keys(KINDS).filter((k) => counts[k]).map((k) => el("button", { type: "button", class: "chip", "aria-pressed": String(kindFilter === k), on: { click: () => { kindFilter = k; drawPlan(); } } }, [KINDS[k] + " ", el("span", { class: "count", text: String(counts[k]) })]))]);
+    const groups = {};
+    rows.forEach((r) => { (groups[r.group || "Canvas accounts"] = groups[r.group || "Canvas accounts"] || []).push(r); });
+    const rowEl = (r) => {
+      const a = applied[r.id];
+      const box = el("input", { type: "checkbox", checked: ticked.has(r.id), disabled: a && a.ok });
+      box.addEventListener("change", () => { if (box.checked) ticked.add(r.id); else ticked.delete(r.id); bar(); });
+      return el("li", {}, el("label", {}, [box, el("span", { class: "kind k-" + r.kind, text: KINDS[r.kind] }), el("span", {}, [r.label,
+        a ? el("span", { class: "result " + (a.ok ? "ok" : "fail"), text: a.ok ? "  ✓ done" + (a.existed ? " (it was already there)" : "") : "  ✕ " + a.message }) : null])]));
+    };
+    const setAll = (on) => { rows.forEach((r) => { if (!(applied[r.id] || {}).ok) { if (on) ticked.add(r.id); else ticked.delete(r.id); } }); drawPlan(); };
+    const applyMsg = el("p", { class: "status", role: "status" });
+    const applyBtn = el("button", { type: "button", class: "control primary" });
+    const bar = () => {
+      const n = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok).length;
+      applyBtn.textContent = n ? "Make " + plural(n, "change") + " in Canvas" : "Tick the changes to make";
+      applyBtn.disabled = !n;
+    };
+    applyBtn.addEventListener("click", async () => {
+      const chosen = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok);
+      const by = {};
+      chosen.forEach((r) => { by[KINDS[r.kind]] = (by[KINDS[r.kind]] || 0) + 1; });
+      if (!window.confirm("Make these changes in Canvas, as you?\n\n" + Object.entries(by).map(([k, n]) => "• " + k + ": " + n).join("\n") + "\n\nEach is recorded with this compare and can be undone.")) return;
+      const done = busy(applyBtn, "Making changes…");
+      try {
+        let out, made = 0;
+        do {
+          out = await api("/api/rosters/runs/" + plan.id + "/apply", { rows: chosen.map((r) => r.id) });
+          plan.applied = out.applied;
+          made = chosen.filter((r) => (out.applied[r.id] || {}).ok).length;
+          say(applyMsg, made + " of " + chosen.length + " made" + (out.left ? "; still going…" : "."), out.left ? "" : "ok");
+        } while (out.left > 0);
+        const failed = chosen.filter((r) => out.applied[r.id] && !out.applied[r.id].ok).length;
+        drawPlan();
+        const m = $("applyMsg");
+        if (m) say(m, made + " made" + (failed ? "; " + failed + " didn't work (marked ✕, with Canvas's reason)." : "."), failed ? "error" : "ok");
+        D = Object.assign(D, await api("/api/blackbaud"));
+      } catch (e) { say(applyMsg, e.message, "error"); }
+      done();
+    });
+    applyMsg.id = "applyMsg";
+    bar();
+    const classRows = (plan.classes || []).map((c) => {
+      const pick = el("select", { "aria-label": "Canvas section for " + c.course + " " + c.label }, [
+        el("option", { value: "", text: c.canvas ? "Linked: " + c.canvas.course + " · " + c.canvas.name : (c.link ? "Suggested: " + c.link.name + " (" + c.link.share + "%)" : "Not in Canvas yet") }),
+        el("option", { value: "0", text: "Make it a new section" }),
+        ...(plan.unlinked || []).map((s) => el("option", { value: String(s.id), text: "Link to " + s.course + " · " + s.name }))]);
+      pick.addEventListener("change", async () => {
+        try {
+          await api("/api/rosters/link", { year: plan.year, lead: c.lead, section_id: pick.value === "" ? null : Number(pick.value) });
+          pick.after(el("span", { class: "muted small", text: " Saved. Compare again to see what it means." }));
+        } catch (e) { window.alert(e.message); }
+      });
+      return el("tr", {}, [el("td", { text: c.course }), el("td", { text: c.label }), el("td", { text: c.span }), el("td", { text: String(c.students) }),
+        el("td", { text: (c.teachers || []).join(", ") }), el("td", {}, pick)]);
+    });
+    box.replaceChildren(
+      sheet("What's different (" + plan.year + ", Blackbaud's " + plan.blackbaud_year + ")", [
+        el("p", { class: "muted", text: "Compared " + when(plan.at) + " by " + plan.by + ". Students matched on " + (plan.student_id === "host_id" ? "Blackbaud host IDs" : plan.student_id === "user_id" ? "Blackbaud user IDs" : "nothing yet (no Canvas SIS IDs matched)") + " in Canvas's SIS IDs; teachers on email." }),
+        !plan.rows.length ? status("ok", "Canvas matches Blackbaud for these classes.") : null,
+        kinds,
+        el("div", { class: "plan-head" }, [el("button", { type: "button", class: "control quiet", text: "Tick all shown", on: { click: () => setAll(true) } }),
+          el("button", { type: "button", class: "control quiet", text: "Untick all shown", on: { click: () => setAll(false) } }),
+          el("span", { class: "hint", text: "Made-inactive, links under 80% and renames start unticked." })]),
+        el("div", {}, Object.entries(groups).map(([g, rs]) => el("div", { class: "plan-group" }, [el("h3", { text: g }), el("ul", { class: "plan-rows" }, rs.map(rowEl))]))),
+        el("div", { class: "apply-bar" }, [applyBtn, applyMsg])]),
+      (plan.problems || []).length ? sheet("Can't be matched (" + plan.problems.length + ")", el("details", {}, [el("summary", { text: "Show" }), el("ul", { class: "problems" }, plan.problems.map((p) => el("li", { text: p })))]),
+        "Fix these in Blackbaud or Canvas (a missing email or SIS ID, usually), then compare again.") : null,
+      sheet("Classes (" + (plan.classes || []).length + ")", [
+        el("p", { class: "muted", text: "Each Blackbaud class and its Canvas section. To pair a class with an existing section by hand, or have it get a new one, choose here and compare again." }),
+        el("div", { class: "table-wrap" }, el("table", { class: "class-table" }, [
+          el("thead", {}, el("tr", {}, ["Course", "Section", "Runs", "Students", "Teachers", "In Canvas"].map((t) => el("th", { scope: "col", text: t })))),
+          el("tbody", {}, classRows)])),
+        (plan.skipped || []).length ? el("p", { class: "hint", text: "Left out by your pattern: " + plan.skipped.join(", ") }) : null]),
+    );
+  }
+
+  // --- Attendance --------------------------------------------------------------------------------
+
+  async function drawAttendance() {
+    $("title").textContent = "Record planned absences";
+    view.replaceChildren(status("", "Loading planned absences…"));
+    let d;
+    try { d = await api("/api/attendance"); } catch (e) { view.replaceChildren(status("error", e.message)); return; }
+    const msg = el("p", { class: "status", role: "status" });
+    const excuse = el("select", { "aria-label": "Excuse" }, [el("option", { value: "", text: "Choose the excuse…" }),
+      ...d.excuses.map((x) => el("option", { value: String(x.id), text: x.name + (x.category ? " (" + x.category + ")" : "") }))]);
+    excuse.value = d.excuse_type_id ? String(d.excuse_type_id) : "";
+    const saveExcuse = el("button", { type: "button", class: "control quiet", text: "Use this every time", on: { click: async () => {
+      try { await api("/api/blackbaud/attendance-choice", { changes: { excuse_type_id: Number(excuse.value || 0) } }); say(msg, "Saved as the usual excuse.", "ok"); }
+      catch (e) { say(msg, e.message, "error"); }
+    } } });
+    const signin = d.me
+      ? el("div", { class: "signin-bar" }, [status("ok", "Signed in to Blackbaud as " + d.me.name + " until " + when(d.me.until) + "."),
+        el("button", { type: "button", class: "control quiet", text: "Sign out of Blackbaud", on: { click: async () => { await api("/api/blackbaud/disconnect", { me: true }); drawAttendance(); } } })])
+      : el("div", { class: "signin-bar" }, [el("button", { type: "button", class: "control primary", text: "Sign in to Blackbaud", on: { click: () => openSignin("me", msg) } }),
+        el("button", { type: "button", class: "control quiet", text: "Check again", on: { click: () => drawAttendance() } }),
+        el("span", { class: "hint", text: "Records are sent as you, so Blackbaud checks your Attendance Manager role. The sign-in lasts an hour." })]);
+    const row = (a) => {
+      const cell = el("td");
+      const action = () => {
+        if (a.recorded) {
+          cell.replaceChildren(el("span", { text: "Recorded " + when(a.recorded.at) + " by " + a.recorded.by + " (" + a.recorded.excuse + ")" }),
+            a.changed_after ? el("p", { class: "status error", text: "The absence changed after it was recorded. Change the record in Blackbaud." }) : null);
+          return;
+        }
+        if (a.status === "cancelled") { cell.textContent = "Cancelled"; return; }
+        cell.replaceChildren(el("button", { type: "button", class: "control", text: "Record in Blackbaud", disabled: !d.me, title: d.me ? "" : "Sign in to Blackbaud first", on: { click: (ev) => previewIt(ev.target) } }));
+      };
+      const previewIt = async (btn) => {
+        const done = busy(btn, "Checking…");
+        try {
+          const out = await api("/api/attendance/" + a.id, { excuse_type_id: Number(excuse.value || 0) });
+          const p = out.preview;
+          const confirmBtn = el("button", { type: "button", class: "control primary", text: "Send to Blackbaud", on: { click: async (ev) => {
+            const done2 = busy(ev.target, "Sending…");
+            try {
+              const res = await api("/api/attendance/" + a.id, { excuse_type_id: Number(excuse.value || 0), confirm: true });
+              Object.assign(a, res.absence);
+              action();
+            } catch (e) { cell.append(status("error", e.message)); done2(); }
+          } } });
+          cell.replaceChildren(el("div", { class: "preview" }, [el("p", { text: "Insights will send this one record to Blackbaud:" }), el("dl", {}, [
+            el("dt", { text: "Student" }), el("dd", { text: p.student + " (Blackbaud " + p.blackbaud_id + ")" }),
+            el("dt", { text: "Days" }), el("dd", { text: I.day(p.begin) + (p.days > 1 ? " to " + I.day(p.end) + " (" + p.days + " days)" : "") + ", all day" }),
+            el("dt", { text: "Excuse" }), el("dd", { text: p.excuse }),
+            el("dt", { text: "Comment" }), el("dd", { text: p.comment }),
+            el("dt", { text: "Sent as" }), el("dd", { text: p.as })]),
+            el("div", { class: "copy-row" }, [confirmBtn, el("button", { type: "button", class: "control quiet", text: "Cancel", on: { click: action } })])]));
+        } catch (e) { cell.append(status("error", e.message)); done(); }
+      };
+      action();
+      return el("tr", {}, [el("td", { text: a.student }), el("td", { text: I.day(a.start) + (a.end !== a.start ? " – " + I.day(a.end) : "") }),
+        el("td", { text: a.reasons.join(", ") }), el("td", { text: { approved: "All teachers approved", changes: "Changes asked for", waiting: "Waiting on teachers" }[a.approval] || "" }), cell]);
+    };
+    view.replaceChildren(
+      d.problem ? status("error", d.problem) : null,
+      sheet("Your Blackbaud sign-in", [signin, el("div", { class: "copy-row" }, [el("label", { text: "Excuse " }), excuse, saveExcuse]), msg]),
+      sheet("Planned absences", d.absences.length ? el("div", { class: "table-wrap" }, el("table", { class: "absence-table" }, [
+        el("thead", {}, el("tr", {}, ["Student", "Dates", "Reasons", "Plan", "Blackbaud"].map((t) => el("th", { scope: "col", text: t })))),
+        el("tbody", {}, d.absences.map(row))])) : el("p", { class: "empty", text: "No planned absences in the last " + 45 + " days or coming up." }),
+      "One record per absence, covering its days. Insights sends nothing until you've seen it and chosen Send. Change or remove a record in Blackbaud."),
+    );
+  }
+
+  load().catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+})();
