@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- 4-year plan: **Sample plans**, for showing a family (a possible transfer,
+  say) what the years could look like. Advisors make one with a name, the
+  grade they'd join in and a class year, record courses taken elsewhere as
+  transfer credit, and plan each year. Samples aren't anyone's: they're never
+  sent, approved or counted with students, and every advisor can see them.
+  *(Hudson, suggested by CjO)*
+
 - Fixed: **Remind** on a work recovery plan (and other messages) could fail
   with an error when Canvas refused the message. Canvas's answer is now read
   in every shape it comes in, and a message Canvas refuses in a class's

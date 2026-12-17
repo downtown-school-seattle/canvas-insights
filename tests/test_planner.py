@@ -443,3 +443,46 @@ def test_courses_taken_before_joining_are_never_offered(papp, fake, admin, stude
     # No credit for it, either.
     p = base["plan"]
     assert not any(i["code"] == "M090" for c in p["columns"] for i in c["items"])
+
+
+def test_sample_plans_for_families(papp, fake, student, advisor, admin, teacher):
+    student.get("/api/planner")
+    nxt = label(this_year() + 1)
+    # Only advisors make and see samples; a name is needed.
+    assert teacher.post("/api/planner/samples", {"name": "x", "class_of": this_year() + 3}).status_code == 403
+    assert student.get("/api/planner/samples").status_code == 403
+    assert advisor.post("/api/planner/samples", {"name": "", "class_of": this_year() + 3}).status_code == 400
+    r = advisor.post("/api/planner/samples", {"name": "Transfer into 10th grade", "class_of": this_year() + 3,
+                                              "entered_grade": 10})
+    assert r.status_code == 201, r.get_json()
+    sid = r.get_json()["id"]
+    assert sid < 0
+    url = f"/api/planner/students/{sid}"
+    p = advisor.get(url).get_json()
+    assert p["can"] == {"plan": True, "approve": False, "record": True, "refresh": False, "note": True, "sample": True}
+    assert p["student"]["name"] == "Transfer into 10th grade" and p["columns"][0]["before_entry"] is True
+    assert student.get(url).status_code == 403 and teacher.get(url).status_code == 403
+
+    # Advisors plan it and record what was taken elsewhere, like a student and the planner people would.
+    r = advisor.post(url + "/records", {"kind": "transfer", "title": "Biology", "school": "Old School",
+                                        "subject": "science", "credits": 1, "year": label(this_year())})
+    assert r.status_code == 200, r.get_json()
+    assert req(r.get_json(), "science")["earned"] == 1.0
+    r = advisor.post(url + "/plan", {"year": nxt, "courses": [{"name": "Chemistry", "subject": "science", "credits": 1}]})
+    assert r.status_code == 200, r.get_json()
+    assert req(r.get_json(), "science")["planned"] == 1.0
+    assert advisor.post(url + "/notes", {"text": "Family likes robotics."}).status_code == 200
+    assert advisor.post(url + "/profile", {"entered_grade": 11}).status_code == 200
+    # It's never sent, approved, read from Canvas, or counted with students.
+    assert advisor.post(url + "/plan/submit", {"year": nxt}).status_code == 403
+    assert advisor.post(url + "/plan/decision", {"year": nxt, "decision": "approve"}).status_code == 403
+    assert admin.post(url + "/refresh").status_code == 400
+    assert all(s["id"] != sid for s in advisor.get("/api/planner/students").get_json()["students"])
+    assert papp.extensions["request_store"].get(planner.STUDENTS, str(sid)) is None
+    rows = admin.get("/api/planner/samples").get_json()["samples"]
+    assert rows[0]["id"] == sid and rows[0]["entered_grade"] == 11
+
+    assert student.post(f"/api/planner/samples/{sid}/delete").status_code == 403
+    assert advisor.post(f"/api/planner/samples/{DEVON}/delete").status_code == 403  # only samples
+    assert advisor.post(f"/api/planner/samples/{sid}/delete").get_json() == {"ok": True}
+    assert advisor.get(url).status_code == 404
