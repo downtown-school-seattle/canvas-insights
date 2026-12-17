@@ -576,7 +576,7 @@ def summarize(doc: dict, cfg: dict) -> dict:
                           "lab": bool(p.get("lab", info["lab"])), "level": p.get("level", info["level"]),
                           "credits": float(p.get("credits") or info["credits"] or 1), "status": "planned",
                           "source": "plan", "note": p.get("note", ""), "provider": p.get("provider", ""),
-                          "summer": bool(p.get("summer")), "where": p.get("where", "")})
+                          "summer": bool(p.get("summer")), "where": p.get("where", ""), "auto": bool(p.get("auto"))})
     # Records: transfer and other credit, PE, service, waivers.
     service_by_year: dict[int, float] = {}
     pe_hours = 0.0
@@ -685,7 +685,7 @@ def summarize(doc: dict, cfg: dict) -> dict:
             "items": col_items, "credits": sum(i["credits"] for i in col_items if i["status"] in STATUS_ORDER),
             "plan": {"status": plan.get("status") or ("" if yr < this_year else "draft"), "note": plan.get("note", ""),
                      "decided_by": plan.get("decided_by", ""), "decided_at": plan.get("decided_at", ""),
-                     "submitted_at": plan.get("submitted_at", "")},
+                     "submitted_at": plan.get("submitted_at", ""), "no_flow": plan.get("no_flow") or []},
             "before_entry": g < entered,
         })
     other = [i for i in items if first_year and not (first_year <= i["year"] <= first_year + 3)]
@@ -846,6 +846,12 @@ def _change(student_id: int, fn, what: str) -> dict:
     return _store().update(_coll(student_id), str(student_id), change)
 
 
+def _auto(p: dict) -> dict:
+    """A course the planner filled in as the usual next step (sample plans),
+    rather than one someone chose: it's redone when what comes before changes."""
+    return {"auto": True} if p.get("auto") else {}
+
+
 def _summer(p: dict) -> dict:
     """A course taken for credit over the summer before the year (Algebra 2
     so that Precalculus comes next, say), and where."""
@@ -876,14 +882,19 @@ def save_plan(acc, student_id):
             c = known[code.lower()]
             courses.append({"id": _text(p.get("id"), 40) or new_id(), "code": c["code"], "name": c["name"],
                             "subject": c["subject"], "credits": c["credits"], "lab": c["lab"], "level": c["level"],
-                            "provider": c.get("provider", ""), **_summer(p)})
+                            "provider": c.get("provider", ""), **_summer(p), **_auto(p)})
         elif name:  # something not on the list yet: a GOA or summer course, say
             subject = _text(p.get("subject"), 40)
             courses.append({"id": _text(p.get("id"), 40) or new_id(), "code": code, "name": name,
                             "subject": subject if subject in {r["id"] for r in cfg["requirements"]} else "electives",
                             "credits": _num(p.get("credits") or 1, 0.25, 2, "Credits"), "lab": False, "level": None,
                             "note": _text(p.get("note"), 200),
-                            "provider": p.get("provider") if p.get("provider") in PROVIDERS else "", **_summer(p)})
+                            "provider": p.get("provider") if p.get("provider") in PROVIDERS else "", **_summer(p),
+                            **_auto(p)})
+    subjects = {r["id"] for r in cfg["requirements"]}
+    no_flow = None
+    if isinstance(body.get("no_flow"), list):
+        no_flow = sorted({x for x in body["no_flow"] if x in subjects})
     _student_doc(student_id)
 
     def fn(doc):
@@ -891,6 +902,8 @@ def save_plan(acc, student_id):
         old = plans.get(label) or {}
         plans[label] = {**old, "courses": courses, "status": "draft",
                         "note": old.get("note", "") if old.get("status") != "approved" else ""}
+        if no_flow is not None:
+            plans[label]["no_flow"] = no_flow
         doc["plans"] = plans
 
     saved = _change(student_id, fn, f"Changed the {label} plan")
@@ -1009,6 +1022,14 @@ def add_record(acc, student_id):
         rec["subject"] = subject
         rec["credits"] = _num(body.get("credits"), 0.25, 10, "Credits")
         if kind != "waiver":
+            code = _text(body.get("code"), 40)
+            if code:  # the same as one of ours, so what comes next follows from it
+                ours = next((c for c in catalog(cfg) + before_entry(cfg) if c["code"].lower() == code.lower()), None)
+                if not ours:
+                    raise Refusal(400, "That course isn't on the course list.")
+                rec["code"] = ours["code"]
+                if not _text(body.get("title"), 160):
+                    body = {**body, "title": ours.get("name") or ours["code"]}
             rec["title"] = _text(body.get("title"), 160)
             if not rec["title"]:
                 raise Refusal(400, "Name the course.")
