@@ -45,7 +45,7 @@
   function caseTable(rows, empty) {
     if (!rows.length) return el("p", { class: "empty", text: empty });
     return el("div", { class: "table-wrap" }, el("table", { class: "eap-t" }, [
-      el("thead", {}, el("tr", {}, ["Student", "Plan", "Why", "Actions", "Late + missing at check-ins", "Next check-in"].map((t) => el("th", { scope: "col", text: t })))),
+      el("thead", {}, el("tr", {}, ["Student", "Plan", "Why", "Actions", "Late + missing at check\u2011ins", "Next check\u2011in"].map((t) => el("th", { scope: "col", text: t })))),
       el("tbody", {}, rows.map((c) => caseRow(c)))]));
   }
 
@@ -340,6 +340,15 @@
   function meetingCard(c, redraw) {
     const t = c.relation === "team";
     const m = c.meeting || {};
+    if (!t) {
+      // Read-only: plain text, not greyed-out form fields.
+      const causeNames = (c.causes || []).map((k) => base.causes[k] || k);
+      const bits = [m.date ? day(m.date) : "", m.attendees || ""].filter(Boolean).join(" · ");
+      return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "The meeting" }),
+        bits ? el("p", { class: "muted small", text: bits }) : null,
+        m.notes ? el("p", { class: "prose", text: m.notes }) : el("p", { class: "muted", text: "No notes from the meeting yet." }),
+        causeNames.length ? el("p", {}, [el("strong", { text: "Possible causes: " }), causeNames.join(", ")]) : null]);
+    }
     const date = el("input", { type: "date", value: m.date || "", disabled: !t });
     const who = el("input", { type: "text", maxlength: "500", value: m.attendees || "", placeholder: "Student, advisor, Academic Dean, Director of Student Support", disabled: !t });
     const notes = el("textarea", { rows: "4", maxlength: "4000", disabled: !t, placeholder: "What was discussed: behaviors and outcomes tracked, what's going on." });
@@ -350,7 +359,7 @@
     const msg = el("p", { class: "status", role: "status" });
     return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "The meeting" }),
       el("div", { class: "form-grid" }, [field("Date", date), field("Who was there", who)]), field("Notes", notes),
-      el("fieldset", { class: "field" }, [el("legend", { text: "Possible causes" + (t ? " (team and advisor only)" : "") }),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Possible causes (not shown to the student)" }),
         el("div", { class: "checks" }, Object.entries(base.causes).map(([k, l]) => el("label", { class: "check" }, [el("input", { type: "checkbox", checked: causes.has(k), disabled: !t, on: { change: (e) => { e.target.checked ? causes.add(k) : causes.delete(k); } } }), " " + l])))]),
       t ? causeNote : null,
       t ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save the meeting", on: { click: () => saveCase(c, { meeting: { date: date.value, attendees: who.value, notes: notes.value }, causes: [...causes], causes_note: causeNote.value }, redraw, msg) } })) : null, msg]);
@@ -433,7 +442,7 @@
   // Quick notes from teachers, the advisor and the team: "came to office hours".
   function notesCard(c, redraw) {
     const kinds = c.note_kinds || {};
-    const text = el("input", { type: "text", maxlength: "2000", placeholder: "Optional detail, e.g. Worked on factoring", "aria-label": "Detail" });
+    const text = el("input", { type: "text", maxlength: "2000", placeholder: "Optional detail, added to the button you pick, e.g. Worked on factoring", "aria-label": "Detail for the note" });
     const msg = el("p", { class: "status", role: "status" });
     const send = (kind) => async (e) => {
       const done = busy(e.target, "Saving…");

@@ -103,6 +103,7 @@ def test_only_the_team_starts_a_plan_and_everyone_sees_their_part(rapp, fake, ad
     assert any(i["area"] == "eap" and "reflection" in i["title"] for i in home)
     s = student.get(f"/api/eap/cases/{cid}").get_json()
     assert s["relation"] == "student" and "causes" not in s and "input" not in s and "notes" not in s
+    assert "meeting" not in s  # the meeting's notes are the team's record
     # Check-ins within reason: the counts, never the team's notes.
     assert s["checkins"] and all("note" not in c for c in s["checkins"])
     assert set(next(c for c in s["checkins"] if c["snapshot"])["snapshot"]) == {"missing", "late", "low", "at"}

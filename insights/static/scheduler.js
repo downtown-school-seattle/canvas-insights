@@ -134,7 +134,7 @@
       api("/api/scheduler/conflicts" + q()).then((out) => {
         const rows = out.pairs.slice(0, 20);
         conflicts.replaceChildren(rows.length ? el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
-          el("thead", {}, el("tr", {}, ["Course", "and", "Students", ""].map((t) => el("th", { scope: "col", text: t })))),
+          el("thead", {}, el("tr", {}, ["Course", "and", "Students", ""].map((t) => el("th", { scope: "col", class: t === "Students" ? "num" : null, text: t })))),
           el("tbody", {}, rows.map((r) => el("tr", {}, [el("td", { text: r.a_name }), el("td", { text: r.b_name }), el("td", { class: "num", text: String(r.students) }),
             el("td", {}, r.singletons === 2 ? el("span", { class: "kind-tag hot-tag", text: "Both run once" }) : r.singletons ? el("span", { class: "kind-tag", text: "One runs once" }) : null)])))])) : el("p", { class: "muted", text: "No pairs yet." }));
       }).catch((e) => conflicts.replaceChildren(status("error", e.message)));
@@ -147,7 +147,7 @@
     const cmap = byId(S().courses);
     rows.sort((a, b) => (b.first / Math.max(1, b.seats_max)) - (a.first / Math.max(1, a.seats_max)));
     return sheet("Requests and seats", "How many asked for each course, against the seats its sections hold. A course over its seats needs another section (or a bigger one).", el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
-      el("thead", {}, el("tr", {}, ["Course", "Asked", "As an alternate", "Sections", "Seats", ""].map((t) => el("th", { scope: "col", text: t })))),
+      el("thead", {}, el("tr", {}, ["Course", "Asked", "As an alternate", "Sections", "Seats", ""].map((t, i) => el("th", { scope: "col", class: i && i < 5 ? "num" : null, text: t })))),
       el("tbody", {}, rows.map((d) => {
         const c = cmap[d.course] || {};
         const over = d.first > d.seats_max;
@@ -837,7 +837,7 @@
       location.hash = "#compare/" + encodeURIComponent(picked.ref) + "/" + encodeURIComponent(p.ref);
     };
     const drafts = T.drafts;
-    const name = el("input", { type: "text", maxlength: "80", placeholder: "What it tries, e.g. Chem in Block 3", "aria-label": "Name the draft" });
+    const name = el("input", { type: "text", maxlength: "80", placeholder: "e.g. Chem in Block 3", "aria-label": "Name the draft: what it tries" });
     const from = el("select", { "aria-label": "Start from" }, [el("option", { value: "", text: "The main schedule as it is now" }),
       ...T.versions.filter((v) => v.key === T.year).slice().reverse().slice(1, 30).map((v) => el("option", { value: v.id, text: "The version of " + when(v.at) + " (" + v.by + ")" }))]);
     const make = el("button", { type: "button", class: "control primary", text: "Make a draft", on: { click: async (e) => {
@@ -879,7 +879,7 @@
           catch (err) { say(msg, err.message, "error"); done(); }
         } } })]))]);
     view.replaceChildren(...[flashNode(),
-      sheet("Timeline", null, [el("div", { class: "timeline-wrap" }, timeline(T, onPick)),
+      sheet("Timeline", null, !T.versions.length ? [el("p", { class: "muted", text: "Nothing saved yet. Every save from now on keeps a version here, along with drafts and builds, so you can compare any two or go back." })] : [el("div", { class: "timeline-wrap" }, timeline(T, onPick)),
         el("p", { class: "legend small muted" }, [el("span", { class: "lg lg-dot" }), " a saved version  ", el("span", { class: "lg lg-head" }), " where it is now  ",
           el("span", { class: "lg lg-build" }), " a build  ", el("span", { class: "lg lg-chosen" }), " the chosen build  ", el("span", { class: "lg lg-branch" }), " a draft, and its merge back"]),
         pickNote]),

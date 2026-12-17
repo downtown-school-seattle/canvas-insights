@@ -63,6 +63,7 @@ from .store import StoreError
 bp = Blueprint("rosters", __name__)
 
 CONFIG = "config"
+ACCESS_CHECK = "access_check"  # the last Check access: when, who, and whether every needed read worked
 LINKS = "rosters_links"
 RUNS = "rosters_runs"
 WATCH = "watch"
@@ -71,9 +72,10 @@ MAX_ROWS = 6000
 APPLY_SECONDS = 45      # each Apply call stops after this; the page calls again
 RECHECK = 3 * 3600      # how often Home asks Blackbaud whether rosters changed
 READERS = 6             # Canvas courses read at once
+TEMPLATE = "default"    # a blueprint's one template
 
-ORDER = ["account", "link", "course", "section", "rename_course", "rename_section", "teacher", "enroll",
-         "reactivate", "drop"]
+ORDER = ["account", "link", "course", "section", "blueprint", "copy", "rename_course", "rename_section", "teacher",
+         "enroll", "reactivate", "drop", "sync"]
 DEFAULTS = {
     "levels": [],                       # Blackbaud school level IDs (empty: every level)
     "student_id": "",                   # "user_id" or "host_id": what Canvas's SIS user ID holds
@@ -87,6 +89,10 @@ DEFAULTS = {
     "auth_provider": "",                # the login method new accounts use (Canvas authentication provider ID)
     "excuse_type_id": 0,                # attendance: the excuse used for planned absences
     "excuse_comment": "Planned absence (Insights)",
+    # Getting new courses ready for teachers:
+    "blueprints": [],                   # [{"pattern", "course_id", "name"}]: courses whose code or name matches get that blueprint
+    "copy_last_year": False,            # a new course without a blueprint starts with last year's course of the same code
+    "course_dates": False,              # a one-term course opens and closes with its Blackbaud term
 }
 PLACEHOLDERS = ("course", "code", "label", "block", "identifier", "term", "teacher", "year")
 
@@ -264,6 +270,22 @@ def clean_config(changes: dict, current: dict) -> dict:
             out[k] = int(v) if str(v).isdigit() else 0
         elif k == "excuse_comment":
             out[k] = str(v or "").strip()[:200]
+        elif k == "blueprints":
+            rows = []
+            for b in (v or [])[:40] if isinstance(v, list) else []:
+                if not isinstance(b, dict) or not str(b.get("course_id", "")).isdigit():
+                    continue
+                pattern = str(b.get("pattern") or "").strip()[:120]
+                if not pattern:
+                    raise Refusal(400, "Blueprints: say which courses each one is for (a course code, or a pattern).")
+                try:
+                    settings_store.safe_regex(pattern)
+                except settings_store.Invalid as e:
+                    raise Refusal(400, f"Blueprints: the pattern {e}.")
+                rows.append({"pattern": pattern, "course_id": int(b["course_id"]), "name": str(b.get("name") or "")[:120]})
+            out[k] = rows
+        elif k in ("copy_last_year", "course_dates"):
+            out[k] = bool(v)
     return out
 
 
@@ -347,12 +369,14 @@ def _blackbaud_classes(r: bb.Reader, year: str, cfg: dict, today: date) -> dict:
         span = "Full year" if len(names) > 1 else (current["term"] or "Full year")
         block = next((blocks[s["id"]] for s in [current, *group] if s["id"] in blocks), "")
         studs = [x for x in current["students"] if not x["left"] or x["left"] > str(today)]
+        spans = [window(x) for x in group if (terms.get(x["term_id"]) or {}).get("begin")]
+        dates = (min(w[0] for w in spans), max(w[1] for w in spans)) if spans else ("", "")
         classes.append({
             "lead": lead, "section_id": current["id"], "course": current["course"], "code": current["code"],
             "identifier": current["identifier"], "term": current["term"], "span": span, "block": block,
             "label": block or current["identifier"], "level": current["level"],
             "teachers": current["teachers"], "students": studs,
-            "terms": [s["term"] for s in group],
+            "terms": [s["term"] for s in group], "dates": dates,
         })
     classes.sort(key=lambda c: (c["course"].lower(), c["label"]))
     return {"label": label, "classes": classes, "skipped": sorted(set(skipped)),
@@ -364,6 +388,42 @@ def canvas_terms(client: CanvasClient) -> list[dict]:
     return [{"id": t["id"], "name": t.get("name") or "", "sis_id": t.get("sis_term_id") or "",
              "start": str(t.get("start_at") or "")[:10], "end": str(t.get("end_at") or "")[:10]}
             for t in body.get("enrollment_terms") or [] if t.get("id")]
+
+
+def blueprint_courses(client: CanvasClient) -> list[dict]:
+    """The account's blueprint courses, for Setup to choose from."""
+    return [{"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or ""}
+            for c in client.get_all(f"/accounts/{_account()}/courses", {"blueprint": "true", "per_page": 100})]
+
+
+def _blueprint_for(cfg: dict, code: str, name: str) -> dict | None:
+    for b in cfg.get("blueprints") or []:
+        try:
+            rx = settings_store.safe_regex(b["pattern"])
+        except settings_store.Invalid:
+            continue
+        if rx.search(code or "") or rx.search(name or ""):
+            return b
+    return None
+
+
+def _last_year_course(client: CanvasClient, codes: list[str], skip_terms: set[int], cache: dict) -> dict | None:
+    """The newest Canvas course outside this year's terms with one of these
+    course codes (ours, or Blackbaud's): what a new course copies from."""
+    for code in [c for c in codes if c]:
+        key = code.lower()
+        if key not in cache:
+            found = client.get_all(f"/accounts/{_account()}/courses", {"search_term": code, "include[]": "term",
+                                                                         "per_page": 50})
+            cache[key] = [c for c in found if (c.get("course_code") or "").strip().lower() == key
+                          and c.get("enrollment_term_id") not in skip_terms and not c.get("blueprint")
+                          and c.get("workflow_state") != "deleted"]
+        if cache[key]:
+            newest = max(cache[key], key=lambda c: ((c.get("term") or {}).get("start_at") or "", c.get("created_at") or "",
+                                                    c["id"]))
+            return {"id": newest["id"], "name": newest.get("name") or "",
+                    "term": (newest.get("term") or {}).get("name") or ""}
+    return None
 
 
 def _canvas_side(client: CanvasClient, term_ids: set[int]) -> dict:
@@ -445,6 +505,17 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
         raise Refusal(409, f"Choose the Canvas term for {year} first (Setup → Canvas terms).")
     cv = _canvas_side(client, term_ids)
     people = _people_index(cv["users"])
+    # Which courses each chosen blueprint already has.
+    linked_to: dict[int, set[int]] = {}
+    for b in cfg["blueprints"]:
+        try:
+            linked_to[b["course_id"]] = {c["id"] for c in client.get_all(
+                f"/courses/{b['course_id']}/blueprint_templates/{TEMPLATE}/associated_courses", {"per_page": 100})}
+        except CanvasPermissionError:
+            problems.append(f"Couldn't read the blueprint “{b['name'] or b['course_id']}” in Canvas.")
+            linked_to[b["course_id"]] = set()
+    copy_cache: dict = {}
+    getting_ready: set[str] = set()   # course keys already given a blueprint or copy row
     field, hosts = cfg["student_id"], {}
     if not field:
         field, hosts = detect_student_id(side["classes"], people, r)
@@ -474,6 +545,27 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
     course_needs: dict[str, str] = {}      # a course known only through a suggested link waits on that link
     pending_course_row: dict[str, str] = {}
     account_rows: dict[int, str] = {}
+
+    def ready_rows(c, course_row, course_id, course_name, code):
+        """A blueprint to link, or last year's content to copy, for a course
+        Insights is making (or made)."""
+        if c["key"] in getting_ready:
+            return
+        getting_ready.add(c["key"])
+        bp = _blueprint_for(cfg, code, c["course"])
+        if bp:
+            if course_id and course_id in linked_to.get(bp["course_id"], set()):
+                return
+            add("blueprint", c, f"Link “{course_name}” to the blueprint “{bp['name'] or bp['course_id']}”",
+                needs=[course_row], blueprint_id=bp["course_id"], blueprint=bp["name"], course_id=course_id,
+                key=c["key"], name=course_name)
+            return
+        if cfg["copy_last_year"] and course_row:
+            src = _last_year_course(client, [code, c["code"]], term_ids, copy_cache)
+            if src:
+                add("copy", c, f"Copy last year's content into “{course_name}” from “{src['name']}”"
+                    + (f" ({src['term']})" if src["term"] else ""), needs=[course_row], source_id=src["id"],
+                    source=src["name"], course_id=course_id, key=c["key"], name=course_name)
 
     # Classes already in Canvas first, so their courses are known to siblings.
     for c in side["classes"]:
@@ -555,10 +647,15 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
                             problems.append(f"No Canvas term chosen for “{c['span']}”: {c['course']} can't be created.")
                             classes.append(info)
                             continue
-                        course_row = add("course", c, f"Create the course “{want_course}” ({sis_course})",
+                        dates = {}
+                        if cfg["course_dates"] and c["span"] != "Full year" and all(c["dates"]):
+                            dates = {"start_at": c["dates"][0], "end_at": c["dates"][1]}
+                        course_row = add("course", c, f"Create the course “{want_course}” ({sis_course})"
+                                         + (f", open {dates['start_at']} to {dates['end_at']}" if dates else ""),
                                          name=want_course, code=want_code, sis_id=sis_course, term_id=canvas_term,
-                                         key=c["key"])
+                                         key=c["key"], **dates)
                         pending_course_row[c["key"]] = course_row
+                        ready_rows(c, course_row, 0, want_course, want_code)
                 into = (cv["courses"].get(course_id) or {}).get("name") if course_id else want_course
                 section_row = add("section", c, f"Create the section “{want_section}” in “{into}”",
                                   needs=[course_row, course_needs.get(c["key"], "") if course_id else ""],
@@ -610,6 +707,16 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
                 add("teacher", c, f"Add {u.get('name') or t['name']} as a teacher", needs=base_needs,
                     user_id=u["id"], section_id=section_id, name=u.get("name") or t["name"])
 
+        # A course Insights made earlier that isn't linked to its blueprint yet.
+        made = cv["courses"].get(course_id) if course_id else None
+        if made and made["sis_id"] == sis_course and c["key"] not in getting_ready:
+            getting_ready.add(c["key"])
+            bp = _blueprint_for(cfg, want_code, c["course"])
+            if bp and course_id not in linked_to.get(bp["course_id"], set()):
+                add("blueprint", c, f"Link “{made['name']}” to the blueprint “{bp['name'] or bp['course_id']}”",
+                    blueprint_id=bp["course_id"], blueprint=bp["name"], course_id=course_id, key=c["key"],
+                    name=made["name"])
+
         # Names, only for sections and courses Insights made.
         if sec and sec["sis_id"] == section_sis_id(c["lead"]) and sec["name"] != want_section:
             add("rename_section", c, f"Rename the section “{sec['name']}” to “{want_section}”", default=False,
@@ -620,6 +727,15 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
             add("rename_course", c, f"Rename the course “{course['name']}” to “{want_course}”", default=False,
                 course_id=course_id, name=want_course, old=course["name"])
         classes.append(info)
+
+    # Syncing a blueprint pushes it to every course linked to it, so it's
+    # its own choice, unticked.
+    for bid in dict.fromkeys(r_["blueprint_id"] for r_ in rows if r_["kind"] == "blueprint"):
+        bp = next((b for b in cfg["blueprints"] if b["course_id"] == bid), {"name": str(bid)})
+        n = len(linked_to.get(bid, set()))
+        add("sync", None, f"Sync the blueprint “{bp['name'] or bid}” now: copies it into the courses just linked"
+            + (f", and pushes its latest changes to the {n} course{'s' if n != 1 else ''} already linked" if n else ""),
+            default=False, blueprint_id=bid, blueprint=bp.get("name", ""))
 
     if len(rows) > MAX_ROWS:
         raise Refusal(413, f"That's {len(rows)} changes, more than Insights handles at once. "
@@ -674,9 +790,12 @@ def _apply_row(row: dict, client: CanvasClient, ctx: dict, cfg: dict, year: str)
         if existing:
             ctx["courses"][row["key"]] = existing
             return {"course_id": existing, "existed": True}
-        c = client.post(f"/accounts/{acct}/courses", {"course[name]": row["name"], "course[course_code]": row["code"],
-                                                      "course[sis_course_id]": row["sis_id"],
-                                                      "course[term_id]": row["term_id"]})
+        data = {"course[name]": row["name"], "course[course_code]": row["code"], "course[sis_course_id]": row["sis_id"],
+                "course[term_id]": row["term_id"]}
+        if row.get("start_at") and row.get("end_at"):
+            data.update({"course[start_at]": row["start_at"], "course[end_at]": row["end_at"],
+                         "course[restrict_enrollments_to_course_dates]": "true"})
+        c = client.post(f"/accounts/{acct}/courses", data)
         ctx["courses"][row["key"]] = c["id"]
         ctx["course_by_sis"][row["sis_id"]] = c["id"]
         return {"course_id": c["id"]}
@@ -692,6 +811,21 @@ def _apply_row(row: dict, client: CanvasClient, ctx: dict, cfg: dict, year: str)
                                                     "course_section[sis_section_id]": row["sis_id"]})
         ctx["sections"][row["lead"]] = s["id"]
         return {"section_id": s["id"], "course_id": cid}
+    if kind in ("blueprint", "copy"):
+        cid = row.get("course_id") or ctx["courses"].get(row["key"])
+        if not cid:
+            raise Refusal(409, "Its course hasn't been created yet: tick the course too.")
+        if kind == "blueprint":
+            client.put(f"/courses/{row['blueprint_id']}/blueprint_templates/{TEMPLATE}/update_associations",
+                       {"course_ids_to_add[]": cid})
+            return {"course_id": cid, "blueprint_id": row["blueprint_id"]}
+        m = client.post(f"/courses/{cid}/content_migrations", {"migration_type": "course_copy_importer",
+                                                              "settings[source_course_id]": row["source_id"]})
+        return {"course_id": cid, "migration_id": m.get("id")}
+    if kind == "sync":
+        m = client.post(f"/courses/{row['blueprint_id']}/blueprint_templates/{TEMPLATE}/migrations",
+                        {"comment": "New courses from Courses & rosters", "send_notification": "false"})
+        return {"migration_id": m.get("id")}
     if kind in ("enroll", "teacher"):
         sid = row.get("section_id") or ctx["sections"].get(row["lead"])
         uid = row.get("user_id") or ctx["users"].get(row.get("bb_id"))
@@ -733,6 +867,12 @@ def _undo_row(row: dict, done: dict, client: CanvasClient, year: str) -> str:
     if kind == "rename_course":
         client.put(f"/courses/{done['course_id']}", {"course[name]": done["old"]})
         return "name put back"
+    if kind == "blueprint" and done.get("course_id"):
+        client.put(f"/courses/{row['blueprint_id']}/blueprint_templates/{TEMPLATE}/update_associations",
+                   {"course_ids_to_remove[]": done["course_id"]})
+        return "unlinked from the blueprint (content it copied stays)"
+    if kind in ("copy", "sync"):
+        return "left: copied content stays"
     if kind == "link":
         def change(d):
             m = dict(d.get("map") or {})
@@ -796,6 +936,7 @@ def overview():
         "ready": bb.ready(), "connection": conn, "admin": settings_store.is_admin(), "can_run": can_run(),
         "can_record": can_record(), "config": config(), "year": _year(""), "me": bb.my_signin(),
         "runs": [_run_meta(r) for r in runs], "watch": _store().get(bb.COLLECTION, WATCH) or {},
+        "access_check": _store().get(bb.COLLECTION, ACCESS_CHECK),
         "setup": {"redirect_url": s.blackbaud_redirect_url, "application_id": s.blackbaud_client_id,
                   "tool_url": s.tool_base_url, "canvas_scopes": canvas_scopes_missing(),
                   "scopes_enforced": bool(s.api_scopes)},
@@ -824,6 +965,10 @@ CANVAS_SCOPES = [
     "url:PUT|/api/v1/courses/:id",
     "url:PUT|/api/v1/sections/:id",
     "url:POST|/api/v1/accounts/:account_id/users",
+    "url:GET|/api/v1/courses/:course_id/blueprint_templates/:template_id/associated_courses",
+    "url:PUT|/api/v1/courses/:course_id/blueprint_templates/:template_id/update_associations",
+    "url:POST|/api/v1/courses/:course_id/blueprint_templates/:template_id/migrations",
+    "url:POST|/api/v1/courses/:course_id/content_migrations",
 ]
 
 
@@ -901,7 +1046,12 @@ def check_access():
                              "needs the scopes listed on Setup."})
     lines.append({"label": "Blackbaud calls", "status": "ok",
                   "detail": f"This check used {n(r.calls, 'call')}; the subscription allows 25,000 a day."})
-    return jsonify({"lines": lines})
+    result = {"at": _now(), "by": _me()["name"], "ok": not any(x["status"] == "fail" for x in lines)}
+    try:
+        _store().put(bb.COLLECTION, ACCESS_CHECK, result)
+    except StoreError:
+        pass  # the check itself still answered
+    return jsonify({"lines": lines, "check": result})
 
 
 @bp.route("/api/blackbaud/choices")
@@ -910,7 +1060,8 @@ def choices():
     """What Setup offers to choose from: Blackbaud's levels, its terms for the
     year, Canvas's terms, and attendance excuses."""
     year = _year(request.args.get("year"))
-    out = {"year": year, "levels": [], "blackbaud_terms": [], "canvas_terms": [], "excuses": [], "errors": []}
+    out = {"year": year, "levels": [], "blackbaud_terms": [], "canvas_terms": [], "blueprints": [], "excuses": [],
+           "errors": []}
     try:
         r = bb.reader()
         out["levels"] = bb.levels(r)
@@ -930,6 +1081,7 @@ def choices():
     if can_run():
         try:
             out["canvas_terms"] = canvas_terms(_client())
+            out["blueprints"] = blueprint_courses(_client())
         except (CanvasError, CanvasAuthError) as e:
             out["errors"].append("Canvas terms: " + str(e))
     return jsonify(out)
@@ -1108,6 +1260,90 @@ def link():
     _store().update(LINKS, year, change)
     settings_store.record("rosters", f"Courses & rosters {year}: paired a class by hand")
     return jsonify({"ok": True})
+
+
+# --- Telling teachers their new courses are ready ------------------------------------------------------
+
+
+def _new_courses_by_teacher(doc: dict) -> dict[int, dict]:
+    """From what a run made: each teacher added to a new (or newly linked)
+    course, and those courses, with where their content came from."""
+    applied = doc.get("applied") or {}
+    ok = {r["id"]: r for r in doc["rows"] if (applied.get(r["id"]) or {}).get("ok")}
+    course_of_key, made = {}, {}
+    for r in ok.values():
+        if r["kind"] == "course":
+            cid = applied[r["id"]].get("course_id")
+            course_of_key[r["key"]] = cid
+            made[cid] = {"id": cid, "name": r["name"], "content": "empty"}
+    for r in ok.values():
+        if r["kind"] == "section":
+            cid = applied[r["id"]].get("course_id")
+            course_of_key.setdefault(r["key"], cid)
+    synced = {r["blueprint_id"] for r in ok.values() if r["kind"] == "sync"}
+    for r in ok.values():
+        if r["kind"] in ("blueprint", "copy"):
+            cid = applied[r["id"]].get("course_id")
+            entry = made.setdefault(cid, {"id": cid, "name": r.get("name", ""), "content": "empty"})
+            if r["kind"] == "copy":
+                entry["content"] = f"copied from “{r.get('source', '')}” (it can take a few minutes to arrive)"
+            else:
+                bp = r.get("blueprint") or r["blueprint_id"]
+                entry["content"] = (f"linked to the blueprint “{bp}”, whose content is on its way" if r["blueprint_id"] in synced
+                                    else f"linked to the blueprint “{bp}”; its content arrives when the blueprint is next synced")
+    out: dict[int, dict] = {}
+    for r in ok.values():
+        if r["kind"] != "teacher":
+            continue
+        cid = applied[r["id"]].get("course_id")
+        if cid not in made:
+            continue
+        t = out.setdefault(int(r["user_id"]), {"id": int(r["user_id"]), "name": r.get("name", ""), "courses": []})
+        if all(c["id"] != cid for c in t["courses"]):
+            t["courses"].append(made[cid])
+    return out
+
+
+@bp.route("/api/rosters/runs/<run_id>/teachers", methods=["POST"])
+@_guard("run")
+def tell_teachers(run_id):
+    """One message to each teacher with new courses from this run: which,
+    a link to each, and where its content came from. Without "confirm",
+    what would be sent; a teacher is told once per run."""
+    doc = _store().get(RUNS, run_id)
+    if not doc:
+        raise Refusal(404, "That comparison is gone.")
+    told = doc.get("told") or {}
+    base = _settings().canvas_base_url
+    year = doc["year"]
+    messages = []
+    for t in _new_courses_by_teacher(doc).values():
+        if str(t["id"]) in told:
+            continue
+        lines = "\n".join(f"- {c['name']}: {base}/courses/{c['id']} ({c['content']})" for c in t["courses"])
+        body = (f"Your Canvas course{'s' if len(t['courses']) != 1 else ''} for {year} "
+                f"{'are' if len(t['courses']) != 1 else 'is'} ready, with your students from Blackbaud:\n\n{lines}\n\n"
+                "They're unpublished until you publish them. Changes to the class lists in Blackbaud come to Canvas "
+                "whenever the registrar brings Canvas up to date in Insights.")
+        messages.append({"teacher_id": t["id"], "teacher": t["name"], "subject": f"Your Canvas courses for {year}",
+                         "body": body, "courses": len(t["courses"])})
+    if not (request.get_json(silent=True) or {}).get("confirm"):
+        return jsonify({"messages": messages, "already": len(told)})
+    from . import notify
+
+    client = _client()
+    sent = notify.deliver(client, [(m["teacher_id"], m["subject"], m["body"], None) for m in messages])
+    now = _now()
+
+    def change(d):
+        t = dict(d.get("told") or {})
+        for tid in sent:
+            t[str(tid)] = now
+        d["told"] = t
+        return d
+
+    _store().update(RUNS, run_id, change)
+    return jsonify({"sent": len(sent), "of": len(messages)})
 
 
 # --- Home: has Blackbaud changed since the last compare? ------------------------------------------------

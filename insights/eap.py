@@ -250,7 +250,7 @@ def _payload(doc: dict, rel: str) -> dict:
     out = summary(doc)
     me = _me()["id"]
     out.update(relation=rel, procedures=doc.get("procedures") or [], other_procedure=doc.get("other_procedure", ""),
-               long_term=doc.get("long_term", ""), meeting=doc.get("meeting") or {},
+               long_term=doc.get("long_term", ""),
                reflection=doc.get("reflection") or {}, confirmed_by=doc.get("confirmed_by", ""),
                confirmed_at=doc.get("confirmed_at", ""), actions=doc.get("actions") or [],
                course=doc.get("course", ""), conditions=doc.get("conditions", ""), period=doc.get("period", ""),
@@ -268,6 +268,8 @@ def _payload(doc: dict, rel: str) -> dict:
     if sees_all:
         out["notes"] = list(reversed(doc.get("staff_notes") or []))
         out["note_kinds"] = NOTE_KINDS
+        # The meeting's notes are the team's record, not the student's.
+        out["meeting"] = doc.get("meeting") or {}
         out.update(causes=doc.get("causes") or [], causes_note=doc.get("causes_note", "") if rel == "team" else "",
                    checkins=list(reversed(doc.get("checkins") or [])),
                    input=[{"course_id": int(k), **v} for k, v in (doc.get("input") or {}).items()],

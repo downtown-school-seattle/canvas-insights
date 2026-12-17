@@ -25,6 +25,11 @@
 .bb-choices { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .bb-choices .field { margin: 0; }
 .term-map td, .term-map th { padding: 6px 10px 6px 0; text-align: left; vertical-align: middle; }
+.bp-rows { margin: 4px 0; }
+.bp-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 4px 0; }
+.bp-row input[type="text"] { flex: 1 1 12em; max-width: 18em; }
+.bp-row select { flex: 1 1 14em; max-width: 26em; min-width: 0; }
+.term-map select { max-width: 100%; }
 .levels label { display: inline-flex; gap: 6px; margin: 0 16px 6px 0; align-items: center; }
 
 .plan-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; }
@@ -56,3 +61,8 @@
 .preview dt { color: var(--pencil); }
 .preview dd { margin: 0; }
 .signin-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+
+.plan-rows .kind.k-blueprint, .plan-rows .kind.k-copy { background: #efe8f6; color: #5b3a7a; }
+.plan-rows .kind.k-sync { background: var(--amber-wash); color: var(--amber); }
+.field-label { font-weight: 600; font-size: 14px; margin: 10px 0 4px; }
+.message-body { white-space: pre-wrap; font: 13px/1.5 var(--sans); background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; }

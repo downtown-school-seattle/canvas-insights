@@ -293,6 +293,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         # ({"id", "name", "sis_user_id", "login_id", "email"}).
         self.terms: list[dict] = []
         self.account_users: list[dict] = []
+        self.blueprint_links: dict[int, list[int]] = {}   # blueprint course id -> linked course ids
+        self.migrations: list[tuple] = []                 # (kind, course id, detail)
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -482,11 +484,25 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                 routes[f"/api/v1/group_categories/{cid}/groups"] = (lambda g=groups: self._paged(request, g))
             for gid, users in d["group_users"].items():
                 routes[f"/api/v1/groups/{gid}/users"] = (lambda u=users: self._paged(request, u))
-        routes[f"/api/v1/accounts/{ACCOUNT_ID}/courses"] = lambda: self._paged(request, [
-            {**d["course"], "term": d.get("term", {}), "total_students": len(d["enrollments"]),
-             "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}]}
-            for d in self.courses.values()
-        ])
+        def account_courses():
+            out = []
+            for d in self.courses.values():
+                c = d["course"]
+                if q.get("blueprint") == ["true"] and not c.get("blueprint"):
+                    continue
+                if q.get("search_term") and not any(q["search_term"][0].lower() in str(c.get(k, "")).lower()
+                                                    for k in ("name", "course_code")):
+                    continue
+                if q.get("enrollment_term_id") and "enrollment_term_id" in c \
+                        and str(c["enrollment_term_id"]) != q["enrollment_term_id"][0]:
+                    continue
+                out.append({**c, "term": d.get("term", {}), "total_students": len(d["enrollments"]),
+                            "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}]})
+            return self._paged(request, out)
+
+        routes[f"/api/v1/accounts/{ACCOUNT_ID}/courses"] = account_courses
+        routes[f"{c}/blueprint_templates/default/associated_courses"] = lambda: self._paged(request, [
+            self.courses[i]["course"] for i in self.blueprint_links.get(cid_in_path, []) if i in self.courses])
         if path in routes:
             return routes[path]()
         if path.startswith("/api/v1/courses/"):
@@ -554,6 +570,23 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         if (m := re.fullmatch(r"/api/v1/courses/(\d+)", path)) and request.method == "PUT":
             self.courses[int(m.group(1))]["course"]["name"] = form["course[name]"]
             return ok(self.courses[int(m.group(1))]["course"])
+        if (m := re.fullmatch(r"/api/v1/courses/(\d+)/blueprint_templates/default/update_associations", path)) \
+                and request.method == "PUT":
+            links = self.blueprint_links.setdefault(int(m.group(1)), [])
+            for k, vals in parse_qs(request.body or "").items():
+                for v in vals:
+                    if k == "course_ids_to_add[]" and int(v) not in links:
+                        links.append(int(v))
+                    elif k == "course_ids_to_remove[]" and int(v) in links:
+                        links.remove(int(v))
+            return ok({})
+        if (m := re.fullmatch(r"/api/v1/courses/(\d+)/blueprint_templates/default/migrations", path)) \
+                and request.method == "POST":
+            self.migrations.append(("sync", int(m.group(1)), form.get("comment", "")))
+            return ok({"id": len(self.migrations)})
+        if (m := re.fullmatch(r"/api/v1/courses/(\d+)/content_migrations", path)) and request.method == "POST":
+            self.migrations.append(("copy", int(m.group(1)), form.get("settings[source_course_id]")))
+            return ok({"id": len(self.migrations), "workflow_state": "running"})
         if path == f"/api/v1/accounts/{ACCOUNT_ID}/users" and request.method == "POST":
             self.next_id += 1
             u = {"id": self.next_id, "name": form["user[name]"], "sis_user_id": form["pseudonym[sis_user_id]"],

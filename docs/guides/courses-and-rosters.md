@@ -31,6 +31,21 @@ compare again.
 with an existing section yourself, or give it a new section instead of the
 suggested link, choose in the **In Canvas** column and compare again.
 
+## New courses, ready for teachers
+
+If Setup says so, a new course can also get:
+
+- **Blueprint:** linked to the blueprint its course code matches. Its content
+  arrives when the blueprint syncs. **Sync blueprint** is a separate change,
+  unticked, because it updates every course linked to that blueprint.
+- **Copy last year:** last year's course with the same code copied in. Check
+  the course it names before applying.
+- Dates: a one-term course opens and closes with its term.
+
+After applying, **Tell teachers their courses are ready** previews a message
+to each teacher with a new course (links, and where the content came from).
+Choose **Send** to send them.
+
 ## Undo
 
 **Earlier compares → Undo** switches off the enrollments that run added,

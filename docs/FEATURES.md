@@ -543,6 +543,25 @@ a Canvas admin role, since changes are made with their own Canvas sign-in.
   course and length share a course, SIS ID year and course code. Students
   match on Canvas's SIS user ID (Blackbaud's user ID or host ID, worked out
   at the first compare); teachers on email. Classes can be paired by hand.
+* **Getting new courses ready for teachers** (choices on Setup; each is a
+  change to tick, never done on its own):
+  * **Blueprints.** Courses whose code or name matches a pattern get a
+    **Link to the blueprint** change (ticked). A course already linked isn't
+    offered again. Syncing a blueprint is its own change, **unticked**,
+    because a sync pushes the blueprint to every course linked to it. Undo
+    unlinks a course (anything a sync already copied stays). Canvas only
+    links courses in the blueprint's account.
+  * **Copy last year's course.** A new course without a blueprint can start
+    with the content of the newest Canvas course outside this year's terms
+    with the same course code. The change names the course it copies from.
+    A copy can't be undone (the course can be deleted in Canvas).
+  * **Term dates.** One-term courses open and close with their Blackbaud
+    term's dates (Canvas's "restrict to course dates").
+  * **Tell teachers.** After applying, **Preview the messages** shows one
+    message to each teacher with a new course from that compare: a link to
+    each course and where its content came from (a blueprint, last year's
+    course, or empty). **Send** sends them (by email where Insights sends
+    email, otherwise a Canvas message), once per teacher per compare.
 * **Home.** For the people who run it, Home says when Blackbaud's class
   rosters changed since the last compare (checked at most every three hours
   while they're using Insights). Nothing runs on a schedule.

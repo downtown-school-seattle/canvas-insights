@@ -164,6 +164,9 @@ def test_check_access_says_what_is_missing(bbapp, fake, admin):
     assert lines[next(k for k in lines if k.startswith("Class rosters"))]["detail"] == "4 sections"
     assert lines["Students' host IDs"]["status"] == "warn" and "Contact Card Manager" in lines["Students' host IDs"]["fix"]
     assert lines["Canvas terms"]["status"] == "ok"
+    # Setup remembers the last check, so the step shows as done (a warning alone doesn't fail it).
+    last = admin.get("/api/blackbaud").get_json()["access_check"]
+    assert last["ok"] is True and last["by"]
     sky = bbapp.extensions["sky"]
     assert all(m == "GET" or p == "/token" for m, p in sky.calls)
 
@@ -459,3 +462,76 @@ def test_admins_find_the_setup_guide_before_any_keys(make_app, fake):
     with app.app_context():
         settings_store.forget()
     assert 'href="/blackbaud"' not in admin.get("/home").get_data(as_text=True)
+
+
+# --- Getting new courses ready for teachers -----------------------------------------------------------
+
+
+def ready(bbapp, fake, admin, **cfg):
+    school_data(bbapp, fake)
+    connect(bbapp, admin)
+    y = year(bbapp)
+    admin.post("/api/blackbaud/config", {"changes": {"terms": {y: {"Full year": 77}}, **cfg}})
+    return y
+
+
+def test_new_courses_link_to_their_blueprint(bbapp, fake, admin):
+    fake.courses = {}
+    y = ready(bbapp, fake, admin)
+    fake.courses[900] = FakeCanvas.blank_course({"id": 900, "name": "Chemistry Blueprint", "course_code": "CHEM-BP",
+                                                 "blueprint": True, "enrollment_term_id": 1})
+    assert [b["name"] for b in admin.get(f"/api/blackbaud/choices?year={y}").get_json()["blueprints"]] == ["Chemistry Blueprint"]
+    r = admin.post("/api/blackbaud/config", {"changes": {"blueprints": [{"pattern": "^CHEM$", "course_id": 900, "name": "Chemistry Blueprint"}]}})
+    assert r.status_code == 200
+    plan = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    k = kinds(plan)
+    bp = k["blueprint"][0]
+    assert bp["default"] and k["course"][0]["id"] in bp["needs"] and bp["blueprint_id"] == 900
+    assert len(k["sync"]) == 1 and not k["sync"][0]["default"]
+    out = admin.post(f"/api/rosters/runs/{plan['id']}/apply", {"rows": [r["id"] for r in plan["rows"] if r["default"]]}).get_json()
+    assert all(v["ok"] for v in out["applied"].values()), out
+    chem = next(c for c in fake.courses.values() if c["course"]["name"] == "Chemistry")
+    assert fake.blueprint_links[900] == [chem["course"]["id"]] and not fake.migrations      # linked, not synced
+    body = admin.post(f"/api/rosters/runs/{plan['id']}/teachers", {}).get_json()["messages"][0]["body"]
+    assert "arrives when the blueprint is next synced" in body
+    # Next time it's already linked: nothing to do.
+    assert "blueprint" not in kinds(admin.post("/api/rosters/compare", {"year": y}).get_json())
+    admin.post(f"/api/rosters/runs/{plan['id']}/undo", {})
+    assert fake.blueprint_links[900] == []
+
+
+def test_new_courses_copy_last_years_course_and_get_term_dates(bbapp, fake, admin):
+    y = ready(bbapp, fake, admin, copy_last_year=True, course_dates=True)
+    sky = bbapp.extensions["sky"]
+    sky.sections = [s for s in sky.sections if s["section"]["id"] != 702]     # Chemistry: one term only
+    fake.courses[300] = FakeCanvas.blank_course({"id": 300, "name": "Chemistry", "course_code": "CHEM", "enrollment_term_id": 66})
+    fake.courses[300]["term"] = {"name": "Last year", "start_at": "2020-08-01T00:00:00Z"}
+    admin.post("/api/blackbaud/config", {"changes": {"terms": {y: {"Full year": 77}}}})
+    plan = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    k = kinds(plan)
+    course, copy = k["course"][0], k["copy"][0]
+    assert course["start_at"] and course["end_at"] and "open" in course["label"]
+    assert copy["source_id"] == 300 and "Last year" in copy["label"] and copy["default"]
+    out = admin.post(f"/api/rosters/runs/{plan['id']}/apply", {"rows": [r["id"] for r in plan["rows"] if r["default"]]}).get_json()
+    assert all(v["ok"] for v in out["applied"].values()), out
+    made = next(w for w in fake.writes if w[1] == f"/api/v1/accounts/{ACCOUNT_ID}/courses")
+    assert made[2]["course[start_at]"] == course["start_at"] and made[2]["course[restrict_enrollments_to_course_dates]"] == "true"
+    new_id = next(c["course"]["id"] for c in fake.courses.values() if c["course"].get("sis_course_id") == course["sis_id"])
+    assert ("copy", new_id, "300") in fake.migrations
+
+    # Tell the teacher: a preview first, then once.
+    preview = admin.post(f"/api/rosters/runs/{plan['id']}/teachers", {}).get_json()["messages"]
+    assert [m["teacher_id"] for m in preview] == [ANA]
+    assert f"/courses/{new_id}" in preview[0]["body"] and "copied from “Chemistry”" in preview[0]["body"]
+    before = len(fake.messages)
+    assert admin.post(f"/api/rosters/runs/{plan['id']}/teachers", {"confirm": True}).get_json() == {"sent": 1, "of": 1}
+    assert len(fake.messages) == before + 1 and str(ANA) in fake.messages[-1]["recipients"]
+    assert admin.post(f"/api/rosters/runs/{plan['id']}/teachers", {}).get_json()["messages"] == []
+
+
+def test_blueprint_choices_are_checked(bbapp, fake, admin):
+    connect(bbapp, admin)
+    r = admin.post("/api/blackbaud/config", {"changes": {"blueprints": [{"pattern": "", "course_id": 9}]}})
+    assert r.status_code == 400
+    r = admin.post("/api/blackbaud/config", {"changes": {"blueprints": [{"pattern": "(a+)+", "course_id": 9}]}})
+    assert r.status_code == 400
