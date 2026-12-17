@@ -147,6 +147,9 @@ class SchoolSettings:
     # Academic support (EAP): a score below this (percent) counts as a C- or
     # lower in the Canvas snapshots on a plan.
     eap_low_cutoff: float = 73.0
+    # Academic support: teachers of a student on a plan read the whole plan
+    # (not the family log or the team's own notes) and add quick notes.
+    eap_teachers_see: bool = True
     # Canvas courses that don't make a student current: one that never ends
     # (a Health or advisory course students stay in after they leave).
     not_current_courses: tuple[int, ...] = ()

@@ -283,8 +283,15 @@ starts one on its own.
 - **The plan.** Meeting notes, likely causes (team and advisor only), the
   immediate steps with who does them and by when, the procedures that apply,
   a longer-term plan, and the team's confirmation.
-- **Teacher input.** The team picks classes; their teachers get a Canvas
-  message and see only that student's plan's input box.
+- **Teachers.** The student's current teachers read the whole plan (never the
+  family log or the team's notes on causes) under **Your students**. When the
+  team asks for input on their class, they answer it there. Turn this off on
+  Settings → Academic support, and a teacher sees only the input box, and
+  only when asked.
+- **Quick notes.** Teachers, the advisor and the team add a note in one click
+  ("Came to office hours", "Missed office hours or a meeting", "Caught up on
+  work", "A concern") with an optional detail, or a plain note. The student
+  doesn't see them.
 - **Check-ins.** The team or the advisor adds a note and, by default, a fresh
   Canvas snapshot, so the trend in late and missing work shows at a glance.
 - **Times.** The team sets check-ins, office hours or tutoring for a day and

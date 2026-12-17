@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Academic support: a student's current teachers now read their whole plan
+  (never the family log or the team's notes on causes), listed under **Your
+  students**, and teachers, the advisor and the team can add quick notes like
+  **Came to office hours** or **Caught up on work**. The student doesn't see
+  the notes. Schools can turn teacher access off on Settings → Academic
+  support. *(Hudson, suggested by teachers)*
+
 - 4-year plan: **Sample plans**, for showing a family (a possible transfer,
   say) what the years could look like. Advisors make one with a name, the
   grade they'd join in and a class year, record courses taken elsewhere as
