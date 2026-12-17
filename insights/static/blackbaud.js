@@ -112,6 +112,14 @@
       const done = busy(ev.target, "Checking…");
       try {
         const out = await api("/api/blackbaud/check", { year });
+        const li = ev.target.closest("li");
+        if (out.check && li) {
+          D.access_check = out.check;
+          li.className = "st-" + (out.check.ok ? "ok" : "warn");
+          li.querySelector(".step-state").textContent = out.check.ok ? "Done" : "Needs a look";
+          const last = li.querySelector(".last-check");
+          if (last) last.remove();
+        }
         const icon = { ok: "✓", warn: "!", fail: "✕" };
         checkBox.replaceChildren(el("ul", { class: "plain check-lines" }, out.lines.map((l) => el("li", { class: "check-line st-" + l.status }, [
           el("span", { class: "check-icon", "aria-hidden": "true", text: icon[l.status] || "" }),
@@ -166,8 +174,9 @@
           } } }) : null]) : el("p", { class: "hint", text: "Only Insights admins connect Blackbaud." }),
         connectMsg,
       ]),
-      step(conn ? "todo" : "wait", "Check what Insights can read", [
+      step(!conn ? "wait" : !D.access_check ? "todo" : D.access_check.ok ? "ok" : "warn", "Check what Insights can read", [
         el("p", { text: "Tries each read Insights needs, once, and says what to do about any that fail. Nothing is changed anywhere." }),
+        D.access_check ? el("p", { class: "muted small last-check", text: "Last checked " + when(D.access_check.at) + " by " + D.access_check.by + (D.access_check.ok ? ": everything needed worked." : ": something needed failed. Check again after fixing it.") }) : null,
         el("div", { class: "copy-row" }, [checkBtn]), checkBox,
       ]),
       step(conn && (D.config.terms || {})[year] ? "ok" : (conn ? "todo" : "wait"), "Your school's choices", [choicesBlock()]),
@@ -241,14 +250,14 @@
     const drawBlueprints = () => {
       const bps = choices.blueprints || [];
       bpBox.replaceChildren(
-        bps.length ? el("table", { class: "term-map" }, el("tbody", {}, cfg.blueprints.map((b, i) => {
+        bps.length ? el("ul", { class: "plain bp-rows" }, cfg.blueprints.map((b, i) => {
           const pat = el("input", { type: "text", value: b.pattern, placeholder: "e.g. ^CHEM or Algebra", "aria-label": "Courses for this blueprint" });
           pat.addEventListener("input", () => { b.pattern = pat.value; });
           const sel = el("select", { "aria-label": "Blueprint" }, bps.map((x) => el("option", { value: String(x.id), text: x.name + (x.code ? " (" + x.code + ")" : ""), selected: x.id === b.course_id })));
           sel.addEventListener("change", () => { b.course_id = Number(sel.value); b.name = (bps.find((x) => x.id === b.course_id) || {}).name || ""; });
-          return el("tr", {}, [el("td", {}, pat), el("td", { text: "use" }), el("td", {}, sel),
-            el("td", {}, el("button", { type: "button", class: "control quiet", text: "Remove", on: { click: () => { cfg.blueprints.splice(i, 1); drawBlueprints(); } } }))]);
-        }))) : el("p", { class: "muted", text: "Canvas has no blueprint courses in this account yet." }),
+          return el("li", { class: "bp-row" }, [pat, el("span", { class: "muted", text: "use" }), sel,
+            el("button", { type: "button", class: "control quiet", text: "Remove", on: { click: () => { cfg.blueprints.splice(i, 1); drawBlueprints(); } } })]);
+        })) : el("p", { class: "muted", text: "Canvas has no blueprint courses in this account yet." }),
         bps.length ? el("button", { type: "button", class: "control quiet", text: "Add a blueprint", on: { click: () => { cfg.blueprints.push({ pattern: "", course_id: bps[0].id, name: bps[0].name }); drawBlueprints(); } } }) : null);
     };
     drawBlueprints();

@@ -25,6 +25,11 @@
 .bb-choices { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .bb-choices .field { margin: 0; }
 .term-map td, .term-map th { padding: 6px 10px 6px 0; text-align: left; vertical-align: middle; }
+.bp-rows { margin: 4px 0; }
+.bp-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 4px 0; }
+.bp-row input[type="text"] { flex: 1 1 12em; max-width: 18em; }
+.bp-row select { flex: 1 1 14em; max-width: 26em; min-width: 0; }
+.term-map select { max-width: 100%; }
 .levels label { display: inline-flex; gap: 6px; margin: 0 16px 6px 0; align-items: center; }
 
 .plan-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; }

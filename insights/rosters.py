@@ -63,6 +63,7 @@ from .store import StoreError
 bp = Blueprint("rosters", __name__)
 
 CONFIG = "config"
+ACCESS_CHECK = "access_check"  # the last Check access: when, who, and whether every needed read worked
 LINKS = "rosters_links"
 RUNS = "rosters_runs"
 WATCH = "watch"
@@ -935,6 +936,7 @@ def overview():
         "ready": bb.ready(), "connection": conn, "admin": settings_store.is_admin(), "can_run": can_run(),
         "can_record": can_record(), "config": config(), "year": _year(""), "me": bb.my_signin(),
         "runs": [_run_meta(r) for r in runs], "watch": _store().get(bb.COLLECTION, WATCH) or {},
+        "access_check": _store().get(bb.COLLECTION, ACCESS_CHECK),
         "setup": {"redirect_url": s.blackbaud_redirect_url, "application_id": s.blackbaud_client_id,
                   "tool_url": s.tool_base_url, "canvas_scopes": canvas_scopes_missing(),
                   "scopes_enforced": bool(s.api_scopes)},
@@ -1044,7 +1046,12 @@ def check_access():
                              "needs the scopes listed on Setup."})
     lines.append({"label": "Blackbaud calls", "status": "ok",
                   "detail": f"This check used {n(r.calls, 'call')}; the subscription allows 25,000 a day."})
-    return jsonify({"lines": lines})
+    result = {"at": _now(), "by": _me()["name"], "ok": not any(x["status"] == "fail" for x in lines)}
+    try:
+        _store().put(bb.COLLECTION, ACCESS_CHECK, result)
+    except StoreError:
+        pass  # the check itself still answered
+    return jsonify({"lines": lines, "check": result})
 
 
 @bp.route("/api/blackbaud/choices")

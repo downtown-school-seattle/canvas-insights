@@ -164,6 +164,9 @@ def test_check_access_says_what_is_missing(bbapp, fake, admin):
     assert lines[next(k for k in lines if k.startswith("Class rosters"))]["detail"] == "4 sections"
     assert lines["Students' host IDs"]["status"] == "warn" and "Contact Card Manager" in lines["Students' host IDs"]["fix"]
     assert lines["Canvas terms"]["status"] == "ok"
+    # Setup remembers the last check, so the step shows as done (a warning alone doesn't fail it).
+    last = admin.get("/api/blackbaud").get_json()["access_check"]
+    assert last["ok"] is True and last["by"]
     sky = bbapp.extensions["sky"]
     assert all(m == "GET" or p == "/token" for m, p in sky.calls)
 

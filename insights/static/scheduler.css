@@ -75,6 +75,7 @@
 
 .sched-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 8px 0; }
 .sched-row > .control, .sched-row > a.control { white-space: nowrap; }
+@media (max-width: 640px) { .sched-row > .control, .sched-row > a.control { white-space: normal; text-align: left; } }
 .sched-row > input[type="text"] { width: 14em; }
 .sched-row .sched-field { flex: 0 1 16em; }
 

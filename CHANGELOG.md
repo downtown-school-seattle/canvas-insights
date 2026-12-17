@@ -9,6 +9,19 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- UI/UX fixes across today's changes. Academic support: a student's plan no
+  longer sends the meeting notes to the student's browser (the page never
+  showed them, but they were in the data); teachers and advisors see the
+  meeting as plain text instead of greyed-out fields; the quick-note box says
+  its detail goes with the button you pick. Blackbaud Setup remembers the last
+  "Check access" (when, who, whether it worked), so that step shows as done;
+  the blueprint list wraps on a phone. Scheduler: Versions says what it will
+  show before anything is saved; number columns line up with their headers;
+  long buttons wrap on a phone. Everywhere: the Academics and Support menus
+  fit a phone screen and sit above the search box, plain dropdowns look like
+  fields, and grey text is a shade darker to meet contrast guidelines. The
+  4-year plan footer no longer speaks to students on staff pages. *(Hudson)*
+
 - Courses & rosters: new courses can be **ready for teachers**. Setup
   chooses **blueprints** by course code or name (new courses get a "Link to
   the blueprint" change; syncing is a separate, unticked change, since it

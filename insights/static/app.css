@@ -7,7 +7,7 @@
   --paper: #fbfbf9;
   --sheet: #ffffff;
   --graphite: #24272b;
-  --pencil: #686e76;
+  --pencil: #61676f;
   --rule: #e3e3de;
   --rule-strong: #cfd0ca;
   --ink: #1f4e8c;
@@ -42,6 +42,8 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 [hidden] { display: none !important; }
 
 button, select, input { font: inherit; color: inherit; }
+/* A plain select still looks like a field (pages style their own on top). */
+:where(select) { border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sheet); color: var(--graphite); padding: 3px 6px; }
 button { cursor: pointer; }
 
 .app { max-width: 1120px; margin: 0 auto; padding: 20px 20px 56px; }
@@ -57,6 +59,7 @@ h1 { margin: 0; font: 600 26px/1.15 var(--serif); letter-spacing: -0.01em; text-
 .updated { color: var(--pencil); font-size: 13px; }
 
 .control {
+  max-width: 100%;
   border: 1px solid var(--rule-strong); border-radius: var(--radius);
   background: var(--sheet); padding: 6px 12px; font-size: 14px; text-decoration: none; color: var(--graphite);
 }
@@ -801,11 +804,16 @@ table.mix th[scope="row"] { font-weight: 400; }
 .nav-menu > summary::-webkit-details-marker { display: none; }
 .nav-menu > summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; }
 .nav-menu[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
-.nav-menu-list { position: absolute; top: calc(100% + 8px); left: -12px; min-width: 190px; padding: 6px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 30, 50, .12); display: flex; flex-direction: column; }
+.nav-menu-list { position: absolute; z-index: 5; top: calc(100% + 8px); left: -12px; min-width: 190px; padding: 6px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 30, 50, .12); display: flex; flex-direction: column; }
 .nav-menu-list a { padding: 7px 10px; border-radius: 6px; color: var(--graphite); font-size: 14px; }
 .nav-menu-list a:hover, .nav-menu-list a:focus-visible { background: #eef2f8; text-decoration: none; }
 .nav-menu-list a[aria-current="page"] { background: #e8eef7; }
-@media (max-width: 640px) { .app-nav { gap: 4px 14px; } .app-nav .nav-end { margin-left: 0; } .nav-menu-list { left: 0; } }
+@media (max-width: 640px) {
+  .app-nav { gap: 4px 14px; } .app-nav .nav-end { margin-left: 0; }
+  /* On a phone the open menu spans the width under its row, so it never runs off the edge. */
+  .nav-menu { position: static; }
+  .nav-menu-list { left: 0; right: 0; top: auto; margin-top: 8px; }
+}
 .pick-cell { width: 36px; } .start-unit { justify-content: flex-start; padding-top: 10px; } .paste { padding: 8px 0; }
 
 /* People picker (Settings editors, curriculum course editors) */
