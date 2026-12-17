@@ -183,6 +183,9 @@ def test_work_recovery_from_start_to_finish(rapp, fake, noor, teacher):
     assert out["courses"][0]["status"] == "done"
     assert len(out["applied"]["excused"]) == 1 and len(out["applied"]["dates"]) == len(work) - 1
     assert fake.excused[0][2] == DEVON
+    # What the teacher sorted against is kept, so later Canvas changes are caught (watch.py).
+    seen = rapp.extensions["request_store"].get("recovery_plans", pid)["courses"][str(COURSE_ID)]["canvas_seen"]
+    assert {str(w["assignment_id"]) for w in work} <= set(seen)
     assert any(m["recipients"] == [str(DEVON)] for m in fake.messages)
 
     # The student sees one plan and ticks things off.

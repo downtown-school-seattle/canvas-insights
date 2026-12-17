@@ -15,7 +15,7 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner, profile, recovery, settings_page, setup_check, support, usage, web
+from . import api, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner, profile, recovery, settings_page, setup_check, support, usage, watch, web
 from .google import make_calendar
 from .mail import make_notices
 from .store import make_store
@@ -66,7 +66,8 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     )
 
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
-               recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, setup_check.bp, usage.bp, cleanup.bp, web.bp):
+               recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, setup_check.bp, usage.bp, cleanup.bp, web.bp,
+               watch.bp):
         app.register_blueprint(bp)
 
     # A switched-off part of Insights: its pages say so and its API refuses.

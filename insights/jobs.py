@@ -93,6 +93,20 @@ def waiting_by_teacher(store, today: date) -> dict[int, list[dict]]:
             for tid in c.get("teacher_ids") or []:
                 add(tid, {"key": f"absence:{a['id']}:{cid}", "area": "absences", "due": _day(a.get("start")),
                           "line": f"{a.get('student_name', '')}, {c.get('name', '')}: {_when(a.get('start', ''), a.get('end', ''))}"})
+    from .watch import describe
+
+    for collection, area, label in ((ABSENCES, "absences", "approved"), ("recovery_plans", "recovery", "filled in")):
+        for a in store.all(collection):
+            if a.get("status") in ("cancelled", "closed"):
+                continue
+            for cid, c in (a.get("courses") or {}).items():
+                ch = c.get("canvas_changes")
+                if not ch:
+                    continue
+                for tid in c.get("teacher_ids") or []:
+                    add(tid, {"key": f"changed:{a['id']}:{cid}:{ch.get('at', '')}", "area": area, "due": today,
+                              "line": f"Canvas changed since you {label} it: {a.get('student_name', '')}, "
+                                      f"{c.get('name', '')} ({describe(ch)})"})
     for b in store.all(BOOKINGS):
         day = _day(b.get("date"))
         if b.get("status") != "needs_time" or (day and day < today):

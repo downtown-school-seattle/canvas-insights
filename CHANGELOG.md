@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Planned absences and work recovery: when a teacher approves their part of
+  an absence plan or fills in their part of a recovery plan, Insights keeps
+  the Canvas work it showed them. If Canvas changes afterwards (a new
+  assignment in those dates, a due date moved, an assignment deleted), the
+  teacher sees **Canvas changed** on Home, on the plan and in their summary
+  email, with what changed, until they update their part or choose **Mark as
+  reviewed**. Insights checks when teachers open it, a few parts at a time.
+  *(Hudson, suggested by teachers)*
+
 - 4-year plan: sample plans now **fill themselves in**. From what's been
   recorded or planned so far, each later year gets the usual next course in
   each subject, marked *Suggested*. Change any year and the suggestions after
