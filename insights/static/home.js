@@ -67,6 +67,13 @@
     return el("section", { class: "home-summary" }, [el("label", { for: "summaryPick", text: "Summary email of what's waiting for you: " }), sel, " ", msg]);
   }
 
-  I.cached("/api/home", 20000, draw).then(draw)
+  // Then, quietly, check what teachers approved against Canvas (watch.py); if
+  // anything changed, Home is redrawn with it.
+  function watch(d) {
+    if (!d || d.me.student) return;
+    I.api("/api/watch/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+  }
+
+  I.cached("/api/home", 20000, draw).then((d) => { draw(d); watch(d); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 })();

@@ -619,6 +619,27 @@
     ].filter(Boolean));
   }
 
+
+  // Canvas changed since the teacher approved or filled this in (watch.py).
+  function canvasChanges(ch, kind, docId, courseId, canReview, after) {
+    if (!ch) return null;
+    const lines = [];
+    (ch.new || []).forEach((x) => lines.push("New: " + x.name + (x.due_at ? " (due " + new Date(x.due_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ")" : "")));
+    (ch.moved || []).forEach((x) => lines.push("Due date moved: " + x.name + (x.now ? " (now " + new Date(x.now).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ")" : " (no due date now)")));
+    (ch.gone || []).forEach((x) => lines.push("No longer in Canvas for these dates: " + x.name));
+    const msg = el("span", { class: "status", role: "status" });
+    const btn = canReview ? el("button", { type: "button", class: "control", text: "Mark as reviewed", on: { click: async () => {
+      btn.disabled = true;
+      try { await window.Insights.api("/api/watch/reviewed", { kind, id: docId, course_id: courseId }); after(); }
+      catch (e) { btn.disabled = false; msg.textContent = e.message; msg.className = "status error"; }
+    } } }) : null;
+    return el("div", { class: "note-bar canvas-changed", role: "note" }, [
+      el("strong", { text: "Canvas changed since this was set." }),
+      el("ul", { class: "plain" }, lines.map((t) => el("li", { text: t }))),
+      el("p", { class: "muted small", text: canReview ? "Update your part if it should change, or mark it reviewed if it's fine as it is." : "This class's teachers have been told." }),
+      btn, msg]);
+  }
+
   function absenceCourse(a, c, reload) {
     const isStudent = a.relation === "student";
     const editable = isStudent && a.status === "active";
@@ -706,6 +727,7 @@
       ]),
       el("div", { class: "course-body" }, [
         decided,
+        canvasChanges(c.canvas_changes, "absence", a.id, c.course_id, c.can_decide, reload),
         c.teacher_note ? el("blockquote", { class: "note-in-margin" }, [el("p", { text: c.teacher_note }), el("cite", { text: c.decided_by })]) : null,
         c.items_note ? status("error", c.items_note) : null,
         items.length || extras.length || gone.length ? el("ul", { class: "plain items" }, [...items, ...extras, ...gone]) : el("p", { class: "muted", text: "Nothing due in Canvas while the student is out." }),

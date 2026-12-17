@@ -62,6 +62,17 @@ def _requests(me: int, today: date) -> list[dict]:
             for c in (a.get("courses") or {}).values():
                 if c.get("status") == "pending" and me in (c.get("teacher_ids") or []):
                     waiting.append(a.get("student_name", ""))
+        from .watch import describe
+
+        for a in store.query(ABSENCES, "teacher_ids", "array-contains", me):
+            if a.get("status") == "cancelled":
+                continue
+            for c in (a.get("courses") or {}).values():
+                if c.get("canvas_changes") and me in (c.get("teacher_ids") or []):
+                    out.append({"area": "requests", "kind": "teacher", "href": "/requests#absence/" + a["id"],
+                                "title": f"Canvas changed: {a.get('student_name', '')}'s planned absence",
+                                "detail": f"{c.get('name', '')}: {describe(c['canvas_changes'])} since you approved it",
+                                "urgent": True})
         if waiting:
             out.append({"area": "requests", "kind": "teacher", "href": "/requests#teaching",
                         "title": f"{len(waiting)} absence plan{'s' if len(waiting) != 1 else ''} to approve",

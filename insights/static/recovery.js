@@ -288,9 +288,31 @@
     return el("section", { class: "sheet pad rcard", id: "c" + c.course_id }, [
       el("div", { class: "sheet-h-row" }, [el("h2", { class: "sheet-h", text: c.name }), el("span", { class: "state st-" + c.status, text: STATUS[c.status] })]),
       el("p", { class: "muted", text: (c.teacher_names || []).join(", ") + (c.submitted_at ? " · " + shortDate(c.submitted_at) : "") }),
+      canvasChanges(c.canvas_changes, "recovery", p.id, c.course_id, false, null),
       c.items.length ? el("ul", { class: "plain ri-list" }, c.items.map(itemSummary)) : null,
       c.notes ? el("p", { class: "teacher-note", text: c.notes }) : null,
     ]);
+  }
+
+
+  // Canvas changed since the teacher approved or filled this in (watch.py).
+  function canvasChanges(ch, kind, docId, courseId, canReview, after) {
+    if (!ch) return null;
+    const lines = [];
+    (ch.new || []).forEach((x) => lines.push("New: " + x.name + (x.due_at ? " (due " + new Date(x.due_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ")" : "")));
+    (ch.moved || []).forEach((x) => lines.push("Due date moved: " + x.name + (x.now ? " (now " + new Date(x.now).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ")" : " (no due date now)")));
+    (ch.gone || []).forEach((x) => lines.push("No longer in Canvas for these dates: " + x.name));
+    const msg = el("span", { class: "status", role: "status" });
+    const btn = canReview ? el("button", { type: "button", class: "control", text: "Mark as reviewed", on: { click: async () => {
+      btn.disabled = true;
+      try { await window.Insights.api("/api/watch/reviewed", { kind, id: docId, course_id: courseId }); after(); }
+      catch (e) { btn.disabled = false; msg.textContent = e.message; msg.className = "status error"; }
+    } } }) : null;
+    return el("div", { class: "note-bar canvas-changed", role: "note" }, [
+      el("strong", { text: "Canvas changed since this was set." }),
+      el("ul", { class: "plain" }, lines.map((t) => el("li", { text: t }))),
+      el("p", { class: "muted small", text: canReview ? "Update your part if it should change, or mark it reviewed if it's fine as it is." : "This class's teachers have been told." }),
+      btn, msg]);
   }
 
   // The teacher's part: the work Canvas lists, sorted one by one.
@@ -303,6 +325,7 @@
       // Already filled in: a summary, with a way back into editing.
       const edit = el("button", { type: "button", class: "control", text: "Change", on: { click: () => load() } });
       body.replaceChildren(
+        canvasChanges(c.canvas_changes, "recovery", p.id, c.course_id, true, () => location.reload()),
         el("p", { class: "muted", text: "Filled in by " + (c.submitted_by || "a teacher") + (c.submitted_at ? ", " + shortDate(c.submitted_at) : "") + (c.canvas_applied ? ". Canvas updated: " + plural((c.canvas_applied.excused || []).length, "item") + " excused, " + plural((c.canvas_applied.dates || []).length, "new due date") + "." : ".") }),
         c.items.length ? el("ul", { class: "plain ri-list" }, c.items.map(itemSummary)) : el("p", { class: "muted", text: "Nothing to make up." }),
         c.notes ? el("p", { class: "teacher-note", text: c.notes }) : null, el("div", { class: "form-foot" }, edit));

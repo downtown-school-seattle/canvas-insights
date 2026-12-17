@@ -601,6 +601,15 @@ def decide(doc_id: str, course_id: int):
         d["updated_at"] = now
 
     doc = _store().update(ABSENCES, doc_id, change)
+    if decision == "approve":
+        # What the teacher approved against, so later Canvas changes are caught (watch.py).
+        from . import watch
+
+        try:
+            first, last = _window(date.fromisoformat(doc["start"]), date.fromisoformat(doc["end"]))
+            watch.baseline(ABSENCES, doc_id, str(course_id), watch.fingerprint(_course_work(client, course_id, first, last)))
+        except (CanvasError, StoreError) as e:
+            current_app.logger.info("absence %s: couldn't note the Canvas work: %s", doc_id, e)
     c = doc["courses"][str(course_id)]
     verb = "approved your plan" if decision == "approve" else "asked you to change your plan"
     _tell_student(client, doc["student_id"], f"Planned absence: {c['name']}",

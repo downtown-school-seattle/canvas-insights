@@ -999,3 +999,6 @@ table.mix th[scope="row"] { font-weight: 400; }
 .check-lines .hint { margin: 4px 0 0; }
 .check-lines .control { margin-top: 8px; }
 .check-lines > li > div { flex: 1; min-width: 0; }
+.canvas-changed ul { margin: 6px 0; padding-left: 0; }
+.canvas-changed li { margin: 2px 0; }
+.canvas-changed .control { margin-top: 6px; }

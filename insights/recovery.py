@@ -201,6 +201,8 @@ def _course_view(c: dict, rel: str) -> dict:
     items = c.get("items") or []
     out = {k: c.get(k) for k in ("name", "code", "teacher_names", "status", "sessions_missed", "notes",
                                  "submitted_by", "submitted_at", "canvas_applied")}
+    if rel != "student" and c.get("canvas_changes"):
+        out["canvas_changes"] = c["canvas_changes"]
     out["items"] = items if rel != "student" or c.get("status") == "done" else []
     out["counts"] = {d: sum(1 for i in items if i.get("decision") == d) for d in DECISIONS}
     out["done_by_student"] = sum(1 for i in items if i.get("student_done"))
@@ -692,6 +694,16 @@ def save_course(doc_id, course_id):
     saved = _store().update(PLANS, doc_id, change)
     saved["id"] = doc_id
     if share and not not_needed:
+        # What the teacher sorted against, so later Canvas changes are caught (watch.py).
+        from . import watch
+
+        try:
+            watch.baseline(PLANS, doc_id, cid, watch.fingerprint(canvas_work(saved, _client(), course_id), key="assignment_id"))
+            saved = _store().get(PLANS, doc_id)
+            saved["id"] = doc_id
+        except (CanvasError, StoreError) as e:
+            current_app.logger.info("recovery %s: couldn't note the Canvas work: %s", doc_id, e)
+    if share and not not_needed:
         c = saved["courses"][cid]
         n = sum(1 for i in items if i["decision"] in ("required", "modified"))
         from . import notify
@@ -849,6 +861,14 @@ def home_items() -> list[dict]:
                             "title": f"Work recovery for {d.get('student_name', '')}",
                             "detail": "Fill in " + ", ".join(waiting),
                             "urgent": True, "due": d.get("respond_by", "")})
+            from .watch import describe
+
+            for c in (d.get("courses") or {}).values():
+                if c.get("canvas_changes") and me["id"] in (c.get("teacher_ids") or []):
+                    out.append({"area": "recovery", "kind": "teacher", "href": "/recovery#plan/" + d["id"],
+                                "title": f"Canvas changed: {d.get('student_name', '')}'s work recovery",
+                                "detail": f"{c.get('name', '')}: {describe(c['canvas_changes'])} since you filled it in",
+                                "urgent": True})
     if coordinator():
         open_plans = [d for d in store.query(PLANS, "status", "==", "open")]
         waiting = sum(1 for d in open_plans for c in (d.get("courses") or {}).values() if c.get("status") == "waiting")
