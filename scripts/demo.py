@@ -18,6 +18,7 @@
                                   #    /demo/counseling/teacher
                                   # or /demo/eap (the academic support team), /demo/eap/advisor,
                                   #    /demo/eap/teacher, /demo/eap/student
+                                  # or /demo/scheduler (a dean building next year's schedule)
                                   # or /demo/students (an admin), /demo/students/advisor,
                                   #    /demo/students/teacher
 
@@ -36,7 +37,7 @@ from flask import Response, redirect, render_template_string, request, session  
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
-from scripts import curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo  # noqa: E402
+from scripts import curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo, scheduler_demo  # noqa: E402
 from insights import curriculum  # noqa: E402
 from tests.fake_canvas import SECOND_COURSE_ID  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
@@ -332,6 +333,13 @@ def demo_counseling():
 def demo_eap():
     p = flows_demo.DEAN
     return _as(p["id"], p["name"], "morgan@example.org", to="/eap#all")
+
+
+@app.route("/demo/scheduler")
+def demo_scheduler():
+    scheduler_demo.seed(app.extensions["request_store"])
+    p = flows_demo.DEAN
+    return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/scheduler")
 
 
 @app.route("/demo/eap/advisor")

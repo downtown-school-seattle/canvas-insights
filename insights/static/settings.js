@@ -708,6 +708,7 @@
     if (area.key === "admins") return peopleBlock("admins", "Insights admins", "Insights admins name the people for every other area here, change every setting, see every student's requests and run school-wide reads from Canvas. Once anyone is named, a Canvas admin role on its own (such as Advisor) isn't enough." + ((area.owners || []).length ? "" : " Keep at least one."), area.editors);
     if (area.key === "recovery") return peopleBlock("recovery", "Coordinators", "Coordinators start work recovery plans, see every plan and remind teachers. Insights admins can too. Teachers see only their own students' plans; students see their own.", area.editors);
     if (area.key === "eap") return peopleBlock("eap", "Academic support team", "Only these people (for example the Academic Dean and the Director of Student Support) start plans, see every plan and the team's notes, and log contact with families. Insights admins can too. Advisors read their advisees' plans; teachers see a plan only when asked for input.", area.editors);
+    if (area.key === "scheduler") return peopleBlock("scheduler", "Schedulers", "The people who build next year's master schedule (often the Academic Dean). They set up blocks, rooms, teachers and courses, bring in students' requests, build schedules and export them for the school's information system. Insights admins can too. Nobody else sees the scheduler.", area.editors);
     if (area.key === "counseling") return peopleBlock("counseling", "Counselors", "Counselors see every student's college counseling page: questionnaire answers, college lists and recommendation letters. Insights admins can too.", area.editors);
     if (area.key === "evals") return peopleBlock("evals", "Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here.", area.editors);
     return peopleBlock(area.key, "Who can change these", "Insights admins can always change " + names[area.key] + ". These people can too." + (area.key === "curriculum" ? " They're the curriculum leads." : ""), area.editors);
@@ -762,6 +763,7 @@
       : area.key === "recovery" ? roleArea("recovery", "Work recovery", "Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part.", "/recovery", "Open work recovery")
       : area.key === "eap" ? eapArea(area)
       : area.key === "counseling" ? counselingArea(area)
+      : area.key === "scheduler" ? roleArea("scheduler", "Scheduler", "Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports.", "/scheduler", "Open the scheduler")
       : curriculumArea(area);
     view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;

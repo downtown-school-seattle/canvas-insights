@@ -1,0 +1,38 @@
+"""The scheduler's demo: next year's setup and students for the invented
+school in insights/schedule_sample.py, as if the dean had started from this
+year's courses and brought in 4-year plans and a file of incoming students."""
+
+from insights import schedule_sample, scheduler
+
+
+def seed(store) -> None:
+    year = scheduler.next_year()
+    if store.get(scheduler.SETUP, year):
+        return
+    teachers = [{"email": "", "host_id": f"F{i + 100}", "max_sections": 6, "max_per_day": 0, "unavailable": [],
+                 "prefer_free": [], "home_room": "", "note": "", **t} for i, t in enumerate(schedule_sample.TEACHERS)]
+    courses = []
+    for c in schedule_sample.COURSES:
+        courses.append({"bb_code": "", "term": "Y", "sections_max": c.get("sections", 1), "min_size": 0, "blocks": [],
+                        "prefer_blocks": [], "needs": [], "rooms": [], "spread": True, "note": "",
+                        **c, "teachers": [{"id": t, "max": 20} for t in c["teachers"]]})
+    courses[[c["id"] for c in courses].index("chem")]["note"] = "Blocks 1 and 4 so labs don't need resetting around Biology"
+    rooms = [{"capacity": 18, "features": [], "unavailable": [], **r} for r in schedule_sample.ROOMS]
+    store.put(scheduler.SETUP, year, {
+        "year": year, "blocks": schedule_sample.BLOCKS, "rooms": rooms, "teachers": teachers, "courses": courses,
+        "rules": [{**r, "note": "Taught together as a pair"} for r in schedule_sample.RULES],
+        "duties": schedule_sample.DUTIES, "pins": [],
+        "templates": [{"grade": 9, "requests": [{"course": c, "required": True, "alternates": a}
+                                                for c, a in schedule_sample.TRACKS[9]]}],
+        "options": {"time_limit": 45, "seniors_first": True, "plan_statuses": ["approved"]},
+        "export": {}, "updated_by": "Morgan Dean", "updated_at": ""})
+    students = []
+    for i, s in enumerate(schedule_sample.students(per_grade=30)):
+        first, last = s["name"].split(" ", 1)
+        incoming = s["grade"] == 9 and i % 5 == 0
+        students.append({"id": s["id"], "name": s["name"], "first_name": first, "last_name": last, "email": "",
+                         "host_id": str(4000 + i), "canvas_id": 0, "grade": s["grade"],
+                         "source": "import" if incoming else "plan", "incoming": incoming,
+                         "requests": [] if incoming and i % 10 == 0 else s["requests"], "unavailable": [], "note": ""})
+    setup = {"courses": courses, "blocks": schedule_sample.BLOCKS}
+    store.put(scheduler.STUDENTS, year, {"year": year, "students": [scheduler.clean_student(s, setup) for s in students]})
