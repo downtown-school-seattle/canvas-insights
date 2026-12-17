@@ -44,7 +44,8 @@ hours). More in [Trying the demo](docs/DEMO.md).
 - **Scheduler:** next year's master schedule built from students' requests
   (4-year plans, or a file from the SIS for incoming students), with
   teachers, rooms, rules and study hall placed together, exported for the
-  SIS to import.
+  SIS to import. Every save is a version; drafts to try things in, a
+  timeline, side-by-side comparison of setups and builds, and merging back.
 - **Blackbaud (optional):** Canvas's courses, sections and class lists
   compared with Blackbaud's classes and changed only where someone ticks a
   change; planned absences recorded in Blackbaud's attendance; advisories for
@@ -155,6 +156,7 @@ Code map:
 | `insights/recovery.py`, `eap.py` | Work recovery and academic support plans |
 | `insights/planner.py` | 4-year planner |
 | `insights/scheduler.py`, `schedule_solver.py` | Scheduler: setup, imports, exports, and the solver |
+| `insights/schedule_versions.py` | Scheduler versions, drafts, comparing and merging |
 | `insights/blackbaud.py`, `rosters.py`, `attendance.py` | Blackbaud (SKY API): connecting, Courses & rosters, attendance |
 | `insights/counseling.py` | College counseling |
 | `insights/evals.py` | Course evaluations |

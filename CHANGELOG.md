@@ -9,6 +9,20 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Scheduler: **versions and drafts**. Every save keeps a version (restore any
+  of them; the one replaced is kept too). **Make a draft** copies the year
+  to try something in (a purple bar says you're in it); setup, students,
+  builds and exports then use the draft and the main schedule is untouched.
+  **Versions** has a timeline of the main schedule, drafts branching off and
+  merging back, and builds on the version they came from. **Compare** any
+  two of the main schedule, a draft, a version or a build: what changed,
+  field by field, and for builds the totals, the master grid with moved
+  sections marked, and whose schedule changed. **Merge into main** lists the
+  draft's changes to tick; anything the main schedule also changed is a
+  conflict and keeps the main schedule's unless ticked. Builds made in a
+  draft never count for the 4-year plan check. **Upgrading:** none; the first
+  save after deploying starts each year's history. *(Hudson)*
+
 - New **Blackbaud** page (Academics > Blackbaud), optional, with a
   step-by-step **Setup** guide in Insights: what to register in SKY
   Developer (with the values to copy), the subscription key, allowing the
