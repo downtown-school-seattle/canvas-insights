@@ -662,9 +662,11 @@
           it.new_due.error ? "New due date not set in Canvas: " + it.new_due.error : "New due date " + when(it.new_due.due_at) + (it.new_due.applied ? ", set in Canvas" : "")));
       }
       if (deciding) {
-        const due = el("input", { type: "datetime-local", class: "inline-input", "aria-label": "New due date for " + it.name });
-        dueInputs[it.id] = due;
-        bits.push(el("label", { class: "by" }, ["New due date for this student ", due]));
+        // A date, and a time that starts at the course's default due time in Canvas.
+        const date = el("input", { type: "date", class: "inline-input", "aria-label": "New due date for " + it.name });
+        const time = el("input", { type: "time", class: "inline-input", value: c.due_time || "23:59", "aria-label": "Due time for " + it.name });
+        dueInputs[it.id] = { get value() { return date.value ? date.value + "T" + (time.value || c.due_time || "23:59") : ""; } };
+        bits.push(el("label", { class: "by" }, ["New due date for this student ", date, " at ", time]));
       }
       return el("li", { class: it.new ? "is-new" : "" }, bits);
     });

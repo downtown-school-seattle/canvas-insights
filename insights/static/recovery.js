@@ -25,6 +25,10 @@
     const [y, m, d] = iso.split("-").map(Number);
     return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
   }
+  function clock(hhmm) {  // "09:00" -> "9:00 AM", in the reader's style
+    const [h, m] = hhmm.split(":").map(Number);
+    return new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+  }
   function dueText(iso) {
     return new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   }
@@ -337,7 +341,8 @@
     async function load() {
       body.replaceChildren(status("", "Reading the work from Canvas…"));
       let work;
-      try { work = (await api("/api/recovery/plans/" + p.id + "/courses/" + c.course_id + "/work")).items; } catch (e) { body.replaceChildren(status("error", e.message)); return; }
+      let dueTime = "";
+      try { const w = await api("/api/recovery/plans/" + p.id + "/courses/" + c.course_id + "/work"); work = w.items; dueTime = w.due_time || ""; } catch (e) { body.replaceChildren(status("error", e.message)); return; }
       // Items already saved but no longer in the window (extra ones) stay.
       const fromCanvas = new Set(work.map((w) => w.assignment_id));
       const rows = work.concat((c.items || []).filter((i) => !i.assignment_id || !fromCanvas.has(i.assignment_id)));
@@ -365,7 +370,8 @@
             r.due_at ? el("span", { class: "muted", text: "due " + dueText(r.due_at) }) : null, st,
             !r.assignment_id ? el("button", { type: "button", class: "control danger-quiet small wr-remove", text: "Remove", on: { click: () => { state.splice(i, 1); drawRows(); } } }) : null]),
           el("div", { class: "seg-group", role: "radiogroup", "aria-label": "What to do with " + r.name }, radios),
-          r.decision === "required" || r.decision === "modified" ? el("label", { class: "wr-due" }, ["By ", due]) : null,
+          r.decision === "required" || r.decision === "modified" ? el("label", { class: "wr-due" }, ["By ", due,
+            dueTime ? el("span", { class: "muted small", title: "This course's default due time in Canvas", text: "at " + clock(dueTime) }) : null]) : null,
           r.decision && r.decision !== "done" ? note : null,
         ]);
       }

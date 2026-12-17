@@ -14,6 +14,34 @@ from typing import Protocol
 from .canvas import CanvasClient, CanvasPermissionError
 
 
+DUE_TIME_FALLBACK = "23:59"
+DUE_TIME_KEEP = 6 * 3600
+
+
+def default_due_time(client: CanvasClient, course_id: int, cache: dict | None = None) -> str:
+    """A course's default due time in Canvas ("09:00"), the time a date-only
+    due date gets there; the course's own setting, or the account's it
+    inherits. Canvas's own default (11:59 PM) if it can't be read. With a
+    cache (a dict kept for the app), each course is read at most every few hours."""
+    import re
+    import time
+
+    key = (client.base_url, course_id)
+    if cache is not None:
+        hit = cache.get(key)
+        if hit and time.time() - hit[1] < DUE_TIME_KEEP:
+            return hit[0]
+    try:
+        raw = str((client.get(f"/courses/{course_id}/settings") or {}).get("default_due_time") or "")
+    except Exception:  # noqa: BLE001 - a missing setting never stops a due date
+        raw = ""
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2})?", raw.strip())
+    value = f"{int(m.group(1)):02d}:{m.group(2)}" if m and int(m.group(1)) < 24 and int(m.group(2)) < 60 else DUE_TIME_FALLBACK
+    if cache is not None:
+        cache[key] = (value, time.time())
+    return value
+
+
 def parse_time(value: str | None) -> datetime | None:
     if not value:
         return None

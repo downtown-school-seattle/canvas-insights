@@ -173,6 +173,7 @@ def test_teacher_approves_and_sets_a_new_due_date_in_canvas(student, teacher, fa
 
     detail = teacher.get(f"/api/requests/absences/{doc_id}").get_json()
     assert detail["relation"] == "teacher" and detail["courses"][0]["can_decide"]
+    assert detail["courses"][0]["due_time"] == "23:59"  # Canvas's default when the course hasn't another
     assert detail["courses"][0]["items"][0]["plan"] == {"plan": "Finish early", "by": future(7)}
 
     new_due = f"{future(14)}T23:59:00-08:00"

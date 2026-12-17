@@ -168,7 +168,10 @@ def test_work_recovery_from_start_to_finish(rapp, fake, noor, teacher):
     # The teacher finds it through their course, and sees the work from Canvas.
     mine = teacher.get("/api/recovery").get_json()
     assert mine["teaching"][0]["my_waiting"] == 1 and mine["all"] is None
-    work = teacher.get(f"/api/recovery/plans/{pid}/courses/{COURSE_ID}/work").get_json()["items"]
+    fake.courses[COURSE_ID]["default_due_time"] = "09:00:00"  # the school's default in Canvas
+    got = teacher.get(f"/api/recovery/plans/{pid}/courses/{COURSE_ID}/work").get_json()
+    work = got["items"]
+    assert got["due_time"] == "09:00"
     names = [w["name"] for w in work]
     assert "Slope investigation" in names and "Quadratics project" not in names
     assert "Polynomials reflection" not in names  # unpublished
@@ -183,6 +186,11 @@ def test_work_recovery_from_start_to_finish(rapp, fake, noor, teacher):
     assert out["courses"][0]["status"] == "done"
     assert len(out["applied"]["excused"]) == 1 and len(out["applied"]["dates"]) == len(work) - 1
     assert fake.excused[0][2] == DEVON
+    # New dates land at the course's default due time, not 11:59 PM.
+    from datetime import datetime as dt
+
+    dues = [dt.fromisoformat(v.replace("Z", "+00:00")).astimezone(TZ) for (cid, _a, _s), v in fake.overrides.items() if cid == COURSE_ID]
+    assert dues and all((d.hour, d.minute) == (9, 0) for d in dues)
     # What the teacher sorted against is kept, so later Canvas changes are caught (watch.py).
     seen = rapp.extensions["request_store"].get("recovery_plans", pid)["courses"][str(COURSE_ID)]["canvas_seen"]
     assert {str(w["assignment_id"]) for w in work} <= set(seen)
