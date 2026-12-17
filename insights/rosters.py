@@ -139,8 +139,12 @@ def can_record() -> bool:
 
 
 def sees_page() -> bool:
-    if not bb.on() or not (session.get("user") and session.get("desk")) or session.get("student"):
+    if not settings_store.feature_on("blackbaud") or not (session.get("user") and session.get("desk")) \
+            or session.get("student"):
         return False
+    if not bb.ready():
+        # Not set up yet: only Insights admins, for the setup guide.
+        return settings_store.is_admin()
     return can_run() or can_record()
 
 

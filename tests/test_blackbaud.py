@@ -436,3 +436,26 @@ def test_compare_reads_blackbaud_fresh_and_siblings_wait_on_a_suggested_link(bba
     sky.sections = [s for s in sky.sections if s["section"]["lead_section_id"] != 603]
     plan = admin.post("/api/rosters/compare", {"year": y}).get_json()
     assert not any(r["lead"] == 603 for r in plan["rows"])
+
+
+def test_admins_find_the_setup_guide_before_any_keys(make_app, fake):
+    from insights import desk
+
+    desk.forget_courses()
+    app = make_app()   # no Blackbaud keys
+    admin = Person(app, fake, TEACHER_ID, ADMIN_ROLE, "head@school.test", "Avery Admin")
+    home = admin.get("/home").get_data(as_text=True)
+    assert 'href="/blackbaud"' in home
+    tool = next(t for t in admin.get("/api/home").get_json()["tools"] if t["key"] == "blackbaud")
+    assert tool["href"] == "/blackbaud#setup" and "step by step" in tool["text"]
+    d = admin.get("/api/blackbaud").get_json()
+    assert d["ready"] is False and d["connection"] is None
+    teacher = Person(app, fake, 2003, INSTRUCTOR_ROLE, "dean@school.test", "Dana Dean")
+    assert 'href="/blackbaud"' not in teacher.get("/home").get_data(as_text=True)
+    # Switched off, nobody sees it.
+    admin.post("/api/settings/admins", {"values": {"features_off": ["blackbaud"]}})
+    from insights import settings_store
+
+    with app.app_context():
+        settings_store.forget()
+    assert 'href="/blackbaud"' not in admin.get("/home").get_data(as_text=True)
