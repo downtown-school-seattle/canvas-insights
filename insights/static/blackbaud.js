@@ -77,8 +77,26 @@
   // --- Setup: the guide ---------------------------------------------------------------------
 
   function step(state, title, body) {
-    const label = { ok: "Done", warn: "Needs a look", todo: "Next", wait: "Not yet" }[state] || "";
+    const label = { ok: "Done", warn: "Needs a look", todo: "Next", wait: "Not yet", off: "Off" }[state] || "";
     return el("li", { class: "st-" + state }, el("div", {}, [el("h2", { text: title }), el("p", { class: "step-state", text: label }), ...[].concat(body)]));
+  }
+
+  // Step 10. Off unless an admin turns it on: planned absences in Insights
+  // aren't attendance, and families report absences to Blackbaud as usual.
+  function attendanceStep() {
+    const on = !!D.config.record_attendance;
+    const msg = el("p", { class: "status", role: "status" });
+    const flip = el("button", { type: "button", class: "control", text: on ? "Turn it off" : "Turn it on", on: { click: async (ev) => {
+      if (!on && !window.confirm("Let people record planned absences in Blackbaud's attendance? Each record is still sent one at a time, by a person, after they see exactly what will be sent.")) return;
+      const done = busy(ev.target, "Saving…");
+      try { const out = await api("/api/blackbaud/attendance-switch", { on: !on }); D.config = out.config; D.can_record = out.can_record; route(); }
+      catch (e) { say(msg, e.message, "error"); done(); }
+    } } });
+    return [
+      on ? el("p", { text: "On. The people who see every planned absence (Settings → Requests) and Insights admins can record a planned absence in Blackbaud's attendance, one at a time, from the Attendance tab, after seeing exactly what will be sent. Each needs the Attendance Manager role on their own Blackbaud account." })
+        : el("p", { text: "Insights never records attendance in Blackbaud. Planned absences stay in Insights for teachers to plan around, and families report absences to Blackbaud the usual way." }),
+      D.admin ? el("div", { class: "copy-row" }, [flip]) : el("p", { class: "hint", text: "Only Insights admins turn this on or off." }),
+      msg];
   }
 
   function rolesList(have) {
@@ -188,9 +206,7 @@
           copyRow("All of them", s.canvas_scopes.join(" "))])
           : status("ok", s.scopes_enforced ? "The API key already allows everything Courses & rosters does." : "The API key doesn't limit scopes, so nothing to add."),
       ]),
-      step(D.config.excuse_type_id ? "ok" : "wait", "Attendance (optional)", [
-        el("p", { text: "Planned absences can be recorded in Blackbaud's attendance, one record per absence, by the people who see every planned absence (Settings → Requests) and Insights admins. Each needs the Attendance Manager role on their own Blackbaud account. Choose the excuse to use on the Attendance tab." }),
-      ]),
+      step(!D.config.record_attendance ? "off" : D.config.excuse_type_id ? "ok" : "todo", "Recording attendance in Blackbaud (optional)", attendanceStep()),
     ];
     view.replaceChildren(
       el("p", { class: "lede muted", text: "Ten steps, most of them once. Steps 1–5 happen in Blackbaud and Google Cloud; Insights shows what to copy at each one." }),

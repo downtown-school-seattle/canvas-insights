@@ -1,6 +1,11 @@
 """Recording planned absences in Blackbaud's attendance.
 
-The one change Insights makes in Blackbaud (blackbaud.ALLOWED_WRITES). The
+Off unless an Insights admin turns it on (Blackbaud → Setup, step 10): a
+planned absence in Insights is for teachers to plan around, and families
+still report absences to Blackbaud the usual way. While it's off, nobody can
+reach these routes (rosters.can_record).
+
+The one change Insights can make in Blackbaud (blackbaud.ALLOWED_WRITES). The
 people who record attendance (Insights admins, the people who run Requests,
 and those who can see every planned absence) see the planned absences and,
 for each, choose **Record in Blackbaud**: Insights shows exactly what it

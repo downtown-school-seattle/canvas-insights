@@ -6,8 +6,9 @@ Optional. With Blackbaud Education Management connected, Insights can:
   with Blackbaud's classes, and make the differences you tick, as you, in
   Canvas. An alternative to Blackbaud's paid Canvas integration and to
   uploading SIS files by hand.
-- **Attendance:** record a planned absence in Blackbaud's attendance, one
-  record per absence, after you've seen exactly what will be sent.
+- **Attendance (off unless an admin turns it on):** record a planned absence
+  in Blackbaud's attendance, one record per absence, after you've seen exactly
+  what will be sent.
 - **4-year planner:** read advisories into Settings → 4-year planner →
   Advisees.
 - **Scheduler:** fill in teachers' emails and courses' Blackbaud codes.
@@ -23,8 +24,9 @@ behind them.
 - **It reads Blackbaud with an account made for it** (step 5), through the
   SKY API. That connection can only send GET requests: the code has no way to
   send anything else with it, and a test checks.
-- **The one change it makes in Blackbaud** is an attendance record for a
-  planned absence, sent by the person recording it with their **own**
+- **It changes nothing in Blackbaud** unless an Insights admin turns on
+  recording planned absences (step 10). Then the one change it can make is an
+  attendance record for a planned absence, sent by the person recording it with their **own**
   Blackbaud sign-in (they need the Attendance Manager role). Insights keeps
   that sign-in for an hour at most, and never anything that could renew it.
 - **It changes Canvas only where someone ticks a change and applies it**,
@@ -105,10 +107,13 @@ behind them.
    Courses & rosters) need a Canvas admin role. If the API key enforces
    scopes, add the Courses & rosters scopes in docs/SETUP.md to it and to
    `API_SCOPES`; Setup lists any that are missing.
-10. **Attendance (optional).** The people who record planned absences (Insights
-    admins, Requests' editors, and **Can see every planned absence** on
-    Settings → Requests) need **Attendance Manager** on their own Blackbaud
-    accounts. They choose the excuse to use on the Attendance tab.
+10. **Recording attendance (optional, off).** Off unless an Insights admin
+    chooses **Turn it on**: planned absences in Insights aren't attendance,
+    and families report absences to Blackbaud the usual way. If it's on, the
+    people who record planned absences (Insights admins, Requests' editors,
+    and **Can see every planned absence** on Settings → Requests) need
+    **Attendance Manager** on their own Blackbaud accounts, and choose the
+    excuse to use on the Attendance tab.
 
 ## How Courses & rosters matches things
 

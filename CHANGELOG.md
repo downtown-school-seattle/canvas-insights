@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Blackbaud: recording planned absences in Blackbaud's attendance is **off
+  unless an Insights admin turns it on** (Blackbaud → Setup, step 10). While
+  it's off, nobody sees the Attendance tab and Insights refuses to send an
+  attendance record. A planned absence in Insights is for teachers to plan
+  around; families still report absences to Blackbaud the usual way.
+  **Upgrading:** nothing to do; it starts off. *(Hudson)*
+
 - UI/UX fixes across today's changes. Academic support: a student's plan no
   longer sends the meeting notes to the student's browser (the page never
   showed them, but they were in the data); teachers and advisors see the

@@ -1,8 +1,9 @@
 # Registrars and admins: keep Canvas's courses in step with Blackbaud
 
-**Blackbaud** (in the Academics menu) has three tabs: **Courses & rosters**,
-**Attendance** and **Setup**. You'll see it if you're an Insights admin, are
-named for Courses & rosters on the Settings page, or record attendance.
+**Blackbaud** (in the Academics menu) has the tabs **Courses & rosters** and
+**Setup**, and **Attendance** if the school has turned it on. You'll see it if
+you're an Insights admin, are named for Courses & rosters on the Settings
+page, or record attendance.
 Setting it up the first time is on **Setup**, step by step.
 
 ## Before a term, or whenever Blackbaud changes
@@ -60,7 +61,10 @@ Compare again to see what it means for Canvas.
 
 ## Recording planned absences in Blackbaud
 
-On **Blackbaud → Attendance** (Insights admins, Requests' editors, and the
+**Off unless an Insights admin turns it on** (Setup, step 10). A planned
+absence in Insights is for teachers to plan around; it isn't an attendance
+record, and families still report absences to Blackbaud the usual way. If
+the school does turn it on, then on **Blackbaud → Attendance** (Insights admins, Requests' editors, and the
 people who can see every planned absence):
 
 1. **Sign in to Blackbaud** as yourself (it opens a new tab; the sign-in

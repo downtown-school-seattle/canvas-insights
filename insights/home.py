@@ -225,10 +225,11 @@ def tools() -> list[dict]:
         if rosters.sees_page():
             from . import blackbaud
 
-            text = ("Optional: connect Blackbaud, step by step, to check Canvas's courses and rosters against it "
-                    "and record planned absences there." if not blackbaud.ready()
-                    else "Canvas courses and rosters checked against Blackbaud, planned absences recorded "
-                         "in its attendance, and setup." if rosters.can_run()
+            text = ("Optional: connect Blackbaud, step by step, to check Canvas's courses and rosters "
+                    "against it." if not blackbaud.ready()
+                    else "Canvas courses and rosters checked against Blackbaud"
+                         + (", planned absences recorded in its attendance," if rosters.can_record() else "")
+                         + " and setup." if rosters.can_run()
                     else "Record planned absences in Blackbaud's attendance.")
             out.append({"key": "blackbaud", "href": "/blackbaud#setup" if not blackbaud.ready() else "/blackbaud",
                         "title": "Blackbaud", "text": text})
