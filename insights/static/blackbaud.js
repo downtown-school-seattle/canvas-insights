@@ -104,7 +104,7 @@
     const row = (r, optional) => el("li", {}, [
       el("strong", { text: r.name }), optional ? " (if needed)" : "", " — ", r.why, " ",
       have ? (mine.has(r.name.toLowerCase()) ? el("span", { class: "have", text: "✓ has it" }) : el("span", { class: optional ? "muted" : "missing", text: optional ? "not given" : "missing" })) : null]);
-    return el("ul", { class: "roles" }, [...D.roles.read.map((r) => row(r, false)), row(D.roles.host_ids, true)]);
+    return el("ul", { class: "roles" }, D.roles.read.map((r) => row(r, false)));
   }
 
   async function openSignin(purpose, msg) {
@@ -289,13 +289,13 @@
       } catch (e) { say(msg, e.message, "error"); }
       done();
     } } });
-    const idSel = el("select", { "aria-label": "Canvas SIS user IDs are" }, [["", "Work it out at the first compare"], ["user_id", "Blackbaud user IDs"], ["host_id", "Blackbaud host IDs"]].map(([v, t]) => el("option", { value: v, text: t })));
+    const idSel = el("select", { "aria-label": "Canvas SIS user IDs are" }, [["", "Work it out at the first compare"], ["user_id", "Blackbaud user IDs"], ["host_id", "Blackbaud host IDs"], ["student_id", "Blackbaud student IDs"]].map(([v, t]) => el("option", { value: v, text: t })));
     idSel.value = cfg.student_id || "";
     idSel.addEventListener("change", () => { cfg.student_id = idSel.value; });
     choicesBox.replaceChildren(
       choices.errors.length ? status("error", choices.errors.join(" ")) : null,
       el("div", { class: "bb-choices" }, [I.field("School year", yearSel, "Blackbaud calls it " + (choices.blackbaud_year || "…") + ". Terms are chosen per year."),
-        I.field("Canvas's SIS user IDs are", idSel, "Your Canvas SIS IDs hold Blackbaud's student ID: which one?")]),
+        I.field("Canvas's SIS user IDs are", idSel, "Which Blackbaud ID your Canvas SIS user IDs hold. If you're not sure, the first compare works it out.")]),
       el("h3", { class: "sub-h", text: "School levels to bring into Canvas" }), levels,
       el("p", { class: "hint", text: "None ticked means every level." }),
       el("h3", { class: "sub-h", text: "Which Canvas term each Blackbaud term goes in (" + year + ")" }),
@@ -448,7 +448,7 @@
     });
     box.replaceChildren(
       sheet("What's different (" + plan.year + ", Blackbaud's " + plan.blackbaud_year + ")", [
-        el("p", { class: "muted", text: "Compared " + when(plan.at) + " by " + plan.by + ". Students matched on " + (plan.student_id === "host_id" ? "Blackbaud host IDs" : plan.student_id === "user_id" ? "Blackbaud user IDs" : "nothing yet (no Canvas SIS IDs matched)") + " in Canvas's SIS IDs; teachers on email." }),
+        el("p", { class: "muted", text: "Compared " + when(plan.at) + " by " + plan.by + ". Students matched on " + ({ host_id: "Blackbaud host IDs", user_id: "Blackbaud user IDs", student_id: "Blackbaud student IDs" }[plan.student_id] || "nothing yet (no Canvas SIS IDs matched)") + " in Canvas's SIS IDs; teachers on email." }),
         !plan.rows.length ? status("ok", "Canvas matches Blackbaud for these classes.") : null,
         kinds,
         el("div", { class: "plan-head" }, [el("button", { type: "button", class: "control quiet", text: "Tick all shown", on: { click: () => setAll(true) } }),

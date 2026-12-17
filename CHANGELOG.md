@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Blackbaud: students now match when Canvas's SIS user IDs are Blackbaud
+  **host IDs** (or student IDs). Insights read them from Blackbaud's plain
+  user list, which leaves both out, so no student matched; it now reads the
+  extended user list, which has them. IDs also match ignoring spaces, case and
+  leading zeros; "Canvas's SIS user IDs are" can now be student IDs too; and a
+  compare where fewer than half the students match says so. The Contact Card
+  Manager role is no longer needed (SKY API Data Sync is enough), and Check
+  access counts students with host and student IDs. *(Hudson)*
+
 - Blackbaud: recording planned absences in Blackbaud's attendance is **off
   unless an Insights admin turns it on** (Blackbaud → Setup, step 10). While
   it's off, nobody sees the Attendance tab and Insights refuses to send an

@@ -211,15 +211,20 @@ class Reader:
             return body
         return list((body or {}).get("value") or [])
 
-    def users(self, roles: str, **params) -> list[dict]:
-        """GET /v1/users pages by record number, 100 at a time."""
-        out, marker = [], 1
-        for _ in range(200):
-            page = self.values("/v1/users", {"roles": roles, "marker": marker, **params})
-            out += page
-            if len(page) < 100:
+    def users_extended(self, base_role_ids: str) -> list[dict]:
+        """GET /v1/users/extended: up to 1000 users a page; the marker is the
+        last user's ID. (Blackbaud has been known to repeat that user on the
+        next page, so repeats are dropped.)"""
+        out, seen, marker = [], set(), None
+        for _ in range(100):
+            params = {"base_role_ids": base_role_ids, **({"marker": marker} if marker else {})}
+            page = self.values("/v1/users/extended", params)
+            new = [u for u in page if u.get("id") is not None and u["id"] not in seen]
+            seen.update(u["id"] for u in new)
+            out += new
+            if len(page) < 1000 or not new:
                 break
-            marker += len(page)
+            marker = page[-1]["id"]
         return out
 
 
@@ -518,17 +523,26 @@ def role_ids(r: Reader, name: str) -> str:
     return ",".join(ids)
 
 
+STUDENT_BASE_ROLE = 14   # Blackbaud's base role for students
+
+
+def student_base_roles(r: Reader) -> str:
+    """The base role(s) of the Student role (14 at every school we know of)."""
+    ids = sorted({str(x["base_role_id"]) for x in r.values("/v1/roles")
+                  if str(x.get("name") or "").strip().lower() == "student" and x.get("base_role_id")})
+    return ",".join(ids) or str(STUDENT_BASE_ROLE)
+
+
 def students(r: Reader) -> dict[int, dict]:
-    """Every student in Blackbaud: {user id: {"host_id", "email", "name"}}."""
-    roles = role_ids(r, "Student")
-    if not roles:
-        raise BlackbaudRefused("Blackbaud has no role called Student to read students from.", 404)
+    """Every student in Blackbaud: {user id: {"host_id", "student_id",
+    "email", "name"}}. Read from the extended user list: the plain one
+    (/v1/users) leaves host and student IDs out. Needs only SKY API Data Sync."""
     out = {}
-    for u in r.users(roles):
-        if u.get("id") is None:
-            continue
+    for u in r.users_extended(student_base_roles(r)):
         first = u.get("preferred_name") or u.get("nick_name") or u.get("first_name") or ""
-        out[int(u["id"])] = {"host_id": str(u.get("host_id") or ""), "email": str(u.get("email") or "").lower(),
+        out[int(u["id"])] = {"host_id": str(u.get("host_id") or "").strip(),
+                             "student_id": str(u.get("student_id") or "").strip(),
+                             "email": str(u.get("email") or "").lower(),
                              "first_name": first, "last_name": u.get("last_name") or "",
                              "name": f"{first} {u.get('last_name') or ''}".strip()}
     return out
