@@ -56,3 +56,8 @@
 .preview dt { color: var(--pencil); }
 .preview dd { margin: 0; }
 .signin-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+
+.plan-rows .kind.k-blueprint, .plan-rows .kind.k-copy { background: #efe8f6; color: #5b3a7a; }
+.plan-rows .kind.k-sync { background: var(--amber-wash); color: var(--amber); }
+.field-label { font-weight: 600; font-size: 14px; margin: 10px 0 4px; }
+.message-body { white-space: pre-wrap; font: 13px/1.5 var(--sans); background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; }

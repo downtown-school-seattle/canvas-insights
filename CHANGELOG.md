@@ -9,6 +9,17 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Courses & rosters: new courses can be **ready for teachers**. Setup
+  chooses **blueprints** by course code or name (new courses get a "Link to
+  the blueprint" change; syncing is a separate, unticked change, since it
+  reaches every linked course), **copying last year's course** with the same
+  code into a new one (the change names the source), and **term dates** for
+  one-term courses. After applying, **Tell teachers their courses are ready**
+  previews and sends one message per teacher with links to their new
+  courses and where the content came from. **Upgrading:** if your Canvas
+  developer key enforces scopes, add the blueprint and content-copy scopes in
+  docs/SETUP.md (Blackbaud → Setup lists any missing). *(Hudson)*
+
 - Scheduler: **versions and drafts**. Every save keeps a version (restore any
   of them; the one replaced is kept too). **Make a draft** copies the year
   to try something in (a purple bar says you're in it); setup, students,

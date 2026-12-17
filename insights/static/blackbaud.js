@@ -19,6 +19,7 @@
   const KINDS = {
     account: "Canvas account", link: "Link", course: "New course", section: "New section", rename_course: "Rename",
     rename_section: "Rename", teacher: "Teacher", enroll: "Add student", reactivate: "Switch back on", drop: "Make inactive",
+    blueprint: "Blueprint", copy: "Copy last year", sync: "Sync blueprint",
   };
 
   function say(node, text, kind) { node.textContent = text; node.className = "status" + (kind ? " " + kind : ""); }
@@ -234,12 +235,30 @@
       sample.textContent = "For example: course “" + fill(cfg.course_name, v) + "” (" + fill(cfg.course_code, v) + "), section “" + fill(cfg.section_name, v) + "”.";
     };
     const accounts = el("input", { type: "checkbox", checked: cfg.new_accounts, on: { change: (e) => { cfg.new_accounts = e.target.checked; } } });
+    const toggle = (key, text) => el("label", { class: "check" }, [el("input", { type: "checkbox", checked: cfg[key], on: { change: (e) => { cfg[key] = e.target.checked; } } }), " " + text]);
+    cfg.blueprints = (cfg.blueprints || []).slice();
+    const bpBox = el("div");
+    const drawBlueprints = () => {
+      const bps = choices.blueprints || [];
+      bpBox.replaceChildren(
+        bps.length ? el("table", { class: "term-map" }, el("tbody", {}, cfg.blueprints.map((b, i) => {
+          const pat = el("input", { type: "text", value: b.pattern, placeholder: "e.g. ^CHEM or Algebra", "aria-label": "Courses for this blueprint" });
+          pat.addEventListener("input", () => { b.pattern = pat.value; });
+          const sel = el("select", { "aria-label": "Blueprint" }, bps.map((x) => el("option", { value: String(x.id), text: x.name + (x.code ? " (" + x.code + ")" : ""), selected: x.id === b.course_id })));
+          sel.addEventListener("change", () => { b.course_id = Number(sel.value); b.name = (bps.find((x) => x.id === b.course_id) || {}).name || ""; });
+          return el("tr", {}, [el("td", {}, pat), el("td", { text: "use" }), el("td", {}, sel),
+            el("td", {}, el("button", { type: "button", class: "control quiet", text: "Remove", on: { click: () => { cfg.blueprints.splice(i, 1); drawBlueprints(); } } }))]);
+        }))) : el("p", { class: "muted", text: "Canvas has no blueprint courses in this account yet." }),
+        bps.length ? el("button", { type: "button", class: "control quiet", text: "Add a blueprint", on: { click: () => { cfg.blueprints.push({ pattern: "", course_id: bps[0].id, name: bps[0].name }); drawBlueprints(); } } }) : null);
+    };
+    drawBlueprints();
     const save = el("button", { type: "button", class: "control primary", text: "Save choices", on: { click: async (ev) => {
       const done = busy(ev.target, "Saving…");
       try {
         const out = await api("/api/blackbaud/config", { changes: { levels: cfg.levels, terms: { [year]: mapping }, course_name: cfg.course_name,
           course_code: cfg.course_code, section_name: cfg.section_name, skip: cfg.skip, account_id: cfg.account_id,
-          new_accounts: cfg.new_accounts, auth_provider: cfg.auth_provider, student_id: cfg.student_id } });
+          new_accounts: cfg.new_accounts, auth_provider: cfg.auth_provider, student_id: cfg.student_id,
+          blueprints: cfg.blueprints, copy_last_year: cfg.copy_last_year, course_dates: cfg.course_dates } });
         D.config = out.config;
         say(msg, "Saved.", "ok");
       } catch (e) { say(msg, e.message, "error"); }
@@ -266,6 +285,11 @@
         input("skip", "Courses never brought into Canvas", "A pattern on the course code or name, e.g. ^(ADV|STUDY)", { placeholder: "e.g. Advisory|Study hall" }),
         input("account_id", "Canvas account for new courses", "Its number in Canvas (Admin → the account's address). 0 for the main account.", { type: "number", min: "0" })]),
       sample,
+      el("h3", { class: "sub-h", text: "Getting new courses ready for teachers" }),
+      el("p", { class: "hint", text: "Each is offered as a change to tick when a course is created, never done on its own." }),
+      el("p", { class: "field-label", text: "Blueprints: courses whose code or name matches get linked to that blueprint" }), bpBox,
+      toggle("copy_last_year", "A new course without a blueprint can start with last year's course of the same code (copied from the newest one Canvas has)"),
+      toggle("course_dates", "One-term courses open and close with their Blackbaud term's dates"),
       el("h3", { class: "sub-h", text: "Students with no Canvas account" }),
       el("label", { class: "check" }, [accounts, " Offer to create their Canvas accounts (login: their school email; SIS ID: their Blackbaud student ID)"]),
       input("auth_provider", "Their login method", "Canvas's authentication provider ID (Admin → Authentication), e.g. google. Empty: Canvas's default."),
@@ -342,7 +366,8 @@
       el("button", { type: "button", class: "chip", "aria-pressed": String(!kindFilter), on: { click: () => { kindFilter = ""; drawPlan(); } } }, ["Everything ", el("span", { class: "count", text: String(plan.rows.length) })]),
       ...Object.keys(KINDS).filter((k) => counts[k]).map((k) => el("button", { type: "button", class: "chip", "aria-pressed": String(kindFilter === k), on: { click: () => { kindFilter = k; drawPlan(); } } }, [KINDS[k] + " ", el("span", { class: "count", text: String(counts[k]) })]))]);
     const groups = {};
-    rows.forEach((r) => { (groups[r.group || "Canvas accounts"] = groups[r.group || "Canvas accounts"] || []).push(r); });
+    const groupOf = (r) => r.group || (r.kind === "sync" ? "Blueprints" : "Canvas accounts");
+    rows.forEach((r) => { (groups[groupOf(r)] = groups[groupOf(r)] || []).push(r); });
     const rowEl = (r) => {
       const a = applied[r.id];
       const box = el("input", { type: "checkbox", checked: ticked.has(r.id), disabled: a && a.ok });
@@ -406,6 +431,7 @@
           el("span", { class: "hint", text: "Made-inactive, links under 80% and renames start unticked." })]),
         el("div", {}, Object.entries(groups).map(([g, rs]) => el("div", { class: "plan-group" }, [el("h3", { text: g }), el("ul", { class: "plan-rows" }, rs.map(rowEl))]))),
         el("div", { class: "apply-bar" }, [applyBtn, applyMsg])]),
+      tellBlock(),
       (plan.problems || []).length ? sheet("Can't be matched (" + plan.problems.length + ")", el("details", {}, [el("summary", { text: "Show" }), el("ul", { class: "problems" }, plan.problems.map((p) => el("li", { text: p })))]),
         "Fix these in Blackbaud or Canvas (a missing email or SIS ID, usually), then compare again.") : null,
       sheet("Classes (" + (plan.classes || []).length + ")", [
@@ -415,6 +441,32 @@
           el("tbody", {}, classRows)])),
         (plan.skipped || []).length ? el("p", { class: "hint", text: "Left out by your pattern: " + plan.skipped.join(", ") }) : null]),
     );
+  }
+
+  // After applying: one message to each teacher with new courses, previewed first.
+  function tellBlock() {
+    const applied = plan.applied || {};
+    const madeAny = plan.rows.some((r) => (r.kind === "course" || r.kind === "teacher") && (applied[r.id] || {}).ok);
+    if (!madeAny || !plan.id) return null;
+    const box = el("div");
+    const msg = el("p", { class: "status", role: "status" });
+    const preview = el("button", { type: "button", class: "control", text: "Preview the messages", on: { click: async (ev) => {
+      const done = busy(ev.target, "Working them out…");
+      try {
+        const out = await api("/api/rosters/runs/" + plan.id + "/teachers", {});
+        if (!out.messages.length) { box.replaceChildren(status("ok", out.already ? "Every teacher with new courses here has been told." : "No teacher has a new course from this compare.")); done(); return; }
+        const send = el("button", { type: "button", class: "control primary", text: "Send " + plural(out.messages.length, "message"), on: { click: async (e2) => {
+          const done2 = busy(e2.target, "Sending…");
+          try { const r = await api("/api/rosters/runs/" + plan.id + "/teachers", { confirm: true }); box.replaceChildren(status("ok", "Sent " + r.sent + " of " + r.of + ".")); }
+          catch (err) { say(msg, err.message, "error"); done2(); }
+        } } });
+        box.replaceChildren(...out.messages.map((m) => el("details", { class: "preview" }, [el("summary", { text: m.teacher + " · " + plural(m.courses, "course") }),
+          el("p", { class: "small", text: m.subject }), el("pre", { class: "message-body", text: m.body })])), el("div", { class: "copy-row" }, [send]));
+      } catch (e) { say(msg, e.message, "error"); }
+      done();
+    } } });
+    return sheet("Tell teachers their courses are ready", [el("p", { class: "muted", text: "One message to each teacher with a new course from this compare: a link to each course, and whether it's linked to a blueprint, copied from last year, or empty. By email where Insights sends email, otherwise a Canvas message. You see them before anything is sent, and each teacher is told once." }),
+      el("div", { class: "copy-row" }, [preview]), box, msg]);
   }
 
   // --- Attendance --------------------------------------------------------------------------------

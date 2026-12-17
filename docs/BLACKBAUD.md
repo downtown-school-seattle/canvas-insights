@@ -97,6 +97,8 @@ behind them.
      (`{course} ({label})`, where the label is the block, or Blackbaud's
      section identifier), and courses never brought in (advisory, say);
    - the Canvas account new courses go in;
+   - blueprints for courses whose code or name matches, copying last year's
+     course into new ones, and opening one-term courses on their term's dates;
    - whether to create Canvas accounts for students who have none, and their
      login method.
 9. **Canvas permissions.** The people who run Courses & rosters (Settings →

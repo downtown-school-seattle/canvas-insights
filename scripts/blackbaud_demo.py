@@ -33,7 +33,12 @@ def seed(app, fake) -> None:
                 "environment": "Demo School", "connected_by": "Avery Admin", "connected_at": "2026-08-20T16:00:00+00:00",
                 "refreshed_at": "2026-08-20T16:00:00+00:00", "refresh_expires_at": "2027-08-20T16:00:00+00:00"})
     year = f"{first}-{str(first + 1)[-2:]}"
-    store.put(bb.COLLECTION, "config", {"terms": {year: {"Full year": 77}}, "excuse_type_id": 3})
+    store.put(bb.COLLECTION, "config", {"terms": {year: {"Full year": 77}}, "excuse_type_id": 3, "copy_last_year": True,
+                                        "blueprints": [{"pattern": "^CHEM$", "course_id": 950, "name": "Chemistry Blueprint"}]})
+    # A blueprint for new Chemistry courses.
+    if 950 not in fake.courses:
+        fake.courses[950] = fake.blank_course({"id": 950, "name": "Chemistry Blueprint", "course_code": "CHEM-BP",
+                                               "blueprint": True, "enrollment_term_id": 1})
     fake.terms = [{"id": 77, "name": f"{first}-{first + 1}", "sis_term_id": f"T{first}"}]
     # Everyone in the demo course, with Blackbaud user IDs as Canvas SIS IDs.
     algebra = fake.courses[101]

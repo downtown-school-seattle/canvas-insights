@@ -156,6 +156,12 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:PUT|/api/v1/sections/:id`
    - `url:POST|/api/v1/accounts/:account_id/users`
 
+   Courses & rosters' blueprints and copying last year's course (optional):
+   - `url:GET|/api/v1/courses/:course_id/blueprint_templates/:template_id/associated_courses`
+   - `url:PUT|/api/v1/courses/:course_id/blueprint_templates/:template_id/update_associations`
+   - `url:POST|/api/v1/courses/:course_id/blueprint_templates/:template_id/migrations`
+   - `url:POST|/api/v1/courses/:course_id/content_migrations`
+
    After updating Insights, check the changelog for new scopes: a call Canvas
    doesn't allow fails for that one feature.
 
