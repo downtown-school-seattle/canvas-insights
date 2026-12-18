@@ -297,6 +297,7 @@ def me():
     teaching = my_courses(client, "teacher")
     if teaching:
         session["staff"] = True  # shows the Scope & sequence link everywhere
+    from . import accommodation_tags
     return jsonify({
         "me": _me(),
         "admin": _is_admin(),
@@ -309,6 +310,9 @@ def me():
         "student_invites": _students_on(),
         "options": {
             "accommodations": list(s.accommodations),
+            # What this student may book: their tags' accommodations, if the
+            # school bases them on differentiation tags.
+            "mine": accommodation_tags.offered(_store(), _me()["id"]),
             "accommodation_notes": dict(s.accommodation_notes),
             "start_times": [{"time": t, "label": label} for t, label in s.test_start_times],
             "blocks": {name: list(b) for name, b in s.test_blocks},
@@ -735,7 +739,11 @@ def create_booking():
     course = mine.get(int(body["course_id"])) if str(body.get("course_id", "")).isdigit() else None
     if course is None:
         raise Refusal(400, "Choose one of your current courses.")
-    accs = [a for a in s.accommodations if a in (body.get("accommodations") or [])]
+    from . import accommodation_tags
+    mine = accommodation_tags.offered(_store(), _me()["id"])
+    if mine["state"] == "tags" and not mine["accommodations"]:
+        raise Refusal(400, "There are no test accommodations on file for you. If that's wrong, talk to the academic support team.")
+    accs = [a for a in mine["accommodations"] if a in (body.get("accommodations") or [])]
     if not accs:
         raise Refusal(400, "Choose at least one accommodation.")
     day = _date(body.get("date"))
@@ -760,6 +768,9 @@ def create_booking():
                        "name": _text(body.get("assessment_name"), 255)},
         "date": str(day), "start": first, "second_start": second if first else "",
         "custom_request": custom, "accommodations": accs, "note": _text(body.get("note")),
+        # "tags": checked against their differentiation tags; "unread": tags
+        # weren't read yet, so the teacher checks; "off": the school's list.
+        "accommodations_from": mine["state"],
         # Kept with the booking, so a later settings change doesn't alter it.
         "blocks": list(s.blocks_for(accs)), "status": "needs_time" if not first else "scheduled",
         "event_ids": [], "created_at": _iso(_now()), "updated_at": _iso(_now()),
@@ -860,8 +871,8 @@ def _chunks(values: list, size: int = 30):
 
 def _booking_summary(doc: dict) -> dict:
     keep = ("id", "student_id", "student_name", "course_id", "course_name", "teacher_names", "assessment",
-            "date", "start", "second_start", "custom_request", "accommodations", "note", "blocks", "status",
-            "created_at")
+            "date", "start", "second_start", "custom_request", "accommodations", "accommodations_from", "note", "blocks",
+            "status", "created_at")
     out = {k: doc.get(k) for k in keep}
     out["invited"] = bool(doc.get("event_ids"))
     return out

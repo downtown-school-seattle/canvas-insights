@@ -325,6 +325,58 @@ def test_only_listed_accommodations_and_own_courses(student):
     assert book(student, start="09:13").status_code == 400
 
 
+def use_tags(app, mapping, holders=None):
+    """Settings → Requests: these tags count as these accommodations; and,
+    unless holders is None, Student support has read who has which tags."""
+    from insights import accommodation_tags, settings_store
+
+    with app.app_context():
+        settings_store.save("requests", {"accommodation_tags": [{"key": k, "label": k, "as": a} for k, a in mapping.items()]}, "test")
+        if holders is not None:
+            app.extensions["request_store"].put(accommodation_tags.COLLECTION, accommodation_tags.HOLDERS,
+                                                {"students": {str(k): v for k, v in holders.items()}, "read_at": 1})
+
+
+def test_accommodations_come_from_differentiation_tags(student, desk_app):
+    use_tags(desk_app, {"accommodations › extended time": "Time and a Half", "accommodations › split test": "Double Time",
+                        "accommodations › cue tool": "Cue Tool"},
+             {DEVON: ["accommodations › extended time", "accommodations › cue tool", "reading group"]})
+    mine = student.get("/api/requests/me").get_json()["options"]["mine"]
+    # Only Devon's, in the school's order; tags that aren't chosen never show.
+    assert mine == {"state": "tags", "accommodations": ["Time and a Half", "Cue Tool"], "read_at": 1}
+    assert book(student, accommodations=["Double Time"], start="08:25", second_start="11:00").status_code == 400
+    resp = book(student, accommodations=["Time and a Half", "Cue Tool"])
+    assert resp.status_code == 201, resp.data
+    doc = desk_app.extensions["request_store"].get("bookings", resp.get_json()["id"])
+    assert doc["accommodations"] == ["Time and a Half", "Cue Tool"] and doc["accommodations_from"] == "tags"
+
+
+def test_no_tags_on_file_means_no_booking(student, desk_app):
+    use_tags(desk_app, {"accommodations › extended time": "Time and a Half"}, {12345: ["accommodations › extended time"]})
+    assert student.get("/api/requests/me").get_json()["options"]["mine"]["accommodations"] == []
+    resp = book(student)
+    assert resp.status_code == 400 and "no test accommodations on file" in resp.get_json()["message"]
+
+
+def test_before_tags_are_read_the_teacher_checks(student, teacher, desk_app):
+    use_tags(desk_app, {"accommodations › extended time": "Time and a Half", "accommodations › split test": "Double Time"})
+    mine = student.get("/api/requests/me").get_json()["options"]["mine"]
+    assert mine["state"] == "unread" and mine["accommodations"] == ["Time and a Half", "Double Time"]
+    assert book(student).status_code == 201
+    assert teacher.get("/api/requests").get_json()["teaching"]["bookings"][0]["accommodations_from"] == "unread"
+
+
+def test_a_tag_must_count_as_a_listed_accommodation(desk_app):
+    from insights import settings_store
+
+    with desk_app.app_context():
+        with pytest.raises(settings_store.Invalid, match="isn't on the list"):
+            settings_store.save("requests", {"accommodation_tags": [{"key": "x", "label": "X", "as": "Extra recess"}]}, "test")
+        with pytest.raises(settings_store.Invalid, match="isn't on the list"):
+            settings_store.save("requests", {"accommodations": ["Double Time"],
+                                             "accommodation_tags": [{"key": "x", "label": "X", "as": "Time and a Half"}]}, "test")
+
+
 def test_assessments_lists_summatives_first(student):
     items = student.get("/api/requests/assessments?course=101").get_json()["items"]
     assert items[0]["name"] == "Quadratics project"

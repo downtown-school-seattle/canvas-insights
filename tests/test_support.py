@@ -86,6 +86,13 @@ def test_school_list_combines_courses(sflow, fake):
     assert concern == sorted(concern, reverse=True)
     assert devon["concern"] > 0 and data["students"][-1]["concern"] == 0
     assert "Extended time" in data["tags"]
+    # The tags are written down for the booking form, which students can't read them for.
+    from insights import accommodation_tags
+    store = sflow.client.application.extensions["request_store"]
+    cat = accommodation_tags.catalog(store)
+    ext = next(t for t in cat["tags"] if t["label"].endswith("Extended time"))
+    holders = store.get(accommodation_tags.COLLECTION, accommodation_tags.HOLDERS)["students"]
+    assert any(ext["key"] in keys for keys in holders.values()) and ext["students"] >= 1 and cat["read_by"]
     # No comment text in the list.
     assert "feedback" not in data["students"][0]
 

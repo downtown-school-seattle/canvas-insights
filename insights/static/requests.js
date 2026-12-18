@@ -158,6 +158,7 @@
           el("strong", { text: day(b.date) + " · " + bookingTime(b) }),
           el("span", { class: "muted", text: (who === "mine" ? "" : b.student_name + " · ") + b.course_name + (b.assessment && b.assessment.name ? " · " + b.assessment.name : "") }),
           b.custom_request ? el("span", { class: "muted", text: "Student's note: " + b.custom_request }) : null,
+          b.accommodations_from === "unread" && who !== "mine" ? el("span", { class: "muted", text: "Chosen by the student before Insights had read differentiation tags: check they're on file." }) : null,
         ]),
         el("span", { class: "req-courses" }, b.accommodations.map((a) => el("span", { class: "acc", text: a }))),
         el("span", { class: "req-side" }, [bookingBadge(b), actions]),
@@ -372,7 +373,13 @@
     const assessment = el("select", { disabled: true }, el("option", { value: "", text: "Choose a class first" }));
     const otherName = el("input", { type: "text", placeholder: "What's the test?", hidden: true, maxlength: "255" });
     const date = el("input", { type: "date", required: true, min: todayIso() });
-    const accBoxes = o.accommodations.map((a) => el("input", { type: "checkbox", value: a }));
+    // From differentiation tags, when the school uses them: only this
+    // student's accommodations, already ticked.
+    const mine = o.mine || { state: "off", accommodations: o.accommodations };
+    const accList = mine.state === "off" ? o.accommodations : mine.accommodations;
+    const accBoxes = accList.map((a) => el("input", { type: "checkbox", value: a, checked: mine.state === "tags" }));
+    const accHint = mine.state === "tags" ? el("p", { class: "hint", text: "Your accommodations on file. Untick any you don't need for this test." })
+      : mine.state === "unread" ? el("p", { class: "hint", text: "Choose the accommodations you have. Your teacher will check them." }) : null;
     const accNotes = el("ul", { class: "notes" });
     const startName = "start-" + Math.random().toString(36).slice(2);
     const starts = [...o.start_times.map((t) => ({ value: t.time, label: t.label })), { value: "", label: "None of these times work for me" }];
@@ -444,7 +451,7 @@
         el("div", { class: "field" }, [el("label", { for: "assess", text: "Test" }), assessment, otherName]),
         field("Date", date),
       ]),
-      el("fieldset", { class: "field" }, [el("legend", { text: "Accommodations" }), el("div", { class: "checks" }, accBoxes.map((b, i) => el("label", { class: "check" }, [b, " " + o.accommodations[i]]))), accNotes]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Accommodations" }), accHint, el("div", { class: "checks" }, accBoxes.map((b, i) => el("label", { class: "check" }, [b, " " + accList[i]]))), accNotes]),
       el("fieldset", { class: "field" }, [el("legend", { text: "Start time" }), el("div", { class: "checks" }, startRadios.map((r, i) => el("label", { class: "check" }, [r, " " + starts[i].label]))), el("p", { class: "hint", text: "Tests start and finish the same day." + (o.test_time_note ? " " + o.test_time_note : "") })]),
       secondField, customField,
       field("Note for your teacher", note),
@@ -477,6 +484,14 @@
       } catch (err) { done(); result.replaceChildren(status("error", err.message)); }
     });
     update();
+    if (mine.state === "tags" && !accList.length) {
+      // Nothing on file: say so plainly instead of a form that can't be sent.
+      view.replaceChildren(el("section", { class: "sheet req-form" }, [
+        el("h2", { class: "sheet-h", text: "Book test accommodations" }),
+        status("", "There are no test accommodations on file for you. If you think that's wrong, talk to the academic support team; once they're added in Canvas, you can book here."),
+        el("div", { class: "form-foot" }, el("a", { href: "#mine", class: "control quiet", text: "Back" }))]));
+      return;
+    }
     view.replaceChildren(form);
   }
 

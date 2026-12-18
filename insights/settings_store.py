@@ -406,6 +406,26 @@ def _blocks(v):
     return out
 
 
+def _tag_map(v):
+    """Differentiation tags that count as accommodations: [{key, label, as}]."""
+    if not isinstance(v, list):
+        raise Invalid("should be a list of tags")
+    out, seen = [], set()
+    for row in v:
+        if not isinstance(row, dict):
+            raise Invalid("should be a list of tags")
+        key, label, acc = _text(row.get("key"), 300).lower(), _text(row.get("label"), 300), _text(row.get("as"))
+        if not key or key in seen:
+            continue
+        if not acc:
+            raise Invalid(f"say which accommodation “{label or key}” counts as")
+        seen.add(key)
+        out.append({"key": key, "label": label or key, "as": acc})
+    if len(out) > 60:
+        raise Invalid("can have up to 60 tags")
+    return out
+
+
 def _notes(v):
     if not isinstance(v, dict):
         raise Invalid("should be a note for each accommodation")
@@ -451,6 +471,9 @@ FIELDS: dict[str, Field] = {
     "test_blocks": Field("requests", "Extended-time sittings", _blocks,
                          lambda v: tuple((k, tuple(m)) for k, m in _blocks(v).items()),
                          lambda v: {k: list(m) for k, m in v}),
+    "accommodation_tags": Field("requests", "Accommodations from differentiation tags", _tag_map,
+                                lambda v: tuple((r["key"], r["label"], r["as"]) for r in _tag_map(v)),
+                                lambda v: [{"key": k, "label": label, "as": a} for k, label, a in v]),
     "test_start_times": Field("requests", "Test start times", _times,
                               lambda v: tuple((r["time"], r["label"]) for r in _times(v)),
                               lambda v: [{"time": t, "label": label} for t, label in v]),
@@ -524,6 +547,12 @@ def _check_requests(new: dict, current: SchoolSettings) -> None:
         new["accommodation_notes"] = {k: v for k, v in new["accommodation_notes"].items() if k in accs}
     if "test_blocks" in new:
         new["test_blocks"] = {k: v for k, v in new["test_blocks"].items() if k in accs}
+    # Each chosen tag must count as an accommodation that's on the list.
+    tagmap = new.get("accommodation_tags", [{"key": k, "label": label, "as": a} for k, label, a in current.accommodation_tags])
+    lost = [t["label"] for t in tagmap if t["as"] not in accs]
+    if lost:
+        raise Invalid("Accommodations from differentiation tags: " + ", ".join(f"“{x}”" for x in lost)
+                      + " counts as an accommodation that isn't on the list any more.")
     if "absence_reasons" in new and not new["absence_reasons"]:
         raise Invalid("Absence reasons: keep at least one.")
 

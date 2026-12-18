@@ -8,6 +8,9 @@ in-class test or quiz coming up.
 3. Pick the class, then the test from the list. (If it isn't listed, type
    its name.)
 4. Check the accommodations you'll use, like Time and a Half or a Cue Tool.
+   If your school uses your accommodations on file, they're listed and
+   already checked: untick any you don't need for this test. (If none are
+   on file and you think that's wrong, talk to the academic support team.)
    Some show a note when you check them: read it, for example to hand your
    Cue Tool to your teacher a day ahead.
 5. Choose the date and a start time. If none of the times work, explain what
