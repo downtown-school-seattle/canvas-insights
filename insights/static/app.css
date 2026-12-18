@@ -547,7 +547,7 @@ a.req-row:hover strong { text-decoration: underline; text-underline-offset: 3px;
 .items > li.is-new { background: linear-gradient(90deg, var(--ink-wash), transparent 70%); padding-left: 6px; border-radius: 4px; }
 .item-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
 .plan-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
-.by { font-size: 13px; color: var(--pencil); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.by { font-size: 13px; color: var(--pencil); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; flex-wrap: wrap; max-width: 100%; }
 .by input, .inline-input { padding: 5px 8px; border: 1px solid var(--rule-strong); border-radius: var(--radius); font: inherit; font-size: 13.5px; }
 .plan-text { margin: 0; font-size: 14px; }
 .plan-text.error { color: var(--red); }
@@ -1104,3 +1104,5 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .full-h p { margin: 2px 0 0; }
 .asked-item .status:empty { display: none; }
 .asked-node > .sheet { margin: 0; }
+.asked-list > li { min-width: 0; }
+@media (max-width: 520px) { .asked { padding: 12px 10px; } }
