@@ -838,7 +838,7 @@
   // --- Vertical alignment ----------------------------------------------------------
 
   function deptPicker(active, base, suffix) {
-    const sel = el("select", { id: "dept", on: { change: (e) => { location.hash = base + "/" + encodeURIComponent(e.target.value) + (suffix ? "/" + encodeURIComponent(suffix) : ""); } } },
+    const sel = el("select", { id: "dept", "data-filter": "", on: { change: (e) => { location.hash = base + "/" + encodeURIComponent(e.target.value) + (suffix ? "/" + encodeURIComponent(suffix) : ""); } } },
       data.departments.map((d) => el("option", { value: d, text: d, selected: d === active })));
     return el("label", { class: "inline-pick", for: "dept" }, ["Department ", sel]);
   }
@@ -854,7 +854,7 @@
     const used = new Set(courses.flatMap((c) => c.page.units.flatMap((u) => checksOf(u, kind.id).map((x) => x.id))));
     const groups = groupsFor(kind, dept, used);
     const hidden = courses.filter((c) => c.page.private).length;
-    const kindSel = el("select", { id: "kind", on: { change: (e) => { location.hash = "#align/" + encodeURIComponent(dept) + "/" + encodeURIComponent(e.target.value); } } },
+    const kindSel = el("select", { id: "kind", "data-filter": "", on: { change: (e) => { location.hash = "#align/" + encodeURIComponent(dept) + "/" + encodeURIComponent(e.target.value); } } },
       kinds().map((k) => el("option", { value: k.id, text: k.name, selected: k.id === kind.id })));
     const noun = kind.name.toLowerCase();
     const parts = [
@@ -941,7 +941,7 @@
       return;
     }
     const item = items.find((i) => i.id === itemId) || items[0];
-    const pick = el("select", { id: "item", on: { change: (e) => { location.hash = "#across/" + encodeURIComponent(kind.id) + "/" + encodeURIComponent(e.target.value); } } },
+    const pick = el("select", { id: "item", "data-filter": "", on: { change: (e) => { location.hash = "#across/" + encodeURIComponent(kind.id) + "/" + encodeURIComponent(e.target.value); } } },
       items.map((i) => el("option", { value: i.id, text: i.name + (i.department ? " (" + i.department + ")" : ""), selected: i.id === item.id })));
     const byDept = data.departments.map((dept) => {
       const rows = [];
@@ -991,7 +991,7 @@
 
   function renderProgress() {
     renderNav("progress");
-    const t = el("table", { class: "progress" }, [el("thead", {}, el("tr", {}, ["Department", "Courses", "Started", "Units written", "Ready for review", "Reviewed", "On department lists"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h }))))]);
+    const t = el("table", { class: "progress", "data-sort": "curriculum-progress" }, [el("thead", {}, el("tr", {}, ["Department", "Courses", "Started", "Units written", "Ready for review", "Reviewed", "On department lists"].map((h, i) => el("th", { scope: "col", class: i ? "num" : null, text: h }))))]);
     const tb = el("tbody");
     for (const dept of data.departments) {
       const dc = deptCourses(dept);
@@ -1387,7 +1387,7 @@
       if (kind.per_department) {
         const depts = [""].concat(data.departments.filter((x) => x !== "Other"));
         d = depts.includes(d || "") ? (d || "") : "";
-        const pick = el("select", { id: "listdept", on: { change: (e) => renderLists(kind.id, e.target.value) } },
+        const pick = el("select", { id: "listdept", "data-filter": "", on: { change: (e) => renderLists(kind.id, e.target.value) } },
           depts.map((x) => el("option", { value: x, text: x || "School-wide", selected: x === d })));
         parts.push(el("label", { class: "inline-pick", for: "listdept" }, ["Whose list ", pick]));
       }

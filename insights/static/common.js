@@ -67,7 +67,7 @@
 
   async function api(path, body, opts) {
     opts = opts || {};
-    const init = { credentials: "same-origin", headers: {} };
+    const init = { credentials: "same-origin", headers: {}, insightsQuiet: !!opts.quiet };
     if (body !== undefined) {
       init.method = "POST";
       init.headers["Content-Type"] = "application/json";
@@ -91,7 +91,7 @@
     const hit = cacheRead(path, maxAge || 120000);
     if (hit) {
       if (fresh) {
-        api(path, undefined, { cache: true }).then((d) => {
+        api(path, undefined, { cache: true, quiet: true }).then((d) => {
           if (JSON.stringify(d) !== JSON.stringify(hit)) fresh(d);
         }).catch(() => {});
       }
@@ -259,7 +259,7 @@
         const path = FIRST[new URL(a.href, location.href).pathname];
         if (!path || seen.has(path) || a.getAttribute("aria-current") === "page" || cacheRead(path, 60000)) return;
         seen.add(path);
-        api(path, undefined, { cache: true }).catch(() => {});
+        api(path, undefined, { cache: true, quiet: true }).catch(() => {});
       };
       a.addEventListener("pointerenter", go, { once: true });
       a.addEventListener("focus", go, { once: true });
@@ -303,7 +303,302 @@
     else window.prompt("Copy:", text);
   }
 
-  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user };
+  // --- Waiting: a thin bar while Insights is busy with the server ---------
+  // Every request to Insights goes through fetch, so this covers every page
+  // without each one doing it. Background reads pass insightsQuiet.
+
+  let inflight = 0, showT = null, slowT = null, actBar = null, slowNote = null;
+  function activityEls() {
+    if (actBar || !document.body) return;
+    actBar = el("div", { class: "activity", hidden: true, "aria-hidden": "true" });
+    slowNote = el("p", { class: "activity-slow", role: "status", hidden: true });
+    document.body.append(actBar, slowNote);
+  }
+  function started() {
+    if (++inflight > 1) return;
+    activityEls();
+    if (!actBar) return;
+    clearTimeout(showT); clearTimeout(slowT);
+    showT = setTimeout(() => { actBar.hidden = false; }, 300);
+    slowT = setTimeout(() => {
+      slowNote.textContent = "Still working… Canvas and Blackbaud can take a while. This page updates when it's done.";
+      slowNote.hidden = false;
+    }, 6000);
+  }
+  function finished() {
+    inflight = Math.max(0, inflight - 1);
+    if (inflight) return;
+    clearTimeout(showT); clearTimeout(slowT);
+    if (actBar) { actBar.hidden = true; slowNote.hidden = true; }
+  }
+
+  // --- Saving: what's not saved yet, and what just was -------------------
+  // Many forms save with one button at the foot of a long page, and a few
+  // fields save themselves. After an edit, a bar at the bottom of the
+  // screen says what isn't saved and offers that section's own Save button;
+  // after a save it says when. Filters (search boxes, [data-filter]) and
+  // row pickers aren't edits. Leaving with unsaved changes asks first.
+
+  const SAVE_RE = /^(save|submit|send|update|share|approve|record|post)\b/i;
+  const AREA = ".sheet, section, form, fieldset, details, dialog, .card";
+  const visible = (n) => !!(n && n.isConnected && n.getClientRects().length && !n.closest("[hidden]"));
+  let dirty = null, lastEdit = 0, lastClick = 0, lastField = null, saving = false, saveBar = null, toastEl = null, toastT = null;
+
+  function isFilter(t) {
+    if (t.matches("input[type=search], input[type=file], [data-filter]") || t.closest("[data-filter], [data-nosave], .app-nav, .filters, .list-tools, .tools, .table-find, .plan-kinds")) return true;
+    if (t.type === "checkbox" && (t.closest(".pick-cell, .pick-col, th, .plan-rows") || /^(select|tick) /i.test(t.getAttribute("aria-label") || ""))) return true;
+    return false;
+  }
+  function saveButtonFor(field) {
+    for (let n = field.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (!n.matches(AREA + ", main, #view")) continue;
+      const b = [...n.querySelectorAll("button")].find((x) => !x.disabled && visible(x) && SAVE_RE.test(x.textContent.trim()));
+      if (b) {
+        const h = n.querySelector("h1, h2, h3, legend, summary");
+        return { button: b, area: n, name: h ? (h.innerText || h.textContent).trim().replace(/\s+/g, " ").slice(0, 60) : "" };
+      }
+      if (n.matches("main, #view")) break;
+    }
+    return null;
+  }
+  function saveBarEl() {
+    if (saveBar) return saveBar;
+    saveBar = el("div", { class: "savebar", role: "region", "aria-label": "Saving", hidden: true });
+    document.body.append(saveBar);
+    return saveBar;
+  }
+  const timeNow = () => new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  function drawSaveBar(state, text) {
+    const bar = saveBarEl();
+    bar.className = "savebar " + state;
+    if (state === "hidden") { bar.hidden = true; return; }
+    const parts = [el("span", { class: "savebar-text", role: "status", text })];
+    if (state === "dirty" || state === "error") {
+      parts.push(el("button", { type: "button", class: "control primary", text: dirty ? dirty.label : "Save", on: { click: pressSave } }),
+        el("button", { type: "button", class: "control quiet", text: "Show me", on: { click: showSave } }),
+        el("button", { type: "button", class: "savebar-x", "aria-label": "Hide this until the next change", text: "×", on: { click: () => { bar.hidden = true; } } }));
+    }
+    bar.replaceChildren(...parts);
+    bar.hidden = false;
+  }
+  function liveButton() {
+    if (!dirty) return null;
+    if (visible(dirty.button)) return dirty.button;
+    const again = lastField && lastField.isConnected ? saveButtonFor(lastField) : null;
+    if (again) { Object.assign(dirty, again); return again.button; }
+    return null;
+  }
+  function pressSave() {
+    const b = liveButton();
+    if (!b) { dirty = null; drawSaveBar("hidden"); return; }
+    b.click();
+  }
+  function showSave() {
+    const b = liveButton();
+    if (!b) return;
+    b.scrollIntoView({ block: "center", behavior: "smooth" });
+    b.focus({ preventScroll: true });
+  }
+  function onEdit(e) {
+    const t = e.target;
+    if (!(t instanceof Element) || !t.matches("input, textarea, select") || isFilter(t) || !t.closest("main, #view")) return;
+    lastEdit = Date.now(); lastField = t;
+    const found = saveButtonFor(t);
+    if (!found) return;
+    // Name the part being edited, not the (often page-wide) form it saves with.
+    const own = t.closest(AREA);
+    const h = own && own.querySelector("h1, h2, h3, legend, summary");
+    const label = found.button.textContent.trim().slice(0, 30);
+    dirty = { ...found, label, name: h ? (h.innerText || h.textContent).trim().replace(/\s+/g, " ").slice(0, 60) : found.name };
+    const verb = /^submit/i.test(label) ? "Not submitted yet" : /^send/i.test(label) ? "Not sent yet" : /^share/i.test(label) ? "Not shared yet" : "Not saved yet";
+    dirty.text = verb + (dirty.name ? ": " + dirty.name : "") + ".";
+    watchButton(dirty.button);
+  }
+  // The bar is for when the section's own button is out of sight; with the
+  // button on screen it would only cover the page.
+  let buttonSeen = null, onScreen = false;
+  function watchButton(b) {
+    if (!("IntersectionObserver" in window)) { drawSaveBar("dirty", dirty.text); return; }
+    if (buttonSeen) buttonSeen.disconnect();
+    onScreen = false;
+    buttonSeen = new IntersectionObserver((es) => {
+      onScreen = es[es.length - 1].isIntersecting;
+      if (!dirty || saving) return;
+      if (onScreen) drawSaveBar("hidden"); else drawSaveBar("dirty", dirty.text);
+    });
+    buttonSeen.observe(b);
+  }
+  function toast(text, kind) {
+    if (!toastEl) { toastEl = el("p", { class: "toast", role: "status", hidden: true }); document.body.append(toastEl); }
+    toastEl.className = "toast" + (kind ? " " + kind : "");
+    toastEl.textContent = text; toastEl.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, kind === "error" ? 6000 : 2500);
+  }
+  // A write finished. `byButton`: someone pressed a save-like button just
+  // before; otherwise it saved itself after an edit (or isn't a save at all).
+  function wrote(ok, message, byButton, auto) {
+    if (byButton && saving) {
+      saving = false;
+      const barShown = saveBar && !saveBar.hidden;
+      if (ok) {
+        dirty = null;
+        if (buttonSeen) { buttonSeen.disconnect(); buttonSeen = null; }
+        if (barShown) { drawSaveBar("saved", "Saved " + timeNow() + "."); setTimeout(() => { if (!dirty) drawSaveBar("hidden"); }, 2500); }
+        else toast("Saved " + timeNow() + ".", "ok");
+      } else if (dirty) drawSaveBar("error", "Didn't save: " + (message || "something went wrong") + ".");
+      return;
+    }
+    if (!auto) return;
+    if (ok) {
+      if (dirty && lastField && dirty.area.contains(lastField)) { dirty = null; drawSaveBar("hidden"); }
+      toast("Saved " + timeNow() + ".", "ok");
+    } else toast("Didn't save: " + (message || "something went wrong") + ".", "error");
+  }
+  function guardLeaving() {
+    document.addEventListener("input", onEdit);
+    document.addEventListener("change", onEdit);
+    document.addEventListener("click", (e) => {
+      lastClick = Date.now();
+      const b = e.target instanceof Element && e.target.closest("button");
+      if (b && dirty && (b === dirty.button || (SAVE_RE.test(b.textContent.trim()) && dirty.area.contains(b)))) saving = true;
+      const a = e.target instanceof Element && e.target.closest("a[href]");
+      if (!a || !dirty || a.target === "_blank" || e.defaultPrevented || a.hasAttribute("download")) return;
+      if (!liveButton()) { dirty = null; drawSaveBar("hidden"); return; }
+      if (window.confirm("You have changes that aren't saved" + (dirty.name ? " in “" + dirty.name + "”" : "") + ". Leave without saving them?")) { dirty = null; drawSaveBar("hidden"); }
+      else { e.preventDefault(); e.stopImmediatePropagation(); showSave(); }
+    }, true);
+    window.addEventListener("beforeunload", (e) => { if (dirty && liveButton()) { e.preventDefault(); e.returnValue = ""; } });
+    // A section redrawn by its own page (after a save, say) takes its edits with it.
+    setInterval(() => { if (dirty && !saving && !liveButton()) { dirty = null; drawSaveBar("hidden"); } }, 1500);
+  }
+
+  // Every request to Insights' own API passes through here.
+  const rawFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const path = url.startsWith(location.origin) ? url.slice(location.origin.length) : url;
+    if (!path.startsWith("/api/") && !path.startsWith("/blackbaud/") && !path.startsWith("/demo/")) return rawFetch(input, init);
+    const quiet = !!(init && init.insightsQuiet);
+    const write = ((init && init.method) || "GET").toUpperCase() !== "GET";
+    const byButton = write && Date.now() - lastClick < 1500;
+    const auto = write && !byButton && Date.now() - lastEdit < 15000;
+    if (!quiet) started();
+    return rawFetch(input, init).then(async (resp) => {
+      if (!quiet) finished();
+      if (write) {
+        let message = "";
+        if (!resp.ok) { try { message = (await resp.clone().json()).message || ""; } catch (e) { /* not JSON */ } }
+        wrote(resp.ok, message, byButton, auto);
+      }
+      return resp;
+    }, (err) => {
+      if (!quiet) finished();
+      if (write) wrote(false, "couldn't reach Insights", byButton, auto);
+      throw err;
+    });
+  };
+
+  // --- Tables: sort by any column, find a row ----------------------------
+  // A table opts in with data-sort="<name>" (sortable headers) and/or
+  // data-find="<placeholder>" (a find box above it). The name keeps the
+  // choice while the page redraws the table. Headers with data-nosort, or
+  // no text, don't sort.
+
+  const tableState = {};
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const cellText = (td) => {
+    if (!td) return "";
+    if (td.dataset.sortValue !== undefined) return td.dataset.sortValue;
+    const f = td.querySelector("select");
+    if (f && f.selectedOptions[0]) return f.selectedOptions[0].textContent.trim();
+    const i = td.querySelector("input:not([type=checkbox]):not([type=radio])");
+    return i ? i.value : td.textContent.trim();
+  };
+  function arrange(t) {
+    const st = tableState[t.dataset.sort || t.dataset.find] || {};
+    const body = t.tBodies[0];
+    if (!body) return;
+    t.__arranging = true;
+    decorate(t);
+    if (st.col !== undefined && t.dataset.sort !== undefined) {
+      const rows = [...body.rows];
+      rows.sort((a, b) => {
+        const x = cellText(a.cells[st.col]), y = cellText(b.cells[st.col]);
+        if (!x !== !y) return x ? -1 : 1;          // empty last, either way
+        return collator.compare(x, y) * (st.dir === "desc" ? -1 : 1);
+      });
+      const out = rows.filter((r, i) => r !== body.rows[i]);
+      if (out.length) body.append(...rows);
+    }
+    [...(t.tHead ? t.tHead.rows[0].cells : [])].forEach((th, i) => {
+      const b = th.querySelector(".sort-btn");
+      if (!b) return;
+      th.setAttribute("aria-sort", st.col === i ? (st.dir === "desc" ? "descending" : "ascending") : "none");
+    });
+    const q = (st.q || "").trim().toLowerCase();
+    let shown = 0;
+    for (const r of body.rows) { const hit = !q || r.textContent.toLowerCase().includes(q); r.hidden = !hit; if (hit) shown++; }
+    const count = t.__findCount;
+    if (count) count.textContent = q ? shown + " of " + body.rows.length + " shown" : "";
+    setTimeout(() => { t.__arranging = false; }, 0);
+  }
+  function decorate(t) {
+    if (t.dataset.sort === undefined || !t.tHead || !t.tHead.rows[0]) return;
+    const st = tableState[t.dataset.sort];
+    [...t.tHead.rows[0].cells].forEach((th, i) => {
+      if (th.querySelector(".sort-btn") || th.hasAttribute("data-nosort") || !th.textContent.trim() || th.querySelector("input, button, select")) return;
+      const label = th.textContent.trim();
+      const btn = el("button", { type: "button", class: "sort-btn", title: "Sort by " + label }, [label, el("span", { class: "sort-arrow", "aria-hidden": "true" })]);
+      btn.addEventListener("click", () => {
+        st.dir = st.col === i && st.dir !== "desc" ? "desc" : "asc";
+        st.col = i;
+        arrange(t);
+      });
+      th.replaceChildren(btn);
+    });
+  }
+  function enhanceTable(t) {
+    if (t.__enhanced) return;
+    t.__enhanced = true;
+    const key = t.dataset.sort || t.dataset.find;
+    const st = tableState[key] = tableState[key] || {};
+    if (t.dataset.find !== undefined) {
+      const box = el("input", { type: "search", class: "table-find-in", placeholder: t.dataset.find || "Find", "aria-label": t.dataset.find || "Find in this table", value: st.q || "" });
+      const count = el("span", { class: "muted small", role: "status" });
+      box.addEventListener("input", () => { st.q = box.value; arrange(t); });
+      t.__findCount = count;
+      const anchor = t.closest(".table-wrap") || t;
+      anchor.before(el("div", { class: "table-find" }, [box, count]));
+    }
+    // Pages redraw rows (and sometimes the header) in place: keep up.
+    new MutationObserver(() => { if (!t.__arranging) arrange(t); }).observe(t, { childList: true, subtree: true });
+    arrange(t);
+  }
+
+  function watchTables() {
+    const scan = (root) => { if (root.querySelectorAll) root.querySelectorAll("table[data-sort], table[data-find]").forEach(enhanceTable); };
+    scan(document);
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches("table[data-sort], table[data-find]")) enhanceTable(n); scan(n); } })))
+      .observe(document.body, { childList: true, subtree: true });
+  }
+
+  // A determinate progress bar for work done in steps: set(done, total, text).
+  function progress() {
+    const bar = el("progress", { max: "1", value: "0" });
+    const text = el("span", { class: "progress-text" });
+    const node = el("div", { class: "progress-row", role: "status" }, [bar, text]);
+    return {
+      node,
+      set(done, total, label) { bar.max = Math.max(1, total); bar.value = Math.min(done, total); text.textContent = label || done + " of " + total; node.hidden = false; },
+      hide() { node.hidden = true; },
+    };
+  }
+
+  function boot() { guardLeaving(); watchTables(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+
+  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, progress };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", prefetchNav);
   else prefetchNav();
 })();

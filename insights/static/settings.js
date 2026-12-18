@@ -333,11 +333,11 @@
       d.students.forEach((s) => { (s.advisor_ids.length ? s.advisor_ids : [0]).forEach((a) => { counts[a] = (counts[a] || 0) + 1; }); });
       const years = [...new Set(d.students.map((s) => s.class_of).filter(Boolean))].sort();
       const q = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: f.q, on: { input: (e) => { f.q = e.target.value; rows(); } } });
-      const advSel = el("select", { "aria-label": "Advisor", on: { change: (e) => { f.adv = e.target.value; rows(); } } }, [
+      const advSel = el("select", { "aria-label": "Advisor", "data-filter": "", on: { change: (e) => { f.adv = e.target.value; rows(); } } }, [
         el("option", { value: "", text: "Every advisor" }), el("option", { value: "none", text: "No advisor yet (" + (counts[0] || 0) + ")" }),
         ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name + " (" + (counts[a.id] || 0) + ")" }))]);
       advSel.value = f.adv;
-      const clsSel = el("select", { "aria-label": "Class year", on: { change: (e) => { f.cls = e.target.value; rows(); } } }, [el("option", { value: "", text: "Every class" }), ...years.map((y) => el("option", { value: String(y), text: "Class of " + y }))]);
+      const clsSel = el("select", { "aria-label": "Class year", "data-filter": "", on: { change: (e) => { f.cls = e.target.value; rows(); } } }, [el("option", { value: "", text: "Every class" }), ...years.map((y) => el("option", { value: String(y), text: "Class of " + y }))]);
       clsSel.value = f.cls;
       const tbody = el("tbody");
       const bulkSel = el("select", { "aria-label": "Advisor for the selected students" }, [el("option", { value: "", text: "Choose an advisor" }), ...d.advisors.map((a) => el("option", { value: String(a.id), text: a.name }))]);
@@ -359,6 +359,8 @@
         (!f.cls || String(s.class_of) === f.cls) && (!f.adv || (f.adv === "none" ? !s.advisor_ids.length : s.advisor_ids.includes(Number(f.adv)))));
       function rows() {
         const list = shown();
+        const ids = new Set(list.map((s) => s.id));
+        [...picked].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
         const all = el("input", { type: "checkbox", "aria-label": "Select every student shown", checked: list.length && list.every((s) => picked.has(s.id)) });
         all.addEventListener("change", () => { list.forEach((s) => all.checked ? picked.add(s.id) : picked.delete(s.id)); rows(); });
         head.replaceChildren(el("tr", {}, [el("th", { class: "pick-cell" }, all), el("th", { text: "Student" }), el("th", { text: "Class" }), el("th", { text: "Advisors" })]));
@@ -398,7 +400,7 @@
         el("p", { class: "muted", text: (d.students.length - (counts[0] || 0)) + " of " + plural(d.students.length, "current student") + " have an advisor." + (counts[0] ? " " + counts[0] + " don't yet." : "") }),
         el("div", { class: "tools advisee-tools" }, [el("div", { class: "search" }, q), advSel, clsSel]),
         bulk,
-        el("div", { class: "table-wrap advisee-table" }, el("table", {}, [head, tbody])), msg,
+        el("div", { class: "table-wrap advisee-table" }, el("table", { "data-sort": "settings-advisees" }, [head, tbody])), msg,
         el("details", { class: "paste-box" }, [el("summary", { text: "Paste a list from your student information system or a spreadsheet" }),
           el("p", { class: "hint", text: "Export advisees with the student's name or email and the advisor's name, copy the rows, and paste them here. A student with two advisors can be on two lines or have both in one line. Each student pasted gets exactly the advisors named. Advisors must be on the list above. You'll see what matched before anything is saved." }),
           paste, el("div", { class: "form-foot" }, [

@@ -1010,3 +1010,38 @@ table.mix th[scope="row"] { font-weight: 400; }
 .canvas-changed ul { margin: 6px 0; padding-left: 0; }
 .canvas-changed li { margin: 2px 0; }
 .canvas-changed .control { margin-top: 6px; }
+
+/* --- Waiting, saving and tables (common.js) ------------------------------ */
+.activity { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; overflow: hidden; background: var(--ink-wash); }
+.activity::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--ink); animation: activity 1.1s ease-in-out infinite; }
+@keyframes activity { from { left: -30%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .activity::after { animation: none; left: 0; width: 100%; opacity: .5; } }
+.activity-slow { position: fixed; left: 16px; bottom: 16px; z-index: 55; max-width: 34em; margin: 0; padding: 8px 12px;
+  background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--radius); font-size: 14px; color: var(--graphite);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
+.savebar { position: fixed; right: 16px; bottom: 16px; z-index: 58; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  max-width: min(40em, calc(100vw - 32px)); padding: 10px 12px; background: var(--sheet); border: 1px solid var(--rule-strong);
+  border-left: 4px solid #b7791f; border-radius: var(--radius); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); font-size: 14px; }
+.savebar.saved { border-left-color: #2f6b3a; }
+.savebar.saved .savebar-text::before { content: "✓ "; color: #2f6b3a; }
+.savebar.error { border-left-color: var(--red); }
+.savebar.error .savebar-text { color: var(--red); }
+.savebar-text { flex: 1 1 14em; }
+.savebar-x { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--pencil); cursor: pointer; padding: 0 4px; }
+.toast { position: fixed; right: 16px; bottom: 16px; z-index: 57; margin: 0; padding: 8px 12px; border-radius: var(--radius);
+  background: #e9f4ec; color: #2f6b3a; border: 1px solid #cfe5d5; font-size: 14px; box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
+.toast.error { background: var(--red-wash); color: var(--red); border-color: var(--red); }
+.savebar:not([hidden]) ~ .toast { bottom: 84px; }
+@media (max-width: 640px) { .savebar, .toast, .activity-slow { left: 8px; right: 8px; bottom: 8px; max-width: none; } }
+.sort-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-weight: inherit; }
+.sort-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+.sort-btn:hover { color: var(--ink); }
+.sort-arrow::after { content: "↕"; opacity: .35; font-size: 12px; }
+th[aria-sort="ascending"] .sort-arrow::after { content: "▲"; opacity: .8; font-size: 10px; }
+th[aria-sort="descending"] .sort-arrow::after { content: "▼"; opacity: .8; font-size: 10px; }
+th.num .sort-btn { flex-direction: row-reverse; }
+.table-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 8px; }
+.table-find-in { width: 16em; max-width: 100%; padding: 6px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); font: inherit; font-size: 14px; }
+.progress-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; color: var(--graphite); }
+.progress-row progress { flex: 0 1 18em; height: 10px; accent-color: var(--ink); }
+.ticked-note { font-size: 13px; color: var(--pencil); }

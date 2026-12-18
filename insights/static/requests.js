@@ -278,7 +278,7 @@
 
     const redraw = () => window.Insights.keepScroll(() => showAll());
     const sel = (label, value, options, set) => {
-      const s = el("select", { "aria-label": label }, options.map(([v, t]) => el("option", { value: v, text: t })));
+      const s = el("select", { "aria-label": label, "data-filter": "" }, options.map(([v, t]) => el("option", { value: v, text: t })));
       s.value = value;
       s.addEventListener("change", () => { set(s.value); st.limit = 100; redraw(); });
       return s;
@@ -324,6 +324,9 @@
     function drawRows() {
       const vis = filtered();
       const page = vis.slice(0, st.limit);
+      // Only rows shown stay selected, so a delete never reaches rows a filter hid.
+      const showing = new Set(page.map((r) => r.type + ":" + r.id));
+      [...st.picked].forEach((k) => { if (!showing.has(k)) st.picked.delete(k); });
       count.textContent = plural(vis.length, "request") + (vis.length > page.length ? ", showing the first " + page.length : "");
       if (!vis.length) { list.replaceChildren(el("p", { class: "empty", text: "Nothing matches. Try another filter or go back further." })); drawBulk(); return; }
       const head = el("tr", {}, [

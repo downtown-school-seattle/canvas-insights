@@ -901,7 +901,7 @@
     for (const k of Object.keys(tests)) counts[k] = roster.filter(tests[k]).length;
     const chip = (key, text) => el("button", { type: "button", class: "chip", "aria-pressed": String(filters.show === key), on: { click: () => { filters.show = key; drawStudents(); } } },
       [text + " ", el("span", { class: "count", text: String(counts[key]) })]);
-    const clsSel = el("select", { "aria-label": "Class year", on: { change: (e) => { filters.cls = e.target.value; drawStudents(); } } },
+    const clsSel = el("select", { "aria-label": "Class year", "data-filter": "", on: { change: (e) => { filters.cls = e.target.value; drawStudents(); } } },
       [el("option", { value: "", text: "Every class" }), ...classes.map((c) => el("option", { value: String(c), text: "Class of " + c }))]);
     clsSel.value = filters.cls;
     const search = el("input", { type: "search", placeholder: "Find a student", "aria-label": "Find a student", value: filters.q, on: { input: (e) => { filters.q = e.target.value; drawRows(); } } });
@@ -932,14 +932,32 @@
         drawStudents();
       } catch (e) { done(); bulkMsg.textContent = e.message; bulkMsg.className = "status error"; }
     });
+    const pickable = (r) => r.awaiting.length && r.id !== base.me.id;
+    const allBox = canBulk ? el("input", { type: "checkbox", "aria-label": "Select every plan shown that's waiting for approval" }) : null;
+    let shownRows = [];
+    if (allBox) allBox.addEventListener("change", () => {
+      shownRows.filter(pickable).forEach((r) => { if (allBox.checked) picked.set(r.id, r.awaiting.slice()); else picked.delete(r.id); });
+      drawRows(); syncBulk();
+    });
     function drawRows() {
       const rows = roster.filter((r) => (tests[filters.show] || tests.all)(r) &&
         (!filters.cls || String(r.class_of) === filters.cls) && (!filters.q || (r.name || "").toLowerCase().includes(filters.q.toLowerCase())));
+      // Only what's shown stays selected: a filter never leaves hidden plans ticked.
+      shownRows = rows;
+      const ids = new Set(rows.map((r) => r.id));
+      [...picked.keys()].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
+      if (allBox) {
+        const can = rows.filter(pickable);
+        allBox.disabled = !can.length;
+        allBox.checked = can.length > 0 && can.every((r) => picked.has(r.id));
+        allBox.indeterminate = !allBox.checked && can.some((r) => picked.has(r.id));
+      }
+      syncBulk();
       caption.textContent = (rows.length === roster.length ? plural(roster.length, "current student") : rows.length + " of " + plural(roster.length, "current student")) +
         " (in at least one active course)." + (hiddenCount ? " Not listed: " + plural(hiddenCount, "student") + " who " + (hiddenCount === 1 ? "isn't" : "aren't") + " in an active course (graduated or left)." : "");
       tbody.replaceChildren(...rows.map((r) => el("tr", {}, [
         canBulk ? el("td", { class: "pick-cell" }, r.awaiting.length && r.id !== base.me.id ? el("input", { type: "checkbox", checked: picked.has(r.id), "aria-label": "Select " + (r.name || "student") + "'s plan to approve",
-          on: { change: (e) => { if (e.target.checked) picked.set(r.id, r.awaiting.slice()); else picked.delete(r.id); syncBulk(); } } }) : null) : null,
+          on: { change: (e) => { if (e.target.checked) picked.set(r.id, r.awaiting.slice()); else picked.delete(r.id); syncBulk(); syncAll(); } } }) : null) : null,
         el("th", { scope: "row" }, el("a", { href: "#student/" + r.id, text: r.name || "Student " + r.id })),
         el("td", { class: "num", text: r.class_of || "" }),
         el("td", {}, el("div", { class: "credits-cell" }, [miniBar(r), el("span", { class: "num", text: fmt(r.totals.earned) + " of " + fmt(r.totals.required) + (r.totals.current ? ", " + fmt(r.totals.current) + " now" : "") })])),
@@ -948,13 +966,19 @@
       ].filter(Boolean))));
       if (!rows.length) tbody.append(el("tr", {}, el("td", { colspan: canBulk ? "6" : "5", class: "empty", text: roster.length ? "No students match." : (base.me.admin ? "No plans yet. Use “Read every student from Canvas”, or students' plans appear when they open them." : "No plans yet. Students' plans appear here once they open them, or a Canvas admin reads every student from Canvas.") })));
     }
+    function syncAll() {
+      if (!allBox) return;
+      const can = shownRows.filter(pickable);
+      allBox.checked = can.length > 0 && can.every((r) => picked.has(r.id));
+      allBox.indeterminate = !allBox.checked && can.some((r) => picked.has(r.id));
+    }
     drawRows();
     syncBulk();
     view.replaceChildren(
       el("div", { class: "filters" }, [myAdvisees.size ? chip("mine", "My advisees") : null, chip("all", "All current"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
       caption, bulkBar,
-      el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans" }, [
-        el("thead", {}, el("tr", {}, [...(canBulk ? [""] : []), "Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => el("th", { scope: "col", class: h ? null : "pick-cell", text: h })))),
+      el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans", "data-sort": "planner-roster" }, [
+        el("thead", {}, el("tr", {}, [...(canBulk ? [""] : []), "Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => h ? el("th", { scope: "col", text: h }) : el("th", { scope: "col", class: "pick-cell" }, allBox)))),
         tbody])),
     );
     view.hidden = false;

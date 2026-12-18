@@ -285,7 +285,7 @@
         forms: (a, b) => (a.progress.forms_done - a.progress.forms_open) - (b.progress.forms_done - b.progress.forms_open), recs: (a, b) => a.progress.recs_writing - b.progress.recs_writing };
       rows.sort(by[caseState.sort]);
       count.textContent = plural(rows.length, "student");
-      body.replaceChildren(rows.length ? el("table", { class: "case-t" }, [
+      body.replaceChildren(rows.length ? el("table", { class: "case-t", "data-sort": "counseling-students" }, [
         el("thead", {}, el("tr", {}, ["Student", ...(on("questionnaires") ? ["Questionnaires"] : []), ...(on("letters") ? ["Letters"] : []),
           ...(on("lists") ? ["Colleges", "Next deadline", "Results"] : [])].map((t) => el("th", { scope: "col", text: t })))),
         el("tbody", {}, rows.map((s) => {
@@ -295,7 +295,7 @@
             on("questionnaires") ? el("td", { class: p.forms_open && p.forms_done < p.forms_open ? "hot" : "" , text: p.forms_open ? p.forms_done + " of " + p.forms_open : "–" }) : null,
             on("letters") ? el("td", { text: p.recs ? p.recs_writing + " writing" + (p.recs_sent ? ", " + p.recs_sent + " sent" : "") + (p.recs > p.recs_writing ? " (" + (p.recs - p.recs_writing) + " waiting)" : "") : "–" }) : null,
             on("lists") ? el("td", { text: p.colleges ? p.colleges + (p.submitted ? " · " + p.submitted + " sent" : "") : "–" }) : null,
-            on("lists") ? el("td", { class: "when", text: p.next_deadline ? day(p.next_deadline) : "" }) : null,
+            on("lists") ? el("td", { class: "when", "data-sort-value": p.next_deadline || "", text: p.next_deadline ? day(p.next_deadline) : "" }) : null,
             on("lists") ? el("td", { text: p.enrolling ? "Enrolling: " + p.enrolling : p.admitted ? p.admitted + " admitted" : "" }) : null,
           ].filter(Boolean));
         })),
