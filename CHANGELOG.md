@@ -45,6 +45,16 @@ under **Unreleased**; a test checks that each one is signed.
   someone is named to process them; the demo names Taylor and has one
   waiting. *(Hudson)*
 
+- **End of term** (Blackbaud → End of term, for the Courses & rosters
+  people). Two checks in Canvas: courses whose own end date has passed but
+  that students can still use (they don't keep to their dates), which
+  **Close** makes read-only for students; and next term's courses that are
+  unpublished, have no teacher or students, or have nothing in them yet,
+  which **Publish** publishes (the rest point to Courses & rosters). Ticked,
+  previewed, with progress, and undoable. Courses are never concluded, since
+  Canvas doesn't restore enrollments when a course is unconcluded. The demo
+  has a fall course to close and two spring courses to publish. *(Hudson)*
+
 - Courses & rosters: more ways to narrow a long compare. Find a student,
   teacher or course; show changes not made yet, ticked, not ticked, that
   didn't work, or done; and, from the second compare of a year, only what's

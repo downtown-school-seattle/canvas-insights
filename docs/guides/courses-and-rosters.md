@@ -92,3 +92,24 @@ people who can see every planned absence):
 3. **Record in Blackbaud** next to an absence shows exactly what will be sent;
    **Send to Blackbaud** sends it. Each absence can be recorded once; change or
    remove a record in Blackbaud.
+
+## End of term
+
+**Blackbaud → End of term** checks Canvas only (no Blackbaud) and, like
+Courses & rosters, changes nothing until you tick a change and choose **Make
+changes**. Each can be undone.
+
+- **Ended, still open to students:** a course whose own end date has passed
+  (a fall course in a year-long term, say) that Canvas still lets students
+  use, because it doesn't keep to its dates. **Close** turns on "Students can
+  only participate between these dates": students keep read-only access, as
+  at the end of a term.
+- **Next term, not ready:** courses in a term starting in the next three
+  months (or the last three weeks) that are unpublished, have no teacher or
+  students, or have nothing in them yet. **Publish** is the one change made
+  here (undo unpublishes, which Canvas allows until students submit work).
+  For the rest, compare with Blackbaud, copy last year's course or set a
+  blueprint.
+
+Courses are never concluded here: in Canvas, concluding a course concludes
+every enrollment in it, and unconcluding the course doesn't restore them.

@@ -82,3 +82,4 @@
 .blackbaud .filters .search input, #plan .filters .search input { width: 18em; max-width: 100%; }
 #plan .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: flex-start; }
 #plan .filters .search { flex: 0 1 auto; }
+.plan-rows .no-box { display: inline-block; width: 13px; flex: 0 0 13px; }

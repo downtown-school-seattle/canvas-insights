@@ -39,7 +39,31 @@ def seed(app, fake) -> None:
     if 950 not in fake.courses:
         fake.courses[950] = fake.blank_course({"id": 950, "name": "Chemistry Blueprint", "course_code": "CHEM-BP",
                                                "blueprint": True, "enrollment_term_id": 1})
-    fake.terms = [{"id": 77, "name": f"{first}-{first + 1}", "sis_term_id": f"T{first}"}]
+    # The school year, and a spring term starting soon, for End of term.
+    from datetime import date, timedelta
+
+    today = date.today()
+    soon = (today + timedelta(days=25)).isoformat()
+    fake.terms = [{"id": 77, "name": f"{first}-{first + 1}", "sis_term_id": f"T{first}",
+                   "start_at": f"{first}-08-25T07:00:00Z", "end_at": f"{first + 1}-06-15T07:00:00Z"},
+                  {"id": 78, "name": f"Spring {first + 1}", "sis_term_id": f"S{first + 1}",
+                   "start_at": soon + "T07:00:00Z", "end_at": f"{first + 1}-06-15T07:00:00Z"}]
+    if 960 not in fake.courses:
+        # A fall course that ended last week but that students can still use.
+        fall = fake.blank_course({"id": 960, "name": "Fall Robotics", "course_code": "ROBO-F", "enrollment_term_id": 77,
+                                  "workflow_state": "available", "end_at": (today - timedelta(days=8)).isoformat() + "T23:00:00Z",
+                                  "restrict_enrollments_to_course_dates": False})
+        fall["enrollments"] = [dict(e) for e in fake.courses[101]["enrollments"][:9]]
+        fall["term"] = {"name": fake.terms[0]["name"], "start_at": fake.terms[0]["start_at"]}
+        spring_stats = fake.blank_course({"id": 961, "name": "Spring Statistics", "course_code": "STAT-S",
+                                          "enrollment_term_id": 78, "workflow_state": "claimed"})
+        spring_stats["enrollments"] = [dict(e) for e in fake.courses[101]["enrollments"][:12]]
+        spring_stats["modules"] = [{"id": 1, "name": "Unit 1: Data"}]
+        spring_art = fake.blank_course({"id": 962, "name": "Spring Ceramics", "course_code": "ART-S",
+                                        "enrollment_term_id": 78, "workflow_state": "claimed"})
+        for c in (spring_stats, spring_art):
+            c["term"] = {"name": fake.terms[1]["name"], "start_at": fake.terms[1]["start_at"]}
+        fake.courses.update({960: fall, 961: spring_stats, 962: spring_art})
     # Everyone in the demo course, with Blackbaud user IDs as Canvas SIS IDs.
     algebra = fake.courses[101]
     users = {e["user_id"]: e["user"]["name"] for e in algebra["enrollments"]}
