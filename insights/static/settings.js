@@ -132,13 +132,58 @@
       accBox.replaceChildren(el("div", { class: "acc-row head", "aria-hidden": "true" }, [
         el("span", { text: "Accommodation" }), el("span", { text: "Shown to students when they choose it" }), el("span", { text: "Sittings (minutes)" }), el("span")]),
       ...accs.map((a, i) => el("div", { class: "acc-row" }, [
-        el("input", { type: "text", value: a.name, "aria-label": "Accommodation", maxlength: "200", on: { input: (e) => { a.name = e.target.value; } } }),
+        el("input", { type: "text", value: a.name, "aria-label": "Accommodation", maxlength: "200", on: { input: (e) => { a.name = e.target.value; }, change: () => drawTags() } }),
         el("input", { type: "text", value: a.note, "aria-label": "Note shown to students", placeholder: "Optional", maxlength: "600", on: { input: (e) => { a.note = e.target.value; } } }),
         el("input", { type: "text", value: a.blocks, "aria-label": "Sittings in minutes", placeholder: "Standard", on: { input: (e) => { a.blocks = e.target.value; } } }),
-        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => { accs.splice(i, 1); drawAccs(); } } }),
+        el("button", { class: "control quiet", type: "button", text: "Remove", on: { click: () => {
+          // A tag that counted as it becomes its own accommodation instead.
+          chosen.forEach((t) => { if (t.as === a) t.as = "new"; });
+          accs.splice(i, 1); drawAccs(); drawTags();
+        } } }),
       ])));
     };
     drawAccs();
+
+    // Differentiation tags that count as accommodations. Each chosen tag points
+    // at an accommodation row (so renaming the row keeps it), or "new": a new
+    // accommodation named after the tag.
+    const catalog = area.tag_catalog || { tags: [] };
+    const chosen = new Map((f.accommodation_tags.value || []).map((t) => [t.key, { key: t.key, label: t.label, as: accs.find((a) => a.name === t.as) || "new" }]));
+    const known = new Map(catalog.tags.map((t) => [t.key, t]));
+    const tagRows = [...catalog.tags, ...[...chosen.values()].filter((t) => !known.has(t.key)).map((t) => ({ key: t.key, label: t.label, gone: true }))];
+    const tagBox = el("div", { class: "tag-pick" });
+    const tagCount = el("p", { class: "muted small", role: "status" });
+    let tagQ = "";
+    const bestMatch = (label) => {
+      const l = label.toLowerCase();
+      return accs.find((a) => a.name.trim() && (l.includes(a.name.trim().toLowerCase()) || a.name.trim().toLowerCase().includes(l.split(": ").pop()))) || "new";
+    };
+    const drawTags = () => {
+      tagCount.textContent = chosen.size ? chosen.size + " of " + plural(tagRows.length, "tag") + " offered to students." : "No tags chosen: students choose from the whole list above.";
+      const rows = tagRows.filter((t) => !tagQ || t.label.toLowerCase().includes(tagQ.toLowerCase()))
+        .sort((a, b) => (chosen.has(b.key) - chosen.has(a.key)) || a.label.localeCompare(b.label));
+      tagBox.replaceChildren(...(rows.length ? rows.map((t) => {
+        const pick = chosen.get(t.key);
+        const box = el("input", { type: "checkbox", checked: !!pick, "aria-label": "Offer " + t.label, on: { change: (e) => {
+          if (e.target.checked) chosen.set(t.key, { key: t.key, label: t.label, as: bestMatch(t.label) }); else chosen.delete(t.key);
+          drawTags();
+        } } });
+        const sel = el("select", { "aria-label": "Counts as", disabled: !pick, on: { change: (e) => { const p = chosen.get(t.key); p.as = e.target.value === "new" ? "new" : accs[Number(e.target.value)]; } } },
+          [...accs.filter((a) => a.name.trim()).map((a) => el("option", { value: String(accs.indexOf(a)), text: a.name.trim(), selected: pick && pick.as === a })),
+            el("option", { value: "new", text: "New: “" + t.label + "”", selected: pick && pick.as === "new" })]);
+        return el("div", { class: "tag-row" + (pick ? " on" : "") }, [
+          el("label", { class: "check" }, [box, " " + t.label]),
+          el("span", { class: "muted small", text: t.gone ? "Not found in Canvas at the last read" : plural(t.students, "student") + " · " + plural(t.courses, "course") }),
+          pick ? el("span", { class: "tag-as" }, [el("span", { class: "muted small", text: "counts as" }), sel]) : el("span")]);
+      }) : [el("p", { class: "empty", text: tagRows.length ? "No tags match." : "" })]));
+    };
+    drawTags();
+    const tagSection = section("Accommodations from differentiation tags",
+      "Choose the differentiation tags that mean a test accommodation, and which accommodation each counts as. A student then sees only the accommodations their tags give them (from any of their courses), already ticked. Choose none to keep the whole list. Tags you leave out never appear.", [
+        catalog.read_at ? el("p", { class: "hint", text: "Tags as Canvas had them when " + (catalog.read_by || "someone") + " last opened Student support, " + new Date(catalog.read_at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ". Canvas hides tags from students, so that's when Insights reads them: open Student support to read them again." })
+          : el("p", {}, ["Insights hasn't read differentiation tags yet. They're read whenever someone opens ", el("a", { href: "/support", text: "Student support" }), "; open it, then come back here."]),
+        catalog.tags.length || chosen.size ? el("div", { class: "filters" }, [el("input", { type: "search", placeholder: "Find a tag", "aria-label": "Find a tag", on: { input: (e) => { tagQ = e.target.value; drawTags(); } } }), tagCount]) : null,
+        tagBox]);
     const timesBox = el("div", { class: "list-rows" });
     const drawTimes = () => {
       timesBox.replaceChildren(...draft.test_start_times.map((row, i) => el("div", { class: "time-row" }, [
@@ -158,8 +203,14 @@
         const mins = a.blocks.split(/[,\s]+/).filter(Boolean).map(Number);
         if (mins.length) blocks[name] = mins;
       }
+      const names = accs.map((a) => a.name.trim()).filter(Boolean);
+      const tagMap = [...chosen.values()].map((t) => {
+        const as = t.as === "new" ? t.label : t.as.name.trim();
+        if (t.as === "new" && !names.includes(as)) names.push(as);
+        return { key: t.key, label: t.label, as };
+      });
       return Object.assign({}, draft, {
-        accommodations: accs.map((a) => a.name.trim()).filter(Boolean),
+        accommodations: names, accommodation_tags: tagMap,
         accommodation_notes: notes, test_blocks: blocks,
         absence_reasons: draft.absence_reasons.map((s) => s.trim()).filter(Boolean),
       });
@@ -168,8 +219,9 @@
     return [
       section("Test accommodations", "What students can ask for on an in-class summative. Leave sittings empty for the standard length; one number is one longer sitting, two numbers (like 70, 70) are two sittings on the same day.", [
         accBox,
-        el("p", {}, el("button", { class: "control", type: "button", text: "Add an accommodation", on: { click: () => { accs.push({ name: "", note: "", blocks: "" }); drawAccs(); } } })),
+        el("p", {}, el("button", { class: "control", type: "button", text: "Add an accommodation", on: { click: () => { accs.push({ name: "", note: "", blocks: "" }); drawAccs(); drawTags(); } } })),
       ]),
+      tagSection,
       section("Test times", "", [
         el("fieldset", { class: "field" }, [el("legend", { text: "Start times" }), el("p", { class: "hint", text: "When students can start an accommodated test, and how each is shown." }), timesBox,
           el("p", {}, el("button", { class: "control", type: "button", text: "Add a time", on: { click: () => { draft.test_start_times.push({ time: "", label: "" }); drawTimes(); } } }))]),

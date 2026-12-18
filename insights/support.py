@@ -67,8 +67,18 @@ def _school(fresh: bool):
     def make_client():
         return CanvasClient(s.canvas_base_url, token, http, sleep=sleep)
 
+    who = session["user"].get("name") or ""
+
     def build():
-        return school.build_school(make_client, account_id, school_settings(), datetime.now(timezone.utc))
+        data = school.build_school(make_client, account_id, school_settings(), datetime.now(timezone.utc))
+        # Students can't read their own differentiation tags, so the booking
+        # form uses the ones read here (accommodation_tags.py).
+        try:
+            from . import accommodation_tags
+            accommodation_tags.remember(current_app.extensions["request_store"], data, who)
+        except Exception as e:  # never stops Student support
+            current_app.logger.warning("couldn't write down differentiation tags: %s", e)
+        return data
 
     key = (session["user"]["canvas_user_id"], account_id)
     try:

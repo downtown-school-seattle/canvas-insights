@@ -80,6 +80,11 @@ class SchoolSettings:
     )
     min_gap_minutes: int = 30  # between the two sittings of a split test
     booking_notice_hours: int = 24
+    # Accommodations from Canvas differentiation tags: (tag key, tag label,
+    # the accommodation it counts as). Empty: students choose from the whole
+    # list above. Otherwise a student is offered only the accommodations
+    # their tags give them (see accommodation_tags.py).
+    accommodation_tags: tuple[tuple[str, str, str], ...] = ()
     # Shown to students when they choose these accommodations.
     accommodation_notes: tuple[tuple[str, str], ...] = (
         ("Cue Tool", "Cue Tools must be approved by your teacher 24 hours before the test."),

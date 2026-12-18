@@ -42,6 +42,12 @@ def _area(key: str) -> dict:
     out = {"key": key, "label": ss.AREAS[key], "fields": ss.values(key), "editors": ss.editors(key)}
     if key == "curriculum":
         out["course_codes"] = _course_codes()
+    if key == "requests":
+        from . import accommodation_tags
+        try:
+            out["tag_catalog"] = accommodation_tags.catalog(current_app.extensions["request_store"])
+        except StoreError:
+            out["tag_catalog"] = {"tags": [], "read_at": None}
     for lst, area in ss.LIST_AREA.items():
         if area == key:
             out[lst] = ss.editors(lst)

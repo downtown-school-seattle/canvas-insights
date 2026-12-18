@@ -9,6 +9,18 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Requests: **test accommodations can come from Canvas differentiation tags.**
+  In Settings → Requests, whoever manages Requests ticks the tags that mean
+  a test accommodation (the rest never appear) and chooses which
+  accommodation each counts as (or makes it a new one). A student booking a
+  test then sees only the accommodations their tags give them, from any of
+  their courses, already ticked; with none on file they're told to talk to
+  the academic support team instead of seeing a form. Canvas hides tags from
+  students, so Insights writes them down whenever staff open Student support,
+  and Settings says when that was. Until the first read, students choose
+  from the tagged accommodations and their teacher sees "check they're on
+  file". Choosing no tags keeps today's whole list. *(Hudson)*
+
 - Courses & rosters: more ways to narrow a long compare. Find a student,
   teacher or course; show changes not made yet, ticked, not ticked, that
   didn't work, or done; and, from the second compare of a year, only what's

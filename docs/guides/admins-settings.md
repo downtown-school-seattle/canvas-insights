@@ -7,6 +7,12 @@ page.
 - **Requests:** the accommodations students can choose (with the note shown
   for each and their extended-time sittings), test start times and length,
   notice needed, absence reasons, and how long requests are kept.
+  **Accommodations from differentiation tags** bases a student's choices on
+  their Canvas tags instead: tick the tags that mean a test accommodation
+  (leave the rest out) and choose which accommodation each counts as. A
+  student then sees only theirs, already ticked. Canvas hides tags from
+  students, so Insights reads them whenever staff open Student support; the
+  section says when that last happened.
 - **Insights admins:** which parts of Insights are on, and **Messages and
   emails**: whether students get messages and calendar invites (off until
   you roll out to students), the summary email to teachers, and whether a
