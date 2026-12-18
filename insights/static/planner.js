@@ -283,7 +283,7 @@
           act(msg, () => api(studentUrl() + "/plan/submit", { year: col.year })).then((o) => { if (o) announce("Sent. Your advisor will look at it."); }) } }), msg);
       }
     }
-    if (can.approve && col.plan.status === "submitted") out.append(decide(col));
+    if (can.approve && col.plan.status === "submitted") out.append(el("p", { class: "muted small", text: "Approve it or ask for changes at the top of the page." }));
     return out.childNodes.length ? out : null;
   }
 
@@ -625,7 +625,14 @@
     const back = sample ? el("p", { class: "back" }, el("a", { href: "#samples", text: "All sample plans" }))
       : !mine && base.me.advisor ? el("p", { class: "back" }, [el("a", { href: "#students", text: "All students" }), el("span", { class: "sep", "aria-hidden": "true", text: " · " }), el("a", { href: "/students#" + p.student.id, text: "Profile" })]) : null;
     const err = el("p", { class: "status error", id: "planError", role: "alert", hidden: true });
-    const awaiting = p.can.approve && p.awaiting.length ? el("p", { class: "status waiting-note", text: "Waiting for you: the " + p.awaiting.join(" and ") + " plan. Approve it or ask for changes at the bottom of that year." }) : null;
+    // The advisor's decision first, apart from the plan.
+    const waitingCols = p.can.approve ? p.columns.filter((c) => p.awaiting.includes(c.year) && c.plan.status === "submitted") : [];
+    const awaiting = waitingCols.length ? window.Insights.asked({ lede: p.student.name + " sent a plan for you to approve. The whole 4-year plan is below.",
+      items: waitingCols.map((c) => {
+        const names = c.items.filter((i) => i.source === "plan").map((i) => canvasName(i));
+        return { title: "Approve or ask for changes: " + c.year, sub: plural(names.length, "planned course"),
+          body: [names.length ? el("p", {}, names.join(", ")) : null, c.plan.note ? el("p", { class: "plan-note", text: c.plan.note }) : null, decide(c)].filter(Boolean) };
+      }) }) : null;
     const help = sample
       ? el("p", { class: "hint first-time", text: "A sample plan isn't anyone's: use it to show a family what the years could look like. Record what they've taken elsewhere (choose “Same as our course” where one matches), or add their first year's courses: the later years fill in with the usual next course in each subject, marked Suggested. Add or remove courses to change it; a removed suggestion stays removed. Nothing here is sent to anyone, and every advisor can see and change it." })
       : mine && !p.notes.length && !p.columns.some((c) => c.items.some((i) => i.source === "plan"))
@@ -634,7 +641,7 @@
     if (!next) planView = "years";
     const toggle = next ? el("div", { class: "view-toggle", role: "group", "aria-label": "How to show the plan" }, [["years", "Four years"], ["next", "Plan " + next.year]].map(([k, t]) =>
       el("button", { type: "button", class: "control" + (planView === k ? " on" : ""), "aria-pressed": planView === k ? "true" : "false", text: t, on: { click: () => { planView = k; drawPlan(); } } }))) : null;
-    view.replaceChildren(...[back, err, awaiting, summaryLine(p), help, toggle, planView === "next" ? nextYear(p, next) : wall(p),
+    view.replaceChildren(...[back, err, awaiting, awaiting ? window.Insights.fullHeading("The whole plan") : null, summaryLine(p), help, toggle, planView === "next" ? nextYear(p, next) : wall(p),
       fitPanel(p),
       el("div", { class: "below" }, [requirementsPanel(p), servicePanel(p)]),
       recordsPanel(p), profilePanel(p), notesPanel(p), logPanel(p)].filter(Boolean));
@@ -974,13 +981,18 @@
     }
     drawRows();
     syncBulk();
-    view.replaceChildren(
+    // Plans your advisees sent you, first.
+    const sentToMe = roster.filter((r) => myAdvisees.has(r.id) && r.awaiting.length);
+    const askedPart = sentToMe.length ? window.Insights.asked({ lede: "Plans your advisees sent you to approve. Every student is listed below.",
+      items: sentToMe.map((r) => ({ title: r.name, sub: (r.class_of ? "Class of " + r.class_of + " · " : "") + r.awaiting.join(" and "),
+        body: el("p", {}, el("a", { href: "#student/" + r.id, text: "Look over and approve" })) })) }) : null;
+    view.replaceChildren(...[askedPart, askedPart ? window.Insights.fullHeading("Every student") : null,
       el("div", { class: "filters" }, [myAdvisees.size ? chip("mine", "My advisees") : null, chip("all", "All current"), chip("waiting", "Waiting for approval"), chip("seniors", "Seniors not covered"), chip("noplan", "No plan for next year"), clsSel, search]),
       caption, bulkBar,
       el("div", { class: "table-wrap sheet" }, el("table", { class: "roster plans", "data-sort": "planner-roster" }, [
         el("thead", {}, el("tr", {}, [...(canBulk ? [""] : []), "Student", "Class", "Credits earned", "Service", "Where it stands"].map((h) => h ? el("th", { scope: "col", text: h }) : el("th", { scope: "col", class: "pick-cell" }, allBox)))),
         tbody])),
-    );
+    ].filter(Boolean));
     view.hidden = false;
   }
 
