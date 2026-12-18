@@ -568,8 +568,17 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                         sec["name"] = form["course_section[name]"]
                         return ok(sec)
         if (m := re.fullmatch(r"/api/v1/courses/(\d+)", path)) and request.method == "PUT":
-            self.courses[int(m.group(1))]["course"]["name"] = form["course[name]"]
-            return ok(self.courses[int(m.group(1))]["course"])
+            course = self.courses[int(m.group(1))]["course"]
+            if "course[name]" in form:
+                course["name"] = form["course[name]"]
+            if "course[restrict_enrollments_to_course_dates]" in form:
+                course["restrict_enrollments_to_course_dates"] = form["course[restrict_enrollments_to_course_dates]"] == "true"
+            event = form.get("course[event]")
+            if event == "claim" and self.courses[int(m.group(1))]["submissions"]:
+                return self._response(request, 400, {"errors": [{"message": "Can't unpublish if there are student submissions"}]})
+            if event in ("offer", "claim"):
+                course["workflow_state"] = "available" if event == "offer" else "claimed"
+            return ok(course)
         if (m := re.fullmatch(r"/api/v1/courses/(\d+)/blueprint_templates/default/update_associations", path)) \
                 and request.method == "PUT":
             links = self.blueprint_links.setdefault(int(m.group(1)), [])

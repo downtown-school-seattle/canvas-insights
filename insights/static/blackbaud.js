@@ -49,6 +49,7 @@
   function tabs() {
     const items = [];
     if (D.can_run) items.push(["rosters", "Courses & rosters"]);
+    if (D.can_run) items.push(["term", "End of term"]);
     if (D.can_record) items.push(["attendance", "Attendance"]);
     if (D.can_run || D.admin) items.push(["setup", "Setup"]);
     const cur = current();
@@ -58,8 +59,8 @@
 
   function current() {
     const h = (location.hash || "").slice(1);
-    if (["rosters", "attendance", "setup"].includes(h)) {
-      if (h === "rosters" && !D.can_run) return D.can_record ? "attendance" : "setup";
+    if (["rosters", "term", "attendance", "setup"].includes(h)) {
+      if ((h === "rosters" || h === "term") && !D.can_run) return D.can_record ? "attendance" : "setup";
       if (h === "attendance" && !D.can_record) return "rosters";
       return h;
     }
@@ -74,9 +75,80 @@
     view.hidden = false;
     if (v === "setup") return drawSetup();
     if (v === "attendance") return drawAttendance();
+    if (v === "term") return drawTerm();
     return drawRosters();
   }
   window.addEventListener("hashchange", () => { if (D) route(); });
+
+  // --- End of term (term_end.py) -----------------------------------------------------------
+  // Canvas only: close courses that have ended, check next term's.
+
+  let term = null, termTicked = new Set();
+  function drawTerm() {
+    const msg = el("p", { class: "status", role: "status" });
+    const checkBtn = el("button", { type: "button", class: "control primary", text: term ? "Check again" : "Check Canvas", on: { click: async (ev) => {
+      const done = busy(ev.target, "Checking every course…");
+      try {
+        term = await api("/api/term-end/check", {});
+        termTicked = new Set([...term.ended, ...term.starting].filter((r) => r.default).map((r) => r.id));
+        drawTerm();
+      } catch (e) { done(); say(msg, e.message, "error"); }
+    } } });
+    const intro = sheet("End of term", [
+      el("p", { text: "Two checks in Canvas: courses that have ended but students can still use, and next term's courses that aren't ready. Nothing changes until you tick it and choose Make changes; each change can be undone." }),
+      el("p", { class: "hint", text: "Courses are never concluded here: in Canvas that concludes every enrollment, and unconcluding doesn't bring them back. Closing keeps students' read-only access, as at the end of a term." }),
+      el("div", { class: "plan-head" }, [checkBtn]), msg]);
+    if (!term) return view.replaceChildren(intro);
+    const applied = term.applied || {};
+    const rowEl = (r) => {
+      const a = applied[r.id];
+      const can = r.kind === "close" || r.kind === "publish";
+      const box = can ? el("input", { type: "checkbox", checked: termTicked.has(r.id), disabled: (a && a.ok && !a.undone) || null,
+        "aria-label": "Tick: " + r.label, on: { change: (e) => { if (e.target.checked) termTicked.add(r.id); else termTicked.delete(r.id); bar(); } } }) : null;
+      return el("li", {}, el("label", {}, [box || el("span", { class: "no-box", "aria-hidden": "true" }),
+        el("span", { class: "kind k-" + (r.kind === "close" ? "drop" : r.kind === "publish" ? "course" : "teacher"), text: r.kind === "close" ? "Close" : r.kind === "publish" ? "Publish" : "Check" }),
+        el("span", {}, [r.label, el("span", { class: "muted", text: " · " + [r.term, r.teachers.join(", ") || "no teacher", r.kind === "close" ? plural(r.students, "student") : r.starts ? "starts " + r.starts : ""].filter(Boolean).join(" · ") }),
+          a ? el("span", { class: "result " + (a.ok ? "ok" : "fail"), text: a.undone ? "  ↺ undone" : a.ok ? "  ✓ done" : "  ✕ " + a.message }) : null])]));
+    };
+    const applyBtn = el("button", { type: "button", class: "control primary" });
+    const prog = I.progress(); prog.hide();
+    const bar = () => {
+      const n = [...term.ended, ...term.starting].filter((r) => termTicked.has(r.id) && !((applied[r.id] || {}).ok && !(applied[r.id] || {}).undone)).length;
+      applyBtn.textContent = n ? "Make " + plural(n, "change") + " in Canvas" : "Tick the changes to make";
+      applyBtn.disabled = !n;
+    };
+    applyBtn.addEventListener("click", async (ev) => {
+      const ids = [...termTicked];
+      if (!window.confirm("Make these changes in Canvas? Each can be undone afterwards.")) return;
+      const done = busy(ev.target, "Making changes…");
+      try {
+        let out;
+        do {
+          out = await api("/api/term-end/runs/" + term.id + "/apply", { ids });
+          term.applied = out.applied;
+          const tried = ids.filter((i) => out.applied[i]).length;
+          prog.set(tried, ids.length, tried + " of " + ids.length + " made" + (out.left ? "; still going…" : "."));
+        } while (out.left > 0);
+        drawTerm();
+      } catch (e) { done(); prog.hide(); say(msg, e.message, "error"); }
+    });
+    const anyDone = Object.values(applied).some((a) => a.ok && !a.undone);
+    const undoBtn = anyDone ? el("button", { type: "button", class: "control quiet", text: "Undo these changes", on: { click: async (ev) => {
+      if (!window.confirm("Undo the changes made from this check?")) return;
+      const done = busy(ev.target, "Undoing…");
+      try { const out = await api("/api/term-end/runs/" + term.id + "/undo", {}); term.applied = out.applied; drawTerm(); if (out.failed) alert(plural(out.failed, "change") + " couldn't be undone: see the list."); }
+      catch (e) { done(); say(msg, e.message, "error"); }
+    } } }) : null;
+    bar();
+    view.replaceChildren(intro,
+      sheet("Ended, still open to students (" + term.ended.length + ")", term.ended.length ? el("ul", { class: "plan-rows" }, term.ended.map(rowEl))
+        : status("ok", "Every course whose end date has passed keeps to it."),
+        "Courses in " + (term.terms.current.join(", ") || "the current term") + " whose own end date has passed, but that Canvas still lets students use, because they don't keep to their dates. Closing turns on “Students can only participate between these dates”."),
+      sheet("Next term, not ready (" + term.starting.length + ")", term.starting.length ? el("ul", { class: "plan-rows" }, term.starting.map(rowEl))
+        : status("ok", term.terms.soon.length ? "Every course in " + term.terms.soon.join(", ") + " is published, with a teacher, students and something in it." : "No term starts in the next three months."),
+        "Publishing is the one change made here. No teacher or students, or nothing in it yet: use Courses & rosters (compare with Blackbaud, copy last year's course, blueprints)."),
+      el("div", { class: "apply-bar" }, [applyBtn, prog.node, undoBtn]));
+  }
 
   // --- Setup: the guide ---------------------------------------------------------------------
 
