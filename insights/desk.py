@@ -269,6 +269,21 @@ def _tell_student(client: CanvasClient, student_id, subject: str, body: str, cou
     return notify.to_student(client, student_id, subject, body, course_id)
 
 
+def _changes():
+    from . import changes
+
+    return changes
+
+
+def _my_advisees() -> set[int]:
+    try:
+        from .planner import my_advisees
+
+        return my_advisees(_me()["id"])
+    except StoreError:
+        return set()
+
+
 def _menu() -> str:
     return school_settings().menu_label
 
@@ -308,6 +323,9 @@ def me():
         "canvas_url": _settings().canvas_base_url,
         "calendar": bool(getattr(_calendar(), "enabled", False)),
         "student_invites": _students_on(),
+        # Schedule changes (changes.py): on once someone processes them.
+        "changes": {"on": _changes().turned_on(), "registrar": _changes().turned_on() and _changes().is_registrar(),
+                    "advisor": bool(_my_advisees())},
         "options": {
             "accommodations": list(s.accommodations),
             # What this student may book: their tags' accommodations, if the
@@ -908,6 +926,8 @@ def overview():
             absences[d["id"]] = d
         for d in store.query(BOOKINGS, "course_id", "in", group):
             bookings[d["id"]] = d
+    from . import changes
+    out["changes"] = changes.lists(me["id"])
     out["teaching"] = {
         "course_ids": teaching,
         "absences": [_absence_summary(d) for d in absences.values() if d["status"] == "active" and recent_absence(d)],

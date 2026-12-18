@@ -34,6 +34,17 @@ under **Unreleased**; a test checks that each one is signed.
   whether an assignment counts toward the grade and whether a grade is
   posted). *(Hudson)*
 
+- **Schedule changes (drop/add)** in Requests. A student asks to drop
+  classes and/or add courses (from the school's course list, or typed), and
+  says why. The teachers of each class they'd drop and their advisor approve
+  or decline (with a note); then whoever processes schedule changes (Settings
+  → Requests) makes it in Blackbaud and marks it done, or declines it. The
+  student hears at each step, approvers hear when it's done, and the daily
+  summary lists what's waiting. Insights doesn't change Canvas or Blackbaud:
+  Courses & rosters picks the change up at its next compare. It's on once
+  someone is named to process them; the demo names Taylor and has one
+  waiting. *(Hudson)*
+
 - Courses & rosters: more ways to narrow a long compare. Find a student,
   teacher or course; show changes not made yet, ticked, not ticked, that
   didn't work, or done; and, from the second compare of a year, only what's

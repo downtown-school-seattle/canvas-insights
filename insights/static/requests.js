@@ -111,6 +111,7 @@
     const items = [];
     if (me.student_courses.length) items.push(["#mine", "My requests"]);
     if (me.teacher_courses.length) items.push(["#teaching", "My classes"]);
+    if (me.changes && me.changes.on && (me.changes.registrar || me.changes.advisor || me.teacher_courses.length)) items.push(["#changes", "Schedule changes"]);
     if (seesAll()) items.push(["#all", "Whole school"]);
     nav.replaceChildren(...items.map(([href, label]) => el("a", { href, text: label })));
     nav.hidden = items.length < 2;
@@ -192,10 +193,30 @@
     if (scope === "mine") {
       const plan = el("a", { class: "control primary", href: "#absence/new", text: "Plan an absence" });
       const bookIt = el("a", { class: "control primary", href: "#booking/new", text: "Book test accommodations" });
+      const ch = data.changes || {};
+      const askChange = ch.on ? el("a", { class: "control", href: "#change/new", text: "Ask for a schedule change" }) : null;
       view.replaceChildren(
-        el("div", { class: "actions-bar" }, [bookIt, plan]),
+        el("div", { class: "actions-bar" }, [bookIt, plan, askChange]),
         el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Test accommodations" }), bookingRows(data.mine.bookings, "mine", refresh)]),
         el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(data.mine.absences, "mine")]),
+        ch.on && ch.mine.length ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Schedule changes" }), changeRows(ch.mine, "mine")]) : null,
+      );
+    } else if (scope === "changes") {
+      const ch = data.changes || {};
+      const waitingOnMe = (ch.approving || []).filter((d) => d.relation.some((r) => r.startsWith("part:") && d.approvals[r.slice(5)].status === "waiting") && d.status === "waiting");
+      const reg = ch.registrar || [];
+      const ready = reg.filter((d) => d.status === "ready"), open = reg.filter((d) => d.status === "waiting");
+      const finished = [...reg, ...(ch.approving || [])].filter((d, i, a) => !["waiting", "ready"].includes(d.status) && a.findIndex((x) => x.id === d.id) === i);
+      view.replaceChildren(
+        el("p", { class: "lede" }, [
+          waitingOnMe.length ? el("strong", { class: "attention", text: plural(waitingOnMe.length, "schedule change") + " waiting for your approval" }) : "No schedule changes waiting for your approval",
+          ...(ch.registrar ? [". ", ready.length ? el("strong", { class: "attention", text: plural(ready.length, "change") + " to make in Blackbaud" }) : "Nothing to make in Blackbaud"] : []), "."]),
+        waitingOnMe.length ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Waiting for your approval" }), changeRows(waitingOnMe, "approver")]) : null,
+        ch.registrar ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "To make in Blackbaud" }),
+          el("p", { class: "muted pad", text: "Every approval is in. Make the change in Blackbaud, then mark it done here; Courses & rosters picks it up in Canvas at its next compare." }),
+          changeRows(ready, "registrar")]) : null,
+        ch.registrar && open.length ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Still waiting for approvals" }), changeRows(open, "registrar")]) : null,
+        finished.length ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Finished in the last two weeks" }), changeRows(finished, "registrar")]) : null,
       );
     } else {
       if (scope === "all" && !data.all) return view.replaceChildren(status("", "You can't see every student's requests. An Insights admin can add you on the Settings page."));
@@ -217,6 +238,142 @@
         scope !== "all" || showAbs ? el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Planned absences" }), absenceRows(block.absences, scope)]) : "",
       );
     }
+  }
+
+  // --- Schedule changes (drop/add) ----------------------------------------------------------
+  // Asked for here, approved by teachers and the advisor, made in Blackbaud by
+  // the registrar (changes.py).
+
+  const CHANGE_STATUS = { waiting: "Waiting for approvals", ready: "Approved: with the registrar", done: "Done", declined: "Declined", cancelled: "Cancelled" };
+  const CHANGE_CLASS = { waiting: "pending", ready: "pending", done: "approved", declined: "changes", cancelled: "cancelled" };
+  function changeWhat(d) {
+    return [...d.drops.map((x) => "Drop " + x.name), ...d.adds.map((x) => "Add " + x.name)].join(" · ");
+  }
+  function changeRows(list, who) {
+    if (!list.length) return el("p", { class: "empty", text: who === "registrar" ? "Nothing here." : "No schedule changes." });
+    return el("ul", { class: "req-list" }, list.map((d) => el("li", {}, el("a", { class: "req-row", href: "#change/" + d.id }, [
+      el("span", { class: "req-main" }, [
+        el("strong", { text: who === "mine" ? changeWhat(d) : d.student_name }),
+        el("span", { class: "muted", text: (who === "mine" ? "" : changeWhat(d) + " · ") + "asked " + day(localDue(d.created_at)) }),
+      ]),
+      el("span", { class: "req-side" }, el("span", { class: "state state-" + CHANGE_CLASS[d.status], text: CHANGE_STATUS[d.status] || d.status })),
+    ]))));
+  }
+
+  async function showChangeForm() {
+    view.replaceChildren(status("", "Loading…"));
+    let o;
+    try { o = await api("/api/requests/changes/options"); } catch (e) { return view.replaceChildren(status("error", e.message)); }
+    const dropBoxes = o.courses.map((c) => el("input", { type: "checkbox", value: c.id }));
+    const adds = [];
+    const addList = el("ul", { class: "change-adds" });
+    const listId = "catalog-" + Math.random().toString(36).slice(2);
+    const addIn = el("input", { type: "text", list: listId, maxlength: "120", placeholder: "Start typing a course", "aria-label": "Course to add" });
+    const datalist = el("datalist", { id: listId }, o.catalog.map((c) => el("option", { value: c.name })));
+    const drawAdds = () => addList.replaceChildren(...adds.map((a, i) => el("li", {}, [a.name + " ",
+      (() => { const b = el("button", { type: "button", class: "control quiet", text: "Remove" }); b.addEventListener("click", () => { adds.splice(i, 1); drawAdds(); }); return b; })()])));
+    const addBtn = el("button", { type: "button", class: "control", text: "Add to the list" });
+    const addOne = () => {
+      const name = addIn.value.trim();
+      if (!name || adds.some((a) => a.name.toLowerCase() === name.toLowerCase()) || adds.length >= 6) return;
+      const hit = o.catalog.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      adds.push({ name: hit ? hit.name : name, code: hit ? hit.code : "" });
+      addIn.value = ""; drawAdds();
+    };
+    addBtn.addEventListener("click", addOne);
+    addIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addOne(); } });
+    const reason = el("textarea", { rows: "3", maxlength: "2000", required: true, placeholder: "e.g. Algebra 1 clashes with orchestra rehearsals" });
+    const note = el("textarea", { rows: "2", maxlength: "2000", placeholder: "Anything else the registrar should know (optional)" });
+    const result = el("div", { "aria-live": "polite" });
+    const submit = el("button", { type: "submit", class: "control primary", text: "Send the request" });
+    const who = ["the teachers of any class you'd drop", o.advisor ? "your advisor (" + o.advisor + ")" : null].filter(Boolean).join(" and ");
+    const form = el("form", { class: "sheet req-form", novalidate: true }, [
+      el("h2", { class: "sheet-h", text: "Ask for a schedule change" }),
+      el("p", { class: "muted pad", text: "Drop a class, add a course, or both. " + who.charAt(0).toUpperCase() + who.slice(1) + " approve it; then the registrar makes the change in Blackbaud, and Canvas follows. Keep going to your current classes until it's done." }),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Classes to drop" }),
+        o.courses.length ? el("div", { class: "checks" }, dropBoxes.map((b, i) => el("label", { class: "check" }, [b, " " + o.courses[i].name + (o.courses[i].teachers.length ? " (" + o.courses[i].teachers.join(", ") + ")" : "")])))
+          : el("p", { class: "muted", text: "You're not in any classes in Canvas." })]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "Courses to add" }),
+        el("p", { class: "hint", text: o.catalog.length ? "Choose from the school's course list, or type a course that isn't on it." : "Type the course's name." }),
+        el("div", { class: "change-add-row" }, [addIn, datalist, addBtn]), addList]),
+      field("Why?", reason),
+      field("Note for the registrar", note),
+      el("div", { class: "form-foot" }, [el("a", { href: "#mine", class: "control quiet", text: "Back" }), submit]),
+      result,
+    ]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (addIn.value.trim()) addOne();
+      const drops = dropBoxes.filter((b) => b.checked).map((b) => Number(b.value));
+      const problems = [];
+      if (!drops.length && !adds.length) problems.push("Choose a class to drop or a course to add.");
+      if (!reason.value.trim()) problems.push("Say why you'd like the change.");
+      if (problems.length) return result.replaceChildren(status("error", problems.join(" ")));
+      const done = busy(submit, "Sending…");
+      try {
+        await api("/api/requests/changes", { drops, adds, reason: reason.value.trim(), note: note.value.trim() });
+        flash = "Sent. You'll hear as each approval comes in.";
+        location.hash = "#mine";
+      } catch (err) { done(); result.replaceChildren(status("error", err.message)); }
+    });
+    view.replaceChildren(form);
+  }
+
+  async function showChange(id) {
+    view.replaceChildren(status("", "Loading…"));
+    let d;
+    try { d = await api("/api/requests/changes/" + encodeURIComponent(id)); } catch (e) { return view.replaceChildren(status("error", e.message)); }
+    const draw = () => {
+      const rel = new Set(d.relation);
+      const open = d.status === "waiting" || d.status === "ready";
+      const msg = el("div", { "aria-live": "polite" });
+      const act = async (path, body, button, label) => {
+        const done = busy(button, label);
+        try { d = await api("/api/requests/changes/" + encodeURIComponent(id) + path, body); draw(); window.Insights.clearCache(); }
+        catch (err) { done(); msg.replaceChildren(status("error", err.message)); }
+      };
+      const parts = Object.entries(d.approvals).map(([key, p]) => {
+        const mineToGive = rel.has("part:" + key) && p.status === "waiting" && d.status === "waiting";
+        const note = el("textarea", { rows: "2", maxlength: "2000", placeholder: "A note for the student (needed to decline)", "aria-label": "Note" });
+        const yes = el("button", { type: "button", class: "control primary", text: "Approve" });
+        const no = el("button", { type: "button", class: "control", text: "Decline" });
+        yes.addEventListener("click", () => act("/decision", { part: key, decision: "approve", note: note.value.trim() }, yes, "Saving…"));
+        no.addEventListener("click", () => act("/decision", { part: key, decision: "decline", note: note.value.trim() }, no, "Saving…"));
+        return el("li", { class: "change-part" }, [
+          el("span", { class: "req-main" }, [el("strong", { text: key === "advisor" ? "Advisor" : p.label }), el("span", { class: "muted", text: p.names })]),
+          el("span", { class: "state state-" + (p.status === "waiting" ? "pending" : p.status === "approved" ? "approved" : "changes"), text: p.status === "waiting" ? "Waiting" : p.status === "approved" ? "Approved" : "Declined" }),
+          p.by ? el("span", { class: "muted small", text: p.by + ", " + when(p.at) + (p.note ? ": " + p.note : "") }) : null,
+          mineToGive ? el("div", { class: "change-act" }, [note, el("div", { class: "form-foot" }, [no, yes])]) : null,
+        ]);
+      });
+      const regNote = el("textarea", { rows: "2", maxlength: "2000", placeholder: "e.g. Moved to Ceramics, block 4 (needed to decline)", "aria-label": "Note for the student" });
+      const doneBtn = el("button", { type: "button", class: "control primary", text: d.status === "ready" ? "Mark done in Blackbaud" : "Mark done anyway" });
+      const declineBtn = el("button", { type: "button", class: "control", text: "Decline" });
+      doneBtn.addEventListener("click", () => {
+        if (d.status !== "ready" && !window.confirm("Not every approval is in. Mark it done anyway (it was settled another way)?")) return;
+        act("/finish", { outcome: "done", note: regNote.value.trim(), anyway: d.status !== "ready" }, doneBtn, "Saving…");
+      });
+      declineBtn.addEventListener("click", () => act("/finish", { outcome: "declined", note: regNote.value.trim() }, declineBtn, "Saving…"));
+      const cancelBtn = el("button", { type: "button", class: "control quiet", text: "Cancel this request" });
+      cancelBtn.addEventListener("click", () => { if (window.confirm("Cancel your schedule change request?")) act("/cancel", {}, cancelBtn, "Cancelling…"); });
+      view.replaceChildren(el("section", { class: "sheet req-detail" }, [
+        el("p", {}, el("a", { href: rel.has("student") ? "#mine" : "#changes", class: "back", text: "← Back" })),
+        el("h2", { class: "sheet-h", text: (rel.has("student") ? "Your schedule change" : d.student_name + ": schedule change") }),
+        el("p", {}, el("span", { class: "state state-" + CHANGE_CLASS[d.status], text: CHANGE_STATUS[d.status] || d.status })),
+        d.drops.length ? el("p", {}, [el("strong", { text: "Drop: " }), d.drops.map((x) => x.name + (x.teacher_names.length ? " (" + x.teacher_names.join(", ") + ")" : "")).join(", ")]) : null,
+        d.adds.length ? el("p", {}, [el("strong", { text: "Add: " }), d.adds.map((x) => x.name + (x.code ? " (" + x.code + ")" : "")).join(", ")]) : null,
+        el("p", {}, [el("strong", { text: "Why: " }), d.reason]),
+        d.note ? el("p", {}, [el("strong", { text: "Note: " }), d.note]) : null,
+        el("p", { class: "muted small", text: "Asked " + when(d.created_at) }),
+        Object.keys(d.approvals).length ? el("h3", { text: "Approvals" }) : el("p", { class: "muted", text: "No approvals needed: it went straight to the registrar." }),
+        Object.keys(d.approvals).length ? el("ul", { class: "req-list" }, parts) : null,
+        d.done_by ? status(d.status === "done" ? "ok" : "", (d.status === "done" ? "Made in Blackbaud by " : "Declined by ") + d.done_by + ", " + when(d.done_at) + (d.registrar_note ? ": " + d.registrar_note : "")) : null,
+        rel.has("registrar") && open ? el("div", { class: "change-act" }, [el("h3", { text: "Registrar" }), regNote, el("div", { class: "form-foot" }, [declineBtn, doneBtn])]) : null,
+        rel.has("student") && open ? el("div", { class: "form-foot" }, cancelBtn) : null,
+        msg,
+      ]));
+    };
+    draw();
   }
 
   // --- The whole school: filter, sort, clean up ------------------------------------------
@@ -785,7 +942,10 @@
     if (h === "#absence/new") return showAbsenceForm();
     const m = h.match(/^#absence\/([\w-]+)/);
     if (m) { if (f) flash = f.textContent; return showAbsence(m[1]); }
-    const scope = h === "#teaching" ? "teaching" : h === "#all" ? "all" : "mine";
+    if (h === "#change/new") return showChangeForm();
+    const mc = h.match(/^#change\/([\w-]+)/);
+    if (mc) { if (f) flash = f.textContent; return showChange(mc[1]); }
+    const scope = h === "#teaching" ? "teaching" : h === "#all" ? "all" : h === "#changes" ? "changes" : "mine";
     showList(scope).then(() => { if (f) view.prepend(f); });
   }
 
@@ -796,11 +956,13 @@
     tz = me.options.timezone;
     $("loading").hidden = true;
     view.hidden = false;
-    if (!me.student_courses.length && !me.teacher_courses.length && !seesAll()) {
+    const changesStaff = me.changes && me.changes.on && (me.changes.registrar || me.changes.advisor);
+    if (!me.student_courses.length && !me.teacher_courses.length && !seesAll() && !changesStaff) {
       view.replaceChildren(status("", "You don't have any current classes in Canvas."));
       return;
     }
-    if (!location.hash) history.replaceState(null, "", me.teacher_courses.length ? "#teaching" : me.student_courses.length ? "#mine" : "#all");
+    if (!location.hash) history.replaceState(null, "", me.teacher_courses.length ? "#teaching" : me.student_courses.length ? "#mine"
+      : me.changes && me.changes.on && (me.changes.registrar || me.changes.advisor) ? "#changes" : "#all");
     window.addEventListener("hashchange", route);
     route();
   }

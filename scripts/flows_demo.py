@@ -150,7 +150,19 @@ def seed_counseling(store, teacher_id: int, teacher_name: str, senior: int, toda
 
 
 def seed_requests(store, teacher_id: int, today: date, now: datetime) -> None:
-    """A few invented absences and bookings, so the whole-school list has rows."""
+    """A few invented absences and bookings, so the whole-school list has rows,
+    and a schedule change waiting for the registrar (Taylor, in the demo)."""
+    _editors(store, "change_processors", [{"id": teacher_id, "name": "Taylor Teacher"}])
+    store.put("schedule_changes", "demo-c1", {
+        "student_id": 990301, "student_name": "Priya Raman", "student_email": "priyar29@example.org",
+        "drops": [{"course_id": 0, "name": "Spanish 3", "teacher_names": ["Lucia Flores"]}],
+        "adds": [{"name": "Ceramics", "code": "ART210"}], "reason": "Wants a second arts course before graduating",
+        "note": "", "status": "ready", "approver_ids": [990401, 990402],
+        "approvals": {"advisor": {"label": "Advisor", "ids": [990401], "names": "Sam Rivera", "status": "approved",
+                                  "by": "Sam Rivera", "at": _iso(now - timedelta(days=1)), "note": ""},
+                      "course:0": {"label": "Spanish 3", "ids": [990402], "names": "Lucia Flores", "status": "approved",
+                                   "by": "Lucia Flores", "at": _iso(now - timedelta(hours=5)), "note": "Fine by me"}},
+        "created_at": _iso(now - timedelta(days=2)), "updated_at": _iso(now - timedelta(hours=5))})
     people = [("Maya Okafor", "mayao28"), ("Theo Lindqvist", "theol27"), ("Rosa Delgado", "rosad27"),
               ("Ben Okoro", "beno27"), ("Priya Raman", "priyar29"), ("Sam Whitaker", "samw30")]
     reasons = ["College visit", "Family obligation", "Extracurricular (e.g. sports competition)", "Religious / spiritual observance"]

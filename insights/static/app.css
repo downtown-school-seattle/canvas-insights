@@ -1072,3 +1072,13 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .report-kind h4 { margin: 12px 0 4px; font-size: 14px; }
 .report-kind ul { margin: 0; padding-left: 20px; font-size: 14px; }
 .report-kind li { margin: 2px 0; }
+
+/* Schedule changes (Requests) */
+.change-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.change-add-row input { flex: 1 1 16em; max-width: 28em; }
+.change-adds { margin: 6px 0 0; padding-left: 20px; }
+.change-adds li { margin: 2px 0; }
+.change-part { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.change-part > .muted.small, .change-part > .change-act { grid-column: 1 / -1; }
+.change-act textarea { width: 100%; margin: 6px 0; }
+.change-act textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); }

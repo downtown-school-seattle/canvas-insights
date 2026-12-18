@@ -13,6 +13,8 @@ page.
   student then sees only theirs, already ticked. Canvas hides tags from
   students, so Insights reads them whenever staff open Student support; the
   section says when that last happened.
+  **Processes schedule changes** names the registrar(s): naming anyone turns
+  on schedule change requests (see the schedule changes guide).
 - **Insights admins:** which parts of Insights are on, and **Messages and
   emails**: whether students get messages and calendar invites (off until
   you roll out to students), the summary email to teachers, and whether a
