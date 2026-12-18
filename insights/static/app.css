@@ -1082,3 +1082,24 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .change-part > .muted.small, .change-part > .change-act { grid-column: 1 / -1; }
 .change-act textarea { width: 100%; margin: 6px 0; }
 .change-act textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); }
+
+/* Asked of you (common.js asked): what this person is directly asked to do,
+   first and set apart; the full record follows under .full-h. */
+.asked { border: 2px solid var(--ink); border-radius: var(--radius); background: var(--ink-wash); padding: 14px 16px; margin: 12px 0 20px; }
+.asked.all-done { border-color: var(--rule-strong); background: var(--sheet); }
+.asked-h { margin: 0 0 4px; font-size: 18px; color: var(--ink); }
+.asked.all-done .asked-h { color: var(--graphite); }
+.asked-lede { margin: 0 0 8px; color: var(--graphite); }
+.asked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.asked-item { background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 10px 12px; }
+.asked-item.is-done { border-color: var(--rule); }
+.asked-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin-bottom: 6px; }
+.asked-mark { display: inline-block; width: 1.1em; color: #2f6b3a; font-weight: 700; }
+.asked-item:not(.is-done) .asked-mark::before { content: "●"; color: var(--ink); font-size: 11px; }
+.asked-item textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); }
+.asked-item .form-foot { margin-top: 6px; }
+.asked-item ul.plain { margin: 0; }
+.full-h { margin: 28px 0 8px; padding-top: 14px; border-top: 1px solid var(--rule-strong); }
+.full-h h2 { margin: 0; font-size: 18px; }
+.full-h p { margin: 2px 0 0; }
+.asked-item .status:empty { display: none; }

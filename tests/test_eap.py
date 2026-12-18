@@ -222,6 +222,9 @@ def test_advisors_give_input_including_for_a_class_they_teach(rapp, fake, admin)
                                         "reasons": ["missing"], "snapshot": False}).get_json()["id"]
     admin.post(f"/api/eap/cases/{cid}/input", {"course_ids": [COURSE_ID]})
 
+    # Their list puts what's asked of them first: their advisor input and their class's.
+    assert both.get("/api/eap").get_json()["advising"][0]["for_me"] == ["Your advisor input", "Your input on Algebra 1"]
+
     # Seen as the advisor, Taylor can still give input for the class they teach.
     a = both.get(f"/api/eap/cases/{cid}").get_json()
     assert a["relation"] == "advisor" and a["my_input"] == [COURSE_ID]
@@ -236,3 +239,4 @@ def test_advisors_give_input_including_for_a_class_they_teach(rapp, fake, admin)
     admin.post(f"/api/eap/cases/{cid}", {"shared_with_student": True})
     assert "advisor_input" not in student.get(f"/api/eap/cases/{cid}").get_json()
     assert student.post(f"/api/eap/cases/{cid}/advisor-input", {"text": "x"}).status_code == 403
+    assert both.get("/api/eap").get_json()["advising"][0]["for_me"] == []
