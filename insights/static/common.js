@@ -537,9 +537,15 @@
     });
     const q = (st.q || "").trim().toLowerCase();
     let shown = 0;
-    for (const r of body.rows) { const hit = !q || r.textContent.toLowerCase().includes(q); r.hidden = !hit; if (hit) shown++; }
+    // A page's own filter marks rows data-off; the find box works within them.
+    let total = 0;
+    for (const r of body.rows) {
+      const off = r.dataset.off === "1";
+      const hit = !off && (!q || r.textContent.toLowerCase().includes(q));
+      r.hidden = !hit; if (hit) shown++; if (!off) total++;
+    }
     const count = t.__findCount;
-    if (count) count.textContent = q ? shown + " of " + body.rows.length + " shown" : "";
+    if (count) count.textContent = q || total !== body.rows.length ? shown + " of " + body.rows.length + " shown" : "";
     setTimeout(() => { t.__arranging = false; }, 0);
   }
   function decorate(t) {
@@ -598,7 +604,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
-  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, progress };
+  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, progress, refreshTable: arrange };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", prefetchNav);
   else prefetchNav();
 })();

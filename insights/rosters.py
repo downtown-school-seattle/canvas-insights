@@ -1149,6 +1149,15 @@ def compare():
     plan = build_plan(year, _client(), bb.reader())
     me = _me()
     plan.update(at=_now(), stamp=time.time(), by=me["name"], by_id=me["id"], applied={})
+    # What's new since the last compare of this year: rows are named by what
+    # they do, so a row with the same id was on the list then too.
+    earlier = [r for r in _store().all(RUNS) if r.get("year") == year]
+    if earlier:
+        last = max(earlier, key=lambda r: r.get("stamp", 0))
+        seen = {r["id"] for r in last.get("rows") or []}
+        plan["since"] = {"at": last.get("at"), "by": last.get("by")}
+        for row in plan["rows"]:
+            row["new"] = row["id"] not in seen
     cfg = config()
     if plan["student_id"] and not cfg["student_id"]:
         save_config({"student_id": plan["student_id"]}, "Insights (worked out from Canvas)")

@@ -56,7 +56,11 @@ def seed(app, fake) -> None:
     ids = sorted(roster)
     block2 = [roster[u] for u in ids[:8]] + [roster[ids[9]]]       # one student moved from Block 5
     block5 = [roster[u] for u in ids[10:]]
-    chem = [roster[u] for u in ids[:6]]
+    # A new student not in Canvas yet, and a co-teacher whose email Canvas
+    # doesn't know, so "Can't be matched" has something to show.
+    newcomer = person(9901, "Quinn", "Newcomer", "quinn@example.org")
+    coteach = person(7002, "Robin", "Visiting", "robin.visiting@example.org", leader=True)
+    chem = [roster[u] for u in ids[:6]] + [newcomer, coteach]
     sky.sections = [section(601, 601, "ALG1", "Algebra 1", "ALG1-2", 11, "1st Semester", block2 + [taylor]),
                     section(611, 601, "ALG1", "Algebra 1", "ALG1-2", 12, "2nd Semester", block2 + [taylor]),
                     section(602, 602, "ALG1", "Algebra 1", "ALG1-5", 11, "1st Semester", block5 + [taylor]),

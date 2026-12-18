@@ -24,13 +24,32 @@ Setting it up the first time is on **Setup**, step by step.
    change is made as you, and shows ✓ or why Canvas refused it.
 4. **Compare** again to check: what's left is what you chose not to do.
 
+**Narrowing the list.** On a long list:
+- The kind buttons (Link, Add student, …) show one kind of change.
+- **Find** shows changes for a student, teacher or course.
+- The state menu shows changes **Not made yet**, **Ticked**, **Not ticked**,
+  **Didn't work** (to retry after applying) or **Done**.
+- After the first compare of a year, **Only new since the last compare**
+  shows what changed in Blackbaud since then. New changes are marked **New**.
+- Each class has a box that ticks or unticks its shown changes, and
+  **Hide** folds a class you're done with (**Hide/Show every class** too).
+
+Filters only change what you see. **Tick all shown** and **Untick all shown**
+change only what's shown; **Untick everything** clears every tick, and **Back
+to the usual ticks** starts over. Changes depend on each other (a section
+needs its course), so ticks a filter hides still count: the bar under the
+list says how many.
+
 **Can't be matched** lists students with no matching Canvas account and
-teachers whose email isn't in Canvas. Fix those in Canvas (or Blackbaud) and
+teachers whose email isn't in Canvas, grouped, with a find box. **Copy the
+list** to send it to whoever fixes them in Canvas (or Blackbaud), then
 compare again.
 
-**Classes** lists every Blackbaud class and its Canvas section. To pair one
-with an existing section yourself, or give it a new section instead of the
-suggested link, choose in the **In Canvas** column and compare again.
+**Classes** lists every Blackbaud class and its Canvas section. Sort by any
+column, find a class or teacher, or show only classes that are linked, have
+a suggested section, or aren't in Canvas yet. To pair one with an existing
+section yourself, or give it a new section instead of the suggested link,
+choose in the **In Canvas** column and compare again.
 
 ## New courses, ready for teachers
 

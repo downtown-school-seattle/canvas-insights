@@ -293,6 +293,26 @@ def test_compare_apply_compare_again_and_undo(bbapp, fake, admin):
     assert chem["course"]["name"] == "Chemistry"                                     # left in Canvas, never deleted
 
 
+def test_compare_again_marks_what_is_new_since_last_time(bbapp, fake, admin):
+    school_data(bbapp, fake)
+    connect(bbapp, admin)
+    y = year(bbapp)
+    admin.post("/api/blackbaud/config", {"changes": {"terms": {y: {"Full year": 77}}}})
+    first = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    assert "since" not in first and not any("new" in r for r in first["rows"])
+    # Student 2 joins Chemistry in Blackbaud between compares.
+    from .fake_sky import person
+    for sec in bbapp.extensions["sky"].sections:
+        if sec["section"]["lead_section_id"] == 701:
+            sec["roster"].append(person(5002, "Student", "2", "s1002@school.test"))
+    again = admin.post("/api/rosters/compare", {"year": y}).get_json()
+    assert again["since"]["by"] == "Avery Admin"
+    new = [r for r in again["rows"] if r["new"]]
+    old = [r for r in again["rows"] if not r["new"]]
+    assert {r["id"] for r in old} <= {r["id"] for r in first["rows"]} and len(old) == len(first["rows"])
+    assert [(r["kind"], r["name"]) for r in new] == [("enroll", "Student 2")], [r["label"] for r in new]
+
+
 def test_a_dropped_student_is_made_inactive_only_when_ticked(bbapp, fake, admin):
     school_data(bbapp, fake)
     connect(bbapp, admin)
