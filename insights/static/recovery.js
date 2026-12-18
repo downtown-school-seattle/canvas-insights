@@ -80,7 +80,10 @@
     const rows = base.teaching;
     const waiting = rows.filter((p) => p.my_waiting && p.status !== "closed");
     view.replaceChildren(...[flashNode(),
-      el("p", { class: "lede" }, waiting.length ? [el("strong", { class: "attention", text: plural(waiting.length, "student") + " waiting for your part" }), ". The work from their time away is already listed from Canvas."] : "Nothing waiting for you."),
+      waiting.length ? I.asked({ lede: "Plans waiting for your part. The work from their time away is already listed from Canvas.",
+        items: waiting.map((p) => ({ title: p.student_name, sub: p.my_courses.join(", ") + (p.respond_by ? " · due " + day(p.respond_by) : ""),
+          body: el("p", {}, el("a", { href: "#plan/" + p.id, text: "Fill in your part" })) })) }) : el("p", { class: "lede", text: "Nothing waiting for you." }),
+      waiting.length ? I.fullHeading("Every plan") : null,
       el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "Students in your classes" }),
         rows.length ? el("ul", { class: "plain plan-list" }, rows.map((p) => planRow(p, p.my_waiting ? el("span", { class: "pill waiting", text: "Your part: " + p.my_courses.join(", ") }) : p.advisee ? el("span", { class: "pill", text: "Your advisee" }) : null)))
           : el("p", { class: "empty", text: "No work recovery plans for students in your classes." })]),
@@ -247,10 +250,19 @@
     if (p.note && !isStudent) parts.push(el("blockquote", { class: "note-in-margin" }, [el("p", { text: p.note }), el("cite", { text: p.created_by })]));
     if (isStudent) parts.push(...studentView(p, redraw));
     else {
+      // A teacher's own classes first, apart from the rest of the plan.
+      const coord = p.relation === "coordinator";
+      const minec = coord ? [] : p.courses.filter((c) => c.mine);
+      if (minec.length) {
+        parts.push(I.asked({ lede: "Sort the work from " + p.student_name + "'s time away for your " + (minec.length > 1 ? "classes" : "class") + ". The whole plan is below.",
+          items: minec.map((c) => ({ node: teacherCard(p, c, redraw), done: c.status !== "waiting" })) }));
+        parts.push(I.fullHeading("The full plan", "Every class, to read."));
+      }
       parts.push(courseStrip(p));
       for (const c of p.courses) {
-        if (c.mine) parts.push(teacherCard(p, c, redraw));
-        else if (p.relation === "coordinator") {
+        if (c.mine && coord) parts.push(teacherCard(p, c, redraw));
+        else if (c.mine) parts.push(readCard(p, c));
+        else if (coord) {
           const card = readCard(p, c);
           card.append(el("div", { class: "form-foot" }, el("button", { type: "button", class: "control quiet", text: "Fill in for the teacher", on: { click: () => card.replaceWith(teacherCard(p, c, redraw)) } })));
           parts.push(card);

@@ -607,7 +607,8 @@
   // What this person is directly asked to do, kept apart from (and above) the
   // full record they can also read. Everywhere the same: a page builds
   // asked({ items }) first, then fullHeading("The full plan") and the rest.
-  // items: [{ title, sub, body (node or list), done }]. With nothing open it
+  // items: [{ title, sub, body (node or list), done }], or { node, done } for
+  // a card that already has its own heading. With nothing open it
   // says so, and still shows what they gave, to change it.
   function asked({ title = "Asked of you", lede = "", items = [], none = "Nothing is asked of you here right now." } = {}) {
     const open = items.filter((x) => !x.done).length;
@@ -615,7 +616,7 @@
     return el("section", { class: "asked" + (open ? "" : " all-done"), "aria-labelledby": id }, [
       el("h2", { id, class: "asked-h", text: open ? title + " (" + open + ")" : title + ": all done" }),
       lede ? el("p", { class: "asked-lede", text: lede }) : null,
-      items.length ? el("ol", { class: "asked-list" }, items.map((x) => el("li", { class: "asked-item" + (x.done ? " is-done" : "") }, [
+      items.length ? el("ol", { class: "asked-list" }, items.map((x) => x.node ? el("li", { class: "asked-node" + (x.done ? " is-done" : "") }, x.node) : el("li", { class: "asked-item" + (x.done ? " is-done" : "") }, [
         el("div", { class: "asked-title" }, [el("span", { class: "asked-mark", "aria-hidden": "true", text: x.done ? "✓" : "" }), el("strong", { text: x.title }),
           x.sub ? el("span", { class: "muted small", text: " · " + x.sub }) : null, x.done ? el("span", { class: "visually-hidden", text: " (done)" }) : null]),
         ...[].concat(x.body || [])]))) : el("p", { class: "muted", text: none })]);

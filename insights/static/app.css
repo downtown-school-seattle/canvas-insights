@@ -1103,3 +1103,4 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .full-h h2 { margin: 0; font-size: 18px; }
 .full-h p { margin: 2px 0 0; }
 .asked-item .status:empty { display: none; }
+.asked-node > .sheet { margin: 0; }
