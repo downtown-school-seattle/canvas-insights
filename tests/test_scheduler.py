@@ -292,3 +292,43 @@ def test_an_advisor_checks_a_plan_against_the_schedule(rapp, fake, admin):  # no
     student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devond28@school.test", "Devon Dogwood")
     assert student.get(url).status_code == 403
     assert "fit_years" not in (student.get("/api/planner").get_json()["plan"] or {})
+
+
+def test_ready_for_blackbaud_check(rapp, fake, admin):  # noqa: F811
+    y = year(rapp)
+    setup_school(admin, y)
+    for i in range(4):
+        admin.post("/api/scheduler/students", {"year": y, "student": {
+            "id": f"s{i}", "name": f"Stu {i} Dent", "first_name": f"Stu{i}", "last_name": "Dent",
+            "host_id": str(900 + i) if i else "", "grade": 10, "requests": [{"course": "eng"}, {"course": "chem"}]}})
+    run = admin.post("/api/scheduler/build", {"year": y, "time_limit": 10}).get_json()["run"]
+    out = admin.get(f"/api/scheduler/runs/{run['id']}/blackbaud-check").get_json()
+    texts = [p["text"] for p in out["problems"]]
+    # Stu 0 has no host ID: their enrollments can't import.
+    no_id = next(p for p in out["problems"] if "student ID" in p["text"])
+    assert no_id["level"] == "error" and no_id["items"] == ["Stu 0 Dent"]
+    assert not any("doesn't have the columns" in t for t in texts)  # the default columns have what's needed…
+    assert any("layout doesn't list" in t for t in texts)          # …and some it doesn't list
+    assert out["checked_blackbaud"] is False                       # Blackbaud isn't set up here
+
+    # A file laid out without Blackbaud's columns, a repeated identifier, and
+    # a schedule set column with no schedule set are all caught.
+    admin.post("/api/scheduler/setup", {"year": y, "changes": {"export": {"section_format": "{code}", "columns": {
+        "sections": [{"header": "section_identifier", "field": "section_identifier"}, {"header": "schedule_set", "field": "schedule_set"}],
+        "enrollments": [{"header": "Student", "field": "host_id"}]}}}})
+    out = admin.get(f"/api/scheduler/runs/{run['id']}/blackbaud-check").get_json()
+    texts = " ".join(p["text"] for p in out["problems"])
+    assert "sections file doesn't have the columns" in texts and "enrollments file doesn't have the columns" in texts
+    assert "schedule set is empty" in texts
+    assert out["errors"] >= 4
+
+    # The Blackbaud layout and a schedule set make the files right again.
+    layouts = admin.get(f"/api/scheduler?year={y}").get_json()["bb_layouts"]
+    cols = lambda name: [{"header": h, "field": f} for h, f in layouts[name]["columns"]]  # noqa: E731
+    admin.post("/api/scheduler/setup", {"year": y, "changes": {"export": {"section_format": "{code}-{n}", "schedule_set": "Main",
+        "columns": {"sections": cols("sections-blocks"), "enrollments": cols("enrollments-host")}}}})
+    sections = rows(admin.get(f"/api/scheduler/runs/{run['id']}/export/sections.csv"))
+    assert sections[0] == ["section_identifier", "school_year_label", "this_duration", "level_description", "course_code", "block", "schedule_set"]
+    assert all(r[-1] == "Main" for r in sections[1:])
+    out = admin.get(f"/api/scheduler/runs/{run['id']}/blackbaud-check").get_json()
+    assert [p for p in out["problems"] if p["level"] == "error"] == [no_id]
