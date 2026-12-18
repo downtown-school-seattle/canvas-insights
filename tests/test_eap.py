@@ -207,3 +207,32 @@ def test_students_see_academic_support_in_the_menu_once_shared(rapp, fake, admin
     admin.post(f"/api/eap/cases/{cid}/times", {"kind": "checkin", "date": day, "start": "08:10", "with_me": True, "where": "Dean's office"})
     item = next(i for i in student.get("/api/home").get_json()["items"] if i["area"] == "eap")
     assert item["title"] == "Check-in with Avery Admin" and "8:10 AM" in item["detail"] and item["due"] == day
+
+
+def test_advisors_give_input_including_for_a_class_they_teach(rapp, fake, admin):  # noqa: F811
+    fake.histories[DEVON] = [{"id": COURSE_ID, "course_code": "M100", "name": "Algebra 1", "term": {"name": "2026-27"},
+                              "teachers": [{"id": TEACHER_ID, "display_name": "Taylor Teacher"}]}]
+    store = rapp.extensions["request_store"]
+    # Taylor teaches Devon's Algebra class and is also Devon's advisor.
+    store.put("planner_meta", "advisees", {"map": {str(DEVON): {"id": TEACHER_ID, "name": "Taylor Teacher"}}})
+    both = Person(rapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "taylor@school.test", "Taylor Teacher")
+    other = Person(rapp, fake, ADVISOR, INSTRUCTOR_ROLE, "ari@school.test", "Ari Advisor")
+    student = Person(rapp, fake, DEVON, STUDENT_ROLE, "devon@school.test", "Devon Dogwood")
+    cid = admin.post("/api/eap/cases", {"student_id": DEVON, "student_name": "Devon Dogwood", "kind": "warning",
+                                        "reasons": ["missing"], "snapshot": False}).get_json()["id"]
+    admin.post(f"/api/eap/cases/{cid}/input", {"course_ids": [COURSE_ID]})
+
+    # Seen as the advisor, Taylor can still give input for the class they teach.
+    a = both.get(f"/api/eap/cases/{cid}").get_json()
+    assert a["relation"] == "advisor" and a["my_input"] == [COURSE_ID]
+    assert both.post(f"/api/eap/cases/{cid}/input/{COURSE_ID}", {"text": "Quiet in class"}).status_code == 200
+
+    # The advisor's own input, without being asked; the team sees it, the student doesn't.
+    assert both.post(f"/api/eap/cases/{cid}/advisor-input", {"text": " "}).status_code == 400
+    r = both.post(f"/api/eap/cases/{cid}/advisor-input", {"text": "Tired in advisory; working evenings."})
+    assert r.status_code == 200 and r.get_json()["advisor_input"]["by"] == "Taylor Teacher"
+    assert admin.get(f"/api/eap/cases/{cid}").get_json()["advisor_input"]["text"].startswith("Tired")
+    assert other.post(f"/api/eap/cases/{cid}/advisor-input", {"text": "Not mine"}).status_code == 403
+    admin.post(f"/api/eap/cases/{cid}", {"shared_with_student": True})
+    assert "advisor_input" not in student.get(f"/api/eap/cases/{cid}").get_json()
+    assert student.post(f"/api/eap/cases/{cid}/advisor-input", {"text": "x"}).status_code == 403

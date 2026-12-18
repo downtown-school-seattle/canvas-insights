@@ -402,13 +402,29 @@
   function inputCard(c, redraw) {
     const t = c.relation === "team";
     const rows = c.input || [];
-    const out = el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Teacher input" })]);
+    const out = el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Input" })]);
+    // The advisor's own input, written whenever they like (no asking needed).
+    const adv = c.advisor_input || {};
+    const advWrite = t || c.relation === "advisor";
+    if (advWrite || adv.text) {
+      const ta = el("textarea", { rows: "3", maxlength: "4000", placeholder: "What you're seeing across their classes and in advisory, and what would help.", "aria-label": "Advisor input" });
+      ta.value = adv.text || "";
+      const msg = el("p", { class: "status", role: "status" });
+      out.append(el("div", { class: "input-block" }, [el("strong", { text: "Advisor" }),
+        el("span", { class: "muted small", text: " · " + (adv.by || c.advisor || "") + (adv.at ? " · " + shortDate(adv.at) : "") }),
+        advWrite ? ta : el("p", { class: "answer-text", text: adv.text }),
+        advWrite ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save input", on: { click: (e) => {
+          const done = busy(e.target, "Saving…");
+          api("/api/eap/cases/" + c.id + "/advisor-input", { text: ta.value }).then(redraw).catch((err) => { done(); msg.textContent = err.message; msg.className = "status error"; });
+        } } })) : null, msg]));
+    }
+    out.append(el("h3", { class: "input-h", text: "From teachers" }));
     if (!rows.length && !t) { out.append(el("p", { class: "muted", text: "No teacher input asked for." })); return out; }
     for (const r of rows) {
       const ta = el("textarea", { rows: "3", maxlength: "4000", placeholder: "What you're seeing, and what would help." });
       ta.value = r.text || "";
       const msg = el("p", { class: "status", role: "status" });
-      const canWrite = t || (c.relation === "teacher" && (c.my_input || []).includes(r.course_id));
+      const canWrite = t || (c.my_input || []).includes(r.course_id);
       out.append(el("div", { class: "input-block" }, [el("strong", { text: r.name }), el("span", { class: "muted small", text: " · " + (r.teacher_names || []).join(", ") + (r.at ? " · " + shortDate(r.at) : " · asked " + shortDate(r.asked_at)) }),
         canWrite ? ta : el("p", { class: "answer-text", text: r.text || "Not given yet." }),
         canWrite ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save input", on: { click: () => api("/api/eap/cases/" + c.id + "/input/" + r.course_id, { text: ta.value }).then(redraw).catch((e) => { msg.textContent = e.message; msg.className = "status error"; }) } })) : null, msg]));

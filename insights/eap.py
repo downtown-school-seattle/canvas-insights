@@ -14,7 +14,8 @@ check-ins with a snapshot of grades and missing work read from Canvas, and
 a log of contact with the family.
 
 Who sees what: the team sees and changes everything. A student's advisor
-reads the plan and adds check-ins. The student's current teachers read the
+reads the plan, gives their own input and adds check-ins (and, if they also
+teach the student, input for that class when asked). The student's current teachers read the
 whole plan too (unless the school turns that off), give input when asked,
 and add quick notes ("came to office hours"); otherwise a teacher sees a
 plan only when the team asks for their input, and only to give it. Nobody
@@ -273,6 +274,7 @@ def _payload(doc: dict, rel: str) -> dict:
         out.update(causes=doc.get("causes") or [], causes_note=doc.get("causes_note", "") if rel == "team" else "",
                    checkins=list(reversed(doc.get("checkins") or [])),
                    input=[{"course_id": int(k), **v} for k, v in (doc.get("input") or {}).items()],
+                   advisor_input=doc.get("advisor_input") or {},
                    student_email=doc.get("student_email", ""), reason_note=doc.get("reason_note", ""))
     if rel == "team":
         out.update(family=list(reversed(doc.get("family") or [])), log=list(reversed(doc.get("log") or []))[:40],
@@ -282,8 +284,10 @@ def _payload(doc: dict, rel: str) -> dict:
                         if me in (v.get("teacher_ids") or [])]
         out["actions"] = [a for a in out["actions"] if a.get("owner") in ("teacher", "student")]
         out["times"] = []
-    if rel == "teacher":
+    if rel in ("teacher", "advisor"):
+        # An advisor who also teaches the student gives input for their class too.
         out["my_input"] = [int(k) for k, v in (doc.get("input") or {}).items() if me in (v.get("teacher_ids") or [])]
+    if rel == "teacher":
         out["student_email"] = ""
     return out
 
@@ -711,6 +715,28 @@ def give_input(doc_id, course_id):
     def change(d):
         d["input"][str(course_id)].update(text=text, by=me["name"], at=_iso(_now()))
         _log(d, "Teacher input for " + entry.get("name", ""))
+        return d
+
+    saved = _store().update(CASES, doc_id, change)
+    saved["id"] = doc_id
+    return jsonify(_payload(saved, rel))
+
+
+@bp.route("/api/eap/cases/<doc_id>/advisor-input", methods=["POST"])
+@_guard
+def give_advisor_input(doc_id):
+    """The advisor's own input: what they see across the student's classes."""
+    doc, rel = _case(doc_id)
+    if rel not in ("advisor", "team"):
+        raise Refusal(403, "Only the student's advisor gives advisor input.")
+    text = _text((request.get_json(silent=True) or {}).get("text"))
+    if not text:
+        raise Refusal(400, "Write your input first.")
+    me = _me()
+
+    def change(d):
+        d["advisor_input"] = {"text": text, "by": me["name"], "at": _iso(_now())}
+        _log(d, "Advisor input")
         return d
 
     saved = _store().update(CASES, doc_id, change)
