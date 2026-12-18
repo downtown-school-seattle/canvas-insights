@@ -38,14 +38,14 @@
       el("td", { class: "small", text: c.reasons.join("; ") }),
       el("td", { class: "small" }, [c.actions ? c.actions_done + " of " + c.actions + " done" : "No actions yet", c.confirmed ? null : el("span", { class: "muted", text: " · not confirmed" })]),
       el("td", {}, trend(c.trend)),
-      el("td", { class: "when" + (late ? " hot" : ""), text: c.next_checkin ? day(c.next_checkin) : "" }),
+      el("td", { class: "when" + (late ? " hot" : ""), "data-sort-value": c.next_checkin || "", text: c.next_checkin ? day(c.next_checkin) : "" }),
       extra || null,
     ]);
   }
   function caseTable(rows, empty) {
     if (!rows.length) return el("p", { class: "empty", text: empty });
-    return el("div", { class: "table-wrap" }, el("table", { class: "eap-t" }, [
-      el("thead", {}, el("tr", {}, ["Student", "Plan", "Why", "Actions", "Late + missing at check\u2011ins", "Next check\u2011in"].map((t) => el("th", { scope: "col", text: t })))),
+    return el("div", { class: "table-wrap" }, el("table", { class: "eap-t", "data-sort": "eap-plans" }, [
+      el("thead", {}, el("tr", {}, ["Student", "Plan", "Why", "Actions", "Late + missing at check\u2011ins", "Next check\u2011in"].map((t, i) => el("th", { scope: "col", text: t, "data-nosort": i === 4 ? "" : null })))),
       el("tbody", {}, rows.map((c) => caseRow(c)))]));
   }
 

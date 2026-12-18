@@ -146,7 +146,7 @@
     if (!rows.length) return null;
     const cmap = byId(S().courses);
     rows.sort((a, b) => (b.first / Math.max(1, b.seats_max)) - (a.first / Math.max(1, a.seats_max)));
-    return sheet("Requests and seats", "How many asked for each course, against the seats its sections hold. A course over its seats needs another section (or a bigger one).", el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+    return sheet("Requests and seats", "How many asked for each course, against the seats its sections hold. A course over its seats needs another section (or a bigger one).", el("div", { class: "table-wrap" }, el("table", { class: "sched-t", "data-sort": "sched-seats", "data-find": "Find a course" }, [
       el("thead", {}, el("tr", {}, ["Course", "Asked", "As an alternate", "Sections", "Seats", ""].map((t, i) => el("th", { scope: "col", class: i && i < 5 ? "num" : null, text: t })))),
       el("tbody", {}, rows.map((d) => {
         const c = cmap[d.course] || {};
@@ -421,7 +421,7 @@
         && (!grade.value || String(s.grade) === grade.value)
         && (!show.value || (show.value === "none" ? !s.requests.length : show.value === "incoming" ? s.incoming : s.source === show.value)))
         .sort((a, b) => (b.grade - a.grade) || a.name.localeCompare(b.name));
-      table.replaceChildren(el("p", { class: "req-count", text: plural(rows.length, "student") }), rows.length ? el("div", { class: "table-wrap" }, el("table", { class: "sched-t" }, [
+      table.replaceChildren(el("p", { class: "req-count", text: plural(rows.length, "student") }), rows.length ? el("div", { class: "table-wrap" }, el("table", { class: "sched-t", "data-sort": "sched-students" }, [
         el("thead", {}, el("tr", {}, ["Student", "Grade", "From", "Requests"].map((x) => el("th", { scope: "col", text: x })))),
         el("tbody", {}, rows.map((s) => el("tr", {}, [
           el("th", { scope: "row" }, el("a", { href: "#student/" + encodeURIComponent(s.id), text: s.name })),
@@ -499,13 +499,19 @@
       const done = busy(go, "Building…");
       say(msg, "Building: placing sections, teachers and students together. This takes up to " + t + " seconds.");
       const started = Date.now();
-      const tick = setInterval(() => { msg.textContent = "Building… " + Math.round((Date.now() - started) / 1000) + " of up to " + t + " seconds."; }, 1000);
+      const prog = window.Insights.progress();
+      msg.after(prog.node);
+      prog.set(0, t, "Building… up to " + t + " seconds.");
+      const tick = setInterval(() => {
+        const s = Math.round((Date.now() - started) / 1000);
+        prog.set(Math.min(s, t), t, s < t ? "Building… " + s + " of up to " + t + " seconds." : "Finishing up…");
+      }, 1000);
       try {
         const out = await send("/api/scheduler/build", { name: name.value, time_limit: t });
         runs[out.run.id] = out.run;
         location.hash = "#run/" + out.run.id;
       } catch (e) { say(msg, e.message, "error"); }
-      finally { clearInterval(tick); done(); }
+      finally { clearInterval(tick); prog.node.remove(); done(); }
     });
     view.replaceChildren(...[flashNode(),
       sheet("Build a schedule", "Places every section in a block with a teacher, puts each student in sections for as many of their requests as fit, covers study hall, then gives each section a room. Each build is kept, so you can change something and compare.", [
@@ -602,7 +608,7 @@
       const t = find.value.trim().toLowerCase();
       const rows = ids.filter((sid) => (!t || ((names[sid] || {}).name || sid).toLowerCase().includes(t))
         && (!only.value || (only.value === "unmet" ? res.students[sid].unmet.length : res.students[sid].alternates.length)));
-      box.replaceChildren(el("p", { class: "req-count", text: plural(rows.length, "student") }), el("div", { class: "table-wrap" }, el("table", { class: "sched-grid students-grid" }, [
+      box.replaceChildren(el("p", { class: "req-count", text: plural(rows.length, "student") }), el("div", { class: "table-wrap" }, el("table", { class: "sched-grid students-grid", "data-sort": "sched-run-students", "data-find": "Find a student" }, [
         el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Student" }), ...S().blocks.map((b) => el("th", { scope: "col", text: b.name })), el("th", { scope: "col", text: "Not met, or an alternate" })])),
         el("tbody", {}, rows.slice(0, 400).map((sid) => {
           const st = res.students[sid];
@@ -710,7 +716,7 @@
 
   let routeSeq = 0;
   function yearPicker() {
-    const sel = el("select", { "aria-label": "School year", on: { change: async (e) => {
+    const sel = el("select", { "aria-label": "School year", "data-filter": "", on: { change: async (e) => {
       year = e.target.value;
       history.replaceState(null, "", "?year=" + encodeURIComponent(year) + location.hash);
       $("loading").hidden = false; view.hidden = true;

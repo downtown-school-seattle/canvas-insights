@@ -43,8 +43,8 @@
   }
   function mean(n) { return n === null || n === undefined ? "–" : n.toFixed(1); }
 
-  async function api(path, body) {
-    const opts = { credentials: "same-origin", headers: {} };
+  async function api(path, body, more) {
+    const opts = { credentials: "same-origin", headers: {}, insightsQuiet: !!(more && more.quiet) };
     if (body !== undefined) {
       opts.method = "POST";
       opts.headers["Content-Type"] = "application/json";
@@ -590,7 +590,7 @@
     let d;
     try { d = await api("/api/evals/review/missing?term=" + encodeURIComponent(reviewTerm)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
     if (mine !== routeSeq) return;
-    const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, base.terms.map((t) => el("option", { value: t.id, text: t.label })));
+    const termSel = el("select", { "aria-label": "Term", "data-filter": "", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, base.terms.map((t) => el("option", { value: t.id, text: t.label })));
     termSel.value = reviewTerm;
     $("actions").replaceChildren(termSel);
     const holder = el("div");
@@ -669,7 +669,7 @@
       let body;
       if (!courses.length) body = status("", miss.openOnly ? "No course is open right now." : "No course has been opened yet this term.");
       else if (miss.by === "student") {
-        body = list.length ? el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
+        body = list.length ? el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t", "data-sort": "evals-missing", "data-find": "Find a student or course" }, [
           el("thead", {}, el("tr", {}, ["Student", "Email", "Not done"].map((h) => el("th", { scope: "col", text: h })))),
           el("tbody", {}, list.map((p) => el("tr", {}, [el("th", { scope: "row", text: p.name }), el("td", { class: "mono-ish", text: p.email }),
             el("td", {}, el("ul", { class: "miss-courses" }, p.courses.map((c) => el("li", {}, [c.course + ", " + c.teacher + " ", stateChip(c)]))))]))),
@@ -992,7 +992,7 @@
       namesSection(),
       el("p", { class: "lede-quiet", text: "Results from the form used before Insights, copied each night from BigQuery without names. Teachers already see these terms' averages next to their new results. Share a term to let its teacher read the full results and comments too." }),
       el("div", { class: "filters" }, [sel, bulk]),
-      el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
+      el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t", "data-sort": "evals-earlier", "data-find": "Find a teacher or course" }, [
         el("thead", {}, el("tr", {}, ["Teacher", "Course", "Term", "Responses", "Comments", "Teacher sees it"].map((h) => el("th", { scope: "col", text: h })))),
         tbody])));
   }
@@ -1048,7 +1048,7 @@
     if (mine !== routeSeq) return;
     reviewTerm = d.term;
     const parts = [];
-    const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, d.terms.map((t) => el("option", { value: t.id, text: t.label + (t.status === "open" ? "" : " (closed)") })));
+    const termSel = el("select", { "aria-label": "Term", "data-filter": "", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, d.terms.map((t) => el("option", { value: t.id, text: t.label + (t.status === "open" ? "" : " (closed)") })));
     termSel.value = d.term;
     const term = d.terms.find((t) => t.id === d.term);
     if (d.terms.length) $("actions").replaceChildren(termSel);
@@ -1261,7 +1261,7 @@
     let d;
     try { d = await api("/api/evals/review/comments?term=" + encodeURIComponent(reviewTerm)); } catch (e) { if (mine === routeSeq) view.replaceChildren(status("error", e.message)); return; }
     if (mine !== routeSeq) return;
-    const termSel = el("select", { "aria-label": "Term", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, base.terms.map((t) => el("option", { value: t.id, text: t.label })));
+    const termSel = el("select", { "aria-label": "Term", "data-filter": "", on: { change: (e) => { reviewTerm = e.target.value; route(); } } }, base.terms.map((t) => el("option", { value: t.id, text: t.label })));
     termSel.value = reviewTerm;
     $("actions").replaceChildren(termSel);
     const teachers = [...new Set(d.comments.map((c) => c.teacher))].sort();
@@ -1377,7 +1377,7 @@
     view.replaceChildren(box);
     // Keep the "answered" counts fresh while one of your courses is open.
     if (base.teaching.some((c) => c.window && c.window.state === "open")) {
-      poll = setInterval(async () => { try { base = await api("/api/evals"); if (location.hash.slice(1) === "") route(); } catch (e) { /* try again next time */ } }, 20000);
+      poll = setInterval(async () => { try { base = await api("/api/evals", undefined, { quiet: true }); if (location.hash.slice(1) === "") route(); } catch (e) { /* try again next time */ } }, 20000);
     }
   }
 

@@ -51,6 +51,8 @@
 .plan-rows .result.fail { color: var(--red); }
 .apply-bar { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule); padding: 12px 0;
   display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.apply-bar .status { margin: 0; }
+.apply-bar .status:empty { display: none; }
 .problems li { margin: 3px 0; }
 .class-table td, .class-table th { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; font-size: 14px; }
 .class-table select { max-width: 22em; }

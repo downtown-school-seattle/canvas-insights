@@ -234,7 +234,7 @@
   function drawChoices() {
     const cfg = JSON.parse(JSON.stringify(D.config));
     const msg = el("p", { class: "status", role: "status" });
-    const yearSel = el("input", { type: "text", value: year, size: "7", "aria-label": "School year", on: { change: (e) => { year = e.target.value.trim(); loadChoices(); } } });
+    const yearSel = el("input", { type: "text", value: year, size: "7", "aria-label": "School year", "data-filter": "", on: { change: (e) => { year = e.target.value.trim(); loadChoices(); } } });
     const levels = el("div", { class: "levels" }, choices.levels.length ? choices.levels.map((lv) => {
       const box = el("input", { type: "checkbox", checked: cfg.levels.includes(lv.id) });
       box.addEventListener("change", () => { cfg.levels = box.checked ? [...cfg.levels, lv.id] : cfg.levels.filter((x) => x !== lv.id); });
@@ -375,7 +375,10 @@
     const done = busy(btn, "Undoing…");
     try {
       let out;
-      do { out = await api("/api/rosters/runs/" + id + "/undo", {}); } while (out.left > 0);
+      do {
+        out = await api("/api/rosters/runs/" + id + "/undo", {});
+        if (out.left > 0) btn.textContent = "Undoing… " + out.left + " left";
+      } while (out.left > 0);
       await load();
     } catch (e) { window.alert(e.message); }
     done();
@@ -403,10 +406,18 @@
     const setAll = (on) => { rows.forEach((r) => { if (!(applied[r.id] || {}).ok) { if (on) ticked.add(r.id); else ticked.delete(r.id); } }); drawPlan(); };
     const applyMsg = el("p", { class: "status", role: "status" });
     const applyBtn = el("button", { type: "button", class: "control primary" });
+    // The kind filter is only a view: changes depend on each other (a section
+    // needs its course), so ticks it hides stay ticked, and the bar says so.
+    const hiddenNote = el("span", { class: "ticked-note" });
+    const prog = I.progress();
+    prog.hide();
     const bar = () => {
-      const n = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok).length;
+      const pending = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok);
+      const n = pending.length;
+      const hidden = pending.filter((r) => kindFilter && r.kind !== kindFilter).length;
       applyBtn.textContent = n ? "Make " + plural(n, "change") + " in Canvas" : "Tick the changes to make";
       applyBtn.disabled = !n;
+      hiddenNote.textContent = hidden ? plural(hidden, "ticked change") + " " + (hidden === 1 ? "isn't" : "aren't") + " shown by this filter but will be made too. “Everything” shows them all." : "";
     };
     applyBtn.addEventListener("click", async () => {
       const chosen = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok);
@@ -420,14 +431,16 @@
           out = await api("/api/rosters/runs/" + plan.id + "/apply", { rows: chosen.map((r) => r.id) });
           plan.applied = out.applied;
           made = chosen.filter((r) => (out.applied[r.id] || {}).ok).length;
-          say(applyMsg, made + " of " + chosen.length + " made" + (out.left ? "; still going…" : "."), out.left ? "" : "ok");
+          const tried = chosen.filter((r) => out.applied[r.id]).length;
+          prog.set(tried, chosen.length, made + " of " + chosen.length + " made" + (out.left ? "; still going…" : "."));
         } while (out.left > 0);
         const failed = chosen.filter((r) => out.applied[r.id] && !out.applied[r.id].ok).length;
+        prog.hide();
         drawPlan();
         const m = $("applyMsg");
         if (m) say(m, made + " made" + (failed ? "; " + failed + " didn't work (marked ✕, with Canvas's reason)." : "."), failed ? "error" : "ok");
         D = Object.assign(D, await api("/api/blackbaud"));
-      } catch (e) { say(applyMsg, e.message, "error"); }
+      } catch (e) { prog.hide(); say(applyMsg, e.message, "error"); }
       done();
     });
     applyMsg.id = "applyMsg";
@@ -455,13 +468,13 @@
           el("button", { type: "button", class: "control quiet", text: "Untick all shown", on: { click: () => setAll(false) } }),
           el("span", { class: "hint", text: "Made-inactive, links under 80% and renames start unticked." })]),
         el("div", {}, Object.entries(groups).map(([g, rs]) => el("div", { class: "plan-group" }, [el("h3", { text: g }), el("ul", { class: "plan-rows" }, rs.map(rowEl))]))),
-        el("div", { class: "apply-bar" }, [applyBtn, applyMsg])]),
+        el("div", { class: "apply-bar" }, [applyBtn, hiddenNote, prog.node, applyMsg])]),
       tellBlock(),
       (plan.problems || []).length ? sheet("Can't be matched (" + plan.problems.length + ")", el("details", {}, [el("summary", { text: "Show" }), el("ul", { class: "problems" }, plan.problems.map((p) => el("li", { text: p })))]),
         "Fix these in Blackbaud or Canvas (a missing email or SIS ID, usually), then compare again.") : null,
       sheet("Classes (" + (plan.classes || []).length + ")", [
         el("p", { class: "muted", text: "Each Blackbaud class and its Canvas section. To pair a class with an existing section by hand, or have it get a new one, choose here and compare again." }),
-        el("div", { class: "table-wrap" }, el("table", { class: "class-table" }, [
+        el("div", { class: "table-wrap" }, el("table", { class: "class-table", "data-sort": "bb-classes", "data-find": "Find a class or teacher" }, [
           el("thead", {}, el("tr", {}, ["Course", "Section", "Runs", "Students", "Teachers", "In Canvas"].map((t) => el("th", { scope: "col", text: t })))),
           el("tbody", {}, classRows)])),
         (plan.skipped || []).length ? el("p", { class: "hint", text: "Left out by your pattern: " + plan.skipped.join(", ") }) : null]),

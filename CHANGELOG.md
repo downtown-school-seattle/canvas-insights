@@ -9,6 +9,33 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Clearer saving, waiting and lists, on every page.
+  - **Saving:** after an edit whose Save button is out of sight (at the foot
+    of a long page, say), a bar at the bottom of the screen says what isn't
+    saved yet ("Not saved yet: Hours and class years", "Not sent yet" for
+    evaluations) and offers that section's own button, or **Show me**.
+    Afterwards it says "Saved 4:05 PM", or why it didn't save. Fields that
+    save themselves (questionnaires as you type, a class's section on
+    Courses & rosters) show a brief "Saved" too. Leaving a page, or following
+    a link, with unsaved changes asks first. Filters and row pickers don't
+    count as changes.
+  - **Waiting:** a thin bar along the top while Insights waits on the server,
+    and a "Still working…" note when it takes more than a few seconds.
+    Applying changes on Courses & rosters shows a progress bar, undoing one
+    counts down, and a Scheduler build fills a bar as it runs.
+  - **Lists:** click a column heading to sort (again to reverse) on Academic
+    support's plans, the 4-year planner's students, College counseling's
+    students, the Scheduler's seats, students and build results, Scope &
+    sequence progress, evaluations still missing and earlier terms,
+    Settings' advisors, and Courses & rosters' classes. Several also get a
+    find box. A sort or search stays put when the list redraws.
+  - **Select all respects what's shown:** on Requests and Settings'
+    advisors, a selection a filter hides drops out, so a bulk delete or
+    advisor change never reaches rows you can't see. The 4-year planner's
+    approve list gains "select every plan shown". On Courses & rosters, where
+    a kind filter is only a view, the apply bar says how many ticked changes
+    the filter hides. *(Hudson)*
+
 - Blackbaud: students now match when Canvas's SIS user IDs are Blackbaud
   **host IDs** (or student IDs). Insights read them from Blackbaud's plain
   user list, which leaves both out, so no student matched; it now reads the
