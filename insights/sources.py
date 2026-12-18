@@ -66,6 +66,8 @@ class Assignment:
     kind: str | None = None
     # Rubric criterion id -> its description, when the assignment has a rubric.
     rubric: dict[str, str] = field(default_factory=dict)
+    # False when Canvas leaves it out of the final grade.
+    counts: bool = True
 
     @property
     def has_due_date(self) -> bool:
@@ -94,6 +96,9 @@ class Submission:
     due_at: datetime | None = None
     comments: list[Comment] = field(default_factory=list)
     rubric: list[RubricMark] = field(default_factory=list)
+    # Whether the grade is posted (students can see it); None when Canvas
+    # didn't say.
+    posted: bool | None = None
 
 
 @dataclass
@@ -228,6 +233,7 @@ class LiveCanvasSource:
                 ),
                 group_id=a.get("assignment_group_id"),
                 rubric={str(r["id"]): r.get("description") or "" for r in a.get("rubric") or [] if "id" in r},
+                counts=not a.get("omit_from_final_grade"),
             )
             for a in c.get_all(
                 f"/courses/{course_id}/assignments",
@@ -266,6 +272,7 @@ class LiveCanvasSource:
                     excused=bool(s.get("excused")),
                     teacher_comment_count=sum(1 for cm in comments if cm.get("author_id") != uid),
                     due_at=parse_time(s.get("cached_due_date")),
+                    posted=bool(s["posted_at"]) if "posted_at" in s else None,
                     comments=[
                         Comment(
                             author=cm.get("author_name") or "",

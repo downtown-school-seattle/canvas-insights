@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, current_app, jsonify, request, session, url_for
 
 from .settings_store import school as school_settings
+from . import readiness
 from .analytics import build_insights
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .oauth import clear_token, current_token
@@ -108,6 +109,9 @@ def insights(course_id: int):
         tag=request.args.get("tag") or "all",
         period=request.args.get("period") or None,  # None: the period in progress
     )
+    # Report card readiness, for its own choice of period: by default the one
+    # report cards are most likely about (one just ended, or in progress).
+    result["readiness"] = readiness.check(data, request.args.get("readiness_period") or None, datetime.now(timezone.utc))
     result["generated_at"] = datetime.fromtimestamp(fetched_at, timezone.utc).isoformat()
     result["diff_tags_note"] = data.diff_tags_note
     result["school"] = {"name": school_settings().name, "timezone": school_settings().timezone}

@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import tags
+from . import readiness, tags
 from .analytics import FLAG_LABELS, build_insights
 from .canvas import CanvasClient, CanvasError, CanvasPermissionError
 from .config import SchoolSettings
@@ -47,7 +47,7 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
             "with_enrollments": "true",
             "published": "true",
             "state[]": ["available"],
-            "include[]": ["term", "total_students"],
+            "include[]": ["term", "total_students", "teachers"],
         },
     )
 
@@ -73,6 +73,7 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
         not_started = bool(start and start > now)
         out.append({"id": c["id"], "name": c.get("name") or "", "code": c.get("course_code") or "",
                     "term": ((c.get("term") or {}).get("name") or "No term"),
+                    "teachers": [t.get("display_name") or "" for t in c.get("teachers") or [] if t.get("display_name")],
                     "active": not (ended or not_started),
                     "dates_note": ("Ended " + end.date().isoformat()) if ended else
                                   ("Starts " + start.date().isoformat()) if not_started else ""})
@@ -86,6 +87,12 @@ def _course_result(make_client, course: dict, settings: SchoolSettings, now: dat
     result = build_insights(data, settings, now, group="all", tag="all", period=None)
     for t in source.tag_catalog:
         t["label"] = tags.label(t["set"], t["name"])
+    # Report card readiness for every grading period (by its title, so the
+    # same period lines up across courses), from the same read.
+    result["readiness"] = {p["label"]: readiness.summary(readiness.check(data, p["key"], now))
+                           for p in readiness.periods(data, now)}
+    result["report_period"] = next(p["label"] for p in readiness.periods(data, now)
+                                   if p["key"] == readiness.report_period(readiness.periods(data, now), now))
     return result, client.requests_made, source.tag_catalog
 
 
@@ -110,6 +117,8 @@ def build_school(make_client, account_id: str, settings: SchoolSettings, now: da
 
     for course, result in sorted(results, key=lambda cr: cr[0]["name"].lower()):
         _add_course(school, course, result)
+        course["readiness"] = result["readiness"]
+        course["report_period"] = result["report_period"]
     for sid in school.students:
         tags.refresh_student(school, sid)
     school.fetched_at = time.time()

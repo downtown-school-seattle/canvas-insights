@@ -10,6 +10,7 @@
     data: null, search: "", tag: "", flag: "", term: "",
     sort: { key: "flags", dir: -1 }, scrollY: 0,
     catalog: null, dirty: false, tagSearch: "", gapsOnly: false, openTags: new Set(),
+    report: { period: "", data: null, q: "", onlyFix: true, sort: "fix" },
   };
   let tz;
 
@@ -66,6 +67,7 @@
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s"); }
   const has = (text, q) => String(text || "").toLowerCase().includes(q);
+  const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: tz || undefined });
 
   const KIND_NAMES = { S: "Summative", F: "Formative" };
   function kindBadge(kind) {
@@ -730,15 +732,105 @@
     );
   }
 
+  // --- Report cards -----------------------------------------------------------------------
+  // Is each course's Canvas gradebook finished for a grading period? From the
+  // same read as the student list (readiness.py).
+
+  const reportsEl = $("reportsView");
+  const on = (node, type, fn) => { node.addEventListener(type, fn); return node; };
+
+  async function showReports() {
+    reportsEl.hidden = false;
+    document.title = "Report cards · Student support";
+    const r = state.report;
+    if (!r.data) reportsEl.replaceChildren(el("p", { class: "status", text: "Checking every course's gradebook…" }));
+    try {
+      const resp = await fetch("/api/support/readiness" + (r.period ? "?period=" + encodeURIComponent(r.period) : ""), { credentials: "same-origin" });
+      const body = await resp.json().catch(() => ({}));
+      if (resp.status === 401 && body.reauth_url) { window.Insights.reauth(body.reauth_url); return; }
+      if (!resp.ok) throw new Error(body.message || "Couldn't check the gradebooks (HTTP " + resp.status + ").");
+      r.data = body; r.period = body.period;
+    } catch (e) { reportsEl.replaceChildren(el("p", { class: "status error", text: e.message })); return; }
+    renderReports();
+  }
+
+  function fixCount(row, d) { return d.fix.reduce((n, k) => n + (row.counts[k] || 0), 0); }
+
+  function renderReports() {
+    const r = state.report, d = r.data;
+    const q = r.q.trim().toLowerCase();
+    let rows = d.rows.slice();
+    const ready = rows.filter((x) => x.ready).length;
+    if (r.onlyFix) rows = rows.filter((x) => !x.ready);
+    if (q) rows = rows.filter((x) => has(x.name, q) || has(x.code, q) || x.teachers.some((t) => has(t, q)));
+    const byTeacher = (x) => (x.teachers[0] || "~").toLowerCase();
+    rows.sort(r.sort === "course" ? (a, b) => a.name.localeCompare(b.name)
+      : r.sort === "teacher" ? (a, b) => byTeacher(a).localeCompare(byTeacher(b)) || a.name.localeCompare(b.name)
+      : (a, b) => fixCount(b, d) - fixCount(a, d) || a.name.localeCompare(b.name));
+
+    const period = on(el("select", { "aria-label": "Grading period", "data-filter": "" }, d.periods.map((p) => {
+      const o = el("option", { value: p, text: p }); if (p === d.period) o.selected = true; return o; })), "change", (e) => { r.period = e.target.value; showReports(); });
+    const search = on(el("input", { type: "search", id: "r-search", placeholder: "Find a course or teacher", "aria-label": "Find a course or teacher" }), "input", (e) => {
+      const pos = e.target.selectionStart; r.q = e.target.value; renderReports();
+      const again = $("r-search"); if (again) { again.focus(); again.setSelectionRange(pos, pos); } });
+    search.value = r.q;
+    const only = on(el("input", { type: "checkbox", id: "r-only" }), "change", (e) => { r.onlyFix = e.target.checked; renderReports(); });
+    only.checked = r.onlyFix;
+    const sort = on(el("select", { "aria-label": "Sort courses", "data-filter": "" }, [["fix", "Most to fix first"], ["course", "Course"], ["teacher", "Teacher"]].map(([v, t]) => {
+      const o = el("option", { value: v, text: t }); if (v === r.sort) o.selected = true; return o; })), "change", (e) => { r.sort = e.target.value; renderReports(); });
+    const copy = on(el("button", { type: "button", class: "control quiet", text: "Copy a list for teachers" }), "click", (e) => {
+      const groups = {};
+      d.rows.filter((x) => !x.ready).forEach((x) => (x.teachers.length ? x.teachers : ["No teacher listed"]).forEach((t) => { (groups[t] = groups[t] || []).push(x); }));
+      const text = Object.keys(groups).sort().map((t) => t + "\n" + groups[t].map((x) => "- " + x.name + ": " +
+        d.fix.filter((k) => x.counts[k]).map((k) => x.counts[k] + " " + d.labels[k].toLowerCase()).join("; ")).join("\n")).join("\n\n");
+      window.Insights.copyText(("Report cards, " + d.period + ": what's left in Canvas\n\n" + text).trim(), e.target);
+    });
+
+    const list = rows.length ? el("div", { class: "report-list" }, rows.map((x) => courseReport(x, d)))
+      : el("p", { class: "empty", text: r.onlyFix && !q ? "Every course is ready for " + d.period + "." : "No courses match." });
+    reportsEl.replaceChildren(
+      el("h2", { text: "Report cards" }),
+      el("p", { class: "muted", text: "Is each course's Canvas gradebook finished? Grades don't flow to Blackbaud, so this is what to fix before they're copied over. Only work that counts toward the grade, and only current students." }),
+      el("div", { class: "report-tools" }, [el("label", { class: "inline" }, ["Grading period ", period]), search,
+        el("label", { class: "check", for: "r-only" }, [only, " Only courses with something to fix"]), sort, copy]),
+      el("p", { class: "report-summary", role: "status" }, [el("strong", { text: ready + " of " + d.rows.length + (d.rows.length === 1 ? " course" : " courses") }), " ready for " + d.period + "." +
+        (d.not_in_period ? " " + (d.not_in_period === 1 ? "1 course doesn't" : d.not_in_period + " courses don't") + " use this grading period." : "")]),
+      list,
+    );
+  }
+
+  function courseReport(x, d) {
+    const chips = x.ready ? [el("span", { class: "rc-chip ok", text: "Ready" })]
+      : d.fix.filter((k) => x.counts[k]).map((k) => el("span", { class: "rc-chip warn", text: x.counts[k] + " " + d.labels[k].toLowerCase() }));
+    const looks = d.look.filter((k) => x.counts[k]).map((k) => el("span", { class: "rc-chip", text: x.counts[k] + " " + d.labels[k].toLowerCase() }));
+    const section = (k) => !x.items[k].length ? null : el("div", { class: "report-kind" }, [
+      el("h4", { text: d.labels[k] }),
+      el("ul", {}, x.items[k].map((it) => el("li", {}, [
+        it.url ? el("a", { href: it.url, target: "_blank", rel: "noopener", text: it.assignment }) : it.assignment,
+        it.due_at ? el("span", { class: "muted", text: " · due " + fmtDate(it.due_at) }) : null,
+        it.students.length ? el("span", { class: "muted", text: ": " + it.students.join(", ") + (it.count > it.students.length ? " and " + (it.count - it.students.length) + " more" : "") }) : null,
+      ]))),
+    ]);
+    return el("details", { class: "report-course" + (x.ready ? " ready" : "") }, [
+      el("summary", {}, [el("span", { class: "report-name" }, [el("strong", { text: x.name }), el("span", { class: "muted", text: " · " + (x.teachers.join(", ") || "No teacher listed") })]),
+        el("span", { class: "report-chips" }, [...chips, ...looks])]),
+      ...[...d.fix, ...d.look].map(section),
+      el("p", {}, el("a", { href: x.gradebook, target: "_blank", rel: "noopener", text: "Open the gradebook in Canvas" })),
+    ]);
+  }
+
   // --- Shell ---------------------------------------------------------------------------
 
   function route() {
     if (!state.data) return;
     const m = location.hash.match(/student=(\d+)/);
     const onTags = location.hash.startsWith("#tags");
+    const onReports = location.hash.startsWith("#reports");
     $("views").hidden = !!m;
-    $("nav-students").setAttribute("aria-current", !m && !onTags ? "page" : "false");
+    $("nav-students").setAttribute("aria-current", !m && !onTags && !onReports ? "page" : "false");
     $("nav-tags").setAttribute("aria-current", onTags ? "page" : "false");
+    $("nav-reports").setAttribute("aria-current", onReports ? "page" : "false");
+    reportsEl.hidden = !onReports;
     if (m) {
       if (listEl.hidden === false) state.scrollY = window.scrollY;
       state.from = tagsEl.hidden === false ? "tags" : state.from === "tags" && detailEl.hidden === false ? "tags" : "list";
@@ -748,6 +840,11 @@
       detailEl.hidden = true;
       listEl.hidden = true;
       showTags();
+    } else if (onReports) {
+      detailEl.hidden = true;
+      listEl.hidden = true;
+      tagsEl.hidden = true;
+      showReports();
     } else if (state.dirty) {
       load(false);  // tags changed: the list reads the updated copy (quick)
     } else {

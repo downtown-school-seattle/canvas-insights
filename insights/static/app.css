@@ -1053,3 +1053,22 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .progress-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; color: var(--graphite); }
 .progress-row progress { flex: 0 1 18em; height: 10px; accent-color: var(--ink); }
 .ticked-note { font-size: 13px; color: var(--pencil); }
+
+/* Report card readiness (Student support → Report cards, and the course page) */
+.report-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 12px 0; }
+.report-tools input[type=search] { width: 16em; max-width: 100%; padding: 6px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); font: inherit; font-size: 14px; }
+.report-summary { margin: 4px 0 12px; }
+.report-list { display: grid; gap: 6px; }
+.report-course { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); padding: 8px 12px; }
+.report-course > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; list-style: none; }
+.report-course > summary::-webkit-details-marker { display: none; }
+.report-course > summary::before { content: "▸"; color: var(--pencil); }
+.report-course[open] > summary::before { content: "▾"; }
+.report-name { flex: 1 1 18em; }
+.report-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rc-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; background: var(--rule); color: var(--graphite); }
+.rc-chip.warn { background: #fdf1dc; color: #7a4b00; }
+.rc-chip.ok { background: #e9f4ec; color: #2f6b3a; }
+.report-kind h4 { margin: 12px 0 4px; font-size: 14px; }
+.report-kind ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.report-kind li { margin: 2px 0; }
