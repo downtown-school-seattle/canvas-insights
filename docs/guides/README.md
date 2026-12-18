@@ -12,6 +12,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Reviewers: course evaluations](reviewers-course-evaluations.md)
 - [Teachers: review requests](teachers-review-requests.md)
 - [Teachers and academic leads: report card readiness](report-cards.md)
+- [Students, teachers, advisors and the registrar: schedule changes](schedule-changes.md)
 - [Teachers: write your course's unit plan](teachers-course-page.md)
 - [Curriculum leads: keep the shared lists](leads-shared-lists.md)
 - [Curriculum leads: review course pages](leads-review-course-pages.md)

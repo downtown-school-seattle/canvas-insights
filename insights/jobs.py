@@ -68,7 +68,8 @@ def _day(value: str) -> date | None:
 #   {"key": stable id, "area": section, "line": text, "due": date | None}
 SECTIONS = [("absences", "Planned absences to approve"), ("bookings", "Accommodated tests that need a time"),
             ("recovery", "Work recovery plans to fill in"), ("eap", "Input asked for on academic support plans"),
-            ("letters", "Letter requests to accept or decline"), ("plans", "4-year plans to approve")]
+            ("letters", "Letter requests to accept or decline"), ("plans", "4-year plans to approve"),
+            ("changes", "Schedule changes")]
 DIGEST = "digest_state"   # per person: which items they've been told about, and when
 PREFS = "people_prefs"    # per person: {"digest": "daily" | "weekly" | "off"}
 SOON_DAYS = 2             # something due this soon sends a summary even if it isn't new
@@ -145,6 +146,27 @@ def waiting_by_teacher(store, today: date) -> dict[int, list[dict]]:
             if r.get("status") == "requested":
                 add(r.get("teacher_id"), {"key": f"letter:{s['id']}:{r.get('id')}", "area": "letters", "due": due,
                                           "line": s.get("name", "") + (f" ({r['course']})" if r.get("course") else "")})
+    # Schedule changes: each part waiting on a teacher or advisor, and the
+    # ones every approval is in on, for whoever processes them.
+    try:
+        registrars = settings_store.editor_ids("change_processors")
+    except RuntimeError:  # outside the app
+        registrars = []
+    for ch in store.all("schedule_changes"):
+        if ch.get("status") not in ("waiting", "ready"):
+            continue
+        what = ", ".join([f"drop {d.get('name', '')}" for d in ch.get("drops") or []] + [f"add {a.get('name', '')}" for a in ch.get("adds") or []])
+        if ch.get("status") == "ready":
+            for rid in registrars:
+                add(rid, {"key": f"change:{ch['id']}:ready", "area": "changes", "due": None,
+                          "line": f"Make in Blackbaud: {ch.get('student_name', '')}, {what}"})
+            continue
+        for key, p in (ch.get("approvals") or {}).items():
+            if p.get("status") != "waiting":
+                continue
+            for tid in p.get("ids") or []:
+                add(tid, {"key": f"change:{ch['id']}:{key}", "area": "changes", "due": None,
+                          "line": f"{ch.get('student_name', '')}: {what}"})
     advisors = (store.get("planner_meta", "advisees") or {}).get("map") or {}
     for s in store.all("planner_students"):
         adv = advisors.get(str(s.get("student_id") or s["id"])) or []
