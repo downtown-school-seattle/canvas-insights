@@ -55,6 +55,15 @@ under **Unreleased**; a test checks that each one is signed.
   Canvas doesn't restore enrollments when a course is unconcluded. The demo
   has a fall course to close and two spring courses to publish. *(Hudson)*
 
+- Scheduler: files ready for Blackbaud's Data import. The Export tab can set
+  each file to a Blackbaud layout in one click (sections by course code, with
+  or without blocks and a schedule set; enrollments by host ID), and **Ready
+  for Blackbaud?** on a build lists what would stop the import: missing host
+  IDs or course codes, repeated section identifiers, empty settings, and,
+  when Blackbaud is connected (read only), a school year, level, term name or
+  course code Blackbaud doesn't have. Insights still writes nothing to
+  Blackbaud. *(Hudson)*
+
 - Courses & rosters: more ways to narrow a long compare. Find a student,
   teacher or course; show changes not made yet, ticked, not ticked, that
   didn't work, or done; and, from the second compare of a year, only what's

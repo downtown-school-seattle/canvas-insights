@@ -113,6 +113,32 @@ behind them.
     **Attendance Manager** on their own Blackbaud accounts, and choose the
     excuse to use on the Attendance tab.
 
+## Importing next year's schedule from the Scheduler
+
+The Scheduler doesn't write to Blackbaud. It makes the files that a Blackbaud
+admin imports by hand in **Core → System tools → Data import**, so nobody
+retypes sections and rosters.
+
+1. On the Scheduler's **Export** tab, set the school year, school level and
+   term names exactly as Blackbaud spells them.
+2. Under **Sections columns**, choose a Blackbaud layout: *Academic
+   Section-Insert, by course code* or, to bring blocks across too, *…with
+   blocks* (then fill in **Schedule set**). Under **Student enrollments
+   columns**, choose *Academic Enrollment, by student host ID*. Save.
+3. On the build you're using, press **Ready for Blackbaud?**. It lists what
+   would stop the import (students with no host ID, courses with no course
+   code, repeated section identifiers, empty settings) and things to check
+   (sections with no teacher, extra columns). When Blackbaud is connected it
+   also reads Blackbaud (read only) to check the school year, level and term
+   names, and which course codes aren't in Blackbaud's classes yet. New
+   courses must exist in Blackbaud before their sections import.
+4. Download **Sections** and import it into Blackbaud with the matching
+   import type and scheme, then **Student enrollments**. Teachers and rooms
+   aren't in Blackbaud's documented import layouts, so add them in Blackbaud.
+
+Run a small test import first: Blackbaud's import pages are the final word on
+which columns each scheme takes.
+
 ## How Courses & rosters matches things
 
 - A **class** is a Blackbaud section with its later terms (the sections that

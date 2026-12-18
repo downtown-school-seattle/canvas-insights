@@ -127,3 +127,10 @@ tr.current-draft th, tr.current-draft td { background: #f6f1fb; }
 .merge-row.conflict { background: var(--amber-wash); border-radius: 6px; padding: 8px 10px; }
 .conflict-note { margin-top: 6px; font-size: 13.5px; }
 .field-list { margin: 4px 0 0; }
+
+/* Ready for Blackbaud? (scheduler.js bbCheck) */
+.bb-check { list-style: none; padding: 0; margin: 8px 0; flex-basis: 100%; }
+.bb-check li { padding: 6px 0 6px 10px; border-left: 3px solid var(--rule); margin: 4px 0; }
+.bb-check li.error { border-left-color: var(--red); }
+.bb-check li.warn { border-left-color: var(--amber); }
+.bb-check .muted { display: block; overflow-wrap: anywhere; }

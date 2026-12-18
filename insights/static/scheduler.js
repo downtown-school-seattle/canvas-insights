@@ -657,6 +657,7 @@
         el("a", { class: "control", href: base + "/export/enrollments.csv", download: "", text: "Student enrollments" }),
         el("a", { class: "control quiet", href: base + "/export/grid.csv", download: "", text: "Master grid" })]) : null,
       has ? el("p", { class: "hint", text: "Column names follow the Export tab. Import sections first, then enrollments." }) : null,
+      ...(has ? bbCheck(r.id) : []),
       el("div", { class: "sched-row" }, [
         has ? el("button", { type: "button", class: "control" + (r.chosen ? "" : " primary"), text: r.chosen ? "Chosen for " + r.year : "Choose this build", on: { click: doIt(base + "/update", { chosen: !r.chosen }, () => route()) } }) : null,
         has ? el("button", { type: "button", class: "control", text: "Pin these sections for the next build", title: "Keep every section's block, teacher and room; then change something and build again", on: { click: doIt(base + "/pin", {}) } }) : null,
@@ -666,6 +667,28 @@
           await doIt(base + "/delete", {}, () => { delete runs[r.id]; flash = "Deleted."; location.hash = "#build"; })(e);
         } } })]),
       msg]);
+  }
+
+  // Will this build's files import into Blackbaud? (scheduler.py blackbaud_check)
+  function bbCheck(runId) {
+    const out = el("div", { "aria-live": "polite" });
+    const btn = el("button", { type: "button", class: "control", text: "Ready for Blackbaud?", title: "Check the files against what Blackbaud's Data import needs (read only)" });
+    btn.addEventListener("click", async () => {
+      const done = busy(btn, "Checking…");
+      try {
+        const r = await api("/api/scheduler/runs/" + encodeURIComponent(runId) + "/blackbaud-check");
+        out.replaceChildren(
+          el("p", { class: "status " + (r.errors ? "error" : "ok"), role: "status", text: r.errors
+            ? plural(r.errors, "thing") + " to fix before importing" + (r.warnings ? ", and " + plural(r.warnings, "thing") + " to check" : "") + "."
+            : "Ready to import" + (r.warnings ? ", with " + plural(r.warnings, "thing") + " to check" : "") + ": " + plural(r.sections, "section") + ", " + plural(r.students, "student") + "." }),
+          r.problems.length ? el("ul", { class: "bb-check" }, r.problems.map((p) => el("li", { class: p.level }, [
+            el("strong", { text: p.level === "error" ? "Fix: " : "Check: " }), p.text,
+            p.items.length ? el("span", { class: "muted", text: " " + p.items.join(", ") + (p.more ? " and " + p.more + " more" : "") }) : null]))) : null,
+          el("p", { class: "hint", text: r.checked_blackbaud ? "Names were checked against Blackbaud (read only)." : "Connect Blackbaud to also check the school year, level, terms and course codes against it." }));
+      } catch (e) { out.replaceChildren(el("p", { class: "status error", text: e.message })); }
+      done();
+    });
+    return [btn, out];
   }
 
   // --- Export -------------------------------------------------------------------------------
@@ -685,8 +708,14 @@
         el("td", { class: "nowrap" }, [i ? el("button", { type: "button", class: "control quiet small", "aria-label": "Move up", text: "↑", on: { click: () => { cols.splice(i - 1, 0, cols.splice(i, 1)[0]); draw(); } } }) : null,
           removeBtn(() => { cols.splice(i, 1); draw(); }, c.header)])])));
       draw();
-      return el("details", { class: "sheet pad" }, [el("summary", { class: "sheet-h", text: LABELS[kind] + " columns" }),
-        el("div", { class: "table-wrap" }, el("table", { class: "sched-t edit-t" }, [el("thead", {}, el("tr", {}, ["Column name in the file", "What goes in it", "", ""].map((t) => el("th", { scope: "col", text: t })))), body])),
+      // Blackbaud's Data import layouts for this file, in a click.
+      const layouts = Object.entries(D.bb_layouts || {}).filter(([, l]) => l.kind === kind);
+      const useLayout = layouts.map(([key, l]) => el("button", { type: "button", class: "control quiet", text: "Use Blackbaud's “" + l.name + "”",
+        on: { click: () => { cols.splice(0, cols.length, ...l.columns.map(([h, f]) => ({ header: h, field: f, value: "" }))); draw(); } } }));
+      return el("details", { class: "sheet pad", open: kind !== "requests" && !!layouts.length }, [el("summary", { class: "sheet-h", text: LABELS[kind] + " columns" }),
+        layouts.length ? el("div", { class: "sched-row" }, useLayout) : null,
+        el("div", { class: "table-wrap" }, el("table", { class: "sched-t edit-t" }, [el("thead", {}, el("tr", {}, ["Column name in the file", "What goes in it"].map((t) => el("th", { scope: "col", text: t })).concat(
+          el("th", { scope: "col" }, el("span", { class: "visually-hidden", text: "Text" })), el("th", { scope: "col" }, el("span", { class: "visually-hidden", text: "Order" }))))), body])),
         el("button", { type: "button", class: "control", text: "Add a column", on: { click: () => { cols.push({ header: "", field: Object.keys(D.fields[kind])[0], value: "" }); draw(); } } })]);
     });
     const chosen = D.runs.find((r) => r.chosen);
@@ -696,7 +725,8 @@
       sheet("Schedules", chosen ? "From the chosen build, " + chosen.name + "." : "Choose a build on the Build tab, or download from any build's page.", chosen ? el("div", { class: "sched-row" }, [
         el("a", { class: "control", href: "/api/scheduler/runs/" + chosen.id + "/export/sections.csv", download: "", text: "Sections" }),
         el("a", { class: "control", href: "/api/scheduler/runs/" + chosen.id + "/export/enrollments.csv", download: "", text: "Student enrollments" }),
-        el("a", { class: "control quiet", href: "/api/scheduler/runs/" + chosen.id + "/export/grid.csv", download: "", text: "Master grid" })]) : null),
+        el("a", { class: "control quiet", href: "/api/scheduler/runs/" + chosen.id + "/export/grid.csv", download: "", text: "Master grid" }),
+        ...bbCheck(chosen.id)]) : null),
       sheet("How the files are laid out", "Match these to the import templates in the school's information system. Changes apply to every download.", [
         el("div", { class: "edit-grid" }, [
           labelled("School year", text(ex.school_year, (v) => { ex.school_year = v; })),
@@ -706,6 +736,7 @@
           labelled("Semester 2 term name", text(ex.terms.S2, (v) => { ex.terms.S2 = v; })),
           labelled("A full-year enrollment is a row for each of", text(ex.year_terms.join(", "), (v) => { ex.year_terms = v.split(",").map((x) => x.trim()).filter(Boolean); }), "Comma-separated; empty for one row"),
           labelled("Section identifier", text(ex.section_format, (v) => { ex.section_format = v; }), "{code} and {n} (the section number), e.g. {code}-{n}"),
+          labelled("Schedule set", text(ex.schedule_set || "", (v) => { ex.schedule_set = v; }), "Blackbaud's schedule set, for the layout with blocks"),
         ])]),
       ...editors,
       saveBar(() => ({ export: ex }), "Save export settings"),

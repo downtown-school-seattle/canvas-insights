@@ -63,7 +63,7 @@ EXPORT_FIELDS = {
         "section_number": "Section number", "school_year": "School year", "duration": "Duration (term)",
         "level": "School level", "block": "Block", "block_id": "Block number", "day": "Day",
         "teacher_name": "Teacher", "teacher_host_id": "Teacher ID", "teacher_email": "Teacher email",
-        "room": "Room", "capacity": "Capacity", "enrolled": "Students", "fixed": "Fixed text"},
+        "room": "Room", "capacity": "Capacity", "enrolled": "Students", "schedule_set": "Schedule set", "fixed": "Fixed text"},
     "enrollments": {
         "host_id": "Student ID", "canvas_id": "Canvas ID", "first_name": "First name", "last_name": "Last name",
         "name": "Full name", "email": "Email", "grade": "Grade", "school_year": "School year",
@@ -89,6 +89,24 @@ DEFAULT_HEADERS = {
     "block": "block", "teacher_name": "faculty", "room": "room", "capacity": "max_students",
     "host_id": "host_id", "first_name": "firstname", "last_name": "lastname", "term": "term_name",
     "alternate": "alternate", "alternate_for": "alternate_for", "priority": "priority",
+}
+
+
+# Blackbaud's Data import layouts (Core → System tools → Data import), by
+# their required fields: (file header, our field). The Export tab sets a
+# file's columns to one of these in a click.
+BB_LAYOUTS = {
+    "sections-code": {"kind": "sections", "name": "Academic Section-Insert, by course code",
+                      "columns": [("section_identifier", "section_identifier"), ("school_year_label", "school_year"),
+                                  ("this_duration", "duration"), ("level_description", "level"), ("course_code", "course_code")]},
+    "sections-blocks": {"kind": "sections", "name": "Academic Section-Insert, by course code, with blocks",
+                        "columns": [("section_identifier", "section_identifier"), ("school_year_label", "school_year"),
+                                    ("this_duration", "duration"), ("level_description", "level"), ("course_code", "course_code"),
+                                    ("block", "block"), ("schedule_set", "schedule_set")]},
+    "enrollments-host": {"kind": "enrollments", "name": "Academic Enrollment, by student host ID",
+                         "columns": [("host_id", "host_id"), ("firstname", "first_name"), ("lastname", "last_name"),
+                                     ("school_year_label", "school_year"), ("term_name", "term"),
+                                     ("level_description", "level"), ("section_identifier", "section_identifier")]},
 }
 
 
@@ -252,6 +270,7 @@ def _export_settings(e: dict, year: str) -> dict:
             "terms": {"Y": "Full Year", "S1": "1st Semester", "S2": "2nd Semester", **(e.get("terms") or {})},
             "year_terms": e.get("year_terms") or ["1st Semester", "2nd Semester"],
             "section_format": e.get("section_format") or "{code}-{n}",
+            "schedule_set": e.get("schedule_set") or "",
             "columns": cols}
 
 
@@ -399,7 +418,8 @@ def clean_setup(part: str, value, setup: dict):
         return {"school_year": _text(value.get("school_year"), 40), "level": _text(value.get("level"), 60),
                 "terms": {k: _text(terms.get(k), 60) for k in schedule_solver.TERMS if _text(terms.get(k), 60)},
                 "year_terms": [x for x in (_text(t, 60) for t in (value.get("year_terms") or [])[:4]) if x],
-                "section_format": _text(value.get("section_format"), 60) or "{code}-{n}", "columns": cols}
+                "section_format": _text(value.get("section_format"), 60) or "{code}-{n}",
+                "schedule_set": _text(value.get("schedule_set"), 80), "columns": cols}
     raise Refusal(400, "That isn't part of the setup.")
 
 
@@ -534,7 +554,7 @@ def _payload(key: str) -> dict:
 
     return {"year": year, "years": years, "next_year": next_year(), "setup": setup, "students": students,
             "runs": [_run_meta(r) for r in runs], "issues": issues(setup, students),
-            "demand": demand(setup, students), "fields": EXPORT_FIELDS, "max_time": MAX_TIME,
+            "demand": demand(setup, students), "fields": EXPORT_FIELDS, "bb_layouts": BB_LAYOUTS, "max_time": MAX_TIME,
             "has_previous": any(y < year for y in years if _store().get(SETUP, y)),
             "me": _me(), "blackbaud": _blackbaud_connected(),
             "draft": schedule_versions.draft_meta(draft_of(key)) if draft_of(key) else None,
@@ -1292,7 +1312,8 @@ def export_run(run_id, kind):
                     "day": (bmap.get(s["block"]) or {}).get("day", ""), "teacher_name": s.get("teacher_name", ""),
                     "teacher_host_id": t.get("host_id", ""), "teacher_email": t.get("email", ""),
                     "room": (rmap.get(s.get("room")) or {}).get("name", s.get("room", "")),
-                    "capacity": s.get("capacity", ""), "enrolled": s.get("size", len(s.get("students") or []))}
+                    "capacity": s.get("capacity", ""), "enrolled": s.get("size", len(s.get("students") or [])),
+                    "schedule_set": ex.get("schedule_set", "")}
             rows.append([col["value"] if col["field"] == "fixed" else vals.get(col["field"], "") for col in cols])
         return _csv(f"sections-{year}-{stamp}.csv", [c["header"] for c in cols], rows)
     if kind == "enrollments":
@@ -1328,6 +1349,106 @@ def export_run(run_id, kind):
                 for t in sorted(by, key=lambda t: (tmap.get(t) or {}).get("name", t))]
         return _csv(f"master-schedule-{year}-{stamp}.csv", ["Teacher"] + [b["name"] for b in blocks], rows)
     raise Refusal(404, "There's no export by that name.")
+
+
+@bp.route("/api/scheduler/runs/<run_id>/blackbaud-check")
+@_guard
+def blackbaud_check(run_id):
+    """Will this build's files import into Blackbaud? What its Data import
+    needs that's missing here, and (if Blackbaud is connected, read only)
+    names Blackbaud won't recognise. Nothing is sent to Blackbaud."""
+    r = _run(run_id)
+    setup = _setup(_space_of(r))
+    ex = setup["export"]
+    secs = (r.get("result") or {}).get("sections") or []
+    if not secs:
+        raise Refusal(400, "This build has no schedule to check.")
+    cmap = {c["id"]: c for c in setup["courses"]}
+    people = {s["id"]: s for s in _students(_space_of(r))}
+    problems = []
+
+    def add(level, text, items=()):
+        items = list(items)
+        problems.append({"level": level, "text": text, "items": items[:30], "more": max(0, len(items) - 30)})
+
+    # The files' columns against Blackbaud's layouts.
+    for kind, need in (("sections", BB_LAYOUTS["sections-code"]), ("enrollments", BB_LAYOUTS["enrollments-host"])):
+        headers = {c["header"] for c in _columns(setup, kind)}
+        missing = [h for h, _ in need["columns"] if h not in headers]
+        if missing:
+            add("error", f"The {kind} file doesn't have the columns Blackbaud's {need['name']} needs: {', '.join(missing)}. "
+                         "Use the Blackbaud layout on the Export tab.")
+        allowed = {h for lay in BB_LAYOUTS.values() if lay["kind"] == kind for h, _ in lay["columns"]}
+        extra = [h for h in (c["header"] for c in _columns(setup, kind)) if h not in allowed]
+        if extra and not missing:
+            add("warn", f"The {kind} file has columns Blackbaud's layout doesn't list. If the import refuses them, "
+                        "use the Blackbaud layout on the Export tab:", extra)
+    for name, value in (("School year", ex["school_year"]), ("School level", ex["level"])):
+        if not str(value).strip():
+            add("error", f"{name} is empty on the Export tab.")
+    used_terms = sorted({s["term"] for s in secs})
+    term_names = [ex["terms"].get(t, "") for t in used_terms]
+    if any(not t.strip() for t in term_names):
+        add("error", "A term name is empty on the Export tab.")
+    if any(c["field"] == "schedule_set" for c in _columns(setup, "sections")) and not ex.get("schedule_set", "").strip():
+        add("error", "The sections file has a schedule set column, but the schedule set is empty on the Export tab.")
+    ids = {}
+    for sec in secs:
+        ids.setdefault(_section_id(ex["section_format"], sec, cmap.get(sec["course"]) or {}), []).append(sec)
+    dupes = [f"{k} ({len(v)} sections)" for k, v in ids.items() if len(v) > 1]
+    if dupes:
+        add("error", "Section identifiers must be different, but some repeat. Add {n} to the section identifier on the Export tab.", dupes)
+    no_code = sorted({sec["name"] for sec in secs if not ((cmap.get(sec["course"]) or {}).get("bb_code") or sec.get("code"))})
+    if no_code:
+        add("error", "Courses with no course code (Blackbaud matches sections on it):", no_code)
+    no_teacher = sorted({f"{sec['name']} {sec['n']}" for sec in secs if not sec.get("teacher")})
+    if no_teacher:
+        add("warn", "Sections with no teacher (the import doesn't set teachers; add them in Blackbaud):", no_teacher)
+    enrolled = {st for sec in secs for st in sec.get("students") or []}
+    no_id = sorted((people.get(st) or {"name": st}).get("name", st) for st in enrolled if not (people.get(st) or {}).get("host_id"))
+    if no_id:
+        add("error", f"{len(no_id)} of {len(enrolled)} students have no student ID (host ID), so their enrollments can't "
+                     "import. On the Students tab, “Fill in IDs and codes from Blackbaud” takes them from Canvas.", no_id)
+
+    checked = False
+    from . import blackbaud as bb
+
+    if bb.on() and bb.connection():
+        try:
+            rd = bb.reader()
+            years = [str(y.get("school_year_label") or "") for y in rd.values("/v1/years")]
+            if ex["school_year"] not in years:
+                add("error", f"Blackbaud has no school year “{ex['school_year']}”. Its years include: "
+                             + ", ".join(y for y in years[-4:] if y) + ".")
+            lv = [x["name"] for x in bb.levels(rd)]
+            if ex["level"] not in lv:
+                add("error", f"Blackbaud has no school level “{ex['level']}”. Its levels: {', '.join(lv)}.")
+            if ex["school_year"] in years:
+                bb_terms = {t["name"] for t in bb.terms(rd, ex["school_year"])}
+                unknown = sorted({t for t in term_names + list(ex["year_terms"]) if t and t not in bb_terms})
+                if unknown and bb_terms:
+                    add("warn", "Term names Blackbaud doesn't have for " + ex["school_year"] + " (check the names on the "
+                                "Export tab against Blackbaud's terms: " + ", ".join(sorted(bb_terms)) + "):", unknown)
+            from .rosters import config as rosters_config
+
+            label_now = bb.year_label(rd, _year_label(_this_year_first()))
+            known = {sec["code"] for sec in bb.academic_rosters(rd, label_now, rosters_config()["levels"]) if sec.get("code")}
+            new_codes = sorted({(cmap.get(sec["course"]) or {}).get("bb_code") or sec.get("code") or "" for sec in secs} - known - {""})
+            if known and new_codes:
+                add("warn", "Course codes not in Blackbaud's classes this year. New courses must be added in Blackbaud "
+                            "before their sections import:", new_codes)
+            checked = True
+        except bb.BlackbaudError as e:
+            add("warn", "Couldn't check against Blackbaud: " + e.message)
+    errors = sum(1 for p in problems if p["level"] == "error")
+    return jsonify({"problems": problems, "errors": errors, "warnings": len(problems) - errors,
+                    "checked_blackbaud": checked, "sections": len(secs), "students": len(enrolled)})
+
+
+def _this_year_first() -> int:
+    from . import planner
+
+    return planner.year_of(planner._today())
 
 
 # --- Does a plan fit? (the 4-year planner asks) -----------------------------------------------
