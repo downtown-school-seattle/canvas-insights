@@ -68,3 +68,17 @@
 .plan-rows .kind.k-sync { background: var(--amber-wash); color: var(--amber); }
 .field-label { font-weight: 600; font-size: 14px; margin: 10px 0 4px; }
 .message-body { white-space: pre-wrap; font: 13px/1.5 var(--sans); background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; }
+/* Filters and folding on What's different */
+.plan-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: flex-start; margin: 4px 0 12px; }
+.plan-filters .search input { width: 18em; max-width: 100%; }
+.group-head { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 0 0 6px; }
+.group-head h3 { margin: 0; }
+.group-head .fold { margin-left: auto; padding: 2px 8px; }
+.fold-all { display: inline-flex; gap: 4px; }
+.control.small { font-size: 13px; padding: 4px 10px; }
+.plan-rows .kind.k-new { flex: 0 0 auto; background: #e6f1fb; color: #1d4f8a; }
+.problem-group { margin: 6px 0; }
+.problem-group summary { cursor: pointer; font-weight: 600; }
+.blackbaud .filters .search input, #plan .filters .search input { width: 18em; max-width: 100%; }
+#plan .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: flex-start; }
+#plan .filters .search { flex: 0 1 auto; }

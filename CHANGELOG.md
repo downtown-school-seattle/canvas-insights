@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Courses & rosters: more ways to narrow a long compare. Find a student,
+  teacher or course; show changes not made yet, ticked, not ticked, that
+  didn't work, or done; and, from the second compare of a year, only what's
+  new since the last one (marked **New**). Each class has a tick box for its
+  shown changes and folds away. **Untick everything** and **Back to the usual
+  ticks** work whatever the filters show. "Can't be matched" is grouped
+  (students, teachers, setup), searchable and copyable, and Classes can show
+  only linked, suggested or not-yet-in-Canvas classes. The demo now has a
+  student and a teacher that can't be matched. *(Hudson)*
+
 - Clearer saving, waiting and lists, on every page.
   - **Saving:** after an edit whose Save button is out of sight (at the foot
     of a long page, say), a bar at the bottom of the screen says what isn't

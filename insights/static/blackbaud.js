@@ -14,6 +14,10 @@
   let plan = null;         // the comparison on screen
   let ticked = new Set();
   let kindFilter = "";
+  // The rest of the compare's filters: text, where each change stands, only
+  // what's new since the last compare, and classes folded away.
+  const view0 = () => ({ q: "", state: "", newOnly: false, folded: new Set(), classState: "" });
+  let F = view0();
   let year = "";
 
   const KINDS = {
@@ -339,7 +343,7 @@
       try {
         plan = await api("/api/rosters/compare", { year });
         ticked = new Set(plan.rows.filter((r) => r.default).map((r) => r.id));
-        kindFilter = "";
+        kindFilter = ""; F = view0();
         D.watch = {};
         say(msg, "");
         drawPlan();
@@ -364,7 +368,7 @@
       el("tbody", {}, D.runs.map((r) => el("tr", {}, [el("td", { text: when(r.at) }), el("td", { text: r.year }), el("td", { text: r.by }),
         el("td", { text: String(r.rows) }), el("td", { text: r.applied + (r.failed ? " (" + r.failed + " didn't work)" : "") + (r.undone ? ", undone" : "") }),
         el("td", {}, [el("button", { type: "button", class: "control quiet", text: "Open", on: { click: async () => {
-          try { plan = await api("/api/rosters/runs/" + r.id); plan.id = r.id; ticked = new Set(); kindFilter = ""; drawPlan(); } catch (e) { window.alert(e.message); }
+          try { plan = await api("/api/rosters/runs/" + r.id); plan.id = r.id; ticked = new Set(); kindFilter = ""; F = view0(); drawPlan(); } catch (e) { window.alert(e.message); }
         } } }),
         r.applied && !r.undone ? el("button", { type: "button", class: "control danger-quiet", text: "Undo", on: { click: (ev) => undoRun(r.id, ev.target) } }) : null])]))),
     ])));
@@ -388,22 +392,71 @@
     const box = $("plan") || el("div", { id: "plan" });
     if (!box.isConnected) view.append(box);
     const applied = plan.applied || {};
-    const rows = plan.rows.filter((r) => !kindFilter || r.kind === kindFilter);
+    const stateOf = (r) => { const a = applied[r.id]; return a ? (a.ok ? "done" : "failed") : ticked.has(r.id) ? "ticked" : "unticked"; };
+    const shows = (r) => (!kindFilter || r.kind === kindFilter) && (!F.newOnly || r.new)
+      && (!F.state || (F.state === "todo" ? stateOf(r) !== "done" : stateOf(r) === F.state))
+      && (!F.q || (r.label + " " + (r.group || "") + " " + (r.name || "")).toLowerCase().includes(F.q.toLowerCase()));
+    let rows = plan.rows.filter(shows);
     const counts = plan.counts || {};
     const kinds = el("div", { class: "plan-kinds", role: "group", "aria-label": "Show" }, [
       el("button", { type: "button", class: "chip", "aria-pressed": String(!kindFilter), on: { click: () => { kindFilter = ""; drawPlan(); } } }, ["Everything ", el("span", { class: "count", text: String(plan.rows.length) })]),
       ...Object.keys(KINDS).filter((k) => counts[k]).map((k) => el("button", { type: "button", class: "chip", "aria-pressed": String(kindFilter === k), on: { click: () => { kindFilter = k; drawPlan(); } } }, [KINDS[k] + " ", el("span", { class: "count", text: String(counts[k]) })]))]);
-    const groups = {};
     const groupOf = (r) => r.group || (r.kind === "sync" ? "Blueprints" : "Canvas accounts");
-    rows.forEach((r) => { (groups[groupOf(r)] = groups[groupOf(r)] || []).push(r); });
-    const rowEl = (r) => {
+    const rowEl = (r, sync) => {
       const a = applied[r.id];
       const box = el("input", { type: "checkbox", checked: ticked.has(r.id), disabled: a && a.ok });
-      box.addEventListener("change", () => { if (box.checked) ticked.add(r.id); else ticked.delete(r.id); bar(); });
-      return el("li", {}, el("label", {}, [box, el("span", { class: "kind k-" + r.kind, text: KINDS[r.kind] }), el("span", {}, [r.label,
+      box.addEventListener("change", () => { if (box.checked) ticked.add(r.id); else ticked.delete(r.id); sync(); bar(); });
+      return el("li", {}, el("label", {}, [box, el("span", { class: "kind k-" + r.kind, text: KINDS[r.kind] }),
+        r.new ? el("span", { class: "kind k-new", text: "New" }) : null, el("span", {}, [r.label,
         a ? el("span", { class: "result " + (a.ok ? "ok" : "fail"), text: a.ok ? "  ✓ done" + (a.existed ? " (it was already there)" : "") : "  ✕ " + a.message }) : null])]));
     };
-    const setAll = (on) => { rows.forEach((r) => { if (!(applied[r.id] || {}).ok) { if (on) ticked.add(r.id); else ticked.delete(r.id); } }); drawPlan(); };
+    // One class's changes, with a box that ticks the ones shown and a fold.
+    const groupEl = (g, rs) => {
+      const open = rs.filter((r) => !(applied[r.id] || {}).ok);
+      const all = el("input", { type: "checkbox", "aria-label": "Tick every change shown for " + g, disabled: !open.length });
+      const count = el("span", { class: "muted small" });
+      const sync = () => {
+        const n = open.filter((r) => ticked.has(r.id)).length;
+        all.checked = open.length > 0 && n === open.length;
+        all.indeterminate = n > 0 && n < open.length;
+        count.textContent = plural(rs.length, "change") + (open.length ? ", " + n + " ticked" : ", all done");
+      };
+      const list = el("ul", { class: "plan-rows", hidden: F.folded.has(g) }, rs.map((r) => rowEl(r, sync)));
+      all.addEventListener("change", () => { open.forEach((r) => { if (all.checked) ticked.add(r.id); else ticked.delete(r.id); }); drawList(); bar(); });
+      const fold = el("button", { type: "button", class: "control quiet small fold", "aria-expanded": String(!F.folded.has(g)), text: F.folded.has(g) ? "Show" : "Hide",
+        on: { click: () => { if (F.folded.has(g)) F.folded.delete(g); else F.folded.add(g); drawList(); } } });
+      sync();
+      return el("div", { class: "plan-group" }, [el("div", { class: "group-head" }, [all, el("h3", { text: g }), count, fold]), list]);
+    };
+    const listBox = el("div");
+    const shownNote = el("p", { class: "muted small", role: "status" });
+    function drawList() {
+      rows = plan.rows.filter(shows);
+      const groups = {};
+      rows.forEach((r) => { (groups[groupOf(r)] = groups[groupOf(r)] || []).push(r); });
+      const filtered = rows.length !== plan.rows.length;
+      shownNote.textContent = filtered ? rows.length + " of " + plural(plan.rows.length, "change") + " shown." : "";
+      listBox.replaceChildren(...(rows.length ? Object.entries(groups).map(([g, rs]) => groupEl(g, rs))
+        : plan.rows.length ? [el("p", { class: "empty" }, ["No changes match these filters. ",
+          el("button", { type: "button", class: "control quiet", text: "Show everything", on: { click: () => { kindFilter = ""; F = Object.assign(view0(), { folded: F.folded }); drawPlan(); } } })])] : []));
+    }
+    const setAll = (on) => { rows.forEach((r) => { if (!(applied[r.id] || {}).ok) { if (on) ticked.add(r.id); else ticked.delete(r.id); } }); drawList(); bar(); };
+    // Whatever the filters show: clear every tick, or go back to the ticks
+    // the compare started with (made-inactive, weak links and renames off).
+    const untickEverything = () => { ticked.clear(); drawList(); bar(); };
+    const usualTicks = () => { ticked = new Set(plan.rows.filter((r) => r.default && !(applied[r.id] || {}).ok).map((r) => r.id)); drawList(); bar(); };
+    // Text, state and new-only: they redraw just the list, so typing keeps its place.
+    const find = el("input", { type: "search", placeholder: "Find a name or course", "aria-label": "Find a change", value: F.q,
+      on: { input: (e) => { F.q = e.target.value; drawList(); bar(); } } });
+    const stateSel = el("select", { "aria-label": "Show changes that are", on: { change: (e) => { F.state = e.target.value; drawList(); bar(); } } },
+      [["", "Any state"], ["todo", "Not made yet"], ["ticked", "Ticked"], ["unticked", "Not ticked"], ["failed", "Didn't work"], ["done", "Done"]]
+        .map(([v, t]) => el("option", { value: v, text: t, selected: F.state === v })));
+    const newCount = plan.rows.filter((r) => r.new).length;
+    const newOnly = plan.since ? el("label", { class: "check" }, [el("input", { type: "checkbox", checked: F.newOnly, disabled: !newCount && !F.newOnly,
+      on: { change: (e) => { F.newOnly = e.target.checked; drawList(); bar(); } } }), " Only new since the last compare (" + newCount + ")"]) : null;
+    const folding = el("span", { class: "fold-all" }, [
+      el("button", { type: "button", class: "control quiet small", text: "Hide every class", on: { click: () => { rows.forEach((r) => F.folded.add(groupOf(r))); drawList(); } } }),
+      el("button", { type: "button", class: "control quiet small", text: "Show every class", on: { click: () => { F.folded.clear(); drawList(); } } })]);
     const applyMsg = el("p", { class: "status", role: "status" });
     const applyBtn = el("button", { type: "button", class: "control primary" });
     // The kind filter is only a view: changes depend on each other (a section
@@ -414,10 +467,10 @@
     const bar = () => {
       const pending = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok);
       const n = pending.length;
-      const hidden = pending.filter((r) => kindFilter && r.kind !== kindFilter).length;
+      const hidden = pending.filter((r) => !shows(r)).length;
       applyBtn.textContent = n ? "Make " + plural(n, "change") + " in Canvas" : "Tick the changes to make";
       applyBtn.disabled = !n;
-      hiddenNote.textContent = hidden ? plural(hidden, "ticked change") + " " + (hidden === 1 ? "isn't" : "aren't") + " shown by this filter but will be made too. “Everything” shows them all." : "";
+      hiddenNote.textContent = hidden ? plural(hidden, "ticked change") + " " + (hidden === 1 ? "isn't" : "aren't") + " shown by these filters but will be made too." : "";
     };
     applyBtn.addEventListener("click", async () => {
       const chosen = plan.rows.filter((r) => ticked.has(r.id) && !(applied[r.id] || {}).ok);
@@ -444,6 +497,10 @@
       done();
     });
     applyMsg.id = "applyMsg";
+    // The classes' status filter sits beside the table's own find box.
+    setTimeout(() => { const f = classTable.closest(".table-wrap") && classTable.closest(".table-wrap").previousElementSibling;
+      if (f && f.classList.contains("table-find")) f.prepend(classSel); else classTable.closest(".table-wrap").before(classSel); }, 0);
+    drawList();
     bar();
     const classRows = (plan.classes || []).map((c) => {
       const pick = el("select", { "aria-label": "Canvas section for " + c.course + " " + c.label }, [
@@ -456,29 +513,77 @@
           pick.after(el("span", { class: "muted small", text: " Saved. Compare again to see what it means." }));
         } catch (e) { window.alert(e.message); }
       });
-      return el("tr", {}, [el("td", { text: c.course }), el("td", { text: c.label }), el("td", { text: c.span }), el("td", { text: String(c.students) }),
+      const state = c.canvas ? "linked" : c.link ? "suggested" : "new";
+      return el("tr", { "data-state": state, "data-off": F.classState && F.classState !== state ? "1" : null }, [el("td", { text: c.course }), el("td", { text: c.label }), el("td", { text: c.span }), el("td", { text: String(c.students) }),
         el("td", { text: (c.teachers || []).join(", ") }), el("td", {}, pick)]);
     });
+    const classCounts = { linked: 0, suggested: 0, new: 0 };
+    (plan.classes || []).forEach((c) => { classCounts[c.canvas ? "linked" : c.link ? "suggested" : "new"]++; });
+    const classSel = el("select", { "aria-label": "Show classes that are", "data-filter": "", on: { change: (e) => {
+      F.classState = e.target.value;
+      classRows.forEach((tr) => { if (F.classState && tr.dataset.state !== F.classState) tr.dataset.off = "1"; else delete tr.dataset.off; });
+      I.refreshTable(classTable);
+    } } }, [["", "Every class"], ["linked", "Linked to a Canvas section (" + classCounts.linked + ")"], ["suggested", "With a suggested section (" + classCounts.suggested + ")"],
+      ["new", "Not in Canvas yet (" + classCounts.new + ")"]].map(([v, t]) => el("option", { value: v, text: t, selected: F.classState === v })));
+    const classTable = el("table", { class: "class-table", "data-sort": "bb-classes", "data-find": "Find a class or teacher" }, [
+      el("thead", {}, el("tr", {}, ["Course", "Section", "Runs", "Students", "Teachers", "In Canvas"].map((t) => el("th", { scope: "col", text: t })))),
+      el("tbody", {}, classRows)]);
     box.replaceChildren(
       sheet("What's different (" + plan.year + ", Blackbaud's " + plan.blackbaud_year + ")", [
         el("p", { class: "muted", text: "Compared " + when(plan.at) + " by " + plan.by + ". Students matched on " + ({ host_id: "Blackbaud host IDs", user_id: "Blackbaud user IDs", student_id: "Blackbaud student IDs" }[plan.student_id] || "nothing yet (no Canvas SIS IDs matched)") + " in Canvas's SIS IDs; teachers on email." }),
+        plan.since ? el("p", { class: "muted small", text: "Last compared " + when(plan.since.at) + " by " + plan.since.by + ": " + (newCount ? plural(newCount, "change") + " " + (newCount === 1 ? "is" : "are") + " new since then (marked New)." : "nothing new since then.") }) : null,
         !plan.rows.length ? status("ok", "Canvas matches Blackbaud for these classes.") : null,
-        kinds,
-        el("div", { class: "plan-head" }, [el("button", { type: "button", class: "control quiet", text: "Tick all shown", on: { click: () => setAll(true) } }),
+        plan.rows.length ? kinds : null,
+        plan.rows.length ? el("div", { class: "filters plan-filters" }, [el("div", { class: "search" }, find), stateSel, newOnly]) : null,
+        plan.rows.length ? el("div", { class: "plan-head" }, [el("button", { type: "button", class: "control quiet", text: "Tick all shown", on: { click: () => setAll(true) } }),
           el("button", { type: "button", class: "control quiet", text: "Untick all shown", on: { click: () => setAll(false) } }),
-          el("span", { class: "hint", text: "Made-inactive, links under 80% and renames start unticked." })]),
-        el("div", {}, Object.entries(groups).map(([g, rs]) => el("div", { class: "plan-group" }, [el("h3", { text: g }), el("ul", { class: "plan-rows" }, rs.map(rowEl))]))),
+          el("button", { type: "button", class: "control quiet", text: "Untick everything", title: "Including changes the filters hide", on: { click: untickEverything } }),
+          el("button", { type: "button", class: "control quiet", text: "Back to the usual ticks", title: "Everything ticked except made-inactive, links under 80% and renames", on: { click: usualTicks } }), folding,
+          el("span", { class: "hint", text: "Made-inactive, links under 80% and renames start unticked." })]) : null,
+        shownNote, listBox,
         el("div", { class: "apply-bar" }, [applyBtn, hiddenNote, prog.node, applyMsg])]),
       tellBlock(),
-      (plan.problems || []).length ? sheet("Can't be matched (" + plan.problems.length + ")", el("details", {}, [el("summary", { text: "Show" }), el("ul", { class: "problems" }, plan.problems.map((p) => el("li", { text: p })))]),
-        "Fix these in Blackbaud or Canvas (a missing email or SIS ID, usually), then compare again.") : null,
+      problemsBlock(),
       sheet("Classes (" + (plan.classes || []).length + ")", [
         el("p", { class: "muted", text: "Each Blackbaud class and its Canvas section. To pair a class with an existing section by hand, or have it get a new one, choose here and compare again." }),
-        el("div", { class: "table-wrap" }, el("table", { class: "class-table", "data-sort": "bb-classes", "data-find": "Find a class or teacher" }, [
-          el("thead", {}, el("tr", {}, ["Course", "Section", "Runs", "Students", "Teachers", "In Canvas"].map((t) => el("th", { scope: "col", text: t })))),
-          el("tbody", {}, classRows)])),
+        el("div", { class: "table-wrap" }, classTable),
         (plan.skipped || []).length ? el("p", { class: "hint", text: "Left out by your pattern: " + plan.skipped.join(", ") }) : null]),
     );
+  }
+
+  // What couldn't be matched, by kind, to search and to copy for whoever fixes it.
+  const PROBLEM_KINDS = [
+    ["match", "Matching", /^Only \d+ of \d+ Blackbaud students matched/],
+    ["student", "Students with no Canvas account", /has no Canvas account matching/],
+    ["teacher", "Teachers not found in Canvas", /^Teacher .* isn't in Canvas/],
+    ["setup", "Setup", /No Canvas term chosen|Couldn't read the blueprint/],
+    ["other", "Other", /./],
+  ];
+  function problemsBlock() {
+    const all = plan.problems || [];
+    if (!all.length) return null;
+    const kindOf = (p) => PROBLEM_KINDS.find(([, , re]) => re.test(p))[0];
+    let q = "";
+    const list = el("div");
+    const count = el("span", { class: "muted small", role: "status" });
+    const draw = () => {
+      const shown = all.filter((p) => !q || p.toLowerCase().includes(q.toLowerCase()));
+      count.textContent = q ? shown.length + " of " + all.length + " shown" : "";
+      list.replaceChildren(...PROBLEM_KINDS.map(([k, label]) => {
+        const ps = shown.filter((p) => kindOf(p) === k);
+        if (!ps.length) return null;
+        return el("details", { class: "problem-group", open: k === "match" || k === "setup" || all.length <= 12 || !!q },
+          [el("summary", { text: label + " (" + ps.length + ")" }), el("ul", { class: "problems" }, ps.map((p) => el("li", { text: p })))]);
+      }));
+    };
+    const find = el("input", { type: "search", placeholder: "Find a name or course", "aria-label": "Find a problem", on: { input: (e) => { q = e.target.value; draw(); } } });
+    const copy = el("button", { type: "button", class: "control quiet", text: "Copy the list", on: { click: (e) => {
+      const text = PROBLEM_KINDS.map(([k, label]) => { const ps = all.filter((p) => kindOf(p) === k); return ps.length ? label + "\n" + ps.map((p) => "- " + p).join("\n") : ""; }).filter(Boolean).join("\n\n");
+      I.copyText(text, e.target);
+    } } });
+    draw();
+    return sheet("Can't be matched (" + all.length + ")", [el("div", { class: "filters" }, [el("div", { class: "search" }, find), copy, count]), list],
+      "Fix these in Blackbaud or Canvas (a missing email or SIS ID, usually), then compare again. Copy the list to send to whoever fixes them.");
   }
 
   // After applying: one message to each teacher with new courses, previewed first.
