@@ -9,7 +9,7 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
-- Clearer saving, waiting and lists, on every page. *(Hudson)*
+- Clearer saving, waiting and lists, on every page.
   - **Saving:** after an edit whose Save button is out of sight (at the foot
     of a long page, say), a bar at the bottom of the screen says what isn't
     saved yet ("Not saved yet: Hours and class years", "Not sent yet" for
@@ -34,7 +34,7 @@ under **Unreleased**; a test checks that each one is signed.
     advisor change never reaches rows you can't see. The 4-year planner's
     approve list gains "select every plan shown". On Courses & rosters, where
     a kind filter is only a view, the apply bar says how many ticked changes
-    the filter hides.
+    the filter hides. *(Hudson)*
 
 - Blackbaud: students now match when Canvas's SIS user IDs are Blackbaud
   **host IDs** (or student IDs). Insights read them from Blackbaud's plain
