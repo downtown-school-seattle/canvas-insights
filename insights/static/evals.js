@@ -1054,9 +1054,15 @@
     if (d.terms.length) $("actions").replaceChildren(termSel);
     if (!d.terms.length) { view.replaceChildren(startTermForm(d)); return; }
     const total = d.windows.reduce((a, w) => a + w.responses, 0);
-    const waiting = d.windows.filter((w) => w.state === "closed" && !w.approved).length;
-    parts.push(el("p", { class: "lede-quiet" }, [plural(d.windows.length, "course") + " opened, " + plural(total, "response") + ". ",
-      waiting ? el("strong", { text: plural(waiting, "course") + " waiting for review." }) : "None waiting for review."]));
+    const toReview = d.windows.filter((w) => w.state === "closed" && !w.approved);
+    // Courses to read and share, first.
+    if (toReview.length) {
+      parts.push(window.Insights.asked({ lede: "Read each closed course's results, then share them with the teacher. Every course this term is below.",
+        items: toReview.map((w) => ({ title: w.course_name, sub: w.teacher_name + " · " + plural(w.responses, "response"),
+          body: el("p", {}, el("a", { href: "#review/" + w.id, text: "Review and share" })) })) }));
+      parts.push(window.Insights.fullHeading("Every course this term"));
+    }
+    parts.push(el("p", { class: "lede-quiet" }, plural(d.windows.length, "course") + " opened, " + plural(total, "response") + ". " + (toReview.length ? "" : "None waiting for review.")));
     parts.push(el("div", { class: "sheet table-wrap" }, el("table", { class: "review-t" }, [
       el("thead", {}, el("tr", {}, ["Teacher", "Course", "Status", "Responses", "Results"].map((h) => el("th", { scope: "col", text: h })))),
       el("tbody", {}, d.windows.length ? d.windows.map((w) => el("tr", {}, [

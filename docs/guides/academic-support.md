@@ -40,16 +40,18 @@ started automatically.
 
 ## Advisors
 
-Plans for your advisees are under **My advisees**. You can read the plan, tick
-the steps that are yours and add check-ins. Under **Input**, write your own
-**Advisor** input any time: what you see across their classes and in
-advisory, and what would help. If you also teach the student and the team
-asks for input on your class, that box is there too.
+Plans for your advisees are under **My advisees**, with the ones that need
+something from you at the top. On a plan, **Asked of you** comes first: your
+own advisor input (what you see across their classes and in advisory, and
+what would help, written any time), input on your class if you also teach
+them and the team asked, and the steps that are yours to tick. The whole plan
+is below it to read, and you can add check-ins there.
 
 ## Teachers
 
 When the team asks for your input, it shows on your Home page. Write what
-you're seeing and what would help. You only see the input box for your class.
+you're seeing and what would help, in **Asked of you** at the top of the
+plan. You only see the input box for your class.
 
 ## Students
 

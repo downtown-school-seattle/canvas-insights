@@ -9,6 +9,19 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Asked of you, first, everywhere.** Wherever someone is asked to add to or
+  decide on something, what *they* are asked to do now sits at the top in an
+  **Asked of you** panel, apart from the full record below (which is for
+  reading): academic support plans (advisor input, class input, your steps,
+  a student's reflection), work recovery and absence plans (your class),
+  schedule changes (your approval, or making it in Blackbaud), 4-year plans
+  (the advisor's decision, no longer at the bottom of the year), letter
+  requests, course evaluations to review, and Scope & sequence (your
+  courses' pages, and pages to review). Lists put what's waiting on you
+  first the same way. Also: an absence plan's class card no longer runs off
+  a phone screen, and a schedule change's details have their padding back.
+  *(Hudson)*
+
 - Academic support: **advisors give input.** A plan's **Input** section now
   has an **Advisor** box the student's advisor can write in any time (the
   team sees it; the student doesn't). Also fixed: an advisor who also

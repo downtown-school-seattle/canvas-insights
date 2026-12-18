@@ -5,7 +5,7 @@
   "use strict";
 
   const I = window.Insights;
-  const { el, status, plural, api, busy, day, shortDate, field } = I;
+  const { el, status, plural, api, busy, day, shortDate, field, asked, fullHeading } = I;
   const $ = (id) => document.getElementById(id);
   const view = $("view");
   const nav = $("views");
@@ -163,13 +163,19 @@
       c.reason_note ? el("p", { class: "answer-text", text: c.reason_note }) : null,
       c.period ? el("p", { class: "muted", text: "Grading period: " + c.period }) : null, c.course ? el("p", { class: "muted", text: "Course: " + c.course }) : null]));
     const seesAll = !!c.checkins && !stu;  // the team, the advisor, and (unless the school says otherwise) teachers
-    if (c.relation === "teacher" && !seesAll) { parts.push(inputCard(c, redraw)); view.replaceChildren(...parts); return; }
-    if (c.relation === "teacher") parts.splice(1, 0, el("p", { class: "lede", text: "You teach " + c.student_name + ", so you can read their support plan. Add a quick note below when something happens: they came to office hours, caught up on work, or you're worried." }));
-    if (stu) parts.splice(1, 0, el("p", { class: "lede", text: "This is your plan for getting back on track, worked out with your advisor and the academic support team. It has your steps, where to get help, and when you'll check in." }));
+    // What this person is asked to do comes first, apart from the plan itself.
+    if (!t) parts.splice(f ? 2 : 1, 0, askedCard(c, redraw));
+    if (c.relation === "teacher" && !seesAll) { view.replaceChildren(...parts.filter(Boolean)); return; }
+    const intro = { teacher: "You teach " + c.student_name + ", so you can read their whole plan. Add a quick note in Notes when something happens: they came to office hours, caught up on work, or you're worried.",
+      advisor: "You advise " + c.student_name + ". Here's their whole plan, to read.",
+      student: "This is your plan for getting back on track, worked out with your advisor and the academic support team. It has your steps, where to get help, and when you'll check in." }[c.relation];
+    if (!t) parts.push(fullHeading(stu ? "Your whole plan" : "The full plan", intro));
     if (t && !c.shared_with_student) parts.splice(1, 0, el("p", { class: "note-bar", text: c.student_name + " can't see this plan yet. Share it from Team, at the bottom, once you've met with them." }));
+    // The head (kind, status, why) belongs with the plan, below the asks.
+    if (!t) { const head = parts.splice(parts.findIndex((x) => x && x.classList && x.classList.contains("eap-head")), 2); parts.push(...head); }
     parts.push(actionsCard(c, redraw));
     parts.push(timesCard(c, redraw));
-    parts.push(reflectionCard(c, redraw));
+    if (!stu) parts.push(reflectionCard(c, redraw));
     if (stu) parts.push(studentCheckins(c));
     if (!stu) {
       parts.push(notesCard(c, redraw));
@@ -195,7 +201,7 @@
     function draw() {
       box.replaceChildren(...[
         list.length ? el("ul", { class: "plain eap-actions" }, list.map((a, i) => {
-          const mine = t || (c.relation === "student" && a.owner === "student") || (c.relation === "advisor" && a.owner === "advisor");
+          const mine = t;  // others tick their own steps under Asked of you
           const tick = el("input", { type: "checkbox", checked: a.done, disabled: !mine, "aria-label": "Done: " + a.text });
           tick.addEventListener("change", () => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done: tick.checked }).then(redraw).catch((e) => { tick.checked = !tick.checked; tick.closest("li").append(status("error", e.message)); }));
           const row = [tick, el("div", { class: "todo-main" }, [el("span", { class: a.done ? "is-done-text" : "", text: a.text }),
@@ -326,7 +332,7 @@
 
   function reflectionCard(c, redraw) {
     const r = c.reflection || {};
-    const canWrite = c.relation === "student" || c.relation === "team";
+    const canWrite = c.relation === "team";
     const ta = el("textarea", { rows: "5", maxlength: "4000", placeholder: "What's been getting in the way? What will you do differently, and what would help?" });
     ta.value = r.text || "";
     const msg = el("p", { class: "status", role: "status" });
@@ -399,13 +405,70 @@
         x.student_note ? el("p", { class: "muted small", text: "For the student: " + x.student_note }) : null, x.snapshot ? el("details", {}, [el("summary", { text: "By course" }), snapTable(x.snapshot)]) : null])))]);
   }
 
+  // --- Asked of you: each person's own part, first ---------------------------------------
+  function writeBox({ value, placeholder, label, url, save, redraw }) {
+    const ta = el("textarea", { rows: "4", maxlength: "4000", placeholder, "aria-label": label });
+    ta.value = value || "";
+    const msg = el("p", { class: "status", role: "status" });
+    const btn = el("button", { type: "button", class: "control primary", text: value ? "Save changes" : save });
+    btn.addEventListener("click", async () => {
+      const done = busy(btn, "Saving…");
+      try { flash = "Saved."; redraw(await api(url, { text: ta.value })); }
+      catch (e) { done(); msg.textContent = e.message; msg.className = "status error"; }
+    });
+    return [ta, el("div", { class: "form-foot" }, btn), msg];
+  }
+
+  function stepList(c, steps, canTick, redraw) {
+    return el("ul", { class: "plain eap-actions" }, steps.map((a) => {
+      const tick = el("input", { type: "checkbox", checked: a.done, disabled: !canTick, "aria-label": "Done: " + a.text });
+      tick.addEventListener("change", () => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done: tick.checked }).then(redraw)
+        .catch((e) => { tick.checked = !tick.checked; tick.closest("li").append(status("error", e.message)); }));
+      return el("li", { class: a.done ? "is-done" : "" }, [tick, el("div", { class: "todo-main" }, [el("span", { class: a.done ? "is-done-text" : "", text: a.text }),
+        el("span", { class: "muted small", text: (a.due ? "by " + day(a.due) : "") + (a.done && a.done_at ? (a.due ? " · " : "") + "done " + shortDate(a.done_at) : "") })])]);
+    }));
+  }
+
+  function askedCard(c, redraw) {
+    const rel = c.relation, items = [], name = c.student_name;
+    const steps = (c.actions || []).filter((a) => a.owner === rel);
+    if (rel === "advisor") {
+      const a = c.advisor_input || {};
+      items.push({ title: "Your input as " + name + "'s advisor", sub: a.at ? "saved " + shortDate(a.at) : "what you see across their classes and in advisory", done: !!a.text,
+        body: writeBox({ value: a.text, label: "Advisor input", save: "Save my input", redraw, url: "/api/eap/cases/" + c.id + "/advisor-input",
+          placeholder: "What you're seeing across their classes and in advisory, and what would help." }) });
+    }
+    for (const r of (c.input || []).filter((x) => (c.my_input || []).includes(x.course_id))) {
+      items.push({ title: "Your input on " + r.name, sub: r.at ? "saved " + shortDate(r.at) : "asked " + shortDate(r.asked_at), done: !!r.text,
+        body: writeBox({ value: r.text, label: "Input on " + r.name, save: "Save my input", redraw, url: "/api/eap/cases/" + c.id + "/input/" + r.course_id,
+          placeholder: "What you're seeing in " + r.name + ", and what would help." }) });
+    }
+    if (rel === "student") {
+      const r = c.reflection || {};
+      items.push({ title: "Write your reflection", sub: r.at ? "saved " + shortDate(r.at) : "", done: !!r.text,
+        body: writeBox({ value: r.text, label: "Your reflection", save: "Save my reflection", redraw, url: "/api/eap/cases/" + c.id + "/reflection",
+          placeholder: "What's been getting in the way? What will you do differently, and what would help?" }) });
+    }
+    if (steps.length) {
+      // Teachers' steps are ticked by the team; students and advisors tick their own.
+      const canTick = rel === "student" || rel === "advisor";
+      const open = steps.filter((a) => !a.done).length;
+      items.push({ title: rel === "student" ? "Your steps" : rel === "advisor" ? "Your steps as advisor" : "Steps for " + name + "'s teachers",
+        sub: open ? plural(open, "step") + " to do" : "all done", done: !open, body: stepList(c, steps, canTick, redraw) });
+    }
+    const lede = { advisor: "What " + name + "'s plan needs from you. The whole plan is below.",
+      teacher: c.checkins ? "What " + name + "'s plan needs from you. The whole plan is below." : "The academic support team asked for your part of " + name + "'s plan. You see only that part.",
+      student: "Your part of your plan. The whole plan is below." }[rel];
+    return asked({ lede, items, none: rel === "teacher" ? "Nothing is asked of you on this plan. You can still add a quick note below." : "Nothing is asked of you on this plan right now." });
+  }
+
   function inputCard(c, redraw) {
     const t = c.relation === "team";
     const rows = c.input || [];
     const out = el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: "Input" })]);
     // The advisor's own input, written whenever they like (no asking needed).
     const adv = c.advisor_input || {};
-    const advWrite = t || c.relation === "advisor";
+    const advWrite = t;  // the advisor writes theirs under Asked of you
     if (advWrite || adv.text) {
       const ta = el("textarea", { rows: "3", maxlength: "4000", placeholder: "What you're seeing across their classes and in advisory, and what would help.", "aria-label": "Advisor input" });
       ta.value = adv.text || "";
@@ -424,7 +487,7 @@
       const ta = el("textarea", { rows: "3", maxlength: "4000", placeholder: "What you're seeing, and what would help." });
       ta.value = r.text || "";
       const msg = el("p", { class: "status", role: "status" });
-      const canWrite = t || (c.my_input || []).includes(r.course_id);
+      const canWrite = t;  // a teacher writes theirs under Asked of you
       out.append(el("div", { class: "input-block" }, [el("strong", { text: r.name }), el("span", { class: "muted small", text: " · " + (r.teacher_names || []).join(", ") + (r.at ? " · " + shortDate(r.at) : " · asked " + shortDate(r.asked_at)) }),
         canWrite ? ta : el("p", { class: "answer-text", text: r.text || "Not given yet." }),
         canWrite ? el("div", { class: "form-foot" }, el("button", { type: "button", class: "control", text: "Save input", on: { click: () => api("/api/eap/cases/" + c.id + "/input/" + r.course_id, { text: ta.value }).then(redraw).catch((e) => { msg.textContent = e.message; msg.className = "status error"; }) } })) : null, msg]));
@@ -506,9 +569,21 @@
       } } })), msg]);
   }
 
+  // Plans that still need something from you, first, across your advisees and the input asked of you.
+  function askedPlans() {
+    const seen = new Set(), items = [];
+    for (const r of [...base.input, ...base.advising]) {
+      if (seen.has(r.id) || !(r.for_me || []).length) continue;
+      seen.add(r.id);
+      items.push({ title: r.student_name, sub: r.kind_label, body: el("p", {}, [r.for_me.join(" · ") + " ", el("a", { href: "#case/" + r.id, text: "Open the plan" })]) });
+    }
+    return items.length ? asked({ lede: "Plans that need something from you. Every plan is listed below.", items }) : null;
+  }
+
   function drawList(title, rows, empty) {
     setHead(title, "Academic support");
-    view.replaceChildren(...[flashNode(), el("section", { class: "sheet" }, caseTable(rows, empty))].filter(Boolean));
+    const a = askedPlans();
+    view.replaceChildren(...[flashNode(), a, a ? fullHeading(title) : null, el("section", { class: "sheet" }, caseTable(rows, empty))].filter(Boolean));
   }
 
   async function route() {

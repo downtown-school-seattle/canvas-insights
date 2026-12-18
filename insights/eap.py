@@ -366,12 +366,14 @@ def overview():
 
         ids = sorted(my_advisees(me["id"]))
         for i in range(0, len(ids), 30):
-            out["advising"] += [summary(d) for d in store.query(CASES, "student_id", "in", ids[i:i + 30])]
+            out["advising"] += [{**summary(d), "for_me": _asks(d, me["id"], "advisor")}
+                                for d in store.query(CASES, "student_id", "in", ids[i:i + 30])]
         for d in store.query(CASES, "teacher_ids", "array-contains", me["id"]):
             mine = [v for v in (d.get("input") or {}).values() if me["id"] in (v.get("teacher_ids") or [])]
             if mine:
                 out["input"].append({**summary(d), "courses": [v.get("name", "") for v in mine],
-                                     "waiting": sum(1 for v in mine if not v.get("text"))})
+                                     "waiting": sum(1 for v in mine if not v.get("text")),
+                                     "for_me": _asks(d, me["id"], "teacher")})
         out["teaching"] = []
         if school_settings().eap_teachers_see:
             asked = {r["id"] for r in out["input"]}
@@ -380,6 +382,21 @@ def overview():
     if team():
         out["all"] = sorted((summary(d) for d in store.all(CASES)), key=lambda r: r["opened_at"], reverse=True)
     return jsonify(out)
+
+
+def _asks(doc: dict, me: int, rel: str) -> list[str]:
+    """What's still asked of this person on an open plan, in a few words."""
+    if doc.get("status") == "closed":
+        return []
+    out = [f"Your input on {v.get('name', '')}" for v in (doc.get("input") or {}).values()
+           if me in (v.get("teacher_ids") or []) and not v.get("text")]
+    if rel == "advisor":
+        if not (doc.get("advisor_input") or {}).get("text"):
+            out.insert(0, "Your advisor input")
+        steps = sum(1 for a in doc.get("actions") or [] if a.get("owner") == "advisor" and not a.get("done"))
+        if steps:
+            out.append(f"{steps} step{'s' if steps != 1 else ''} as advisor")
+    return out
 
 
 @bp.route("/api/eap/students")
