@@ -211,6 +211,43 @@ def student(student_id: int):
                     "tag_grid": tags.student_grid(data, student_id, school_settings())})
 
 
+@bp.route("/api/support/readiness")
+def report_cards():
+    """Report card readiness for every current course, for one grading
+    period (by title), from the same read as the student list."""
+    if not _allowed():
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
+    data, err = _school(fresh=False)
+    if err:
+        return err
+    from collections import Counter
+
+    from . import readiness
+
+    seen: list[str] = []
+    for c in data.courses:
+        for label in c.get("readiness") or {}:
+            if label not in seen:
+                seen.append(label)
+    seen.sort(key=lambda label: label == "All year")
+    likely = Counter(c.get("report_period") for c in data.courses if c.get("report_period"))
+    period = request.args.get("period")
+    if period not in seen:
+        period = likely.most_common(1)[0][0] if likely else (seen[0] if seen else "All year")
+    base = current_app.config["SETTINGS"].canvas_base_url
+    rows = []
+    for c in data.courses:
+        r = (c.get("readiness") or {}).get(period)
+        if r is None:
+            continue
+        rows.append({"course_id": c["id"], "name": c["name"], "code": c.get("code", ""), "term": c.get("term", ""),
+                     "teachers": c.get("teachers") or [], "active": c.get("active", True),
+                     "gradebook": f"{base}/courses/{c['id']}/gradebook", **r})
+    return jsonify({**_meta(data), "period": period, "periods": seen, "rows": rows,
+                    "labels": readiness.LABELS, "fix": list(readiness.FIX), "look": list(readiness.LOOK),
+                    "not_in_period": sum(1 for c in data.courses if period not in (c.get("readiness") or {}))})
+
+
 @bp.route("/api/support/tags")
 def tag_catalog():
     if not _allowed():

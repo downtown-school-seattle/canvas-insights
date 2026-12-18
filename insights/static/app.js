@@ -12,7 +12,7 @@
   const groupList = $("group-list");
   const groupClear = $("group-clear");
   const tagsEl = $("tags");
-  const TABS = ["students", "feedback", "missing", "blind"];
+  const TABS = ["students", "feedback", "missing", "blind", "reports"];
   const panels = Object.fromEntries(TABS.map((t) => [t, $("panel-" + t)]));
   const tabs = Object.fromEntries(TABS.map((t) => [t, $("tab-" + t)]));
 
@@ -669,6 +669,38 @@
     if (focus) tabs[name].focus();
   }
 
+  // Report card readiness: is this gradebook finished for a grading period?
+  // Its own period choice (by default one that just ended, or in progress).
+  function renderReadiness(r) {
+    if (!r) return [];
+    const pick = el("select", { "aria-label": "Grading period", "data-filter": "" }, r.periods.map((p) => {
+      const o = el("option", { value: p.key, text: p.label + (p.current ? " (in progress)" : p.ended ? " (ended)" : "") });
+      if (p.key === r.period.key) o.selected = true;
+      return o;
+    }));
+    pick.addEventListener("change", () => { state.readinessPeriod = pick.value; load(false); });
+    const fixN = r.fix.reduce((n, k) => n + r.counts[k], 0);
+    const kind = (k) => !r.items[k].length ? null : el("div", { class: "report-kind" }, [
+      el("h4", { text: r.labels[k] + " (" + r.counts[k] + ")" }),
+      el("ul", {}, r.items[k].map((it) => el("li", {}, [
+        it.url ? el("a", { href: it.url, target: "_blank", rel: "noopener", text: it.assignment }) : it.assignment,
+        it.due_at ? el("span", { class: "muted", text: " · due " + date(it.due_at) }) : null,
+        it.students.length ? el("span", { class: "muted", text: ": " + it.students.join(", ") + (it.count > it.students.length ? " and " + (it.count - it.students.length) + " more" : "") }) : null,
+      ]))),
+    ]);
+    const look = r.look.some((k) => r.counts[k]);
+    return [
+      el("div", { class: "report-tools" }, [el("label", { class: "inline" }, ["Grading period ", pick])]),
+      el("p", { class: "status " + (r.ready ? "ok" : ""), role: "status", text: r.ready
+        ? "Ready for report cards: nothing to fix in " + r.period.label + " (" + r.checked + " assignments that count checked)."
+        : fixN + " thing" + (fixN === 1 ? "" : "s") + " to fix before " + r.period.label + " grades are copied to report cards." }),
+      ...r.fix.map(kind),
+      look ? el("h3", { text: "Worth a look" }) : null,
+      ...r.look.map(kind),
+      el("p", { class: "muted small", text: "Only work that counts toward the final grade, and only current students. “Past due, no score” means Canvas has no grade at all (not even 0): give a score or excuse it. “Not posted” grades are hidden from students and families until you post them." }),
+    ];
+  }
+
   function render() {
     const d = state.data;
     if (!d) return;
@@ -678,6 +710,7 @@
     panels.feedback.replaceChildren(...renderFeedback(v.feedback));
     panels.missing.replaceChildren(...renderMissing(v.missing));
     panels.blind.replaceChildren(...renderBlind(v.blind_spots));
+    panels.reports.replaceChildren(...renderReadiness(d.readiness));
     selectTab(state.tab, false);
   }
 
@@ -705,6 +738,7 @@
     $("refresh").disabled = true;
     const params = new URLSearchParams({ group: state.group, tag: state.tag });
     if (state.period) params.set("period", state.period);
+    if (state.readinessPeriod) params.set("readiness_period", state.readinessPeriod);
     if (fresh) params.set("refresh", "1");
     let resp, body = {};
     try {

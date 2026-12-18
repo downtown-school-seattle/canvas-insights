@@ -309,3 +309,20 @@ def test_former_students_and_courses_that_dont_count_are_left_out(sflow, support
     assert all(r["course_count"] == 1 for r in after["students"])  # course 102 no longer counts
     assert after["former_hidden"] == len(before["students"]) - len(after["students"])
     assert sflow.client.get(f"/api/support/students/{rows['Devon Dogwood']['student_id']}").status_code == 200
+
+
+def test_report_card_readiness_for_every_course(sflow):
+    sign_in(sflow)
+    sflow.client.get("/api/support/students")
+    data = sflow.client.get("/api/support/readiness").get_json()
+    assert data["period"] in data["periods"] and data["fix"] == ["ungraded", "blank", "hidden", "unpublished"]
+    rows = {r["name"]: r for r in data["rows"]}
+    assert "Algebra 1" in rows and len(rows) + data["not_in_period"] == 2   # a course without this period is counted apart
+    alg = rows["Algebra 1"]
+    assert alg["teachers"] == ["Taylor Teacher"] and alg["gradebook"].endswith("/gradebook")
+    assert set(alg["counts"]) == {"ungraded", "blank", "hidden", "unpublished", "after", "undated"}
+    assert alg["ready"] == (not any(alg["counts"][k] for k in data["fix"]))
+    # Choosing another period answers for that one; an unknown one falls back.
+    other = data["periods"][-1]
+    assert sflow.client.get("/api/support/readiness?period=" + other).get_json()["period"] == other
+    assert sflow.client.get("/api/support/readiness?period=Nope").get_json()["period"] == data["period"]

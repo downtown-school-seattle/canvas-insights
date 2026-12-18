@@ -21,6 +21,19 @@ under **Unreleased**; a test checks that each one is signed.
   from the tagged accommodations and their teacher sees "check they're on
   file". Choosing no tags keeps today's whole list. *(Hudson)*
 
+- **Report card readiness.** Since grades don't flow from Canvas to
+  Blackbaud, a check that each Canvas gradebook is finished before grades
+  are copied. For a grading period (by default one that just ended, or the
+  one in progress) it lists work turned in but not graded, past due with no
+  score, graded but not posted to students, and unpublished assignments that
+  would count; plus, worth a look, grades given after the period ended and
+  work with no due date. Teachers get a **Report cards** tab on their course
+  page; academic leads get **Student support → Report cards** for every
+  course, with a ready count, filters, sorting and a copyable list by
+  teacher. Read-only; it uses the course data Insights already reads (plus
+  whether an assignment counts toward the grade and whether a grade is
+  posted). *(Hudson)*
+
 - Courses & rosters: more ways to narrow a long compare. Find a student,
   teacher or course; show changes not made yet, ticked, not ticked, that
   didn't work, or done; and, from the second compare of a year, only what's
