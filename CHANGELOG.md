@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Academic support: **advisors give input.** A plan's **Input** section now
+  has an **Advisor** box the student's advisor can write in any time (the
+  team sees it; the student doesn't). Also fixed: an advisor who also
+  teaches the student couldn't write the input asked for their class, only
+  a note. *(Hudson)*
+
 - Requests: **test accommodations can come from Canvas differentiation tags.**
   In Settings → Requests, whoever manages Requests ticks the tags that mean
   a test accommodation (the rest never appear) and chooses which

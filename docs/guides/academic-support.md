@@ -41,7 +41,10 @@ started automatically.
 ## Advisors
 
 Plans for your advisees are under **My advisees**. You can read the plan, tick
-the steps that are yours and add check-ins.
+the steps that are yours and add check-ins. Under **Input**, write your own
+**Advisor** input any time: what you see across their classes and in
+advisory, and what would help. If you also teach the student and the team
+asks for input on your class, that box is there too.
 
 ## Teachers
 

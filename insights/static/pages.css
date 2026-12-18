@@ -207,6 +207,7 @@ ul.procs > li { margin: 4px 0; }
 .is-done-text { text-decoration: line-through; color: var(--pencil); }
 .input-block { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .input-block textarea { width: 100%; margin-top: 6px; }
+.input-h { margin: 14px 0 2px; font-size: 14px; }
 .checkins > li { display: block; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .checkins p { margin: 0 0 4px; }
 .eap .sheet.pad textarea, .eap .sheet.pad input[type="text"] { width: 100%; }
