@@ -230,10 +230,14 @@
   function drawTeacherLetters() {
     setHead("Letter requests");
     const rows = base.letters;
-    const open = rows.filter((r) => r.status === "requested");
+    // Still to do: answer a request, or send a letter you said you'd write.
+    const todo = rows.filter((r) => r.status === "requested" || r.status === "accepted");
+    const rest = rows.filter((r) => !todo.includes(r));
     view.replaceChildren(...[flashNode(),
-      el("p", { class: "lede" }, open.length ? [el("strong", { class: "attention", text: plural(open.length, "request") }), " waiting for an answer."] : rows.length ? "You've answered every request." : "No letter requests."),
-      ...rows.map((r) => letterCard(r)),
+      rows.length ? I.asked({ lede: "Answer each request, then mark the letter sent once it's in. Letters you've finished are below.", none: "You've answered every request.",
+        items: todo.map((r) => ({ node: letterCard(r) })) }) : el("p", { class: "lede", text: "No letter requests." }),
+      rest.length ? I.fullHeading("Finished", "Letters you've sent or declined.") : null,
+      ...rest.map((r) => letterCard(r)),
     ].filter(Boolean));
   }
 

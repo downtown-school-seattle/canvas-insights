@@ -22,6 +22,12 @@ support commitment, and changes are reviewed when there's time.
 - **Pages:** plain HTML, CSS and JavaScript, no build step, no outside
   scripts, no inline scripts or styles (the pages run under a strict content
   security policy). Check `node --check` on changed scripts.
+- **Asked of you, first:** when a page shows a record that someone is asked
+  to add to or decide on (a plan, a request, a review), put what *that
+  person* is asked to do at the top with `Insights.asked()` (common.js), then
+  `Insights.fullHeading()` and the full record below. Their own inputs and
+  buttons live only in that panel; the full record is for reading. Lists do
+  the same: the ones waiting on this person first, then everything.
 - **Words:** write for the person doing the task, in the words they see on
   screen. Update `docs/SETUP.md`, the guides in `docs/guides`, and
   `CHANGELOG.md`.

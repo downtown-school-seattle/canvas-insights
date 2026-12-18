@@ -203,12 +203,20 @@
       view.replaceChildren(...parts);
       return;
     }
-    if (courses.some((c) => c.mine)) {
-      const yours = courses.filter((c) => c.mine);
-      parts.push(el("section", { class: "sheet yours" }, [
-        el("h2", { class: "sheet-h", text: "Your courses" }),
-        el("div", { class: "tiles" }, yours.map(tile)),
-      ]));
+    // What's asked of you first: your courses' pages, and (for leads) pages to review.
+    const yours = courses.filter((c) => c.mine);
+    const toReview = data.me.lead && editable() ? courses.filter((c) => pageState(c).key === "ready" && !c.page.private) : [];
+    const items = [];
+    if (yours.length) {
+      const open = yours.filter((c) => !["ready", "reviewed"].includes(pageState(c).key)).length;
+      items.push({ title: "Write your courses' pages", sub: open ? plural(open, "course") + " not marked ready yet" : "all marked ready", done: !open,
+        body: el("div", { class: "tiles" }, yours.map(tile)) });
+    }
+    if (toReview.length) items.push({ title: "Review pages marked ready", sub: plural(toReview.length, "course"), body: el("div", { class: "tiles" }, toReview.map(tile)) });
+    if (items.length && editable()) {
+      parts.push(window.Insights.asked({ lede: "Every course is below.", items }));
+    } else if (yours.length) {
+      parts.push(el("section", { class: "sheet yours" }, [el("h2", { class: "sheet-h", text: "Your courses" }), el("div", { class: "tiles" }, yours.map(tile))]));
     }
     parts.push(el("div", { class: "map-head" }, [el("h2", { text: "All courses" }), typeLegend()]));
     for (const dept of data.departments) {
