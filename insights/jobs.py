@@ -69,7 +69,7 @@ def _day(value: str) -> date | None:
 SECTIONS = [("absences", "Planned absences to approve"), ("bookings", "Accommodated tests that need a time"),
             ("recovery", "Work recovery plans to fill in"), ("eap", "Input asked for on academic support plans"),
             ("letters", "Letter requests to accept or decline"), ("plans", "4-year plans to approve"),
-            ("changes", "Schedule changes")]
+            ("changes", "Schedule changes"), ("attendance", "Class attendance: lines reached this week")]
 DIGEST = "digest_state"   # per person: which items they've been told about, and when
 PREFS = "people_prefs"    # per person: {"digest": "daily" | "weekly" | "off"}
 SOON_DAYS = 2             # something due this soon sends a summary even if it isn't new
@@ -167,6 +167,11 @@ def waiting_by_teacher(store, today: date) -> dict[int, list[dict]]:
             for tid in p.get("ids") or []:
                 add(tid, {"key": f"change:{ch['id']}:{key}", "area": "changes", "due": None,
                           "line": f"{ch.get('student_name', '')}: {what}"})
+    from .class_attendance import summary_lines
+
+    for tid, items in summary_lines(store, datetime.now(timezone.utc)).items():
+        for item in items:
+            add(tid, item)
     advisors = (store.get("planner_meta", "advisees") or {}).get("map") or {}
     for s in store.all("planner_students"):
         adv = advisors.get(str(s.get("student_id") or s["id"])) or []

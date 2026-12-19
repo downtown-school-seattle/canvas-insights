@@ -1290,3 +1290,18 @@ table.audit td, table.audit th { vertical-align: top; }
 .checkup-list li.done .row-text, .checkup-list li.done label { color: var(--pencil); }
 .checkup-list .ok-tag { color: #2f6b3a; font-weight: 600; } .checkup-list .bad-tag { color: var(--red); }
 .form-foot.left { justify-content: flex-start; }
+
+/* Class attendance */
+.attendance-page .att-chips { padding: 4px 16px 10px; }
+.state.att-alert { color: var(--red); background: var(--red-wash); }
+.state.att-watch { color: var(--amber); background: var(--amber-wash); }
+.att-table td.num, .att-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.att-table .small-list li { margin: 2px 0; }
+.att-lines .inline-row { padding: 6px 0; border-top: 1px solid var(--rule); align-items: center; }
+.att-lines .inline-row:first-child { border-top: 0; }
+.att-name { min-width: 180px; display: inline-block; }
+@media (max-width: 640px) {
+  .att-list th:nth-child(2), .att-list td:nth-child(2), .att-list th:nth-child(3), .att-list td:nth-child(3),
+  .att-list th:nth-child(7), .att-list td:nth-child(7) { display: none; }
+  .att-name { min-width: 0; width: 100%; }
+}

@@ -19,6 +19,7 @@
                                   # or /demo/eap (the academic support team), /demo/eap/advisor,
                                   #    /demo/eap/teacher, /demo/eap/student
                                   # or /demo/scheduler (a dean building next year's schedule)
+                                  # or /demo/attendance (an admin), /demo/attendance/advisor
                                   # or /demo/students (an admin), /demo/students/advisor,
                                   #    /demo/students/teacher
 
@@ -371,6 +372,19 @@ def demo_scheduler():
 def demo_blackbaud():
     blackbaud_demo.seed(app, fake)
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/blackbaud#setup")
+
+
+@app.route("/demo/attendance")
+def demo_attendance():
+    blackbaud_demo.seed(app, fake)
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/attendance")
+
+
+@app.route("/demo/attendance/advisor")
+def demo_attendance_advisor():
+    blackbaud_demo.seed(app, fake)
+    p = flows_demo.ADVISOR
+    return _as(p["id"], p["name"], "riley@example.org", to="/attendance")
 
 
 @app.route("/demo/eap/advisor")

@@ -69,6 +69,11 @@ GROUPS = [
          "Connecting Blackbaud step by step, then Courses & rosters: Canvas's courses and class lists compared with "
          "Blackbaud, changed only where you tick a change. Recording planned absences in Blackbaud's attendance is off unless an admin turns it on (Setup, step 10).",
          True),
+        ("/demo/attendance", "Avery, an administrator", "Class attendance",
+         "Each student's absences and tardies in each class, from a Blackbaud list, with watch and alert lines for each "
+         "term or class that flag students to their advisors. Setup chooses the list and the lines.", True),
+        ("/demo/attendance/advisor", "Riley, an advisor", "Class attendance",
+         "Your advisees' attendance by class, and the ones who reached a line this week.", False),
         ("/demo/planner/advisor", "Riley, an advisor", "4-year plans",
          "Your advisees' plans and the ones waiting for your approval.", False),
         ("/demo/planner/admin", "Avery, an administrator", "4-year plans",

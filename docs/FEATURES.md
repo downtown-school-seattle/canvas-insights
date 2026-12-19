@@ -15,6 +15,7 @@ which.
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
 - [Student support](#student-support)
+- [Class attendance: absences by class, with lines that alert advisors](#class-attendance-absences-by-class-with-lines-that-alert-advisors)
 - [Students: one student at a glance](#students-one-student-at-a-glance)
 - [Work recovery](#work-recovery)
 - [Academic support](#academic-support)
@@ -357,6 +358,41 @@ has a tag grid:
   in courses where that person's role can manage differentiation tags; each
   course reports whether it worked. Canvas records who made each change.
 - Nothing is stored outside Canvas.
+
+## Class attendance: absences by class, with lines that alert advisors
+
+Under Support → **Class attendance**, for Insights admins, the people named
+for **Attendance alerts** on Settings → Insights admins (often the dean of
+students, counselors and student support), and advisors (their advisees).
+Needs Blackbaud connected and an advanced list of absences and tardies by
+class (see BLACKBAUD.md).
+
+* **Each student's attendance in each class** this school year: absences,
+  excused absences, tardies, how many in the last two weeks, and the latest
+  date. On the Students tab (filter by line, class year, advisees, or find a
+  student or class), on each student's own view, and on their profile
+  (**Class attendance**: admins, the Attendance alerts people and the advisor
+  see every class; a teacher sees their own classes when the list has the
+  teacher's email).
+* **Lines.** A watch line and an alert line, counted in absences in one
+  class: the school's, each term's (full-year terms start at twice the
+  school's, since those classes meet about twice as often), and any class's
+  own (a lab that meets daily). Excused absences count or not, and every few
+  tardies count as one absence. What each attendance type counts as (an
+  absence, an excused absence, a tardy, or not counted, like field trips) is
+  guessed from its name and can be changed. Changing the lines counts
+  everyone again at once, without reading Blackbaud.
+* **Alerts.** When a student reaches a line in a class, it shows on Home for
+  their advisor (each advisee) and for the Attendance alerts people (how many
+  students this week), and goes in the daily summary email under **Class
+  attendance**. A student is flagged once per line; reaching the alert line
+  later is new again.
+* **Reading.** The nightly job never gets Blackbaud's secrets, so the list is
+  read by the app: at most every four hours, when someone who uses this opens
+  Home or Class attendance, or with **Read now**. Kept (`class_attendance`):
+  per student and class, the counts, the latest date, the lines, and when each
+  line was reached; not the days, excuse types or comments. Students not in
+  the list are removed at the next read.
 
 ## Students: one student at a glance
 

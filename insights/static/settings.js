@@ -632,6 +632,7 @@
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
     ]), setupCheck(), aboutSchool(area), schoolLook(area), messages, sharing, formerBlock(),
+    peopleBlock("attendance", "Attendance alerts", "The people who watch class attendance (often the dean of students, counselors and student support): they see every student's absences and tardies in each class, set the lines on Class attendance, and hear when a student reaches one. Advisors always hear about their own advisees. Insights admins can too.", area.attendance || []),
     peopleBlock("canvas_tools", "Canvas tools", "The people who give teachers access to earlier courses and run the Canvas check-up (often whoever looks after Canvas). Their changes in Canvas need a Canvas admin role. Insights admins, and the Courses & rosters people, can too.", area.canvas_tools || []),
     peopleBlock("transitions", "Arrivals and exits", "The people who handle students joining or leaving partway through the year (often the registrar and the academic dean): they start a checklist for each student on Arrivals & exits. Making Canvas changes from it also needs a Canvas admin role. Insights admins can too.", area.transitions || [])];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
