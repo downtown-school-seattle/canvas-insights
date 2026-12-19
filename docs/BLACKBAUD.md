@@ -173,3 +173,28 @@ which columns each scheme takes.
   admin role, or the API key a scope (step 9).
 - **Undo** leaves courses, sections and accounts it created in Canvas (empty,
   unpublished) for someone to delete there.
+
+
+## Lists for academic records (optional)
+
+The graduation audit and academic standing (Academics → Academic records)
+read grades from two **advanced lists**, because Blackbaud's School API only
+lets students and parents read grades directly:
+
+1. In Blackbaud, **Reporting → Manage lists → Manage basic and advanced
+   lists → Add → Create advanced list**.
+2. **Transcript list:** students' transcript grades, one row per student per
+   course: the student's email (or first and last name), course code, course
+   title, final grade, credits earned, school year. Filter it to current
+   students.
+3. **Grades list:** grades for each grading period, one row per student per
+   course: the student's email (or name), course, grade, grading period.
+4. Give the account Insights is connected with access to both lists (it
+   needs the Platform Manager role, or read access to the list: List admin →
+   Access).
+5. In Insights, **Academic records → Setup**, choose each list and check the
+   columns Insights found.
+
+Insights reads a list only when someone runs the audit or makes the standing
+lists, and never keeps the grades. A list that can't be read makes Blackbaud
+pause the connection for a minute; try again after that.

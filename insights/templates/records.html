@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Academic records · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery records" id="app">
+  {% set current = "records" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Academic records</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Academic records" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Grades are read from Blackbaud lists when you run the audit or the standing lists, shown to you, and never kept by Insights.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='records.js') }}" defer></script>
+{% endblock %}

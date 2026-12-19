@@ -1275,3 +1275,12 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .t-rows { display: grid; gap: 4px; margin: 4px 0 8px; font-size: 14px; }
 .t-rows .ok-tag { color: #2f6b3a; } .t-rows .bad-tag { color: var(--red); }
 .picks-list { display: grid; gap: 2px; margin: 4px 0; }
+
+/* --- Academic records --- */
+.small-list { display: grid; gap: 2px; font-size: 13.5px; }
+.standing-list { display: grid; gap: 6px; }
+table.audit td, table.audit th { vertical-align: top; }
+.requests-bar.sent { background: var(--ink-wash); color: var(--ink); }
+.records .counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; }
+.records .counts dt { font-size: 13px; color: var(--pencil); } .records .counts dd { margin: 0 0 6px; font-size: 20px; font-weight: 650; }
+.rules { display: grid; gap: 4px; }
