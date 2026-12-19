@@ -146,6 +146,30 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
 
+## Arrivals & exits
+
+For the people named for **Arrivals and exits** on Settings → Insights
+admins (often the registrar and the academic dean), and Insights admins: one
+checklist per student joining or leaving partway through the year, under
+Academics → **Arrivals & exits**. Choose joining or leaving, the student
+(from the 4-year planner's list, people who've opened Insights, or Canvas; an
+arriving student not in Canvas yet can be typed in), and their first or last
+day.
+
+* **Arriving:** Canvas classes (this student's changes in the newest Courses
+  & rosters compare, with any section or course they need first, made from
+  the checklist with the same Apply, as the person), an advisor (from the
+  planner's advisees), accommodations, transfer credit on the 4-year plan, a
+  work recovery plan for what they missed, and teachers told.
+* **Leaving:** their active Canvas student enrollments, listed and made
+  inactive after a confirmation (never deleted; Canvas can switch them back
+  on), open work recovery and academic support plans, upcoming absences, test
+  bookings and schedule changes, advisor and teachers told, and records sent.
+* Steps Insights can see tick themselves off; the rest are ticked by hand,
+  with who and when. Home lists open checklists with steps left (urgent
+  within three days of the date). Stored in `transitions`: the student's
+  Canvas ID and name, the date, notes, ticks and a history. Never grades.
+
 ## Guides on involved pages
 
 A step-by-step panel walks someone through a page's workflow the first time

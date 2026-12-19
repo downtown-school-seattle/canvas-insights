@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Arrivals & exits** (Academics menu): one checklist for each student who
+  joins or leaves partway through the year, for the registrar and academic
+  dean (named on Settings → Insights admins → Arrivals and exits). Arriving:
+  their Canvas classes from the newest Courses & rosters compare, made from
+  the checklist; advisor; accommodations; transfer credit; work recovery;
+  telling teachers. Leaving: their Canvas enrollments made inactive (after a
+  look, never deleted), open plans and upcoming requests, telling their
+  advisor, records sent. Steps Insights can see tick themselves off.
+  **Upgrading:** name who handles them on the Settings page. *(Hudson)*
+
 - **Guides on involved pages.** Courses & rosters, the Scheduler, writing a
   Scope & sequence page, exploring the curriculum, and starting academic
   support or work recovery plans now have a step-by-step guide that opens the

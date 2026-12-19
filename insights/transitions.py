@@ -1,0 +1,560 @@
+"""Arrivals and exits: one checklist per student who joins or leaves partway
+through the year, for the registrar (or whoever handles it).
+
+A student arriving mid-year touches every part of the school: Canvas
+classes from Blackbaud, an advisor, accommodations, transfer credit on the
+4-year plan, a work recovery plan for what they missed, and teachers who
+need to know. A student leaving touches the same parts in reverse. This
+puts them in one place, in order, and works out from what Insights already
+knows which steps are done:
+
+* **Classes** (arrivals): this student's changes in the newest Courses &
+  rosters compare, made from here with the same Apply (as the person, with
+  their Canvas sign-in). (Exits): their active Canvas enrollments, made
+  inactive from here, never deleted, after the person has seen the list.
+* **Advisor**, **4-year plan**, **work recovery**, **academic support**,
+  **requests** and **schedule changes**: read from those parts of Insights,
+  each linking to where it's done.
+* Anything Insights can't see (accommodations, records sent) is ticked by
+  hand.
+
+Who: Insights admins, and the people named for "Arrivals and exits" on the
+Settings page (often the registrar and the academic dean). Stored in
+``transitions``: the student's Canvas ID and name, the date, notes, and
+which steps were ticked by whom. Never grades.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from flask import Blueprint, current_app, jsonify, render_template, request, session
+
+from . import settings_store as ss
+from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
+from .oauth import clear_token, current_token
+from .store import StoreError, new_id
+
+bp = Blueprint("transitions", __name__)
+
+CASES = "transitions"
+LIST = "transitions"     # the people list on the Settings page
+MAX_TEXT = 2000
+
+
+class Refusal(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _store():
+    return current_app.extensions["request_store"]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _today() -> date:
+    return datetime.now(ZoneInfo(ss.school().timezone)).date()
+
+
+def _me() -> dict:
+    u = session.get("user") or {}
+    uid = str(u.get("canvas_user_id") or "")
+    return {"id": int(uid) if uid.isdigit() else 0, "name": u.get("name", "")}
+
+
+def _text(v, limit=MAX_TEXT) -> str:
+    return str(v or "").replace("\r\n", "\n").strip()[:limit]
+
+
+def can_handle() -> bool:
+    if not (session.get("user") and session.get("desk")) or session.get("student"):
+        return False
+    me = _me()["id"]
+    return ss.is_admin() or (me > 0 and me in ss.editor_ids(LIST))
+
+
+def _client() -> CanvasClient:
+    token = current_token()
+    if token is None:
+        raise CanvasAuthError("no token", 401)
+    s = current_app.config["SETTINGS"]
+    return CanvasClient(s.canvas_base_url, token, current_app.extensions["http"],
+                        sleep=current_app.extensions.get("sleep") or __import__("time").sleep)
+
+
+def _guard(fn):
+    def wrapper(*args, **kwargs):
+        from .desk import _csrf_ok
+
+        if not (session.get("user") and session.get("desk")):
+            return jsonify({"error": "forbidden", "message": "Open Insights from Canvas first."}), 403
+        if request.method != "GET" and not _csrf_ok():
+            return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
+        if not can_handle():
+            return jsonify({"error": "forbidden", "message": "Arrivals and exits are for the people named for them on the Settings page."}), 403
+        try:
+            return fn(*args, **kwargs)
+        except Refusal as e:
+            return jsonify({"error": "refused", "message": e.message}), e.status
+        except CanvasAuthError:
+            clear_token()
+            from flask import url_for
+
+            return jsonify({"error": "reauth", "message": "Canvas needs you to sign in again.",
+                            "reauth_url": url_for("oauth.start", next="transitions")}), 401
+        except CanvasPermissionError as e:
+            return jsonify({"error": "forbidden", "message": "Canvas didn't allow that. " + str(e)}), 403
+        except CanvasError:
+            return jsonify({"error": "canvas", "message": "Canvas didn't respond as expected. Try again in a minute."}), 502
+        except StoreError as e:
+            current_app.logger.error("transitions: %s", e)
+            return jsonify({"error": "store", "message": "Couldn't save or read just now. Try again in a minute."}), 503
+
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
+# --- What the rest of Insights knows about a student ------------------------------
+
+
+def _safe(fn, default):
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001 - one part failing never hides the rest
+        current_app.logger.warning("transitions: %s", e)
+        return default
+
+
+def _advisor(sid: int) -> dict | None:
+    from . import planner
+
+    return planner.advisor_of(sid) if sid else None
+
+
+def _plan(sid: int) -> dict | None:
+    from . import planner
+
+    return _store().get(planner.STUDENTS, str(sid)) if sid else None
+
+
+def _recovery(sid: int) -> list[dict]:
+    from .recovery import PLANS
+
+    return [d for d in _store().query(PLANS, "student_id", "==", sid) if d.get("status") != "draft"] if sid else []
+
+
+def _eap(sid: int) -> list[dict]:
+    from .eap import CASES as EAP
+
+    return _store().query(EAP, "student_id", "==", sid) if sid else []
+
+
+def _requests(sid: int, today: date) -> dict:
+    from .desk import ABSENCES, BOOKINGS
+
+    if not sid:
+        return {"absences": [], "bookings": []}
+    ab = [d for d in _store().query(ABSENCES, "student_id", "==", sid)
+          if d.get("status") not in ("cancelled", "withdrawn") and (d.get("end") or "") >= str(today)]
+    bk = [d for d in _store().query(BOOKINGS, "student_id", "==", sid)
+          if d.get("status") not in ("cancelled",) and (d.get("date") or "") >= str(today)]
+    return {"absences": ab, "bookings": bk}
+
+
+def _changes(sid: int) -> list[dict]:
+    from .changes import CHANGES
+
+    if not sid:
+        return []
+    return [d for d in _store().query(CHANGES, "student_id", "==", sid)
+            if d.get("status") not in ("done", "declined", "cancelled")]
+
+
+def roster_rows(sid: int, name: str) -> dict | None:
+    """This student's changes in the newest Courses & rosters compare (and
+    the changes they need first, like a new section), with what's been made."""
+    from . import blackbaud, rosters
+
+    if not (blackbaud.on() and rosters.can_run()):
+        return None
+    runs = _store().all(rosters.RUNS)
+    if not runs:
+        return {"run_id": "", "at": "", "rows": []}
+    run = max(runs, key=lambda r: r.get("stamp", 0))
+    rows = run.get("rows") or []
+    lname = (name or "").strip().lower()
+    mine = [r for r in rows if r["kind"] in ("enroll", "reactivate", "drop", "account")
+            and ((sid and r.get("user_id") == sid) or (not r.get("user_id") and lname and (r.get("name") or "").strip().lower() == lname))]
+    by_id = {r["id"]: r for r in rows}
+    need: list[str] = []
+    todo = [n for r in mine for n in r.get("needs") or []]
+    while todo:
+        n = todo.pop()
+        if n in need or n not in by_id:
+            continue
+        need.append(n)
+        todo += by_id[n].get("needs") or []
+    applied = run.get("applied") or {}
+    picked = [by_id[n] for n in need] + mine
+    order = {k: i for i, k in enumerate(rosters.ORDER)}
+    picked.sort(key=lambda r: order.get(r["kind"], 99))
+    return {"run_id": run["id"], "at": run.get("at", ""), "by": run.get("by", ""), "year": run.get("year", ""),
+            "undone": bool(run.get("undone_at")),
+            "rows": [{"id": r["id"], "kind": r["kind"], "label": r["label"], "group": r.get("group", ""),
+                      "default": r.get("default", True), "for_student": r in mine,
+                      "result": applied.get(r["id"])} for r in picked]}
+
+
+def _step(key, title, detail, state, href="", note="", manual=False, extra=None):
+    return {"key": key, "title": title, "detail": detail, "state": state, "href": href, "note": note,
+            "manual": manual, **(extra or {})}
+
+
+def steps(doc: dict) -> list[dict]:
+    """The checklist for one student, each step worked out where Insights can."""
+    sid, name = int(doc.get("student_id") or 0), doc.get("student_name", "")
+    ticks = doc.get("ticks") or {}
+    today = _today()
+    first = name.split(" ")[0] if name else "the student"
+
+    def ticked(key, state):
+        t = ticks.get(key)
+        if t and t.get("done"):
+            return "done"
+        return state
+
+    out = []
+    advisor = _safe(lambda: _advisor(sid), None)
+    plan = _safe(lambda: _plan(sid), None)
+    recs = _safe(lambda: _recovery(sid), [])
+    eaps = _safe(lambda: _eap(sid), [])
+    reqs = _safe(lambda: _requests(sid, today), {"absences": [], "bookings": []})
+    chg = _safe(lambda: _changes(sid), [])
+    rows = _safe(lambda: roster_rows(sid, name), None)
+
+    if doc["kind"] == "arrival":
+        if rows is not None:
+            mine = [r for r in rows["rows"] if r["for_student"]]
+            made = [r for r in mine if (r.get("result") or {}).get("ok")]
+            state = "done" if mine and len(made) == len(mine) else "todo"
+            detail = (f"{len(mine)} change{'s' if len(mine) != 1 else ''} for {first} in the compare of {rows['at'][:10]}"
+                      + (f", {len(made)} made" if made else "") + "." if mine
+                      else ("No changes for them in the newest compare. Compare again once they're in Blackbaud's classes."
+                            if rows["run_id"] else "No Courses & rosters compare yet. Compare once they're in Blackbaud's classes."))
+            out.append(_step("classes", "Canvas classes from Blackbaud", detail, ticked("classes", state),
+                             "/blackbaud#rosters", extra={"rosters": rows}))
+        else:
+            out.append(_step("classes", "Canvas classes", "Add them to their classes in Canvas (Courses & rosters does this once Blackbaud is connected).",
+                             ticked("classes", "todo"), manual=True))
+        out.append(_step("advisor", "An advisor",
+                         f"{advisor['name']} is {first}'s advisor." if advisor else "No advisor yet. Read advisories from Blackbaud, or set one, on Settings → 4-year planner.",
+                         "done" if advisor else ticked("advisor", "todo"), "/settings#planner/advisees", manual=not advisor))
+        out.append(_step("accommodations", "Accommodations",
+                         "If they have a learning plan, add their differentiation tags in Canvas so tests and Student support know.",
+                         ticked("accommodations", "todo"), "/support", manual=True, extra={"optional": True}))
+        credit = bool(plan and any(r.get("kind") == "transfer" for r in plan.get("records") or []))
+        out.append(_step("plan", "4-year plan and transfer credit",
+                         "Transfer credit is on their plan." if credit else "Record credit from their last school on their 4-year plan, so requirements add up.",
+                         "done" if credit else ticked("plan", "todo"), f"/planner#student/{sid}" if sid else "/planner", manual=not credit))
+        open_recs = [r for r in recs if r.get("status") != "closed"]
+        out.append(_step("recovery", "Work recovery for what they missed",
+                         f"A work recovery plan is {'open' if open_recs else 'closed'}." if recs else "Start a work recovery plan (Joining mid-year) if teachers need to agree what they catch up on.",
+                         "done" if recs else ticked("recovery", "todo"), f"/recovery#plan/{recs[0]['id']}" if recs else "/recovery#new",
+                         manual=not recs, extra={"optional": True}))
+        out.append(_step("welcome", "Teachers and advisor know",
+                         "Courses & rosters can message teachers about new courses; for a new student in an existing class, let teachers know.",
+                         ticked("welcome", "todo"), manual=True))
+    else:
+        out.append(_step("classes", "Canvas enrollments made inactive",
+                         f"Make {first}'s active enrollments inactive from the last day. Nothing is deleted; it can be switched back on in Canvas.",
+                         ticked("classes", "todo"), extra={"canvas": True}))
+        open_recs = [r for r in recs if r.get("status") not in ("closed",)]
+        open_eaps = [e for e in eaps if e.get("status") != "closed"]
+        out.append(_step("plans", "Open plans closed",
+                         "No open work recovery or academic support plans." if not (open_recs or open_eaps)
+                         else f"{len(open_recs)} work recovery and {len(open_eaps)} academic support plan(s) still open.",
+                         "done" if not (open_recs or open_eaps) else ticked("plans", "todo"),
+                         (f"/recovery#plan/{open_recs[0]['id']}" if open_recs else f"/eap#case/{open_eaps[0]['id']}") if (open_recs or open_eaps) else "",
+                         extra={"links": [{"text": "Work recovery plan", "href": f"/recovery#plan/{r['id']}"} for r in open_recs]
+                                + [{"text": "Academic support plan", "href": f"/eap#case/{e['id']}"} for e in open_eaps]}))
+        waiting = len(reqs["absences"]) + len(reqs["bookings"]) + len(chg)
+        out.append(_step("requests", "Upcoming requests cancelled",
+                         "No upcoming absences, test bookings or schedule changes." if not waiting
+                         else f"{len(reqs['absences'])} upcoming absence(s), {len(reqs['bookings'])} test booking(s) and {len(chg)} schedule change(s) still open: cancel them, so teachers aren't asked.",
+                         "done" if not waiting else ticked("requests", "todo"), "/requests#all" if waiting else ""))
+        out.append(_step("advisor", "Advisor and teachers know",
+                         (f"Let {advisor['name']} (advisor) and their teachers know." if advisor else "Let their advisor and teachers know."),
+                         ticked("advisor", "todo"), manual=True))
+        out.append(_step("records", "Records sent",
+                         "Transcript and records to the new school, from your student information system. Insights keeps their 4-year plan and history; they move to Former students once they're in no active course.",
+                         ticked("records", "todo"), "/settings#admins/former", manual=True))
+    for st in out:
+        t = ticks.get(st["key"])
+        if t:
+            st["ticked_by"], st["ticked_at"] = t.get("by", ""), t.get("at", "")
+    return out
+
+
+def _public(doc: dict, full: bool = False) -> dict:
+    out = {k: doc.get(k) for k in ("id", "kind", "student_id", "student_name", "date", "note", "status",
+                                   "created_at", "created_by", "closed_at", "closed_by")}
+    if full:
+        out["steps"] = steps(doc)
+        out["history"] = list(reversed(doc.get("history") or []))[:40]
+    return out
+
+
+def _log(doc: dict, what: str) -> list[dict]:
+    h = list(doc.get("history") or [])
+    h.append({"at": _now(), "by": _me()["name"], "what": what})
+    return h[-200:]
+
+
+# --- Pages and API ------------------------------------------------------------------
+
+
+@bp.route("/transitions")
+def page():
+    if not (session.get("user") and session.get("desk")):
+        return render_template("message.html", title="Open Insights from Canvas",
+                               message="Open Insights from the left-hand menu in Canvas."), 401
+    if not can_handle():
+        return render_template("message.html", title="Arrivals and exits",
+                               message="Arrivals and exits are for the people named for them on the Settings page."), 403
+    from .desk import csrf_token
+
+    return render_template("transitions.html", school_name=ss.school().name, csrf=csrf_token())
+
+
+@bp.route("/api/transitions")
+@_guard
+def list_cases():
+    docs = _store().all(CASES)
+    docs.sort(key=lambda d: (d.get("status") == "closed", d.get("date") or ""), reverse=False)
+    out = []
+    for d in docs:
+        row = _public(d)
+        if d.get("status") != "closed":
+            st = steps(d)
+            row["done"] = sum(1 for s in st if s["state"] == "done")
+            row["of"] = len(st)
+        out.append(row)
+    return jsonify({"cases": out, "blackbaud": _safe(_bb_on, False)})
+
+
+def _bb_on() -> bool:
+    from . import blackbaud, rosters
+
+    return blackbaud.on() and rosters.can_run()
+
+
+@bp.route("/api/transitions/students")
+@_guard
+def find_students():
+    """Find a student by name: from the 4-year planner's list, people who've
+    opened Insights, and Canvas."""
+    q = _text(request.args.get("q"), 60).lower()
+    if len(q) < 2:
+        return jsonify({"students": []})
+    found: dict[int, dict] = {}
+    from .planner import STUDENTS
+
+    for d in _store().all(STUDENTS):
+        if q in (d.get("name") or "").lower() or q in (d.get("email") or "").lower():
+            found[int(d["student_id"])] = {"id": int(d["student_id"]), "name": d.get("name", ""), "email": d.get("email", "")}
+    for p in _store().all("people"):
+        if p.get("student") and str(p.get("id", "")).isdigit() and (q in (p.get("name") or "").lower()):
+            found.setdefault(int(p["id"]), {"id": int(p["id"]), "name": p.get("name", ""), "email": p.get("email", "")})
+    account = (session.get("desk") or {}).get("account_id")
+    if account and len(found) < 10:
+        try:
+            for u in _client().get(f"/accounts/{account}/users", {"search_term": q, "enrollment_type": "student", "per_page": 15}) or []:
+                found.setdefault(int(u["id"]), {"id": int(u["id"]), "name": u.get("name", ""),
+                                                "email": (u.get("login_id") or u.get("email") or "").lower()})
+        except CanvasError:
+            pass
+    return jsonify({"students": sorted(found.values(), key=lambda p: p["name"].lower())[:15]})
+
+
+@bp.route("/api/transitions", methods=["POST"])
+@_guard
+def create():
+    body = request.get_json(silent=True) or {}
+    kind = body.get("kind")
+    if kind not in ("arrival", "exit"):
+        raise Refusal(400, "Choose arriving or leaving.")
+    name = _text(body.get("student_name"), 120)
+    try:
+        sid = int(body.get("student_id") or 0)
+    except (TypeError, ValueError):
+        sid = 0
+    if not name:
+        raise Refusal(400, "Choose the student.")
+    if kind == "exit" and not sid:
+        raise Refusal(400, "Choose the student from the list, so Insights can find their classes.")
+    try:
+        day = date.fromisoformat(str(body.get("date") or ""))
+    except ValueError:
+        raise Refusal(400, "Give the " + ("first day" if kind == "arrival" else "last day") + ".")
+    for d in _store().all(CASES):
+        if d.get("status") != "closed" and d.get("kind") == kind and sid and d.get("student_id") == sid:
+            raise Refusal(409, f"{name} already has an open {'arrival' if kind == 'arrival' else 'exit'} checklist.")
+    me = _me()
+    doc = {"kind": kind, "student_id": sid, "student_name": name, "date": str(day), "note": _text(body.get("note")),
+           "status": "open", "ticks": {}, "created_at": _now(), "created_by": me["name"], "created_by_id": me["id"]}
+    doc["history"] = _log(doc, "Started the " + ("arrival" if kind == "arrival" else "exit") + " checklist")
+    cid = _store().create(CASES, doc)
+    return jsonify(_public({**doc, "id": cid}, full=True)), 201
+
+
+def _case(cid: str) -> dict:
+    doc = _store().get(CASES, cid)
+    if not doc:
+        raise Refusal(404, "That checklist is gone.")
+    return doc
+
+
+@bp.route("/api/transitions/<cid>")
+@_guard
+def read(cid):
+    return jsonify(_public(_case(cid), full=True))
+
+
+@bp.route("/api/transitions/<cid>", methods=["POST"])
+@_guard
+def update(cid):
+    """Tick a step by hand, change the date or notes, or close/reopen."""
+    body = request.get_json(silent=True) or {}
+    doc = _case(cid)
+    me = _me()
+    known = {s["key"] for s in steps(doc)}
+
+    def change(d):
+        d = dict(d)
+        what = []
+        if "tick" in body:
+            key = str(body["tick"])
+            if key not in known:
+                raise Refusal(404, "No such step.")
+            ticks = dict(d.get("ticks") or {})
+            if body.get("done", True):
+                ticks[key] = {"done": True, "by": me["name"], "at": _now(), "note": _text(body.get("note"), 300)}
+                what.append(f"Ticked “{key}”")
+            else:
+                ticks.pop(key, None)
+                what.append(f"Unticked “{key}”")
+            d["ticks"] = ticks
+        if "note" in body and "tick" not in body:
+            d["note"] = _text(body.get("note"))
+            what.append("Changed the notes")
+        if body.get("date"):
+            try:
+                d["date"] = str(date.fromisoformat(str(body["date"])))
+            except ValueError:
+                raise Refusal(400, "That isn't a date.")
+            what.append("Changed the date")
+        if body.get("status") in ("open", "closed"):
+            d["status"] = body["status"]
+            if body["status"] == "closed":
+                d["closed_at"], d["closed_by"] = _now(), me["name"]
+            what.append("Closed the checklist" if body["status"] == "closed" else "Reopened the checklist")
+        if what:
+            d["history"] = _log(d, "; ".join(what))
+        return d
+
+    doc = _store().update(CASES, cid, change)
+    return jsonify(_public(doc, full=True))
+
+
+# --- Exits: the student's Canvas enrollments --------------------------------------
+
+
+def _active_enrollments(client: CanvasClient, sid: int) -> list[dict]:
+    out = []
+    for c in client.get_all(f"/users/{sid}/courses", {"enrollment_state": "active", "state[]": ["available"],
+                                                       "include[]": ["term"]}):
+        for e in client.get_all(f"/courses/{c['id']}/enrollments", {"user_id": sid, "state[]": ["active", "invited"]}):
+            if e.get("type") != "StudentEnrollment" or (e.get("user_id") and int(e["user_id"]) != sid):
+                continue
+            out.append({"enrollment_id": e["id"], "course_id": c["id"], "course": c.get("name", ""),
+                        "section_id": e.get("course_section_id"), "term": (c.get("term") or {}).get("name", "")})
+    out.sort(key=lambda e: e["course"].lower())
+    return out
+
+
+@bp.route("/api/transitions/<cid>/enrollments")
+@_guard
+def enrollments(cid):
+    doc = _case(cid)
+    if not doc.get("student_id"):
+        return jsonify({"enrollments": []})
+    return jsonify({"enrollments": _active_enrollments(_client(), int(doc["student_id"]))})
+
+
+@bp.route("/api/transitions/<cid>/enrollments/inactivate", methods=["POST"])
+@_guard
+def inactivate(cid):
+    """Make the chosen enrollments inactive, as the signed-in person (Canvas
+    checks they may). Inactive, never deleted: it can be switched back on."""
+    doc = _case(cid)
+    if doc.get("kind") != "exit":
+        raise Refusal(409, "Only an exit makes enrollments inactive.")
+    body = request.get_json(silent=True) or {}
+    wanted = {int(x) for x in body.get("enrollments") or [] if str(x).isdigit()}
+    if not wanted:
+        raise Refusal(400, "Tick the enrollments to make inactive.")
+    client = _client()
+    current = {e["enrollment_id"]: e for e in _active_enrollments(client, int(doc["student_id"]))}
+    results = []
+    for eid in sorted(wanted):
+        e = current.get(eid)
+        if not e:
+            results.append({"enrollment_id": eid, "ok": False, "message": "Not an active enrollment of this student any more."})
+            continue
+        try:
+            client.delete(f"/courses/{e['course_id']}/enrollments/{eid}", {"task": "inactivate"})
+            results.append({"enrollment_id": eid, "course": e["course"], "ok": True})
+        except CanvasAuthError:
+            raise
+        except CanvasError as err:
+            results.append({"enrollment_id": eid, "course": e["course"], "ok": False, "message": str(err)})
+    made = [r["course"] for r in results if r["ok"]]
+    if made:
+        me = _me()
+
+        def change(d):
+            d = dict(d)
+            d["history"] = _log(d, "Made inactive in Canvas: " + ", ".join(made))
+            if len(made) == len(current):
+                ticks = dict(d.get("ticks") or {})
+                ticks["classes"] = {"done": True, "by": me["name"], "at": _now(), "note": "Every active enrollment made inactive"}
+                d["ticks"] = ticks
+            return d
+
+        _store().update(CASES, cid, change)
+    return jsonify({"results": results, "case": _public(_case(cid), full=True)})
+
+
+def home_items() -> list[dict]:
+    """For the people who handle them: open checklists with steps left."""
+    if not can_handle():
+        return []
+    out = []
+    for d in _store().all(CASES):
+        if d.get("status") == "closed":
+            continue
+        st = steps(d)
+        left = sum(1 for s in st if s["state"] != "done" and not s.get("optional"))
+        if not left:
+            continue
+        out.append({"area": "transitions", "kind": "registrar", "href": f"/transitions#case/{d['id']}",
+                    "title": f"{'Arriving' if d['kind'] == 'arrival' else 'Leaving'}: {d.get('student_name', '')}",
+                    "detail": f"{left} step{'s' if left != 1 else ''} left · {'first' if d['kind'] == 'arrival' else 'last'} day {d.get('date', '')}",
+                    "urgent": d.get("date", "") <= str(_today() + timedelta(days=3)), "due": d.get("date", "")})
+    return out

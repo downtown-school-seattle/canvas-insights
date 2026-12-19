@@ -63,10 +63,11 @@ FEATURES = {
 PEOPLE_LISTS = {"advisors": "Advisors",
                 "absence_viewers": "Can see every planned absence",
                 "booking_viewers": "Can see every accommodation booking",
-                "change_processors": "Processes schedule changes (makes them in Blackbaud)"}
+                "change_processors": "Processes schedule changes (makes them in Blackbaud)",
+                "transitions": "Arrivals and exits (students joining or leaving mid-year)"}
 # Which Settings area each people list is shown and logged with.
 LIST_AREA = {"advisors": "planner", "absence_viewers": "requests", "booking_viewers": "requests",
-             "change_processors": "requests"}
+             "change_processors": "requests", "transitions": "admins"}
 
 _lock = threading.Lock()
 

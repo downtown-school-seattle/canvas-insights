@@ -4,6 +4,7 @@ Short guides to paste into a faculty handbook or share with students. Each
 is written for the person doing the task, in the words they'll see on screen.
 
 - [Students: book test accommodations](students-test-accommodations.md)
+- [Registrar: handle a student joining or leaving mid-year](registrar-arrivals-exits.md)
 - [Students: plan an absence](students-planned-absence.md)
 - [Students: your 4-year plan](students-4-year-plan.md)
 - [Advisors: review 4-year plans](advisors-4-year-plans.md)
