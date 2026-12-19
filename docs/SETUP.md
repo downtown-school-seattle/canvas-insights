@@ -108,7 +108,8 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
 
    Student support, Scope & sequence and the 4-year planner (lists courses
    and people; earlier years of a course; its modules; and the pages whose
-   links to Google documents Scope & sequence collects):
+   links to Google documents Scope & sequence collects; and for Canvas tools,
+   removing a teacher's access section and deleting empty courses):
    - `url:GET|/api/v1/accounts/:account_id/courses`
    - `url:GET|/api/v1/accounts/:account_id/users`
    - `url:GET|/api/v1/courses`
@@ -117,6 +118,8 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/modules`
    - `url:GET|/api/v1/courses/:course_id/modules/:module_id/items`
    - `url:GET|/api/v1/courses/:course_id/pages`
+   - `url:DELETE|/api/v1/sections/:id`
+   - `url:DELETE|/api/v1/courses/:id`
 
    Requests, work recovery and messages (the only ones that change Canvas
    besides tags): Canvas inbox messages, new due dates for an approved

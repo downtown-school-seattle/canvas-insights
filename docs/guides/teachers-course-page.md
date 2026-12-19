@@ -70,3 +70,8 @@ summative on its due date, by grade, department or course, with each unit
 spanning its example summatives, and shades the busiest weeks.
 **Connections** starts from a course, a skill or theme, or a document and
 shows what it's tied to; click anything to explore from there.
+
+**Need last year's Canvas course?** Under **Earlier years** on your course
+page, **Ask for access to these courses in Canvas**. Whoever looks after
+Canvas gives you access; the courses then show in your Canvas course list,
+and you can copy from them with **Import existing content**.

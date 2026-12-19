@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Canvas tools · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery canvas-tools" id="app">
+  {% set current = "canvas" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Canvas tools</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Canvas tools" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden data-blackbaud="{{ '1' if blackbaud else '' }}" data-canvas="{{ canvas_url }}"></main>
+
+  <footer class="foot">
+    <p>Changes are made in Canvas as you, with your Canvas sign-in (they need a Canvas admin role), only after you've ticked them, and can be undone here. Deleted courses can also be restored by a Canvas admin.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='canvas_tools.js') }}" defer></script>
+{% endblock %}

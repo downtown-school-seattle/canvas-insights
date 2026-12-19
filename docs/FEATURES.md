@@ -146,6 +146,44 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
 
+## Canvas tools: earlier courses for teachers, and a check-up
+
+Under Academics → **Canvas tools**, for Insights admins, the people named
+for **Canvas tools** on Settings → Insights admins, and the Courses &
+rosters people. Changes are made with the person's own Canvas sign-in, so
+they need a Canvas admin role.
+
+* **Earlier courses for teachers.** Find a teacher: Insights lists earlier
+  Canvas courses with the same course codes as what they teach now (in
+  Canvas), by year. Tick them, choose a role (Designer by default: they can
+  look and copy, and aren't listed as the course's teacher; or Teacher or
+  TA) and until when, and **Give access**. Once a course or its term has
+  ended Canvas won't let anyone add people from its People page, so
+  Insights adds a section of its own to the old course, named for the
+  teacher, whose dates override the course's and term's
+  (`restrict_enrollments_to_section_dates`), and enrolls the teacher there.
+  If Canvas still refuses (some term settings), Insights moves the course's
+  end date to tomorrow for the moment it takes to enroll them, then puts it
+  back, and says so. After the date the course is read-only for them, which
+  still lets them copy from it. **Remove now** deletes the enrollment and
+  the section. Teachers ask from Scope & sequence (Earlier years of a
+  course → **Ask for access to these courses in Canvas**); requests show on
+  Home and at the top of the tab. Kept: `course_access` (who, which course,
+  the section and enrollment, until when, by whom) and
+  `course_access_requests`.
+* **Check-up.** **Run the check-up** reads every course in the account once
+  and lists, each with why it matters: unpublished courses in a term that
+  has started, with students (**publish**); courses that ended more than 120
+  days ago but still let students take part (**close**, as End of term does
+  for recent ones); courses with students and no teacher; courses in the
+  Default Term with students (**move** to this year's term when there's
+  exactly one); people who are both a student and a teacher in a current
+  course; and empty courses (no students, nothing in them, made over a month
+  ago: **delete**, never ticked for you; Canvas admins can restore them).
+  Fixes are ticked, confirmed, made as the person, and **Undo** reverses
+  every fix from that check-up. The last five check-ups are kept
+  (`checkup_runs`).
+
 ## Academic records: graduation audit, course requests, standing
 
 Under Academics → **Academic records**, for Insights admins and the people

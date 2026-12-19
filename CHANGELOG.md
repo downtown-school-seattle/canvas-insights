@@ -9,6 +9,25 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Canvas tools** (Academics menu), for whoever looks after Canvas:
+  - **Earlier courses for teachers.** Find a teacher and Insights suggests
+    earlier years' Canvas courses with the same codes as what they teach
+    now; give access until a date, even to courses that have ended (a
+    section of its own whose dates override the course's). Teachers can ask
+    from their Scope & sequence page; requests show on Home.
+  - **Check-up.** One button reads every course and lists what needs
+    tidying, with why: unpublished courses whose term has started, long-ended
+    courses still open to students, courses with no teacher, courses in the
+    Default Term, people who are both student and teacher in a course, and
+    empty courses. Tick the fixes; Insights makes them, and Undo reverses
+    them.
+  - Fixed: End of term didn't list unpublished courses, because Canvas
+    calls them "unpublished", not "created" or "claimed".
+
+  **Upgrading:** if the API key enforces scopes, add
+  `url:DELETE|/api/v1/sections/:id` and `url:DELETE|/api/v1/courses/:id`.
+  Name who uses Canvas tools on Settings → Insights admins. *(Hudson)*
+
 - **Academic records** (Academics menu), for the registrar and academic
   dean: a **graduation audit** that counts each student's 4-year plan with
   Blackbaud's transcript grades (failed and no-credit courses stop counting,

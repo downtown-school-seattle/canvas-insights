@@ -1284,3 +1284,9 @@ table.audit td, table.audit th { vertical-align: top; }
 .records .counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; }
 .records .counts dt { font-size: 13px; color: var(--pencil); } .records .counts dd { margin: 0 0 6px; font-size: 20px; font-weight: 650; }
 .rules { display: grid; gap: 4px; }
+
+/* --- Canvas tools --- */
+.checkup-list { display: grid; gap: 6px; font-size: 14px; }
+.checkup-list li.done .row-text, .checkup-list li.done label { color: var(--pencil); }
+.checkup-list .ok-tag { color: #2f6b3a; font-weight: 600; } .checkup-list .bad-tag { color: var(--red); }
+.form-foot.left { justify-content: flex-start; }
