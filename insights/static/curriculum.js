@@ -485,10 +485,21 @@
       el("details", {}, [el("summary", {}, [el("strong", { text: e.year }), el("span", { class: "muted", text: " · " + [e.term, e.teachers.join(", "), plural(e.summatives.length, "summative")].filter(Boolean).join(" · ") })]),
         el("ul", { class: "plain sums-mini" }, e.summatives.map((s) => el("li", {}, [link(s.name, s.url), el("span", { class: "muted", text: " · " + data.types[s.type] + ", " + shortDate(s.due_at) })])))]),
     ]))) : el("p", { class: "muted", text: detail.earlier_read_at ? "No earlier Canvas courses with " + (c.code || "this code") + " were found." : "Not looked for yet." });
+    // Teachers can ask for access to these courses (Canvas tools gives it).
+    const askMsg = el("span", { class: "status", role: "status" });
+    const ask = years.length && editable() && detail.can_edit ? el("button", { type: "button", class: "control quiet", text: "Ask for access to these courses in Canvas", on: { click: async () => {
+      ask.disabled = true; askMsg.textContent = "Asking…"; askMsg.className = "status";
+      try {
+        const out = await api("/api/canvas/access/requests", { courses: years.map((e) => e.canvas_id), names: years.map((e) => e.year + (e.term ? ", " + e.term : "") + (e.teachers.length ? " (" + e.teachers.join(", ") + ")" : "")) });
+        askMsg.textContent = out.already ? "Already asked. You'll find them in Canvas once someone gives access." : "Asked. Whoever looks after Canvas will give you access; the courses then show in Canvas, where you can look and copy from them.";
+        askMsg.className = "status ok";
+      } catch (e) { askMsg.textContent = e.message; askMsg.className = "status error"; ask.disabled = false; }
+    } } }) : null;
     return el("details", { class: "sheet pad earlier-wrap", open: open || null }, [
       el("summary", { class: "sheet-h", text: "Earlier years of " + (c.code || "this course") + (years.length ? " (" + years.length + ")" : "") }),
       el("p", { class: "muted", text: "Canvas courses with the same code from earlier years, whoever taught them. Their summatives can be a unit's examples." + (data.me.lead ? "" : " You'll find the ones you taught; curriculum leads find every teacher's.") }),
       body, btn ? el("div", { class: "form-foot" }, [btn, msg]) : null,
+      ask ? el("div", { class: "form-foot" }, [ask, askMsg]) : null,
     ]);
   }
 

@@ -87,7 +87,7 @@ def check(client: CanvasClient, today: date) -> dict:
     for c in upcoming:
         seen.add(c["id"])
         problems = []
-        unpublished = c.get("workflow_state") in ("created", "claimed")
+        unpublished = c.get("workflow_state") in ("created", "claimed", "unpublished")  # Canvas's API says "unpublished"
         if not c.get("teachers"):
             problems.append("no teacher")
         if not (c.get("total_students") or 0):

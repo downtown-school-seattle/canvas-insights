@@ -146,7 +146,10 @@ def people():
     students). Returns Canvas user ids and names."""
     if not _launched():
         return _error(403, "forbidden", "Open Insights from Canvas first.")
-    if not (ss.is_admin() or ss.can_edit("curriculum")):
+    from .canvas_tools import can_use as canvas_tools_user
+
+    tools = canvas_tools_user()
+    if not (ss.is_admin() or ss.can_edit("curriculum") or tools):
         return _error(403, "forbidden", "Only admins and curriculum leads can look people up.")
     q = (request.args.get("q") or "").strip()[:60]
     if len(q) < 2:
@@ -160,7 +163,7 @@ def people():
                 found[int(p["id"])] = {"id": int(p["id"]), "name": p.get("name") or "", "detail": p.get("email") or ""}
     except StoreError as e:
         current_app.logger.warning("people search: %s", e)
-    if ss.is_admin():
+    if ss.is_admin() or tools:
         from .canvas import CanvasError
         from .desk import _client
 

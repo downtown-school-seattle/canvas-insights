@@ -563,9 +563,14 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                 e["enrollment_state"] = "active"
             elif request.method == "DELETE" and form.get("task") in ("inactivate", "deactivate"):
                 e["enrollment_state"] = "inactive"
+            elif request.method == "DELETE" and form.get("task") == "delete":
+                e["enrollment_state"] = "deleted"
             else:
                 return self._response(request, 400, {"errors": [{"message": "not a change the fake allows"}]})
             return ok({**e, "course_id": int(m.group(1))})
+        if (m := re.fullmatch(r"/api/v1/courses/(\d+)", path)) and request.method == "DELETE" and form.get("event") == "delete":
+            self.courses[int(m.group(1))]["course"]["workflow_state"] = "deleted"
+            return ok({"delete": True})
         if (m := re.fullmatch(r"/api/v1/sections/(\d+)", path)) and request.method == "PUT":
             for d in self.courses.values():
                 for sec in d["sections"]:
@@ -578,7 +583,13 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                 course["name"] = form["course[name]"]
             if "course[restrict_enrollments_to_course_dates]" in form:
                 course["restrict_enrollments_to_course_dates"] = form["course[restrict_enrollments_to_course_dates]"] == "true"
+            if "course[term_id]" in form:
+                course["enrollment_term_id"] = int(form["course[term_id]"] or 0)
+            if "course[end_at]" in form:
+                course["end_at"] = form["course[end_at]"] or None
             event = form.get("course[event]")
+            if event == "undelete":
+                course["workflow_state"] = "claimed"
             if event == "claim" and self.courses[int(m.group(1))]["submissions"]:
                 return self._response(request, 400, {"errors": [{"message": "Can't unpublish if there are student submissions"}]})
             if event in ("offer", "claim"):
