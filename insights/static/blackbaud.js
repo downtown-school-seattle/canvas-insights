@@ -752,5 +752,18 @@
     );
   }
 
-  load().catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+  load().then(guides).catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+
+  // Step-by-step guide (guides.js) through a compare, for the people who keep
+  // Canvas's courses in step.
+  function guides() {
+    if (!I.guides || !document.querySelector('a[href="#rosters"]')) return;
+    I.guides("blackbaud", [{ id: "rosters-compare", title: "Bring Canvas in step with Blackbaud", auto: true, steps: [
+      { title: "Compare", text: "Compare reads the year's classes from Blackbaud and the courses in your Canvas terms, and lists what's different. Nothing changes in Canvas yet.", go: "#rosters", goText: "Open Courses & rosters", target: "Compare Canvas with Blackbaud" },
+      { title: "Read the list", text: "Each line is one change: a course or section to create, a student or teacher to add, someone to make inactive, a name to update. Filter to a class or a kind of change to work through it in pieces.", target: /^(Tick all shown|Untick all shown)$/ },
+      { title: "Tick what to do", text: "Ticked changes are made. Making someone inactive and changing names start unticked, so nothing surprising happens; tick them only when you're sure.", target: /^(Tick all shown|Untick all shown)$/ },
+      { title: "Make the changes", text: "Insights makes the ticked changes in Canvas as you, one at a time, and shows how each went. Every change can be undone afterwards from Earlier compares.", target: /^Make \d+ change/ },
+      { title: "Tell teachers", text: "Preview the messages shows one message to each teacher with a new course: a link to it, and where its content came from. Send them when they look right.", target: "Preview the messages" },
+    ] }]);
+  }
 })();

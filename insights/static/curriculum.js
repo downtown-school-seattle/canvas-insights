@@ -2121,5 +2121,36 @@
 
   $("year").addEventListener("change", async (e) => { if (await load(e.target.value)) route(); });
   window.addEventListener("hashchange", route);
-  load().then((ok) => { if (ok) route(); });
+  load().then((ok) => { if (ok) { route(); guides(); } });
+
+  // Step-by-step guides (guides.js), for teachers writing their course page
+  // and for anyone exploring the curriculum.
+  function guides() {
+    if (!window.Insights || !window.Insights.guides) return;
+    const mine = data.courses.filter((c) => c.mine && c.can_edit);
+    const first = mine[0];
+    const writing = (data.me.keys || []).length > 0;
+    window.Insights.guides("curriculum", [
+      { id: "cmap-write", title: "Write your course's page", auto: writing && editable() && !!first, steps: [
+        { title: "Your courses come first", text: "Scope & sequence keeps each course's unit plan. Your own courses are at the top of the overview, each with how far its page has got." + (first ? " Open " + first.name + " to start." : ""),
+          go: "#map", goText: "Go to the overview", here: () => !location.hash, done: () => /^#course\//.test(location.hash),
+          target: first ? () => [...document.querySelectorAll("#view a")].find((a) => a.offsetParent && a.getAttribute("href") === "#course/" + encodeURIComponent(first.key)) : null },
+        { title: "Start writing", text: "Choose Write this course's page (or Edit). If you taught it last year, Start from last year copies your units first.",
+          target: /^(Write this course's page|Edit)$/, done: () => !!document.querySelector(".unit-editors") },
+        { title: "Units from Canvas, if you use modules", text: "If your Canvas course is organized by unit, Start units from Canvas modules turns each module into a unit, with its summatives as examples and the documents linked in it attached. Otherwise add units by hand.",
+          target: "Start units from Canvas modules" },
+        { title: "Write each unit", text: "Open a unit: a title, about how many class sessions, a few sentences, and its essential questions. Then check the skills it really develops, each with one sentence on how it shows up.",
+          target: ".unit-edit > summary" },
+        { title: "Attach its documents", text: "Under Documents, choose from documents linked in Canvas: the handouts, slides and folders already in your course, grouped by module. Or paste any link.",
+          target: "Choose from documents linked in Canvas" },
+        { title: "Save, then mark it ready", text: "Save as often as you like: while it's a draft only your department and the curriculum leads see it. When it's done, tick Ready for review and save; the leads review it next.",
+          target: ".ready-box" },
+      ] },
+      { id: "cmap-explore", title: "Explore the curriculum", steps: [
+        { title: "Vertical alignment", text: "Pick a department and a list (skills, themes) to see where each item shows up across its courses, and how the department assesses.", go: "#align", target: "Vertical alignment" },
+        { title: "Timeline", text: "Every summative on its due date. Rows by grade show which weeks are busiest for students; rows by course show each unit's span.", go: "#timeline", target: "Timeline" },
+        { title: "Connections", text: "Start from a course, a skill or a document and see what it's tied to. Click anything to explore from there; the list beside the picture says why each connection is there.", go: "#graph", target: "Connections" },
+      ] },
+    ]);
+  }
 })();

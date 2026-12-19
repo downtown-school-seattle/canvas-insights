@@ -34,3 +34,9 @@ the last half hour), with a link to Home.
 For admins and the people who run each part, [How Insights works, part by
 part](../FEATURES.md) goes deeper: who sees what, what's stored, and the
 choices on the Settings page.
+
+**Step-by-step guides.** The pages with the most steps (Courses & rosters,
+the Scheduler, your Scope & sequence course page, starting an academic
+support or work recovery plan) open with a short guide the first time. Use
+**Guide** at the top of the page to see it again, or to turn guides off;
+there's also a switch at the bottom of Home.

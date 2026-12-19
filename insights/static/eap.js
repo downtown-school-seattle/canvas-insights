@@ -611,6 +611,19 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
-  I.cached("/api/eap", 30000).then((out) => { base = out; route(); })
+  I.cached("/api/eap", 30000).then((out) => { base = out; route(); guides(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+
+  // Step-by-step guide (guides.js) for the team, starting a plan.
+  function guides() {
+    if (!I.guides || !(base.me && base.me.team)) return;
+    I.guides("eap", [{ id: "eap-start", title: "Start an academic support plan", auto: true, steps: [
+      { title: "Start a plan", text: "Plans are for the academic support team. Choose the student, then the kind of plan: Extra Accountability Procedures, an Academic Warning, or Delayed Course Advancement.", go: "#new", goText: "Open Start a plan", target: "input[placeholder=\"Type a student's name\"]" },
+      { title: "Say why", text: "Tick why, from the handbook, and set the meeting and first check-in. Notes say what prompted it; the team and the student's advisor see them. Leave Read the student's grades ticked to start from what Canvas shows.", target: "textarea" },
+      { title: "Start it", text: "Start the plan opens it. Nothing is shared with the student yet.", target: "Start the plan", done: () => /^#case\//.test(location.hash) },
+      { title: "Ask teachers for input", text: "Ask teachers for input sends each chosen teacher a request; their answers gather under From teachers. Advisors can add theirs any time.", target: "Ask teachers for input" },
+      { title: "The meeting and the plan", text: "Write up the meeting, then the plan: immediate steps, longer-term steps and check-ins. Save the plan as you go.", target: "Save the plan" },
+      { title: "Share it when it's ready", text: "Share with the student when the plan is ready for them; they see their steps and check-ins, never the team's notes. Confirm the plan once the student has agreed to it.", target: "Share with the student" },
+    ] }]);
+  }
 })();

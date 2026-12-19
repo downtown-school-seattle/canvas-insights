@@ -28,6 +28,11 @@ support commitment, and changes are reviewed when there's time.
   `Insights.fullHeading()` and the full record below. Their own inputs and
   buttons live only in that panel; the full record is for reading. Lists do
   the same: the ones waiting on this person first, then everything.
+- **Guides:** a page with a workflow of several steps registers a guide
+  with `Insights.guides(page, [...])` (static/guides.js): each step can
+  open a view, point at a button or field, and move on when it's done. Mark
+  the main one `auto` so it starts the first time someone opens the page.
+  Keep each step to a sentence or two, in the words on screen.
 - **Words:** write for the person doing the task, in the words they see on
   screen. Update `docs/SETUP.md`, the guides in `docs/guides`, and
   `CHANGELOG.md`.

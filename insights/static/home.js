@@ -26,7 +26,7 @@
         el("strong", { text: t.title }), el("span", { text: t.text }),
       ])))),
     ]);
-    view.replaceChildren(...[d.guide && !guideGone ? guide(d) : null, waiting, tools, d.summary ? summaryChoice(d.summary) : null].filter(Boolean));
+    view.replaceChildren(...[d.guide && !guideGone ? guide(d) : null, waiting, tools, d.summary ? summaryChoice(d.summary) : null, guidesChoice()].filter(Boolean));
     $("loading").hidden = true;
     view.hidden = false;
   }
@@ -52,6 +52,24 @@
       } } }),
     ]);
     return box;
+  }
+
+  // Step-by-step guides on involved pages (guides.js): on or off, for this person.
+  function guidesChoice() {
+    const box = el("input", { type: "checkbox", id: "guidesPick" });
+    const msg = el("span", { class: "status", role: "status" });
+    I.api("/api/guides").then((p) => { box.checked = p.on; }).catch(() => {});
+    box.addEventListener("change", async () => {
+      msg.textContent = "Saving…"; msg.className = "status";
+      try { await I.api("/api/guides", { on: box.checked }); msg.textContent = "Saved."; msg.className = "status ok"; }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    });
+    const again = el("button", { type: "button", class: "control quiet small", text: "Show every guide again", on: { click: async () => {
+      try { await I.api("/api/guides", { on: true, again: true }); box.checked = true; msg.textContent = "Guides will start again on each page."; msg.className = "status ok"; }
+      catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    } } });
+    return el("section", { class: "home-summary" }, [el("label", { class: "check", for: "guidesPick" }, [box,
+      " Step-by-step guides the first time you open an involved page (scheduling, rosters, plans…)"]), " ", again, " ", msg]);
   }
 
   function summaryChoice(current) {

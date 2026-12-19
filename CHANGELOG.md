@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Guides on involved pages.** Courses & rosters, the Scheduler, writing a
+  Scope & sequence page, exploring the curriculum, and starting academic
+  support or work recovery plans now have a step-by-step guide that opens the
+  right view, outlines what to click, and moves on as you go. It starts by
+  itself the first time someone opens the page; **Guide** at the top starts
+  it again. Each person turns guides on or off there or on Home.
+  **Upgrading:** nothing to do. *(Hudson)*
+
 - **Your school's look, and getting started.** Upload your school's logo
   (or give its web address) and choose its color on **Settings → Insights
   admins → Logo and color**: they show on every page, the documents Scope &
