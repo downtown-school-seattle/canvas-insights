@@ -4,6 +4,7 @@
 <div class="app" id="app" data-course-id="{{ course_id }}">
   <header class="top">
     <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
       <p class="school">{{ school_name }} Insights</p>
       <h1 id="course-name">{{ course_title }}</h1>
     </div>

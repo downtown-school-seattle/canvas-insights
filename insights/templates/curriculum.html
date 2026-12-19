@@ -6,6 +6,7 @@
   {% set current = "curriculum" %}{% include "_appnav.html" %}
   <header class="top">
     <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
       <p class="school">{{ school_name }}</p>
       <h1 id="title">Scope &amp; sequence</h1>
     </div>

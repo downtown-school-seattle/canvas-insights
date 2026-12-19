@@ -1797,7 +1797,10 @@ def export(access, doc):
         for u in c["page"]["units"]:
             u["example_names"] = [names[i] for i in u.get("examples") or [] if i in names]
     s = school_settings()
+    from . import branding
+
     body = render_template("curriculum_doc.html", doc=doc, year=year, school_name=s.name, lists=lists,
+                           brand_logo=branding.logo_data_uri(), brand_color=s.brand_color or "",
                            names_by_id=item_names(lists),
                            paths=pathways(built["courses"], built["departments"], _planner_after()),
                            record=_dated(review_record(), year) if doc == "reviews" else None,

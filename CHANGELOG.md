@@ -9,6 +9,17 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Your school's look, and getting started.** Upload your school's logo
+  (or give its web address) and choose its color on **Settings → Insights
+  admins → Logo and color**: they show on every page, the documents Scope &
+  sequence prints, and the emails Insights sends (now with an HTML version).
+  A color too light for white text is refused, with the nearest darker shade
+  suggested. **Getting started**, at the top of the same page, walks a new
+  school through setup in order and ticks steps off as they're done; Home
+  nudges Insights admins until it's finished. The setup script now points
+  there. **Upgrading:** nothing to do; pages look the same until a logo or
+  color is set. *(Hudson)*
+
 - Scope & sequence: **documents from Canvas, a timeline, and connections.**
   - **Documents.** Insights now collects the links to Google Docs, Slides,
     Sheets, Forms and Drive folders in each course's Canvas modules,

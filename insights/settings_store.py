@@ -449,6 +449,18 @@ def _departments(v):
     return out
 
 
+def _brand_color(v):
+    from .branding import check_color
+
+    return check_color(v)
+
+
+def _logo_link(v):
+    from .branding import check_link
+
+    return check_link(v)
+
+
 @dataclasses.dataclass(frozen=True)
 class Field:
     area: str
@@ -508,6 +520,9 @@ FIELDS: dict[str, Field] = {
     "timezone": Field("admins", "Time zone", _timezone),
     "menu_label": Field("admins", "What Insights is called", _required_text(40)),
     "year_start_month": Field("admins", "School year starts in", _int(1, 12)),
+    "brand_color": Field("admins", "School color", lambda v: _brand_color(v)),
+    "logo_source": Field("admins", "Logo", _choice("", "upload", "link")),
+    "logo_link": Field("admins", "Logo's web address", lambda v: _logo_link(v)),
     "counseling_parts": Field("counseling", "Parts in use", lambda v: _parts(v), lambda v: tuple(_parts(v)), list),
     "counseling_feedback": Field("counseling", "Notes for the Insights admins", lambda v: _text(v, 4000)),
     "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),

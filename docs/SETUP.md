@@ -560,6 +560,18 @@ setting up and after each update.
 
 ## Your school's choices
 
+The first time an Insights admin opens Insights, Home says **Finish setting
+up Insights**: **Settings → Insights admins → Getting started** lists the
+steps in order, ticks them off as they're done, and links to each.
+
+**Make it look like your school.** Under **Logo and color**, upload your
+logo or give its web address, and choose your school's color. Insights
+uses them on every page, the documents it prints and the emails it sends.
+(Or start a new copy with them: `color` and `logo_link` under `[school]` in
+`school.example.toml`.) Insights keeps its own copy of the logo, served at
+`/school/logo` (public, like the logo on your website), so emails and pages
+inside Canvas never depend on another site.
+
 Set your school's choices in Insights itself, on the **Settings** page:
 the school's name, time zone and school-year start (Insights admins), the
 accommodations, test times and absence reasons (Requests), flag thresholds

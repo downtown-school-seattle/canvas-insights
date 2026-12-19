@@ -462,8 +462,9 @@ def setup(only_canvas: bool = False) -> None:
         say("  - Make the Canvas keys:  python3 scripts/setup.py canvas")
     say(f"""  - Install it in Canvas: in an account or sub-account, Settings → Apps → View App Configurations
     → + App → By Client ID, paste the LTI key's client ID, Submit, Install.
-  - Open Insights from Canvas's left-hand menu as a Canvas admin, then Settings → Insights admins
-    → Run the setup check. Set your school's name, time zone and choices on the Settings page.
+  - Open Insights from Canvas's left-hand menu as a Canvas admin. Home says "Finish setting up
+    Insights": follow Getting started (Settings → Insights admins) for your school's name, logo and
+    color, admins, who runs each part, and the setup check.
   - Optional (docs/SETUP.md): calendar invites, the summary email, BigQuery dashboards, backups.
 
 Insights: {tool}

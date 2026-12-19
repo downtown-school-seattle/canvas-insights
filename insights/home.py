@@ -247,10 +247,10 @@ def data():
     me = _me()
     today = _today()
     items: list[dict] = []
-    from . import counseling, curriculum, eap, recovery, rosters
+    from . import counseling, curriculum, eap, getting_started, recovery, rosters
 
     for part in (lambda: _requests(me["id"], today), recovery.home_items, eap.home_items, counseling.home_items,
-                 curriculum.home_items, rosters.home_items,
+                 curriculum.home_items, rosters.home_items, getting_started.home_items,
                  lambda: _evals(me["id"]), lambda: _planner(me["id"])):
         try:
             items += part()

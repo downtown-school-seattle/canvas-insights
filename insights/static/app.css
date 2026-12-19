@@ -1202,3 +1202,27 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .tl-name.muted { color: var(--pencil); font-style: italic; }
 .tl-name.tl-head { background: var(--sheet); font-weight: 650; font-size: 12.5px; color: var(--pencil); align-items: flex-end; padding-bottom: 4px; }
 .timeline-wrap { padding: 8px 0; }
+
+/* --- The school's logo (Settings → Insights admins → About your school) --- */
+.school-logo { display: block; height: 40px; width: auto; max-width: 220px; object-fit: contain; object-position: left center; margin: 0 0 8px; }
+@media (max-width: 520px) { .school-logo { height: 32px; } }
+.logo-preview { padding: 10px 12px; border: 1px dashed var(--rule-strong); border-radius: var(--radius); background: var(--paper); min-height: 40px; }
+.logo-preview img { display: block; height: 48px; width: auto; max-width: 280px; object-fit: contain; }
+.inline-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.inline-row input[type="url"] { flex: 1 1 260px; min-width: 0; }
+.inline-row input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sheet); }
+.label-like { font-weight: 600; margin: 0 0 6px; }
+.inline-row input.short { max-width: 110px; }
+
+/* --- Getting started (Settings → Insights admins) --- */
+.getting-started .gs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.gs-bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; margin: 4px 0 12px; }
+.gs-bar > span { display: block; height: 100%; background: var(--ink); }
+.gs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gs-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; }
+.gs-steps .hint { margin: 2px 0 4px; }
+.gs-tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--rule-strong); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: var(--sheet); margin-top: 1px; }
+.gs-steps li.done .gs-tick { background: var(--ink); border-color: var(--ink); }
+.gs-steps li.done > div > a { color: var(--pencil); }
+.gs-opt { margin-left: 8px; font-size: 11.5px; color: var(--pencil); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 5px; }
+.flash { box-shadow: 0 0 0 3px var(--ink-wash), 0 0 0 4px var(--ink); transition: box-shadow .6s; }

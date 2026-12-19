@@ -4,6 +4,23 @@ Canvas admins can change Insights' day-to-day settings without anyone
 redeploying it. Open **Settings** from the bar at the top of any Insights
 page.
 
+**Setting Insights up?** **Settings → Insights admins** opens with
+**Getting started**: the steps in order (your school's name and time zone,
+logo and color, admins, which parts you use, who runs each part,
+departments, messages, Blackbaud, and the setup check). Each step links to
+where it's done and ticks itself off once it is; the two that are only
+choices to look over have **Mark done**. Until every step is done, Home shows
+Insights admins **Finish setting up Insights** (or choose **Hide it from
+Home**).
+
+**Your logo and color.** Under **Logo and color**, upload a logo (PNG,
+JPEG, WebP or SVG, under 700 KB) or give its web address and choose **Use
+this address** (Insights keeps a copy, so it works inside Canvas and in
+emails; use the address again after the logo changes). Pick the school
+color: it's used for links, buttons and the edge of every page, printed
+document and email. It has to be dark enough to read white text on; if it
+isn't, Insights says so and suggests the nearest darker shade.
+
 - **Requests:** the accommodations students can choose (with the note shown
   for each and their extended-time sittings), test start times and length,
   notice needed, absence reasons, and how long requests are kept.
