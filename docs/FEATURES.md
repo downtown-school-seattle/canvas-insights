@@ -146,6 +146,42 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
 
+## Academic records: graduation audit, course requests, standing
+
+Under Academics → **Academic records**, for Insights admins and the people
+named for the 4-year planner, Arrivals and exits, or Academic support.
+
+* **Grades come from Blackbaud lists.** Blackbaud's School API only lets
+  students and parents read grades through its grade endpoints, so the school
+  builds two advanced lists in Blackbaud (Reporting → Manage lists): a
+  **transcript list** (each student's courses with the final grade, credits
+  earned and school year) and a **grades list** (each grading period's
+  grades). Setup lists the ones the connected Blackbaud account can read
+  (`GET /v1/lists`) and reads a chosen one (`GET /v1/lists/advanced/{id}`, a
+  thousand rows a page); columns are found by their names and can be chosen
+  by hand. Students are matched to the 4-year planner's students by email,
+  then name. **Grades are never stored**: a list is read when someone runs
+  the audit or makes the standing lists, the result is shown to them, and
+  only when and by whom it ran is kept.
+* **Graduation audit.** Each current student's plan counted again with the
+  transcript: a course Blackbaud shows with a grade that earns no credit
+  (F, NC, W, WF, I, E by default; set on Setup) stops counting, Blackbaud's
+  credits replace Canvas's, and credit Blackbaud has that Canvas doesn't
+  (summer, transfer) is added. Seniors short of a requirement come first,
+  with what Blackbaud changed and what the plan alone would have shown.
+* **Course requests.** A window for next year's plans: the year, when
+  requests are due (and optionally open from), and a note. While it's open
+  students see the deadline on their 4-year plan and on Home until they send
+  the year to their advisor. The page shows where every current student's
+  plan stands, sends a Canvas message to those who haven't sent theirs (only
+  when messages to students are on), and downloads a CSV. Approved plans go
+  to the Scheduler with Bring in 4-year plans, as before.
+* **Academic standing.** For one grading period of the grades list: high
+  honors and honors (a GPA on a 4-point scale, weighted by credits when the
+  list has them, and a lowest grade), academic probation (failing grades,
+  several grades below a line, or a GPA below a line) and students to watch
+  (grades below a line), each with why. The school sets the rules on Setup.
+
 ## Arrivals & exits
 
 For the people named for **Arrivals and exits** on Settings → Insights

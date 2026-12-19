@@ -117,6 +117,17 @@ class FakeSky(requests.adapters.BaseAdapter):
         if path == "/v1/schedules/meetings":
             return self._resp(request, 200, {"count": len(self.blocks), "value": [
                 {"section_id": sid, "block_name": b} for sid, b in self.blocks.items()]})
+        if path == "/v1/lists":
+            return self._resp(request, 200, {"count": len(getattr(self, "lists", {})), "value": [
+                {"id": lid, "name": l["name"], "category": "Registrar", "type": "Advanced"} for lid, l in getattr(self, "lists", {}).items()]})
+        if (m := __import__("re").fullmatch(r"/v1/lists/advanced/(\d+)", path)):
+            lst = getattr(self, "lists", {}).get(int(m.group(1)))
+            if not lst:
+                return self._resp(request, 404, {"message": "Not found"})
+            page = int((q.get("page") or ["1"])[0])
+            rows = lst["rows"][(page - 1) * 1000:page * 1000]
+            return self._resp(request, 200, {"count": len(rows), "page": page, "results": {"rows": [
+                {"columns": [{"name": k, "value": v} for k, v in r.items()]} for r in rows]}})
         if path == "/v1/types/excusedtypes":
             return self._resp(request, 200, {"count": 2, "value": [
                 {"excuse_type_id": 3, "excuse_description": "Excused - planned", "category_description": "Absent", "excused": True},

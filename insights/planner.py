@@ -766,6 +766,12 @@ def _payload(doc: dict, acc: dict, cfg: dict) -> dict:
     out["advisor"] = advisor_of(sid)
     if acc["advisor"]:
         out["fit_years"] = _fit_years()
+    try:
+        from .records import window
+
+        out["requests_window"] = window()
+    except Exception:  # noqa: BLE001 - the plan never waits on this
+        out["requests_window"] = None
     mine = acc["me"] == doc.get("student_id")
     out["can"] = {"plan": mine, "approve": acc["advisor"] and not mine, "record": acc["editor"],
                   "refresh": acc["admin"] or mine, "note": mine or acc["advisor"]}

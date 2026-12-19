@@ -641,7 +641,15 @@
     if (!next) planView = "years";
     const toggle = next ? el("div", { class: "view-toggle", role: "group", "aria-label": "How to show the plan" }, [["years", "Four years"], ["next", "Plan " + next.year]].map(([k, t]) =>
       el("button", { type: "button", class: "control" + (planView === k ? " on" : ""), "aria-pressed": planView === k ? "true" : "false", text: t, on: { click: () => { planView = k; drawPlan(); } } }))) : null;
-    view.replaceChildren(...[back, err, awaiting, awaiting ? window.Insights.fullHeading("The whole plan") : null, summaryLine(p), help, toggle, planView === "next" ? nextYear(p, next) : wall(p),
+    // Course requests for next year: the deadline, while the window is open.
+    const w = p.requests_window;
+    const wcol = w && p.columns.find((c) => c.year === w.year);
+    const sent = wcol && ["submitted", "approved"].includes(wcol.plan && wcol.plan.status);
+    const requests = w && mine ? el("div", { class: "note-bar requests-bar" + (sent ? " sent" : "") }, [
+      el("strong", { text: sent ? "Your " + w.year + " plan is sent. " : "Course requests for " + w.year + " are due " + new Date(w.closes + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ". " }),
+      sent ? "Your advisor approves it; you can still change it until requests close." : "Plan next year's courses, then send the year to your advisor.",
+      w.note ? el("span", { class: "block", text: w.note }) : null]) : null;
+    view.replaceChildren(...[back, err, requests, awaiting, awaiting ? window.Insights.fullHeading("The whole plan") : null, summaryLine(p), help, toggle, planView === "next" ? nextYear(p, next) : wall(p),
       fitPanel(p),
       el("div", { class: "below" }, [requirementsPanel(p), servicePanel(p)]),
       recordsPanel(p), profilePanel(p), notesPanel(p), logPanel(p)].filter(Boolean));

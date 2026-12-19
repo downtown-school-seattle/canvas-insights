@@ -9,6 +9,18 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Academic records** (Academics menu), for the registrar and academic
+  dean: a **graduation audit** that counts each student's 4-year plan with
+  Blackbaud's transcript grades (failed and no-credit courses stop counting,
+  summer and transfer credit is added); a **course request window** whose
+  deadline students see on their plan and Home, with where every plan stands,
+  reminders and a CSV; and **academic standing** lists (honors, high honors,
+  probation, students to watch) from the school's rules. Grades are read from
+  Blackbaud advanced lists when someone runs them and never stored.
+  **Upgrading:** to use the audit and standing, make the two lists in
+  Blackbaud (docs/BLACKBAUD.md) and choose them on Academic records → Setup.
+  *(Hudson)*
+
 - **Arrivals & exits** (Academics menu): one checklist for each student who
   joins or leaves partway through the year, for the registrar and academic
   dean (named on Settings → Insights admins → Arrivals and exits). Arriving:

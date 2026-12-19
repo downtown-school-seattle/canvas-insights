@@ -16,7 +16,7 @@ from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import (api, attendance, blackbaud, branding, changes, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
-               getting_started, profile, recovery, rosters, schedule_versions, scheduler, settings_page, setup_check, support, term_end, transitions, usage,
+               getting_started, profile, records, recovery, rosters, schedule_versions, scheduler, settings_page, setup_check, support, term_end, transitions, usage,
                watch, web)
 from .google import make_calendar, make_drive
 from .mail import make_notices
@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
                recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, setup_check.bp, usage.bp, cleanup.bp, web.bp,
                watch.bp, scheduler.bp, schedule_versions.bp, blackbaud.bp, rosters.bp, attendance.bp, changes.bp,
-               term_end.bp, branding.bp, getting_started.bp, transitions.bp):
+               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp):
         app.register_blueprint(bp)
 
     # A switched-off part of Insights: its pages say so and its API refuses.
@@ -229,7 +229,15 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return False
 
-        return {"brand": brand, "nav": {"transitions": launched and sees_transitions(), "admin": admin and on("support"), "staff": (admin or bool(session.get("staff"))) and on("curriculum"),
+        def sees_records():
+            try:
+                from . import records
+
+                return records.can_use()
+            except Exception:  # noqa: BLE001
+                return False
+
+        return {"brand": brand, "nav": {"transitions": launched and sees_transitions(), "records": launched and sees_records(), "admin": admin and on("support"), "staff": (admin or bool(session.get("staff"))) and on("curriculum"),
                         "settings": can_change_settings(), "planner": sees_planner() and on("planner"),
                         "evals": sees_evals() and on("evals"), "home": launched,
                         "requests": on("absences") or on("bookings"),
@@ -261,7 +269,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
         if request.path.startswith(("/api/", "/courses/", "/home", "/support", "/requests", "/curriculum", "/evals", "/planner",
-                                     "/recovery", "/counseling", "/eap", "/students", "/usage", "/settings", "/scheduler", "/blackbaud", "/transitions",
+                                     "/recovery", "/counseling", "/eap", "/students", "/usage", "/settings", "/scheduler", "/blackbaud", "/transitions", "/records",
                                      "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
