@@ -121,6 +121,31 @@ Deployment facts (the Canvas address, keys, calendar, Firestore) stay out of
 the Settings page on purpose. Settings are kept in the Firestore collection
 `app_settings`, with a history of every change.
 
+## Your school's look, and getting started
+
+* **Logo and color** (Settings → Insights admins → Logo and color). The logo
+  is uploaded (PNG, JPEG, GIF, WebP or SVG, under 700 KB; the type is read
+  from the file itself, and SVGs with scripts are refused) or copied from a
+  web address (https on the public internet only, never a private address,
+  following a few redirects). Insights keeps its copy in Firestore
+  (`app_meta/logo`) and serves it at `/school/logo` with a version in the
+  address, so a new logo shows straight away and the pages' content security
+  policy needn't allow images from other sites. It shows above the school's
+  name on every page, inline at the top of downloaded documents, and at the
+  top of emails. The color replaces Insights' blue for links, buttons and a
+  band along the top of each page, document and email; it must give white
+  text 4.5:1 contrast, and a lighter one is refused with the nearest darker
+  shade suggested.
+* **Emails** now go as plain text plus an HTML version with the school's
+  logo, color and name; mail clients pick whichever they show.
+* **Getting started** (top of Settings → Insights admins): the setup steps
+  in order, each worked out from what's already set (the school's name
+  changed from the default, admins named, someone named for a part,
+  departments set, Blackbaud connected, the last setup check with nothing
+  failing) or, for choices to look over, marked done by an admin. Logo and
+  color and Blackbaud are optional. Insights admins see **Finish setting up
+  Insights** on Home until the rest are done, unless they hide it.
+
 ## Messages and emails
 
 Insights sends Canvas inbox messages from the person who did something (a

@@ -6,6 +6,7 @@
   {% set current = "support" %}{% include "_appnav.html" %}
   <header class="top">
     <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
       <p class="school">{{ school_name }} Insights</p>
       <h1 id="title">Student support</h1>
     </div>

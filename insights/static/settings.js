@@ -631,7 +631,7 @@
       el("p", {}, el("a", { class: "control", href: "/usage", text: "See how Insights is used" })),
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
-    ]), setupCheck(), aboutSchool(area), messages, sharing, formerBlock()];
+    ]), setupCheck(), aboutSchool(area), schoolLook(area), messages, sharing, formerBlock()];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
       el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
     ]));
@@ -714,6 +714,70 @@
     ]);
   }
 
+  // The school's look: its logo (uploaded, or copied from a web address)
+  // and main color, on every page, printed document and email.
+  function schoolLook(area) {
+    const f = area.fields;
+    const val = (k, d) => (f[k] && f[k].value != null ? f[k].value : d);
+    let source = val("logo_source", "");
+    const preview = el("div", { class: "logo-preview" });
+    const msg = el("p", { class: "status", role: "status" });
+    const showLogo = (src) => {
+      preview.replaceChildren(src ? el("img", { src, alt: "The school's logo as it shows on pages" })
+        : el("p", { class: "muted", text: "No logo. Pages show the school's name only." }));
+    };
+    showLogo(source ? "/school/logo?v=" + Date.now() : "");
+    const send = async (body, doing) => {
+      msg.textContent = doing; msg.className = "status";
+      try {
+        const out = await api("/api/settings/logo", body);
+        source = out.source; if (f.logo_source) f.logo_source.value = out.source; if (f.logo_link) f.logo_link.value = out.link;
+        showLogo(out.logo); msg.textContent = out.logo ? "Saved. Pages show it on their next open." : "Logo removed."; msg.className = "status ok";
+        draw();
+      } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
+    };
+    const fileId = fid("logoFile"), linkId = fid("logoLink");
+    const file = el("input", { type: "file", id: fileId, accept: "image/png,image/jpeg,image/gif,image/webp,image/svg+xml", on: { change: () => {
+      const picked = file.files && file.files[0];
+      if (!picked) return;
+      if (picked.size > 700 * 1024) { msg.textContent = "That file is " + Math.round(picked.size / 1024) + " KB; keep it under 700 KB."; msg.className = "status error"; return; }
+      const reader = new FileReader();
+      reader.onload = () => send({ data: reader.result }, "Uploading…");
+      reader.onerror = () => { msg.textContent = "Couldn't read that file."; msg.className = "status error"; };
+      reader.readAsDataURL(picked);
+    } } });
+    const link = el("input", { type: "url", id: linkId, placeholder: "https://www.school.org/logo.png", value: val("logo_link", "") });
+    const copy = el("button", { type: "button", class: "control", text: "Use this address", on: { click: () => send({ link: link.value }, "Reading the logo from that address…") } });
+    const remove = el("button", { type: "button", class: "control quiet", text: "Remove the logo", on: { click: () => send({ remove: true }, "Removing…") } });
+    const choices = el("div");
+    const draw = () => {
+      choices.replaceChildren(
+        el("div", { class: "field" }, [el("label", { for: fileId, text: "Upload a logo" }),
+          el("p", { class: "hint", text: "A PNG, JPEG, WebP or SVG under 700 KB. A wide logo on a clear or white background works best; it shows about 40 pixels tall." }), file]),
+        el("div", { class: "field" }, [el("label", { for: linkId, text: "Or use one from a web address" }),
+          el("p", { class: "hint", text: "The address of the image itself (try right-clicking the logo on your school's website → Copy image address). Insights keeps a copy, so it works inside Canvas and in emails; choose Use this address again after the logo changes." }),
+          el("div", { class: "inline-row" }, [link, copy])]),
+        source ? el("p", {}, remove) : null);
+    };
+    draw();
+
+    const colorId = fid("brandColor");
+    const current = val("brand_color", "");
+    const v = { brand_color: current };
+    const swatch = el("input", { type: "color", "aria-label": "Pick the school color", value: current || "#1f4e8c" });
+    const hex = el("input", { type: "text", id: colorId, class: "short", placeholder: "#1f4e8c", value: current, spellcheck: "false", maxlength: "7" });
+    swatch.addEventListener("input", () => { hex.value = swatch.value; v.brand_color = swatch.value; });
+    hex.addEventListener("input", () => { v.brand_color = hex.value.trim(); if (/^#[0-9a-f]{6}$/i.test(hex.value.trim())) swatch.value = hex.value.trim(); });
+    const reset = el("button", { type: "button", class: "control quiet", text: "Use Insights' blue", on: { click: () => { hex.value = ""; v.brand_color = ""; swatch.value = "#1f4e8c"; } } });
+    return section("Logo and color", "Your school's logo and main color, on every page, printed document and email Insights sends.", [
+      el("div", { class: "field" }, [el("p", { class: "label-like", text: "Logo" }), preview]), choices, msg,
+      el("div", { class: "field" }, [el("label", { for: colorId, text: "School color" }),
+        el("p", { class: "hint", text: "Used for links, buttons and the edge of each page. It must be dark enough for white text on it; if it's too light, Insights suggests the nearest darker shade." }),
+        el("div", { class: "inline-row" }, [swatch, hex, reset])]),
+      saveBar(area, () => v),
+    ]);
+  }
+
   // Is this copy set up right? Each line says how to fix what isn't.
   function setupCheck() {
     const results = el("div");
@@ -746,8 +810,9 @@
       el("p", {}, run), results]);
   }
 
+  function slug(t) { return "sec-" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
   function section(title, hint, children) {
-    return el("section", { class: "sheet pad" }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...children]);
+    return el("section", { class: "sheet pad", id: slug(title) }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...children]);
   }
 
   function saveBar(area, collect) {
@@ -803,7 +868,7 @@
     } else {
       parts.push(current.length ? el("ul", { class: "plain" }, current.map((e) => el("li", { text: e.name }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
     }
-    return el("section", { class: "sheet pad" }, parts);
+    return el("section", { class: "sheet pad", id: "people-" + key }, parts);
   }
 
   function historyBlock(key) {
@@ -818,7 +883,8 @@
 
   // --- Page -----------------------------------------------------------------------------
 
-  function render(key) {
+  function render(hash) {
+    const [key, anchor] = (hash || "").split("/");
     const area = data.areas.find((a) => a.key === key) || data.areas[0];
     nav.replaceChildren(...data.areas.map((a) => el("a", { href: "#" + a.key, "aria-current": a.key === area.key ? "page" : null, text: a.label })));
     nav.hidden = false;
@@ -834,8 +900,42 @@
       : area.key === "rosters" ? roleArea("rosters", "Courses & rosters", "Checks Canvas's courses, sections and class lists against Blackbaud. Nothing changes until someone ticks a change and applies it; removing a student only makes their enrollment inactive, and a run can be undone. Connecting Blackbaud, and the school's choices, are on the Blackbaud page's Setup.", "/blackbaud", "Open Blackbaud")
       : area.key === "scheduler" ? roleArea("scheduler", "Scheduler", "Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports.", "/scheduler", "Open the scheduler")
       : curriculumArea(area);
-    view.replaceChildren(...[...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
+    view.replaceChildren(...[area.key === "admins" ? gettingStarted() : null, ...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
     view.hidden = false;
+    if (anchor) {
+      const target = document.getElementById(anchor);
+      if (target) { target.scrollIntoView({ block: "start" }); target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1600); }
+    }
+  }
+
+  // Getting started: the steps that set up Insights, each done or not.
+  function gettingStarted() {
+    const box = el("section", { class: "sheet pad getting-started", id: "start" }, [el("h2", { class: "sheet-h", text: "Getting started" }), el("p", { class: "status", text: "Loading…" })]);
+    const draw = (out) => {
+      const bar = el("div", { class: "gs-bar", role: "img", "aria-label": out.done + " of " + out.of + " steps done" }, el("span"));
+      bar.firstChild.style.width = Math.round(100 * out.done / Math.max(1, out.of)) + "%";
+      const mark = async (body) => { try { draw(await api("/api/setup/steps", body)); } catch (e) { box.append(el("p", { class: "status error", text: e.message })); } };
+      box.replaceChildren(
+        el("div", { class: "gs-head" }, [el("h2", { class: "sheet-h", text: "Getting started" }),
+          el("span", { class: "muted", text: out.done + " of " + out.of + " done" + (out.done >= out.of ? ". Insights is set up." : "") })]),
+        bar,
+        el("ol", { class: "gs-steps" }, out.steps.map((st) => el("li", { class: st.done ? "done" : "" }, [
+          el("span", { class: "gs-tick", "aria-hidden": "true", text: st.done ? "✓" : "" }),
+          el("div", {}, [
+            el("a", { href: st.href, text: st.title }), st.optional ? el("span", { class: "gs-opt", text: "Optional" }) : null,
+            el("span", { class: "visually-hidden", text: st.done ? " (done)" : " (not done yet)" }),
+            el("p", { class: "hint", text: st.detail }),
+            st.mark ? el("button", { type: "button", class: "control quiet small", text: st.done ? "Not done yet" : "Mark done",
+              on: { click: () => mark({ key: st.key, done: !st.done }) } }) : null,
+          ]),
+        ]))),
+        out.done < out.of ? el("p", { class: "hint" }, [out.hidden ? "Hidden from Home. " : "Shown on Home for Insights admins until it's done. ",
+          el("button", { type: "button", class: "control quiet small", text: out.hidden ? "Show it on Home" : "Hide it from Home",
+            on: { click: () => mark({ key: "hidden", hide: !out.hidden }) } })]) : null,
+      );
+    };
+    api("/api/setup/steps").then(draw).catch((e) => box.replaceChildren(el("h2", { class: "sheet-h", text: "Getting started" }), el("p", { class: "status error", text: e.message })));
+    return box;
   }
 
   window.addEventListener("hashchange", () => { if (data) render(location.hash.slice(1)); });

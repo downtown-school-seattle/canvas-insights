@@ -6,6 +6,7 @@
   <title>{% block title %}Insights{% endblock %}</title>
   <meta name="insights-user" content="{{ (session.get('user') or {}).get('canvas_user_id', '') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% if brand and brand.theme %}<link rel="stylesheet" href="{{ brand.theme }}">{% endif %}
   <script src="{{ url_for('static', filename='common.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>

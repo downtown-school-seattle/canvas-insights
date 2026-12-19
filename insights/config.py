@@ -102,6 +102,14 @@ class SchoolSettings:
     absence_lookahead_days: int = 7
     # Label of the link in Canvas's left-hand menu.
     menu_label: str = "Insights"
+    # The school's main color ("#1f4e8c"), used for links, buttons and the
+    # edge of every page, printed document and email. Empty keeps Insights'
+    # own blue. Must be dark enough to read white text on (4.5:1).
+    brand_color: str = ""
+    # Where the logo comes from: "" (none), "upload" (a file uploaded on the
+    # Settings page) or "link" (copied from logo_link, a web address).
+    logo_source: str = ""
+    logo_link: str = ""
     # Delete absences and bookings this many days after they're over
     # (0 keeps them). Run by the nightly job.
     requests_keep_days: int = 0
@@ -222,6 +230,9 @@ class SchoolSettings:
         return cls(
             name=school.get("name", d.name),
             timezone=school.get("timezone", d.timezone),
+            brand_color=str(school.get("color", d.brand_color)).strip(),
+            logo_source="link" if str(school.get("logo_link", "")).strip() else d.logo_source,
+            logo_link=str(school.get("logo_link", d.logo_link)).strip(),
             missing_flag_threshold=int(flags.get("missing_threshold", d.missing_flag_threshold)),
             recent_window_days=int(flags.get("recent_window_days", d.recent_window_days)),
             untracked_submission_types=tuple(

@@ -7,6 +7,14 @@
 [school]
 name = "Our school"
 timezone = "America/Los_Angeles"
+# The school's main color, for links, buttons and the edge of every page,
+# printed document and email (dark enough for white text on it). Empty
+# keeps Insights' blue.
+color = ""
+# A web address for the school's logo (https). Insights copies it when it's
+# saved, so it works inside Canvas and in emails. Or upload one on the
+# Settings page.
+logo_link = ""
 
 [flags]
 # Flag a student with this many missing assignments due in the recent window.

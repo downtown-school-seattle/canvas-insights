@@ -222,6 +222,9 @@ def check():
     if not (session.get("user") and session.get("desk")) or not settings_store.is_admin():
         return jsonify({"error": "forbidden", "message": "Only Insights admins can run the setup check."}), 403
     lines = [_line("version", "Version", "ok", f"Insights {__version__}.", "")] + [_storage()] + _canvas() + _deployment()
+    from . import getting_started
+
+    getting_started.record_check(lines)
     return jsonify({"lines": lines, "pending": settings_store.deployment_choices()})
 
 

@@ -63,6 +63,12 @@ def gmail_send(http, auth, sender: str, to: str, subject: str, body: str, reply_
     if reply_to and reply_to.lower() != sender.lower():
         msg["Reply-To"] = reply_to
     msg.set_content(body)
+    try:
+        from .branding import email_html
+
+        msg.add_alternative(email_html(body), subtype="html")
+    except Exception as e:  # noqa: BLE001 - the plain text still goes
+        log.warning("couldn't add the school's look to an email: %s", e)
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     token = auth.delegated_token(sender, GMAIL_SCOPE)
     resp = http.post(GMAIL_SEND, json={"raw": raw}, headers={"Authorization": f"Bearer {token}"}, timeout=20)
