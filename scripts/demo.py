@@ -116,6 +116,29 @@ class DemoCalendar:
 
 
 app.extensions["calendar"] = DemoCalendar()
+
+
+class DemoDrive:
+    """What Google Drive would say about the demo's documents (Drive titles on)."""
+
+    enabled = True
+
+    def file(self, subject, fid):
+        if fid not in curriculum_demo.DRIVE:
+            return None
+        name, mime, who = curriculum_demo.DRIVE[fid]
+        perms = {"domain": [{"type": "domain", "domain": "example.org"}], "anyone": [{"type": "anyone"}],
+                 "people": [{"type": "user"}]}[who]
+        return {"id": fid, "name": name, "mimeType": mime, "modifiedTime": "2026-11-20T18:00:00Z",
+                "owners": [{"displayName": "Taylor Teacher"}], "permissions": perms,
+                "webViewLink": f"https://drive.google.com/open?id={fid}"}
+
+    def folder(self, subject, fid, limit=50):
+        return [{"id": i, "name": n, "mimeType": m, "webViewLink": f"https://drive.google.com/open?id={i}"}
+                for i, n, m in curriculum_demo.DRIVE_FOLDERS.get(fid, [])]
+
+
+app.extensions["drive"] = DemoDrive()
 # Teachers' emails, as Insights learns them when they open it from Canvas.
 app.extensions["request_store"].put("people", str(TEACHER_ID), {"name": "Taylor Teacher", "email": "taylor@example.org"})
 

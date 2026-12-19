@@ -9,6 +9,30 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Scope & sequence: **documents from Canvas, a timeline, and connections.**
+  - **Documents.** Insights now collects the links to Google Docs, Slides,
+    Sheets, Forms and Drive folders in each course's Canvas modules,
+    assignment instructions, pages and syllabus (links only, never contents).
+    Each unit has a **Documents** field: pick from those, grouped by module
+    with the unit's own module first, or paste any link. Units started from
+    Canvas modules bring their module's documents. A document linked in two
+    courses connects them.
+  - **Drive titles** (optional): with them on, documents show their real
+    titles, who can open them, and what's in a linked folder, read from
+    Drive as the teacher looking (read-only metadata scope, never contents).
+  - **Timeline:** every summative on its due date, by grade, department or
+    course, with busy weeks shaded and called out, and units spanning their
+    example summatives. Also as a list by week.
+  - **Connections:** start from a course, a skill or theme, or a document,
+    see what it's tied to and what's tied to those, and click through.
+  - A developer key without a scope no longer signs the person out of
+    Canvas (Canvas's "insufficient scopes" was read as a bad token).
+
+  **Upgrading:** add `url:GET|/api/v1/courses/:course_id/pages` to the API
+  developer key if it enforces scopes (without it, links on pages are
+  skipped). Documents appear as each course's summatives are next read.
+  Drive titles are off until you follow docs/SETUP.md, "Drive titles". *(Hudson)*
+
 - **Asked of you, first, everywhere.** Wherever someone is asked to add to or
   decide on something, what *they* are asked to do now sits at the top in an
   **Asked of you** panel, apart from the full record below (which is for

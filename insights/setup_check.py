@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, current_app, jsonify, session
 
 from . import __version__, mail, settings_store
-from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
+from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError, CanvasScopeError
 from .oauth import current_token
 from .store import StoreError
 
@@ -57,7 +57,7 @@ def _canvas() -> list[dict]:
     def try_(label, path, params=None):
         try:
             return client.get(path, {"per_page": 1, **(params or {})})
-        except CanvasAuthError:
+        except (CanvasAuthError, CanvasScopeError):
             refused.append(label)
         except CanvasPermissionError:
             no_role.append(label)
@@ -76,7 +76,7 @@ def _canvas() -> list[dict]:
                             ("assignments", "/assignments"), ("assignment groups", "/assignment_groups"),
                             ("grading periods", "/grading_periods"), ("submissions", "/students/submissions"),
                             ("differentiation tags", "/group_categories"), ("groups", "/groups"),
-                            ("modules", "/modules")):
+                            ("modules", "/modules"), ("pages", "/pages")):
             try_(label, f"/courses/{course}{path}")
     if refused:
         out.append(_line("scopes", "Canvas API scopes", "fail", "Canvas refused: " + ", ".join(refused) + ".",
@@ -96,6 +96,25 @@ def _canvas() -> list[dict]:
     return out
 
 
+def _drive_line() -> dict:
+    drive = current_app.extensions.get("drive")
+    if not getattr(drive, "enabled", False):
+        return _line("drive", "Drive titles", "skip", "Off. Documents linked from Canvas show the link's words.",
+                     "Optional: docs/SETUP.md, Drive titles.")
+    from .google import DRIVE_SCOPE, GoogleError
+
+    email = ((session.get("user") or {}).get("email") or "").strip()
+    if not email:
+        return _line("drive", "Drive titles", "warn", "On, but Insights doesn't know your Google account to try it.",
+                     "Open Insights from Canvas again, then run the check.")
+    try:
+        drive.auth.delegated_token(email, DRIVE_SCOPE)
+    except GoogleError as e:
+        return _line("drive", "Drive titles", "fail", str(e)[:300],
+                     "Add the Drive metadata scope to the web app's domain-wide delegation (docs/SETUP.md, Drive titles).")
+    return _line("drive", "Drive titles", "ok", f"Insights can read Drive titles as {email}.")
+
+
 def _deployment() -> list[dict]:
     s = current_app.config["SETTINGS"]
     out = []
@@ -109,6 +128,7 @@ def _deployment() -> list[dict]:
     out.append(_line("calendar", "Calendar invites", "ok" if cal else "skip",
                      "Test bookings send Google Calendar invites." if cal else "Off. Test bookings work without invites.",
                      "" if cal else "Optional: docs/SETUP.md, Calendar invites."))
+    out.append(_drive_line())
     store = current_app.extensions["request_store"]
     sender = s.reminder_sender or s.calendar_organizer
     who = (f"{s.reminder_sender}" if s.reminder_sender

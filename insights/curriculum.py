@@ -44,7 +44,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, current_app, jsonify, render_template, request, session, url_for
 
-from . import settings_store
+from . import curriculum_docs, settings_store
 from .settings_store import school as school_settings
 from .analytics import assignment_kind
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
@@ -56,7 +56,8 @@ bp = Blueprint("curriculum", __name__)
 
 META = "cmap_meta"          # one document, "lists": shared lists and settings
 PAGES = "cmap_pages"        # one document per course per year: "<year>_<key>"
-EVIDENCE = "cmap_evidence"  # one document per Canvas course: its summatives
+EVIDENCE = "cmap_evidence"  # one document per Canvas course: its summatives and linked documents
+DRIVE = "cmap_drive"        # Drive details of a linked document, as one person saw them: "<user id>-<file id>"
 
 TEACHER_STALE = 6 * 3600    # a teacher's own courses refresh after this long
 ADMIN_STALE = 12 * 3600     # and every course, when an admin opens the map
@@ -64,6 +65,9 @@ TEACHING_SECONDS = 600
 MAX_TEXT = 4000
 MAX_UNITS = 30
 MAX_ITEMS = 60
+MAX_UNIT_DOCS = 40
+DRIVE_STALE = 24 * 3600     # Drive details are read again after this long
+DRIVE_LOOKUPS = 150         # at most this many Drive files read at once
 HISTORY_KEEP = 100
 PARALLEL = 6
 
@@ -326,7 +330,8 @@ def _can_edit(access: dict, key: str, year: str, page: dict | None, manual: dict
 def _course_evidence(client: CanvasClient, course: dict, year: str, who: str, s, now: datetime) -> dict:
     groups = {g["id"]: g.get("name", "") for g in client.get_all(f"/courses/{course['id']}/assignment_groups")}
     items = []
-    for a in client.get_all(f"/courses/{course['id']}/assignments", {"order_by": "due_at"}):
+    assignments = client.get_all(f"/courses/{course['id']}/assignments", {"order_by": "due_at"})
+    for a in assignments:
         if not a.get("published", True):
             continue
         name = a.get("name") or ""
@@ -341,6 +346,7 @@ def _course_evidence(client: CanvasClient, course: dict, year: str, who: str, s,
             "type": summative_type(clean),
             "url": a.get("html_url") or "",
         })
+    documents, skipped = curriculum_docs.collect(client, course["id"], assignments)
     return {
         "canvas_id": course["id"],
         "key": course_key(course.get("code") or "", course["id"]),
@@ -350,6 +356,8 @@ def _course_evidence(client: CanvasClient, course: dict, year: str, who: str, s,
         "teachers": course.get("teachers") or [],
         "year": year,
         "summatives": items,
+        "documents": documents,
+        "documents_skipped": skipped,
         "fetched_at": _iso(now),
         "fetched_by": who,
     }
@@ -474,8 +482,9 @@ def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
         key = e["key"]
         c = courses.setdefault(key, {"key": key, "code": e.get("code") or "", "name": e.get("name") or "",
                                      "source": "canvas", "terms": [], "teachers": [], "canvas_ids": [],
-                                     "summatives": [], "fetched_at": ""})
+                                     "summatives": [], "documents": [], "fetched_at": ""})
         c["canvas_ids"].append(e["canvas_id"])
+        c["documents"] = merge_documents(c["documents"], e.get("documents") or [])
         if e.get("term") and e["term"] not in c["terms"]:
             c["terms"].append(e["term"])
         for t in e.get("teachers") or []:
@@ -493,12 +502,14 @@ def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
     for m in lists["manual"]:
         courses.setdefault(m["key"], {"key": m["key"], "code": "", "name": m.get("name") or "", "source": "manual",
                                       "terms": [], "teachers": m.get("teachers") or [], "canvas_ids": [],
-                                      "summatives": [], "fetched_at": "", "editors": m.get("editors") or []})
+                                      "summatives": [], "documents": [], "fetched_at": "",
+                                      "editors": m.get("editors") or []})
     # A page written in this year for a course Canvas no longer lists.
     for key, p in pages.items():
         if key not in courses:
             courses[key] = {"key": key, "code": p.get("code") or "", "name": p.get("name") or key, "source": "page",
-                            "terms": [], "teachers": [], "canvas_ids": [], "summatives": [], "fetched_at": ""}
+                            "terms": [], "teachers": [], "canvas_ids": [], "summatives": [], "documents": [],
+                            "fetched_at": ""}
 
     dept_order = [name for name, _ in s.departments] + [d for d in lists["departments"]
                                                          if d not in [n for n, _ in s.departments]]
@@ -533,7 +544,50 @@ def build_map(year: str, lists: dict, include_hidden: bool = False) -> dict:
 
     out.sort(key=sort_key)
     shown = [c for c in out if not c["hidden"]]
-    return {"courses": out, "departments": depts, "repeats": repeats(shown)}
+    return {"courses": out, "departments": depts, "repeats": repeats(shown), "shared_docs": shared_documents(shown)}
+
+
+def merge_documents(into: list[dict], more: list[dict]) -> list[dict]:
+    """One list of linked documents, each once (by its key), with every
+    place in Canvas it was found."""
+    by_key = {d["key"]: d for d in into}
+    out = list(into)
+    for d in more:
+        if not isinstance(d, dict) or not d.get("key"):
+            continue
+        have = by_key.get(d["key"])
+        if have is None:
+            have = {**d, "places": list(d.get("places") or []), "module_ids": list(d.get("module_ids") or [])}
+            by_key[d["key"]] = have
+            out.append(have)
+            continue
+        have["text"] = have.get("text") or d.get("text") or ""
+        for p in d.get("places") or []:
+            if p not in have["places"] and len(have["places"]) < curriculum_docs.MAX_PLACES:
+                have["places"].append(p)
+        for m in d.get("module_ids") or []:
+            if m not in have["module_ids"]:
+                have["module_ids"].append(m)
+    return out
+
+
+def shared_documents(courses: list[dict]) -> list[dict]:
+    """Documents linked from (or attached to units in) more than one course:
+    a connection between courses that nobody had to write down."""
+    seen: dict[str, dict] = {}
+    for c in courses:
+        # Drafts' own attachments stay out until the page is shared.
+        page_docs = [d for u in c["page"]["units"] for d in u.get("documents") or []] \
+            if c["page"].get("status") in SHARED else []
+        for d in list(c.get("documents") or []) + page_docs:
+            entry = seen.setdefault(d["key"], {"key": d["key"], "url": d.get("url") or "", "kind": d.get("kind") or "link",
+                                               "title": "", "keys": []})
+            entry["title"] = entry["title"] or d.get("title") or d.get("text") or ""
+            if c["key"] not in entry["keys"]:
+                entry["keys"].append(c["key"])
+    out = [d for d in seen.values() if len(d["keys"]) > 1]
+    out.sort(key=lambda d: (-len(d["keys"]), d["title"].lower()))
+    return out[:200]
 
 
 def _public_page(page: dict) -> dict:
@@ -644,6 +698,7 @@ def overview(access):
         if not c["in_department"]:
             c["page"].pop("comment_count", None)
         c.pop("editors", None)
+        c["doc_count"] = len(c.pop("documents", None) or [])
     return jsonify({
         "year": year,
         "current_year": current_year(),
@@ -657,8 +712,19 @@ def overview(access):
         "types": TYPES,
         "refreshed": refreshed,
         "canvas_url": _settings().canvas_base_url,
+        "year_start": _year_start(year),
+        "prereqs": prerequisites(built["courses"], _planner_after()),
+        "drive_titles": bool(getattr(current_app.extensions.get("drive"), "enabled", False)),
         **built,
     })
+
+
+def _year_start(year: str) -> str:
+    """The first day of a school year, for the timeline."""
+    try:
+        return date(int(year[:4]), school_settings().year_start_month, 1).isoformat()
+    except (ValueError, TypeError):
+        return ""
 
 
 @bp.route("/api/curriculum/courses/<key>")
@@ -741,8 +807,30 @@ def _clean_units(raw, lists: dict) -> list[dict]:
             "examples": examples,
             "materials": _text(u.get("materials")),
             "links": [_text(k, 40) for k in (u.get("links") or [])[:MAX_ITEMS] if k],
+            "documents": _clean_documents(u.get("documents"), title),
         })
     return units
+
+
+def _clean_documents(raw, unit: str) -> list[dict]:
+    """A unit's documents: links to Google Drive documents found in Canvas,
+    or any web link a teacher pastes."""
+    out, keys = [], set()
+    for d in (raw if isinstance(raw, list) else [])[:MAX_UNIT_DOCS]:
+        if not isinstance(d, dict):
+            continue
+        url = _text(d.get("url"), 500)
+        if not re.match(r"^https://[^\s/]+\.[^\s]+$", url):
+            raise Refusal(400, f"A document on “{unit or 'a unit'}” needs a web address starting with https://.")
+        g = curriculum_docs.parse_google(url)
+        key = g["key"] if g else "u:" + url.lower()[:300]
+        if key in keys:
+            continue
+        keys.add(key)
+        kind = _text(d.get("kind"), 20)
+        out.append({"key": key, "url": url, "title": _text(d.get("title"), 200) or url,
+                    "kind": kind if kind in curriculum_docs.KIND_NAMES else (g["kind"] if g else "link")})
+    return out
 
 
 def _history(doc: dict, what: str) -> list[dict]:
@@ -1477,6 +1565,118 @@ def course_modules(access, key):
     return jsonify({"sources": out, "skipped": skipped})
 
 
+# --- Documents linked from Canvas ---------------------------------------------
+# Google Drive documents linked in a course's Canvas modules, assignments,
+# pages and syllabus (collected when its summatives are read), for teachers to
+# attach to units. See curriculum_docs.py.
+
+
+def course_documents(key: str, year: str) -> list[dict]:
+    """This course's linked documents: this year's Canvas courses first, then
+    earlier years' (each document once)."""
+    rows = [e for e in _store().query(EVIDENCE, "key", "==", key) if e.get("year") and e["year"] <= year]
+    rows.sort(key=lambda e: (e["year"] == year, e["year"], e.get("term") or ""), reverse=True)
+    out: list[dict] = []
+    for e in rows:
+        label = e["year"] + (f", {e['term']}" if e.get("term") else "")
+        for d in e.get("documents") or []:
+            d = {**d, "places": [{**p, "course": label} for p in d.get("places") or []],
+                 "module_ids": [f"{e['canvas_id']}:{m}" for m in d.get("module_ids") or []]}
+            out = merge_documents(out, [d])
+        for d in out:
+            d.setdefault("years", [])
+            if any(p.get("course") == label for p in d["places"]) and e["year"] not in d["years"]:
+                d["years"].append(e["year"])
+    return out
+
+
+def drive_details(file_ids: list[str]) -> tuple[dict[str, dict], str]:
+    """Drive details for these files, as the signed-in person sees them,
+    from Insights' copy when it's under a day old. Returns ({file id: details
+    or {"open": False}}, a problem to show, if any)."""
+    drive = current_app.extensions.get("drive")
+    if not getattr(drive, "enabled", False) or not file_ids:
+        return {}, ""
+    me = _me()
+    if not me["email"] or not me["id"]:
+        return {}, "Insights doesn't know your Google account yet. Open Insights from Canvas again."
+    store, now = _store(), _now()
+    found: dict[str, dict] = {}
+    todo = []
+    for fid in dict.fromkeys(file_ids):
+        doc = store.get(DRIVE, f"{me['id']}-{fid}")
+        looked = parse_time((doc or {}).get("looked_at"))
+        if doc and looked and (now - looked).total_seconds() < DRIVE_STALE:
+            found[fid] = doc
+        else:
+            todo.append(fid)
+    todo = todo[:DRIVE_LOOKUPS]
+
+    def one(fid):  # in a worker thread: no Flask context
+        raw = drive.file(me["email"], fid)
+        if raw is None:
+            return {"open": False}
+        out = {"open": True, **curriculum_docs.details(raw)}
+        if out["kind"] == "folder":
+            out["children"] = [{"key": "g:" + f["id"], "file_id": f["id"], "title": (f.get("name") or "")[:200],
+                                "kind": curriculum_docs.kind_of_mime(f.get("mimeType") or ""),
+                                "url": f.get("webViewLink") or ""} for f in drive.folder(me["email"], fid)]
+        return out
+
+    problem = ""
+    if todo:
+        from .google import GoogleError
+
+        with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+            futures = [(fid, pool.submit(one, fid)) for fid in todo]
+            for fid, fut in futures:
+                try:
+                    got = fut.result()
+                except GoogleError as e:
+                    current_app.logger.warning("curriculum drive: %s", e)
+                    problem = "Google Drive didn't answer, so some titles are the words of the Canvas link."
+                    continue
+                got.update({"looked_at": _iso(now), "file_id": fid})
+                found[fid] = got
+                store.put(DRIVE, f"{me['id']}-{fid}", got)
+    return found, problem
+
+
+@bp.route("/api/curriculum/courses/<key>/documents")
+@_guard
+def documents(access, key):
+    """The Google documents linked from this course in Canvas, for its
+    teachers and curriculum leads, with Drive's titles where they're on."""
+    year = current_year()
+    lists = lists_doc(year)
+    manual = next((m for m in lists["manual"] if m["key"] == key), None)
+    if not _can_edit(access, key, year, None, manual):
+        raise Refusal(403, "Only this course's teachers and curriculum leads can see its documents from Canvas.")
+    built = build_map(year, lists)
+    course = next((c for c in built["courses"] if c["key"] == key), None)
+    if not course:
+        raise Refusal(404, "That course isn't on this year's map.")
+    docs = course_documents(key, year)
+    details, problem = drive_details([d["file_id"] for d in docs if d.get("file_id")])
+    names = {c["key"]: c["name"] for c in built["courses"]}
+    also = {d["key"]: [names.get(k, k) for k in d["keys"] if k != key] for d in built["shared_docs"] if key in d["keys"]}
+    out = []
+    for d in docs:
+        info = details.get(d.get("file_id") or "") or {}
+        out.append({
+            "key": d["key"], "url": info.get("url") or d["url"], "kind": info.get("kind") or d.get("kind") or "link",
+            "title": info.get("name") or d.get("text") or "", "link_text": d.get("text") or "",
+            "places": d.get("places") or [], "module_ids": d.get("module_ids") or [], "years": d.get("years") or [],
+            "open": info.get("open"), "access": info.get("access") or "", "modified": info.get("modified") or "",
+            "owner": info.get("owner") or "", "children": info.get("children") or [],
+            "also_in": also.get(d["key"], []),
+        })
+    skipped = sorted({p for e in _store().query(EVIDENCE, "key", "==", key) if e.get("year") == year
+                      for p in e.get("documents_skipped") or []})
+    return jsonify({"documents": out, "drive": bool(getattr(current_app.extensions.get("drive"), "enabled", False)),
+                    "problem": problem, "skipped": skipped, "fetched_at": course.get("fetched_at") or ""})
+
+
 @bp.route("/api/curriculum/refresh", methods=["POST"])
 @_guard
 def refresh_now(access):
@@ -1490,6 +1690,47 @@ def refresh_now(access):
 def _code_step(code: str):
     m = re.match(r"^([A-Za-z]+)\s?(\d)", code or "")
     return (m.group(1).upper(), int(m.group(2))) if m else None
+
+
+def _prereqs_in(dc: list[dict], after: dict[str, list[str]]) -> tuple[dict[str, list[dict]], list[dict]]:
+    """What each of one department's courses comes after (see pathways), and
+    the courses that can't be placed."""
+    by_code = {(c.get("code") or "").lower(): c for c in dc if c.get("code")}
+    prereqs: dict[str, list[dict]] = {}
+    loose = []
+    for c in dc:
+        code = (c.get("code") or "").lower()
+        if code and after.get(code):
+            prereqs[c["key"]] = [by_code[x.lower()] for x in after[code] if x.lower() in by_code]
+            if not prereqs[c["key"]]:
+                prereqs[c["key"]] = [{"key": "", "name": x} for x in after[code]]  # not on this year's map
+            continue
+        st = _code_step(c.get("code") or "")
+        if not st:
+            loose.append(c)
+            continue
+        lower = [(o, _code_step(o.get("code") or "")) for o in dc if o is not c]
+        levels = [l for o, l in lower if l and l[0] == st[0] and l[1] < st[1]]
+        if not levels:
+            prereqs[c["key"]] = []
+            continue
+        top = max(l[1] for l in levels)
+        prereqs[c["key"]] = [o for o, l in lower if l and l[0] == st[0] and l[1] == top]
+    return prereqs, loose
+
+
+def prerequisites(courses: list[dict], after: dict[str, list[str]] | None = None) -> dict[str, list[str]]:
+    """Each course's key -> the keys of the courses it comes after, for the
+    connections graph (the same rules as the course guide's pathways)."""
+    after = {k.lower(): v for k, v in (after or {}).items()}
+    out: dict[str, list[str]] = {}
+    for dept in {c["department"] for c in courses}:
+        prereqs, _ = _prereqs_in([c for c in courses if c["department"] == dept and not c.get("hidden")], after)
+        for key, ps in prereqs.items():
+            keys = [p["key"] for p in ps if p.get("key")]
+            if keys:
+                out[key] = keys
+    return out
 
 
 def pathways(courses: list[dict], departments: list[str], after: dict[str, list[str]] | None = None) -> dict:
@@ -1506,27 +1747,7 @@ def pathways(courses: list[dict], departments: list[str], after: dict[str, list[
     out = {}
     for dept in departments:
         dc = [c for c in courses if c["department"] == dept]
-        by_code = {(c.get("code") or "").lower(): c for c in dc if c.get("code")}
-        prereqs: dict[str, list[dict]] = {}
-        loose = []
-        for c in dc:
-            code = (c.get("code") or "").lower()
-            if code and after.get(code):
-                prereqs[c["key"]] = [by_code[x.lower()] for x in after[code] if x.lower() in by_code]
-                if not prereqs[c["key"]]:
-                    prereqs[c["key"]] = [{"key": "", "name": x} for x in after[code]]  # not on this year's map
-                continue
-            st = _code_step(c.get("code") or "")
-            if not st:
-                loose.append(c)
-                continue
-            lower = [(o, _code_step(o.get("code") or "")) for o in dc if o is not c]
-            levels = [l for o, l in lower if l and l[0] == st[0] and l[1] < st[1]]
-            if not levels:
-                prereqs[c["key"]] = []
-                continue
-            top = max(l[1] for l in levels)
-            prereqs[c["key"]] = [o for o, l in lower if l and l[0] == st[0] and l[1] == top]
+        prereqs, loose = _prereqs_in(dc, after)
         depth: dict[str, int] = {}
 
         def d(key, seen=()):

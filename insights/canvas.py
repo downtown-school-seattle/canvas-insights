@@ -32,6 +32,10 @@ class CanvasPermissionError(CanvasError):
     """The signed-in person can't read this in Canvas."""
 
 
+class CanvasScopeError(CanvasPermissionError):
+    """The developer key doesn't allow this call (Enforce Scopes)."""
+
+
 def _throttled(resp: requests.Response) -> bool:
     if resp.status_code == 429:
         return True
@@ -107,6 +111,11 @@ class CanvasClient:
             break
         # Canvas answers 401 both for a bad token and for "not allowed"; only
         # a bad token comes with a WWW-Authenticate header.
+        # "Insufficient scopes" (Enforce Scopes on the developer key) isn't a
+        # bad token either, so it mustn't sign the person out.
+        if resp.status_code == 401 and "insufficient scope" in resp.text.lower():
+            raise CanvasScopeError(
+                f"The developer key doesn't allow {_endpoint(url)}. Add its scope (docs/SETUP.md).", 401)
         if resp.status_code == 401 and "WWW-Authenticate" in resp.headers:
             raise CanvasAuthError("Canvas rejected the access token", 401)
         if resp.status_code in (401, 403, 404) and not _throttled(resp):

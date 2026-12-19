@@ -128,9 +128,38 @@
       el("span", { class: "legend-item" }, [el("span", { class: "type-swatch type-" + t }), data.types[t]])));
   }
 
+  // --- Documents (linked from Canvas, or pasted) ------------------------------
+
+  const DOC_KINDS = { doc: "Doc", sheet: "Sheet", slides: "Slides", form: "Form", drawing: "Drawing", folder: "Folder",
+    file: "File", pdf: "PDF", video: "Video", image: "Image", site: "Site", link: "Link" };
+  function docKind(d) { return el("span", { class: "doc-kind", text: DOC_KINDS[d.kind] || "Link" }); }
+  function docLink(d) { return el("span", { class: "doc-line" }, [docKind(d), " ", link(d.title || d.link_text || d.url, d.url)]); }
+  function unitDoc(d) { return { key: d.key, url: d.url, title: d.title || d.link_text || d.url, kind: d.kind || "link" }; }
+  function accessNote(d) {
+    if (d.open === false) return { warn: true, text: "You can't open this in Drive" };
+    if (!d.access) return null;
+    if (d.access === "anyone") return { warn: false, text: "Anyone with the link" };
+    if (d.access.indexOf("domain:") === 0) return { warn: false, text: "Anyone at " + d.access.slice(7) };
+    return { warn: true, text: "Only people it's shared with" };
+  }
+  function placeText(p) {
+    const from = p.course && p.course.indexOf(data.year) !== 0 ? " (" + p.course + ")" : "";
+    if (p.where === "module") return "Linked in the module " + p.name + from;
+    if (p.where === "assignment") return "In the assignment " + p.name + from;
+    if (p.where === "page") return "On the page " + p.name + from;
+    return "In the syllabus" + from;
+  }
+  // This course's documents from Canvas, read once while its page is being edited.
+  function courseDocs(c) {
+    if (!editing || editing.key !== c.key) return api("/api/curriculum/courses/" + encodeURIComponent(c.key) + "/documents");
+    if (!editing.docs) editing.docs = api("/api/curriculum/courses/" + encodeURIComponent(c.key) + "/documents");
+    return editing.docs;
+  }
+
   // --- Navigation ------------------------------------------------------------
 
-  const VIEWS = [["map", "Overview"], ["align", "Vertical alignment"], ["across", "Across departments"]];
+  const VIEWS = [["map", "Overview"], ["align", "Vertical alignment"], ["across", "Across departments"],
+    ["timeline", "Timeline"], ["graph", "Connections"]];
 
   function renderNav(active) {
     const items = VIEWS.slice();
@@ -151,6 +180,8 @@
     if (name === "course" && arg) return renderCourse(arg);
     if (name === "align") return renderAlign(arg);
     if (name === "across" || name === "themes") return renderAcross(arg);
+    if (name === "timeline") return renderTimeline(arg);
+    if (name === "graph") return renderGraph(arg);
     if (name === "progress" && data.me.lead) return renderProgress();
     if (name === "lists" && data.me.lead) return renderLists(arg);
     return renderMap();
@@ -462,7 +493,7 @@
   }
 
   function unitCard(c, u, i) {
-    const blank = !u.description && !u.big_ideas && !anyChecks(u) && !(u.examples || []).length && !u.materials;
+    const blank = !u.description && !u.big_ideas && !anyChecks(u) && !(u.examples || []).length && !u.materials && !(u.documents || []).length;
     if (blank) {
       return el("article", { class: "sheet unit" }, el("div", { class: "unit-head blank" }, [
         el("h4", { text: u.title || "Unit " + (i + 1) }), el("span", { class: "muted", text: "Not written yet" })]));
@@ -482,6 +513,7 @@
     row("Example summatives", examples.length ? el("ul", { class: "plain" }, examples.map((s) => el("li", {}, [link(s.name, s.url),
       el("span", { class: "muted", text: " · " + data.types[s.type] + ", " + (s.from ? s.from + (s.by ? " (" + s.by + ")" : "") : shortDate(s.due_at)) })]))) : missing("None chosen"));
     row("Materials and texts", u.materials ? el("p", { class: "prose", text: u.materials }) : missing("Not listed"));
+    if ((u.documents || []).length) row("Documents", el("ul", { class: "plain doc-list" }, u.documents.map((d) => el("li", {}, docLink(d)))));
     const links = (u.links || []).map(byKey).filter(Boolean);
     if (links.length) {
       row("Connects to", el("p", {}, links.flatMap((l, j) => [j ? ", " : "", el("a", { href: "#course/" + encodeURIComponent(l.key), text: l.name })])));
@@ -585,12 +617,12 @@
       status: c.page.status || "draft",
       types: Object.assign({}, detail.types || {}),
       units: JSON.parse(JSON.stringify(c.page.units || [])).map((u, i, all) => Object.assign(
-        { checks: {}, examples: [], links: [] }, u, { _open: all.length === 1 || !unitWritten(u) })),
+        { checks: {}, examples: [], links: [], documents: [] }, u, { _open: all.length === 1 || !unitWritten(u) })),
     };
   }
 
   function blankUnit() {
-    return { id: uid(), title: "", sessions: "", description: "", big_ideas: "", checks: {}, examples: [], materials: "", links: [] };
+    return { id: uid(), title: "", sessions: "", description: "", big_ideas: "", checks: {}, examples: [], materials: "", links: [], documents: [] };
   }
 
   function renderEditor(c, detail) {
@@ -667,9 +699,10 @@
   function modulesPanel(c, draft, done) {
     const box = el("section", { class: "sheet pad modules-panel" }, [el("h3", { class: "sheet-h", text: "Start units from Canvas modules" }), status("", "Reading modules from Canvas…")]);
     (async () => {
-      let out;
+      let out, docs = [];
       try { out = await api("/api/curriculum/courses/" + encodeURIComponent(c.key) + "/modules"); }
       catch (e) { box.replaceChildren(box.firstChild, status("error", e.message)); return; }
+      try { docs = (await courseDocs(c)).documents; } catch (e) { docs = []; }
       const head = box.firstChild;
       if (!out.sources.length) {
         box.replaceChildren(head, el("p", { class: "muted", text: "No modules found in this course's Canvas courses" + (out.skipped.length ? " that you can open" : "") + ". Add units by hand instead." }));
@@ -687,9 +720,10 @@
         listBox.replaceChildren(el("ul", { class: "plain module-list" }, src.modules.map((m) => {
           const cid = "mod" + m.id;
           const n = m.summatives.filter((id) => known.has(id)).length;
+          const nd = docs.filter((d) => d.module_ids.indexOf(src.canvas_id + ":" + m.id) >= 0).length;
           return el("li", {}, el("label", { class: "check", for: cid }, [
             el("input", { type: "checkbox", id: cid, checked: picked.has(m.id), on: { change: (e) => { e.target.checked ? picked.add(m.id) : picked.delete(m.id); sync(); } } }),
-            el("span", {}, [m.name || "Untitled module", el("span", { class: "muted", text: " · " + plural(m.items, "item") + (n ? ", " + plural(n, "summative") : "") })]),
+            el("span", {}, [m.name || "Untitled module", el("span", { class: "muted", text: " · " + plural(m.items, "item") + (n ? ", " + plural(n, "summative") : "") + (nd ? ", " + plural(nd, "document") : "") })]),
           ]));
         })));
         sync();
@@ -700,12 +734,13 @@
         const mods = src.modules.filter((m) => picked.has(m.id));
         const empty = draft.units.length === 1 && !draft.units[0].title && !draft.units[0].description;
         if (empty) draft.units = [];
-        mods.forEach((m, i) => draft.units.push(Object.assign(blankUnit(), { title: m.name.replace(/^\s*unit\s*\d+\s*[:.\-\u2013\u2014]\s*/i, "") || m.name, examples: m.summatives.filter((id) => known.has(id)), _open: i === 0 })));
+        mods.forEach((m, i) => draft.units.push(Object.assign(blankUnit(), { title: m.name.replace(/^\s*unit\s*\d+\s*[:.\-\u2013\u2014]\s*/i, "") || m.name, examples: m.summatives.filter((id) => known.has(id)),
+          documents: docs.filter((d) => d.module_ids.indexOf(src.canvas_id + ":" + m.id) >= 0).map(unitDoc).slice(0, 40), _open: i === 0 })));
         done();
       });
       draw();
       box.replaceChildren(head,
-        el("p", { class: "muted", text: "Tick the modules that are units. Each becomes a unit, in order, titled like the module, with the summatives inside it as examples. Empty modules, and ones named like weeks or resources, start unticked. Nothing changes in Canvas, and nothing is saved until you choose Save." }),
+        el("p", { class: "muted", text: "Tick the modules that are units. Each becomes a unit, in order, titled like the module, with the summatives inside it as examples and the Google documents linked in it as its documents. Empty modules, and ones named like weeks or resources, start unticked. Nothing changes in Canvas, and nothing is saved until you choose Save." }),
         pick, listBox,
         out.skipped.length ? el("p", { class: "muted small", text: "Canvas wouldn't show you " + out.skipped.join("; ") + " (teachers can read only their own courses)." }) : null,
         el("div", { class: "form-foot" }, [addBtn]));
@@ -726,6 +761,7 @@
     const move = (d) => { const j = i + d; if (j < 0 || j >= draft.units.length) return; [draft.units[i], draft.units[j]] = [draft.units[j], draft.units[i]]; redraw(); };
     const summaryLine = () => [
       plural(checkCount(u), "item") + " checked", plural((u.examples || []).length, "example"),
+      (u.documents || []).length ? plural(u.documents.length, "document") : "",
       u.sessions ? plural(Number(u.sessions), "session") : "",
     ].filter(Boolean).join(" · ");
     const actions = el("div", { class: "row-actions" }, [
@@ -814,6 +850,7 @@
         input("big_ideas", data.lists.big_idea_label, { rows: "2" }, "One per line."),
         ...listBoxes.filter((b, j) => kinds()[j].per_department), exBox,
         input("materials", "Materials and texts", { rows: "2" }),
+        docsField(c, u),
         ...listBoxes.filter((b, j) => !kinds()[j].per_department), linkBox,
         actions,
       ]),
@@ -825,6 +862,122 @@
     });
     node.addEventListener("change", () => { sumMeta.textContent = summaryLine(); });
     return node;
+  }
+
+  // A unit's documents: chosen from the Google documents linked in this
+  // course's Canvas (grouped by module), or pasted.
+  function docsField(c, u) {
+    u.documents = (u.documents || []).slice();
+    const has = (key) => u.documents.some((d) => d.key === key);
+    const ticks = [];
+    const syncTicks = () => ticks.forEach(([box, key]) => { box.checked = has(key); });
+    const chosen = el("ul", { class: "plain doc-list" });
+    const drawChosen = () => {
+      chosen.replaceChildren(...(u.documents.length ? u.documents.map((d) => el("li", {}, [docLink(d), " ",
+        el("button", { class: "control quiet small", type: "button", text: "Remove", "aria-label": "Remove " + d.title, on: { click: () => {
+          u.documents = u.documents.filter((x) => x.key !== d.key); drawChosen(); syncTicks();
+          chosen.closest("details.unit-edit").dispatchEvent(new Event("change"));
+        } } })]))
+        : [el("li", { class: "muted", text: "None yet." })]));
+    };
+    const toggle = (d, on) => {
+      if (on && !has(d.key)) u.documents.push(unitDoc(d));
+      if (!on) u.documents = u.documents.filter((x) => x.key !== d.key);
+      drawChosen(); syncTicks();
+    };
+    drawChosen();
+
+    const tick = (d, extra) => {
+      const cid = "doc-" + uid();
+      const box = el("input", { type: "checkbox", id: cid, checked: has(d.key), on: { change: (e) => toggle(d, e.target.checked) } });
+      ticks.push([box, d.key]);
+      const note = accessNote(d);
+      return el("div", { class: "doc-pick" }, [
+        el("label", { class: "check", for: cid }, [box, " ", docKind(d), " ", el("span", { text: d.title || d.link_text || d.url })]),
+        el("p", { class: "doc-meta" }, [
+          (d.places || []).slice(0, 2).map(placeText).join("; "),
+          note ? el("span", { class: note.warn ? "doc-warn" : "", text: (d.places || []).length ? " · " + note.text : note.text }) : null,
+          d.also_in && d.also_in.length ? " · Also in " + d.also_in.join(", ") : "",
+          " · ", link("Open", d.url),
+        ]),
+        extra || null,
+      ]);
+    };
+
+    const picker = el("details", { class: "doc-picker" }, [
+      el("summary", { text: "Choose from documents linked in Canvas" + (c.doc_count ? " (" + c.doc_count + ")" : "") }),
+    ]);
+    const body = el("div", { class: "doc-picker-body" }, status("", "Looking for documents linked in Canvas…"));
+    picker.append(body);
+    const fill = async () => {
+      let out;
+      try { out = await courseDocs(c); } catch (e) { body.replaceChildren(status("error", e.message)); return; }
+      const docs = out.documents;
+      const notes = [];
+      if (out.problem) notes.push(status("error", out.problem));
+      if (out.skipped.length) notes.push(el("p", { class: "hint", text: "Canvas wouldn't show this course's " + out.skipped.join(" or ") + ", so links there aren't listed. Ask an Insights admin to check the setup." }));
+      if (!docs.length) {
+        body.replaceChildren(...notes, el("p", { class: "muted", text: "No Google Docs, Slides, Sheets, Forms or Drive folders are linked in this course's Canvas modules, assignments, pages or syllabus" + (out.fetched_at ? " (read " + ago(out.fetched_at) + ")" : "") + ". Paste a link below instead." }), againBtn());
+        return;
+      }
+      // Group by Canvas module; the module named like this unit comes first and open.
+      const norm = (t) => (t || "").toLowerCase().replace(/^\s*unit\s*\d+\s*[:.\-\u2013\u2014]\s*/, "").replace(/[^a-z0-9]+/g, " ").trim();
+      const title = norm(u.title);
+      const groups = new Map();
+      for (const d of docs) {
+        const m = (d.places || []).find((p) => p.module);
+        const name = m ? m.module : "Not in a module";
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(d);
+      }
+      const names = [...groups.keys()].sort((a, b) => {
+        const am = title && norm(a) && (norm(a).indexOf(title) >= 0 || title.indexOf(norm(a)) >= 0);
+        const bm = title && norm(b) && (norm(b).indexOf(title) >= 0 || title.indexOf(norm(b)) >= 0);
+        if (am !== bm) return am ? -1 : 1;
+        if ((a === "Not in a module") !== (b === "Not in a module")) return a === "Not in a module" ? 1 : -1;
+        return 0;
+      });
+      ticks.length = 0;
+      body.replaceChildren(...notes,
+        out.drive ? null : el("p", { class: "hint", text: "Titles are the words of each link in Canvas." }),
+        ...names.map((name, gi) => el("details", { class: "doc-group", open: gi === 0 || groups.size === 1 || null }, [
+          el("summary", { text: name + " (" + groups.get(name).length + ")" }),
+          ...groups.get(name).map((d) => tick(d, d.children && d.children.length ? el("details", { class: "doc-children" }, [
+            el("summary", { text: "In this folder (" + d.children.length + ")" }),
+            ...d.children.map((ch) => tick(Object.assign({ places: [] }, ch))),
+          ]) : null)),
+        ])),
+        againBtn());
+    };
+    const againBtn = () => {
+      const msg = el("span", { class: "status", role: "status" });
+      const btn = el("button", { class: "control quiet", type: "button", text: "Look in Canvas again", on: { click: async () => {
+        btn.disabled = true; msg.textContent = "Reading Canvas…"; msg.className = "status";
+        try { await api("/api/curriculum/refresh", {}); if (editing) editing.docs = null; await fill(); }
+        catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
+      } } });
+      return el("div", { class: "form-foot" }, [btn, msg]);
+    };
+    picker.addEventListener("toggle", () => { if (picker.open && !picker.dataset.loaded) { picker.dataset.loaded = "1"; fill(); } });
+
+    // Paste any link.
+    const urlId = "u" + u.id + "-docurl";
+    const url = el("input", { type: "url", id: urlId, placeholder: "https://…", maxlength: "500" });
+    const name = el("input", { type: "text", "aria-label": "What it is", placeholder: "What it is (optional)", maxlength: "200" });
+    const pasteMsg = el("span", { class: "status", role: "status" });
+    const add = el("button", { class: "control", type: "button", text: "Add link", on: { click: () => {
+      const v = url.value.trim();
+      if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(v)) { pasteMsg.textContent = "Paste a web address starting with https://"; pasteMsg.className = "status error"; url.focus(); return; }
+      if (!u.documents.some((d) => d.url === v)) u.documents.push({ key: "new:" + v, url: v, title: name.value.trim() || v, kind: "link" });
+      url.value = ""; name.value = ""; pasteMsg.textContent = ""; drawChosen();
+    } } });
+
+    return el("fieldset", { class: "field picks docs-field" }, [
+      el("legend", { text: "Documents" }),
+      el("p", { class: "hint", text: "Handouts, slides, folders and other documents for this unit. Teachers and leads who read the page can open them if Drive lets them." }),
+      chosen, picker,
+      el("div", { class: "doc-paste" }, [el("label", { for: urlId, text: "Or paste a link" }), el("div", { class: "doc-paste-row" }, [url, name, add]), pasteMsg]),
+    ]);
   }
 
   function noteCheck(list, item, kind) {
@@ -979,6 +1132,461 @@
       drafts ? el("p", { class: "fine", text: plural(drafts, "draft page") + " from other departments " + (drafts === 1 ? "isn't" : "aren't") + " counted until marked ready." }) : null,
     ]);
     view.replaceChildren(lede, kindChips, el("label", { class: "inline-pick", for: "item" }, [kind.name.replace(/s$/, "") + " ", pick]), el("div", { class: "split" }, [list, counts]));
+  }
+
+  // --- SVG helpers -------------------------------------------------------------
+
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, children) {
+    const node = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "text") node.textContent = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else node.setAttribute(k, String(v));
+    }
+    for (const c of [].concat(children || [])) if (c) node.append(c);
+    return node;
+  }
+  function clip(text, n) { text = text || ""; return text.length > n ? text.slice(0, n - 1).trimEnd() + "…" : text; }
+  // One tooltip for a chart: follows the pointer, or the focused mark.
+  function tooltipFor(wrap) {
+    const tip = el("div", { class: "viz-tip", role: "tooltip", hidden: true });
+    wrap.append(tip);
+    return {
+      show(target, lines) {
+        tip.replaceChildren(...lines.map((l, i) => el(i ? "span" : "strong", { class: "block", text: l })));
+        tip.hidden = false;
+        const box = wrap.getBoundingClientRect(), r = target.getBoundingClientRect();
+        let left = r.left - box.left + wrap.scrollLeft + r.width / 2 + 12;
+        if (left + 260 > wrap.scrollLeft + box.width) left = r.left - box.left + wrap.scrollLeft - 262;
+        tip.style.left = Math.max(4, left) + "px";
+        tip.style.top = Math.max(4, r.top - box.top + r.height / 2 - 18) + "px";
+      },
+      hide() { tip.hidden = true; },
+    };
+  }
+
+  // --- Timeline: every summative on its due date, and units where they fall ------
+
+  function grades(g) {
+    const out = new Set();
+    for (const part of String(g || "").split(/[,;/ ]+/)) {
+      const m = part.match(/^(\d{1,2})\s*[-\u2013\u2014]\s*(\d{1,2})$/);
+      if (m) { for (let x = +m[1]; x <= +m[2] && x - m[1] < 13; x++) out.add(x); }
+      else if (/^\d{1,2}$/.test(part)) out.add(+part);
+    }
+    return [...out];
+  }
+  const DAY = 86400000;
+  function weekOf(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
+
+  function renderTimeline(arg) {
+    renderNav("timeline");
+    let [by, dept, typeArg] = (arg || "").split("/");
+    by = ["grade", "course", "department"].indexOf(by) >= 0 ? by : "grade";
+    dept = data.departments.indexOf(dept) >= 0 ? dept : "";
+    const shownTypes = new Set((typeArg || "").split(",").filter((t) => data.types[t]));
+    const typeOn = (t) => !shownTypes.size || shownTypes.has(t);
+    const go = (b, d, ts) => { location.hash = "#timeline/" + b + "/" + encodeURIComponent(d) + "/" + [...ts].join(","); };
+
+    const courses = data.courses.filter((c) => !dept || c.department === dept);
+    const items = [];
+    for (const c of courses) for (const s of c.summatives) {
+      if (!s.due_at || !typeOn(s.type)) continue;
+      items.push({ c, s, t: new Date(s.due_at).getTime() });
+    }
+    const undated = courses.reduce((n, c) => n + c.summatives.filter((s) => !s.due_at && typeOn(s.type)).length, 0);
+
+    // Lanes.
+    let lanes = [];
+    if (by === "grade") {
+      const byGrade = new Map();
+      for (const c of courses) for (const g of (grades(c.grades).length ? grades(c.grades) : ["none"])) {
+        if (!byGrade.has(g)) byGrade.set(g, []);
+        byGrade.get(g).push(c);
+      }
+      const keys = [...byGrade.keys()].sort((a, b) => (a === "none") - (b === "none") || a - b);
+      lanes = keys.map((g) => ({ label: g === "none" ? "No grade" : "Grade " + g, courses: new Set(byGrade.get(g)), muted: g === "none" }));
+    } else if (by === "department") {
+      lanes = data.departments.filter((d) => !dept || d === dept).map((d) => ({ label: d, courses: new Set(courses.filter((c) => c.department === d)) }));
+    } else {
+      for (const d of data.departments.filter((d) => !dept || d === dept)) {
+        const dc = courses.filter((c) => c.department === d);
+        if (!dc.length) continue;
+        lanes.push({ header: d });
+        for (const c of dc) lanes.push({ label: c.name, sub: c.code, courses: new Set([c]), course: c });
+      }
+    }
+    lanes = lanes.filter((l) => l.header || l.courses.size);
+
+    // Controls: one row above the chart.
+    const bySel = el("select", { id: "tlBy", on: { change: (e) => go(e.target.value, dept, shownTypes) } },
+      [["grade", "Grade"], ["course", "Course"], ["department", "Department"]].map(([v, t]) => el("option", { value: v, text: t, selected: v === by })));
+    const deptSel = el("select", { id: "tlDept", on: { change: (e) => go(by, e.target.value, shownTypes) } },
+      [el("option", { value: "", text: "Every department", selected: !dept })].concat(data.departments.map((d) => el("option", { value: d, text: d, selected: d === dept }))));
+    const chips = el("div", { class: "chips type-chips", role: "group", "aria-label": "Summative types" }, TYPE_ORDER.map((t) => {
+      const on = typeOn(t);
+      return el("button", { type: "button", class: "chip", "aria-pressed": on ? "true" : "false", on: { click: () => {
+        const next = new Set(shownTypes.size ? shownTypes : TYPE_ORDER);
+        on ? next.delete(t) : next.add(t);
+        go(by, dept, next.size === TYPE_ORDER.length || !next.size ? new Set() : next);
+      } } }, [el("span", { class: "type-swatch type-" + t }), data.types[t]]);
+    }));
+    const controls = el("div", { class: "view-head viz-filters" }, [
+      el("label", { class: "inline-pick", for: "tlBy" }, ["Rows by ", bySel]),
+      el("label", { class: "inline-pick", for: "tlDept" }, ["Show ", deptSel]),
+      chips,
+    ]);
+    const lede = el("p", { class: "lede", text: by === "course"
+      ? "Every summative on its due date in Canvas, course by course. A bar above a course's summatives is a unit, from its first example summative to its last."
+      : "Every summative on its due date in Canvas, by " + (by === "grade" ? "grade" : "department") + ". The shading under each row is how many fall in that week; darker is busier." });
+
+    if (!items.length) {
+      view.replaceChildren(lede, controls, el("div", { class: "sheet pad empty-state" }, el("p", {
+        text: data.courses.some((c) => c.summatives.length) ? "No summatives with due dates match these choices." : "No summatives with due dates in Canvas yet." })));
+      return;
+    }
+
+    // Time scale: the school year, trimmed to the months with summatives.
+    const ys = new Date((data.year_start || data.year.slice(0, 4) + "-08-01") + "T00:00:00");
+    const month = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
+    const tMin = Math.min(...items.map((i) => i.t)), tMax = Math.max(...items.map((i) => i.t));
+    let start = month(ys, 1), end = month(ys, 11);
+    if (tMin < start.getTime()) start = month(new Date(tMin), 0);
+    if (tMax >= end.getTime()) end = month(new Date(tMax), 1);
+    const wrap = el("div", { class: "viz-wrap sheet" });
+    view.replaceChildren(lede, controls, wrap);
+    const narrow = (wrap.clientWidth || 900) < 600;
+    const W = Math.max(narrow ? 620 : 760, Math.round(wrap.clientWidth || 900)), padR = 16;
+    const labelW = by === "course" ? (narrow ? 150 : 210) : (narrow ? 92 : 140);
+    // Row names sit in their own column that stays put while the chart scrolls.
+    const PW = W - labelW;
+    const x = (t) => 6 + (t - start.getTime()) / (end.getTime() - start.getTime()) * (PW - padR - 6);
+    const ROW = by === "course" ? 44 : 40, HEAD = 26, TOP = 30;
+    let y = TOP;
+    const rows = [];
+    for (const l of lanes) { rows.push({ l, y, h: l.header ? HEAD : ROW }); y += l.header ? HEAD : ROW; }
+    const H = y + 24;
+    const chart = svg("svg", { class: "viz timeline", viewBox: "0 0 " + PW + " " + H, width: PW, height: H, role: "group", "aria-label": "Timeline of summatives" });
+    const names = el("div", { class: "tl-names" });
+    names.style.width = labelW + "px"; names.style.height = H + "px";
+    const place = (node, top, height) => { node.style.top = top + "px"; node.style.height = height + "px"; names.append(node); };
+
+    // Months.
+    for (let m = new Date(start); m < end; m = month(m, 1)) {
+      const x0 = x(m.getTime()), x1 = x(month(m, 1).getTime());
+      chart.append(svg("line", { class: "grid", x1: x0, x2: x0, y1: TOP - 6, y2: H - 24 }));
+      const withYear = m.getMonth() === 0 || m.getTime() === start.getTime();
+      chart.append(svg("text", { class: "axis", x: (x0 + x1) / 2, y: 16, "text-anchor": "middle",
+        text: m.toLocaleDateString(undefined, withYear ? { month: "short", year: "numeric" } : { month: "short" }) }));
+    }
+    const tip = tooltipFor(wrap);
+    const findings = [];
+    const listRows = [];
+    // Layers: row backgrounds and shading, then today's line, then the marks.
+    const bgG = svg("g"), midG = svg("g");
+    chart.append(bgG, midG);
+
+    for (const { l, y: ry, h } of rows) {
+      if (l.header) {
+        place(el("div", { class: "tl-name tl-head", text: l.header }), ry, h);
+        continue;
+      }
+      bgG.append(svg("rect", { class: "lane", x: 0, y: ry + 2, width: PW, height: h - 4 }));
+      place(el("div", { class: "tl-name" + (l.muted ? " muted" : "") }, l.course
+        ? el("a", { href: "#course/" + encodeURIComponent(l.course.key), title: l.label, text: l.label }) : l.label), ry + 2, h - 4);
+      const mine = items.filter((i) => l.courses.has(i.c));
+      // Busy weeks, as shading under the row (by grade or department).
+      if (by !== "course") {
+        const weeks = new Map();
+        for (const i of mine) { const w = weekOf(i.t); weeks.set(w, (weeks.get(w) || 0) + 1); }
+        let top = null;
+        for (const [w, n] of weeks) {
+          const lvl = n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : 1;
+          bgG.append(svg("rect", { class: "heat heat-" + lvl, x: x(w), y: ry + 4, width: Math.max(2, x(w + 7 * DAY) - x(w) - 1), height: h - 8, rx: 2 }));
+          if (!top || n > top[1]) top = [w, n];
+        }
+        if (top && top[1] >= 3 && !l.muted) {
+          const cs = new Set(mine.filter((i) => weekOf(i.t) === top[0]).map((i) => i.c.key)).size;
+          findings.push(l.label + ": busiest week starts " + shortDate(new Date(top[0]).toISOString()) + ", with " + plural(top[1], "summative") + " in " + plural(cs, "course") + ".");
+        }
+      }
+      // Units: from their first example summative to their last.
+      if (l.course) {
+        const sums = allSums(l.course);
+        l.course.page.units.forEach((u, ui) => {
+          const ts = (u.examples || []).map((id) => sums.find((s) => s.id === id)).filter((s) => s && s.due_at && !s.from).map((s) => new Date(s.due_at).getTime());
+          if (!ts.length) return;
+          const x0 = x(Math.min(...ts)) - 4, x1 = x(Math.max(...ts)) + 4, bw = Math.max(8, x1 - x0);
+          const name = u.title || "Unit " + (ui + 1);
+          const bar = svg("g", { class: "unit-band", tabindex: "0", "aria-label": "Unit: " + name }, [
+            svg("rect", { x: x0, y: ry + 3, width: bw, height: 14, rx: 4 }),
+            bw > 40 ? svg("text", { class: "unit-label", x: x0 + 5, y: ry + 13.5, text: clip(name, Math.floor((bw - 8) / 6)) }) : null]);
+          const lines = ["Unit " + (ui + 1) + ": " + (u.title || "untitled"), plural(ts.length, "example summative") + ", " + shortDate(new Date(Math.min(...ts)).toISOString()) + " to " + shortDate(new Date(Math.max(...ts)).toISOString())];
+          bar.addEventListener("mouseenter", () => tip.show(bar, lines)); bar.addEventListener("focus", () => tip.show(bar, lines));
+          bar.addEventListener("mouseleave", tip.hide); bar.addEventListener("blur", tip.hide);
+          chart.append(bar);
+        });
+      }
+      // Summatives: one dot each; same-day ones stack.
+      const day = new Map();
+      const cy = ry + h / 2 + (by === "course" ? 8 : 0);
+      for (const i of mine.sort((a, b) => a.t - b.t)) {
+        const d = Math.floor(i.t / DAY), n = day.get(d) || 0;
+        day.set(d, n + 1);
+        const off = Math.max(-12, Math.min(12, n === 0 ? 0 : (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 7));
+        const lines = [i.s.name, i.c.name + " · " + data.types[i.s.type] + " · " + fullDate(i.s.due_at)];
+        const dot = svg("circle", { class: "dot t-" + i.s.type, cx: x(i.t), cy: cy + off, r: 5 });
+        const target = svg("a", { href: safeUrl(i.s.url) || "#course/" + encodeURIComponent(i.c.key), target: safeUrl(i.s.url) ? "_blank" : null,
+          rel: "noopener", "aria-label": lines.join(", ") }, [svg("circle", { class: "hit", cx: x(i.t), cy: cy + off, r: 9 }), dot]);
+        target.addEventListener("mouseenter", () => tip.show(dot, lines)); target.addEventListener("focus", () => tip.show(dot, lines));
+        target.addEventListener("mouseleave", tip.hide); target.addEventListener("blur", tip.hide);
+        chart.append(target);
+        listRows.push({ lane: l.label, i });
+      }
+    }
+    // Today.
+    const now = Date.now();
+    if (now > start.getTime() && now < end.getTime()) {
+      midG.append(svg("line", { class: "today", x1: x(now), x2: x(now), y1: TOP - 6, y2: H - 20 }));
+      chart.append(svg("text", { class: "today-label", x: x(now), y: H - 6, "text-anchor": "middle", text: "Today" }));
+    }
+    wrap.append(el("div", { class: "tl-row" }, [names, chart]));
+    // On a phone the chart scrolls sideways: start it at today.
+    if (wrap.scrollWidth > wrap.clientWidth && now > start.getTime() && now < end.getTime()) wrap.scrollLeft = Math.max(0, labelW + x(now) - wrap.clientWidth * 0.6);
+
+    const notPlaced = by === "course" ? courses.reduce((n, c) => n + c.page.units.filter((u) => !(u.examples || []).some((id) => { const s = c.summatives.find((x) => x.id === id); return s && s.due_at; })).length, 0) : 0;
+    const after = [];
+    if (findings.length) after.push(el("section", { class: "sheet pad" }, [el("h3", { class: "sheet-h", text: "Busiest weeks" }),
+      el("ul", { class: "findings" }, findings.map((f) => el("li", { text: f }))),
+      el("p", { class: "fine", text: "Counts every summative in Canvas for those courses, so a student sees only the ones in their own classes." })]));
+    const notes = [];
+    if (undated) notes.push(plural(undated, "summative") + " with no due date in Canvas " + (undated === 1 ? "isn't" : "aren't") + " shown.");
+    if (notPlaced) notes.push(plural(notPlaced, "unit") + " with no dated example summatives " + (notPlaced === 1 ? "isn't" : "aren't") + " placed.");
+    if (by === "grade" && lanes.some((l) => l.muted)) notes.push("Courses with no grade set are in their own row" + (data.me.lead ? "; set grades under Shared lists → Courses." : "."));
+    if (notes.length) after.push(el("p", { class: "fine", text: notes.join(" ") }));
+    // The same, as a list by week.
+    const weeks = new Map();
+    for (const r of listRows) { const w = weekOf(r.i.t); if (!weeks.has(w)) weeks.set(w, []); weeks.get(w).push(r); }
+    after.push(el("details", { class: "sheet pad" }, [el("summary", { text: "As a list, week by week" }),
+      el("div", { class: "table-wrap" }, el("table", { class: "sums" }, [
+        el("thead", {}, el("tr", {}, ["Week of", by === "course" ? "Course" : by === "grade" ? "Grade" : "Department", "Summative", "Type"].map((h) => el("th", { scope: "col", text: h })))),
+        el("tbody", {}, [...weeks.keys()].sort((a, b) => a - b).flatMap((w) => weeks.get(w).map((r, j) => el("tr", {}, [
+          el("td", { class: "when", text: j ? "" : shortDate(new Date(w).toISOString()) }), el("td", { text: r.lane }),
+          el("td", {}, [link(r.i.s.name, r.i.s.url), by === "course" ? null : el("span", { class: "muted", text: " · " + r.i.c.name })]),
+          el("td", { text: data.types[r.i.s.type] })])))),
+      ]))]));
+    view.append(...after);
+  }
+
+  // --- Connections: start from one course, list item or document --------------
+
+  function buildGraph() {
+    const nodes = new Map(), adj = new Map();
+    const node = (id, kind, label, extra) => {
+      if (!nodes.has(id)) { nodes.set(id, Object.assign({ id, kind, label }, extra || {})); adj.set(id, new Map()); }
+      return nodes.get(id);
+    };
+    const tie = (a, b, why) => {
+      if (a === b) return;
+      for (const [p, q] of [[a, b], [b, a]]) {
+        const m = adj.get(p);
+        const e = m.get(q) || { weight: 0, why: [] };
+        e.weight += 1;
+        if (why && e.why.indexOf(why) < 0 && e.why.length < 6) e.why.push(why);
+        m.set(q, e);
+      }
+    };
+    const kindIndex = {};
+    kinds().forEach((k, i) => { kindIndex[k.id] = i; });
+    for (const c of data.courses) node("c:" + c.key, "course", c.name, { course: c, sub: [c.code, c.department].filter(Boolean).join(" · ") });
+    for (const c of data.courses) {
+      const cid = "c:" + c.key;
+      c.page.units.forEach((u, ui) => {
+        const unit = u.title || "Unit " + (ui + 1);
+        for (const k of kinds()) for (const ch of checksOf(u, k.id)) {
+          const it = itemById(ch.id);
+          if (!it) continue;
+          node("i:" + it.id, kindIndex[k.id] === 0 ? "item0" : "item", it.name, { list: k.name, sub: k.name.replace(/s$/, "") + (it.department ? " · " + it.department : "") });
+          tie(cid, "i:" + it.id, unit + (ch.note ? ": " + ch.note : ""));
+        }
+        for (const l of u.links || []) if (byKey(l)) tie(cid, "c:" + l, "“" + unit + "” connects to " + byKey(l).name);
+        for (const d of u.documents || []) {
+          node("d:" + d.key, "doc", d.title, { url: d.url, sub: DOC_KINDS[d.kind] || "Link" });
+          tie(cid, "d:" + d.key, "On the unit “" + unit + "”");
+        }
+      });
+    }
+    for (const [key, after] of Object.entries(data.prereqs || {})) for (const p of after) {
+      if (nodes.has("c:" + key) && nodes.has("c:" + p)) tie("c:" + key, "c:" + p, byKey(key).name + " comes after " + byKey(p).name);
+    }
+    for (const d of data.shared_docs || []) {
+      node("d:" + d.key, "doc", d.title || "Untitled document", { url: d.url, sub: DOC_KINDS[d.kind] || "Link" });
+      for (const k of d.keys) if (nodes.has("c:" + k) && !adj.get("c:" + k).has("d:" + d.key)) tie("c:" + k, "d:" + d.key, "Linked in its Canvas course");
+    }
+    return { nodes, adj };
+  }
+
+  const GRAPH_KINDS = [["course", "Course"], ["item0", ""], ["item", ""], ["doc", "Document"]];
+  let graphTrail = [];
+
+  function renderGraph(arg) {
+    renderNav("graph");
+    const g = buildGraph();
+    const first = (data.me.keys || []).map((k) => "c:" + k).find((id) => g.nodes.has(id)) || [...g.nodes.keys()][0];
+    const id = g.nodes.has(arg) ? arg : first;
+    const lede = el("p", { class: "lede", text: "Pick a course, a skill or theme, or a document, and see what it's connected to: the lists its units check, courses its units link to or come after, and documents. Click anything to explore from there." });
+    if (!id) {
+      view.replaceChildren(lede, el("div", { class: "sheet pad empty-state" }, el("p", { text: "There are no courses here yet." })));
+      return;
+    }
+    const center = g.nodes.get(id);
+    if (graphTrail[graphTrail.length - 1] !== id) {
+      const at = graphTrail.indexOf(id);
+      graphTrail = at >= 0 ? graphTrail.slice(0, at + 1) : graphTrail.concat(id).slice(-6);
+    }
+    const kindLabel = (n) => n.kind === "course" ? "Course" : n.kind === "doc" ? "Document" : n.list || "List item";
+
+    // The picker, grouped like the legend.
+    const groups = [["Courses", (n) => n.kind === "course"]].concat(kinds().map((k) => [k.name, (n) => n.list === k.name]), [["Documents", (n) => n.kind === "doc"]]);
+    const pick = el("select", { id: "gPick", on: { change: (e) => { location.hash = "#graph/" + encodeURIComponent(e.target.value); } } },
+      groups.map(([label, test]) => {
+        const ns = [...g.nodes.values()].filter(test).filter((n) => n.kind === "course" || g.adj.get(n.id).size).sort((a, b) => a.label.localeCompare(b.label));
+        return ns.length ? el("optgroup", { label }, ns.map((n) => el("option", { value: n.id, text: n.label, selected: n.id === id }))) : null;
+      }));
+    const trail = graphTrail.length > 1 ? el("p", { class: "trail" }, ["Path: ", ...graphTrail.flatMap((t, i) => {
+      const n = g.nodes.get(t);
+      if (!n) return [];
+      return [i ? " → " : "", t === id ? el("strong", { text: n.label }) : el("a", { href: "#graph/" + encodeURIComponent(t), text: n.label })];
+    })]) : null;
+
+    // Ring 1: what it's tied to. Ring 2: what's tied to two or more of those.
+    const ring1 = [...g.adj.get(id).entries()].map(([nid, e]) => ({ n: g.nodes.get(nid), e }));
+    const order = { course: 0, item0: 1, item: 2, doc: 3 };
+    ring1.sort((a, b) => order[a.n.kind] - order[b.n.kind] || b.e.weight - a.e.weight || a.n.label.localeCompare(b.n.label));
+    const MAX1 = 28, MAX2 = 14;
+    const shown1 = ring1.slice(0, MAX1);
+    const in1 = new Set(shown1.map((r) => r.n.id));
+    const second = new Map();
+    for (const r of shown1) for (const [nid] of g.adj.get(r.n.id)) {
+      if (nid === id || in1.has(nid)) continue;
+      if (!second.has(nid)) second.set(nid, []);
+      second.get(nid).push(r.n.id);
+    }
+    const ring2 = [...second.entries()].filter(([, via]) => via.length >= 2).map(([nid, via]) => ({ n: g.nodes.get(nid), via }))
+      .sort((a, b) => b.via.length - a.via.length || a.n.label.localeCompare(b.n.label)).slice(0, MAX2);
+
+    const wrap = el("div", { class: "viz-wrap sheet graph-wrap" });
+    const side = el("section", { class: "sheet pad graph-side" });
+    const legend = el("div", { class: "legend" }, GRAPH_KINDS.map(([k, label], i) => {
+      const name = label || (kinds()[k === "item0" ? 0 : 1] || {}).name;
+      if (!name || (k === "item" && kinds().length < 2)) return null;
+      return el("span", { class: "legend-item" }, [graphSwatch(k), k === "item" && kinds().length > 2 ? "Other lists" : name]);
+    }));
+    view.replaceChildren(lede, el("div", { class: "view-head" }, [el("label", { class: "inline-pick", for: "gPick" }, ["Start from ", pick]), legend]), trail,
+      el("div", { class: "graph-split" }, [wrap, side]));
+
+    const W = Math.max(340, Math.min(860, Math.round(wrap.clientWidth || 700)));
+    const H = Math.round(Math.max(360, W * 0.78));
+    const cx = W / 2, cy = H / 2;
+    const small = W < 520;
+    const room = W / 2 - (small ? 92 : 150);
+    const r1 = Math.min(Math.min(W, H) * (ring2.length ? 0.27 : 0.36), room), r2 = Math.min(Math.min(W, H) * 0.44, small ? W / 2 - 16 : room + 40);
+    const chart = svg("svg", { class: "viz graph", viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "group", "aria-label": "Connections of " + center.label });
+    const tip = tooltipFor(wrap);
+    const pos = new Map([[id, [cx, cy]]]);
+    shown1.forEach((r, i) => { const a = -Math.PI / 2 + (i / Math.max(1, shown1.length)) * Math.PI * 2; pos.set(r.n.id, [cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)]); });
+    // Ring 2 sits outside, near the middle of what it's tied to.
+    const taken = [];
+    ring2.forEach((r, ri) => {
+      let sx = 0, sy = 0;
+      for (const v of r.via) { const [px, py] = pos.get(v); sx += px - cx; sy += py - cy; }
+      let a = Math.atan2(sy, sx);
+      if (!isFinite(a) || (sx === 0 && sy === 0)) a = ri * 2.399;
+      for (let tries = 0; tries < 24 && taken.some((t) => Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t))) < 0.22); tries++) a += 0.23;
+      taken.push(a);
+      pos.set(r.n.id, [cx + r2 * Math.cos(a), cy + r2 * Math.sin(a)]);
+    });
+
+    const edges = svg("g", { class: "edges" });
+    chart.append(edges);
+    for (const r of ring2) for (const v of r.via) {
+      const [x1, y1] = pos.get(v), [x2, y2] = pos.get(r.n.id);
+      edges.append(svg("line", { class: "edge faint", x1, y1, x2, y2, "data-a": v, "data-b": r.n.id }));
+    }
+    for (const r of shown1) {
+      const [x2, y2] = pos.get(r.n.id);
+      edges.append(svg("line", { class: "edge", x1: cx, y1: cy, x2, y2, "stroke-width": Math.min(4, 1 + r.e.weight * 0.6), "data-a": id, "data-b": r.n.id }));
+    }
+    const highlight = (nid) => {
+      chart.classList.toggle("focusing", !!nid);
+      edges.querySelectorAll("line").forEach((ln) => ln.classList.toggle("lit", !!nid && (ln.dataset.a === nid || ln.dataset.b === nid)));
+    };
+    const drawNode = (n, [px, py], ring, lines) => {
+      const big = ring === 0;
+      const shape = graphShape(n.kind, px, py, big ? 11 : ring === 1 ? 7 : 6);
+      const a = svg("a", { href: "#graph/" + encodeURIComponent(n.id), class: "gnode ring" + ring, "aria-label": kindLabel(n) + ": " + n.label + (lines[1] ? ". " + lines[1] : "") });
+      a.append(svg("circle", { class: "hit", cx: px, cy: py, r: 14 }), shape);
+      if (big || !small || ring === 1) {
+        const right = px >= cx - 1;
+        const space = big ? W : right ? W - px - 16 : px - 16;  // keep labels inside the picture
+        const n2 = Math.max(6, Math.min(big ? 34 : small ? 14 : ring === 1 ? 24 : 20, Math.floor(space / 6.6)));
+        a.append(svg("text", { class: "glabel" + (big ? " center" : ""), x: big ? px : px + (right ? 12 : -12), y: big ? py + 28 : py + 4,
+          "text-anchor": big ? "middle" : right ? "start" : "end", text: clip(n.label, n2) }));
+      }
+      a.addEventListener("mouseenter", () => { tip.show(shape, lines); highlight(n.id); });
+      a.addEventListener("focus", () => { tip.show(shape, lines); highlight(n.id); });
+      a.addEventListener("mouseleave", () => { tip.hide(); highlight(null); });
+      a.addEventListener("blur", () => { tip.hide(); highlight(null); });
+      chart.append(a);
+    };
+    for (const r of ring2) drawNode(r.n, pos.get(r.n.id), 2, [r.n.label, "Through " + r.via.map((v) => g.nodes.get(v).label).slice(0, 3).join(", ") + (r.via.length > 3 ? " and " + (r.via.length - 3) + " more" : "")]);
+    for (const r of shown1) drawNode(r.n, pos.get(r.n.id), 1, [r.n.label, kindLabel(r.n) + (r.n.sub && r.n.kind !== "course" ? "" : r.n.sub ? " · " + r.n.sub : ""), ...r.e.why.slice(0, 2).map((w) => clip(w, 90))]);
+    drawNode(center, [cx, cy], 0, [center.label, center.sub || kindLabel(center)]);
+    if (!shown1.length) chart.append(svg("text", { class: "axis", x: cx, y: cy + 52, "text-anchor": "middle", text: "Nothing connected yet." }));
+    wrap.append(chart);
+
+    // The same, in words.
+    const head = [el("h3", { class: "sheet-h", text: center.label }), el("p", { class: "muted", text: center.sub || kindLabel(center) })];
+    if (center.kind === "course") head.push(el("p", {}, el("a", { href: "#course/" + encodeURIComponent(center.course.key), text: "Open the course page" })));
+    if (center.kind === "doc" && center.url) head.push(el("p", {}, link("Open the document", center.url)));
+    const sections = [];
+    const listOf = (label, rs) => {
+      if (!rs.length) return;
+      sections.push(el("h4", { class: "graph-h", text: label + " (" + rs.length + ")" }), el("ul", { class: "plain graph-list" }, rs.map((r) => el("li", {}, [
+        el("a", { href: "#graph/" + encodeURIComponent(r.n.id), text: r.n.label }),
+        r.e.why.length ? el("span", { class: "block muted", text: clip(r.e.why.join("; "), 220) }) : null,
+      ]))));
+    };
+    listOf("Courses", ring1.filter((r) => r.n.kind === "course"));
+    for (const k of kinds()) listOf(k.name, ring1.filter((r) => r.n.list === k.name));
+    listOf("Documents", ring1.filter((r) => r.n.kind === "doc"));
+    if (ring2.length) {
+      sections.push(el("h4", { class: "graph-h", text: "Also related, through these" }), el("ul", { class: "plain graph-list" }, ring2.map((r) => el("li", {}, [
+        el("a", { href: "#graph/" + encodeURIComponent(r.n.id), text: r.n.label }),
+        el("span", { class: "block muted", text: "Through " + r.via.map((v) => g.nodes.get(v).label).join(", ") }),
+      ]))));
+    }
+    if (!sections.length) sections.push(el("p", { class: "muted", text: center.kind === "course"
+      ? "Nothing yet. Connections come from its units: checks against the shared lists, links to other courses, and documents."
+      : "Nothing yet." }));
+    const hiddenDrafts = data.courses.filter((c) => c.page.private).length;
+    if (hiddenDrafts) sections.push(el("p", { class: "fine", text: plural(hiddenDrafts, "draft page") + " from other departments " + (hiddenDrafts === 1 ? "isn't" : "aren't") + " included until marked ready." }));
+    if (ring1.length > MAX1) sections.push(el("p", { class: "fine", text: "The picture shows the first " + MAX1 + "; everything is listed here." }));
+    side.replaceChildren(...head, ...sections);
+  }
+
+  function graphShape(kind, px, py, r) {
+    if (kind === "course") return svg("circle", { class: "shape k-course", cx: px, cy: py, r });
+    if (kind === "item0") return svg("rect", { class: "shape k-item0", x: px - r * 0.8, y: py - r * 0.8, width: r * 1.6, height: r * 1.6, rx: 2, transform: "rotate(45 " + px + " " + py + ")" });
+    if (kind === "item") return svg("rect", { class: "shape k-item", x: px - r * 0.85, y: py - r * 0.85, width: r * 1.7, height: r * 1.7, rx: 3 });
+    return svg("rect", { class: "shape k-doc", x: px - r * 0.8, y: py - r, width: r * 1.6, height: r * 2, rx: 2 });
+  }
+  function graphSwatch(kind) {
+    const s = svg("svg", { class: "g-swatch", viewBox: "0 0 16 16", width: 14, height: 14, "aria-hidden": "true" });
+    s.append(graphShape(kind, 8, 8, 6));
+    return s;
   }
 
   // --- Progress and documents ----------------------------------------------------------

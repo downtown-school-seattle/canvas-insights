@@ -353,6 +353,11 @@ class Settings:
     # edit that calendar). Leave either empty to skip calendar invites.
     calendar_id: str = ""
     calendar_organizer: str = ""
+    # Scope & sequence: read the titles (and sharing, and folder listings) of
+    # Google Drive documents linked from Canvas, as the person looking, through
+    # domain-wide delegation with the read-only Drive metadata scope
+    # (GOOGLE_DRIVE_TITLES=on). Off, links show the words Canvas has for them.
+    drive_titles: bool = False
     # The nightly job (python -m insights.jobs): a BigQuery dataset to copy
     # requests into for dashboards (empty skips it), and the Workspace account
     # reminder emails come from (empty uses the calendar organizer).
@@ -410,6 +415,7 @@ class Settings:
             gcp_project=env.get("GCP_PROJECT", env.get("GOOGLE_CLOUD_PROJECT", "")).strip(),
             calendar_id=env.get("ACCOMMODATIONS_CALENDAR_ID", "").strip(),
             calendar_organizer=env.get("CALENDAR_ORGANIZER", "").strip(),
+            drive_titles=env.get("GOOGLE_DRIVE_TITLES", "").strip().lower() in ("on", "true", "yes", "1"),
             bigquery_dataset=env.get("BIGQUERY_DATASET", "").strip(),
             reminder_sender=env.get("REMINDER_SENDER", "").strip(),
             evals_bigquery_table=env.get("EVALS_BIGQUERY_TABLE", "").strip(),

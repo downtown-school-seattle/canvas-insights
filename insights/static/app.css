@@ -1106,3 +1106,99 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .asked-node > .sheet { margin: 0; }
 .asked-list > li { min-width: 0; }
 @media (max-width: 520px) { .asked { padding: 12px 10px; } }
+
+/* --- Scope & sequence: documents, timeline, connections ---------------------
+   Summative dots reuse the type palette. The connections graph has four kinds
+   of node, each with its own shape as well as its own color, so color is
+   never the only cue. */
+.cmap { --k-course: #257de0; --k-item0: #f47230; --k-item: #00a888; --k-doc: #d28e05; }
+.doc-kind { display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--pencil);
+  border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 5px; line-height: 17px; vertical-align: 1px; }
+.doc-list { display: grid; gap: 4px; margin: 0 0 8px; }
+.doc-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.doc-picker { border: 1px solid var(--rule); border-radius: var(--radius); padding: 6px 10px; margin: 6px 0 10px; background: var(--paper); }
+.doc-picker > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink); }
+.doc-picker-body { padding: 6px 0 2px; }
+.doc-group { margin: 6px 0; }
+.doc-group > summary { cursor: pointer; font-size: 14px; color: var(--graphite); }
+.doc-pick { padding: 5px 0 5px 4px; border-top: 1px solid var(--rule); }
+.doc-pick:first-of-type { border-top: 0; }
+.doc-meta { margin: 1px 0 0 26px; font-size: 12.5px; color: var(--pencil); }
+.doc-warn { color: var(--amber); }
+.doc-children { margin: 4px 0 0 26px; }
+.doc-children > summary { cursor: pointer; font-size: 13px; color: var(--pencil); }
+.doc-paste label { font-size: 14px; }
+.doc-paste-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.doc-paste-row input { flex: 1 1 200px; min-width: 0; }
+.control.small { font-size: 12.5px; padding: 2px 8px; }
+
+.viz-filters { gap: 6px 16px; }
+.viz-filters .inline-pick { margin: 0; }
+.type-chips { margin: 0; }
+.type-chips .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; padding: 3px 10px; }
+.type-chips .chip[aria-pressed="false"] { color: var(--pencil); background: var(--sheet); }
+.type-chips .chip[aria-pressed="false"] .type-swatch { opacity: .35; }
+.type-chips .chip[aria-pressed="true"] { background: var(--ink-wash); border-color: var(--ink); color: var(--graphite); }
+.viz-wrap { position: relative; overflow-x: auto; padding: 8px 0; margin-bottom: 12px; }
+.viz { display: block; font-family: var(--sans); }
+.viz text { fill: var(--graphite); font-size: 12px; }
+.viz .axis { fill: var(--pencil); font-size: 11.5px; }
+.viz .grid { stroke: var(--rule); stroke-width: 1; }
+.viz .lane { fill: var(--paper); }
+.viz .lane-label { font-size: 12.5px; }
+.viz .lane-label.link { fill: var(--ink); }
+.viz .lane-label.muted { fill: var(--pencil); font-style: italic; }
+.viz .lane-head { font-weight: 650; font-size: 12.5px; fill: var(--pencil); letter-spacing: .02em; }
+.viz .heat { fill: var(--ink); }
+.viz .heat-1 { opacity: .06; } .viz .heat-2 { opacity: .13; } .viz .heat-3 { opacity: .22; } .viz .heat-4 { opacity: .33; }
+
+
+.viz .dot { stroke: var(--sheet); stroke-width: 2; }
+.viz .t-test { fill: var(--t-test); } .viz .t-writing { fill: var(--t-writing); } .viz .t-project { fill: var(--t-project); }
+.viz .t-lab { fill: var(--t-lab); } .viz .t-oral { fill: var(--t-oral); } .viz .t-other { fill: #9a9c96; }
+.viz .hit { fill: transparent; }
+.viz a:focus { outline: none; }
+.viz a:focus .dot, .viz a:hover .dot { stroke: var(--graphite); }
+.viz .today { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.viz .today-label { fill: var(--red); font-size: 11px; }
+.viz-tip { position: absolute; z-index: 5; max-width: 250px; background: var(--graphite); color: var(--sheet); border-radius: 6px;
+  padding: 6px 9px; font-size: 12.5px; line-height: 1.35; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.viz-tip strong { font-weight: 600; }
+
+.graph-split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
+.graph-split > .sheet { margin-bottom: 0; }
+.graph-wrap { padding: 0; overflow: hidden; }
+.viz.graph .edge { stroke: var(--rule-strong); }
+.viz.graph .edge.faint { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 2 3; }
+.viz.graph.focusing .edge { opacity: .35; }
+.viz.graph.focusing .edge.lit { opacity: 1; stroke: var(--pencil); }
+.viz .shape { stroke: var(--sheet); stroke-width: 2; }
+.viz .k-course, .g-swatch .k-course { fill: var(--k-course); }
+.viz .k-item0, .g-swatch .k-item0 { fill: var(--k-item0); }
+.viz .k-item, .g-swatch .k-item { fill: var(--k-item); }
+.viz .k-doc, .g-swatch .k-doc { fill: var(--k-doc); }
+.g-swatch .shape { stroke: none; }
+.viz .gnode.ring2 .shape { opacity: .7; }
+.viz .gnode.ring2 .glabel { fill: var(--pencil); font-size: 11.5px; }
+.viz .gnode .glabel.center { font-weight: 650; font-size: 13.5px; }
+.viz .gnode:hover .shape, .viz .gnode:focus .shape { stroke: var(--graphite); }
+.viz .gnode:hover .glabel, .viz .gnode:focus .glabel { fill: var(--ink); text-decoration: underline; }
+.trail { font-size: 13.5px; color: var(--pencil); margin: -4px 0 10px; }
+.graph-side .sheet-h { margin: 0 0 2px; }
+.graph-h { margin: 14px 0 4px; font-size: 13.5px; color: var(--pencil); font-weight: 650; }
+.graph-list { display: grid; gap: 6px; font-size: 14px; }
+.graph-list .muted { font-size: 12.5px; }
+@media (max-width: 760px) { .graph-split { grid-template-columns: 1fr; } }
+.viz .unit-band rect { fill: var(--ink-wash); stroke: var(--rule-strong); }
+.viz .unit-band:hover rect, .viz .unit-band:focus rect { fill: var(--rule-strong); outline: none; }
+.viz .unit-label { font-size: 10.5px; fill: var(--graphite); pointer-events: none; }
+.cmap .inline-pick select { max-width: 100%; min-width: 0; }
+.cmap .inline-pick { max-width: 100%; flex-wrap: wrap; }
+.tl-row { display: flex; width: max-content; min-width: 100%; }
+.tl-names { position: sticky; left: 0; z-index: 2; flex: none; background: var(--sheet); }
+.tl-name { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 8px 0 12px; font-size: 13px;
+  background: var(--paper); overflow: hidden; white-space: nowrap; }
+.tl-name a { overflow: hidden; text-overflow: ellipsis; }
+.tl-name.muted { color: var(--pencil); font-style: italic; }
+.tl-name.tl-head { background: var(--sheet); font-weight: 650; font-size: 12.5px; color: var(--pencil); align-items: flex-end; padding-bottom: 4px; }
+.timeline-wrap { padding: 8px 0; }

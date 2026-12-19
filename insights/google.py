@@ -1,4 +1,4 @@
-"""Google Cloud and Google Calendar, over plain HTTPS.
+"""Google Cloud, Google Calendar and Drive details, over plain HTTPS.
 
 On Cloud Run, Insights runs as a service account and gets its access tokens
 from the metadata server, so no key files exist anywhere.
@@ -9,6 +9,11 @@ to events on its own. Insights acts as one Google Workspace account (the
 accommodations calendar) through domain-wide delegation. A Workspace super
 admin allows that once, for the Calendar scope only. The token for it is
 signed by Google's IAM service rather than a downloaded key.
+
+Drive titles (optional, for Scope & sequence) use the same delegation with
+only the read-only Drive *metadata* scope: titles, types, sharing and folder
+listings, never a file's contents. Insights asks as the person who is
+looking, so Drive shows them only what they could already see.
 """
 
 from __future__ import annotations
@@ -23,6 +28,9 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 IAM_SIGN = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{sa}:signJwt"
 CALENDAR = "https://www.googleapis.com/calendar/v3"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+DRIVE = "https://www.googleapis.com/drive/v3"
+DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.metadata.readonly"
+DRIVE_FIELDS = "id,name,mimeType,modifiedTime,webViewLink,owners(displayName),permissions(type,domain,role)"
 
 
 class GoogleError(RuntimeError):
@@ -87,7 +95,7 @@ class GoogleAuth:
             timeout=10,
         )
         if resp.status_code != 200:
-            raise GoogleError("Couldn't sign the calendar sign-in (IAM signJwt returned "
+            raise GoogleError("Couldn't sign the Google sign-in (IAM signJwt returned "
                               f"HTTP {resp.status_code}). The service account needs the "
                               "Service Account Token Creator role on itself.")
         resp = self.http.post(
@@ -133,6 +141,50 @@ class GoogleCalendar:
 
     def cancel(self, event_id: str) -> None:
         self._call("DELETE", f"/{quote(event_id)}?sendUpdates=all")
+
+
+class GoogleDrive:
+    """Reads Drive files' details (never contents) as one Workspace person."""
+
+    enabled = True
+
+    def __init__(self, http, auth: GoogleAuth):
+        self.http = http
+        self.auth = auth
+
+    def _get(self, subject: str, path: str, params: dict):
+        token = self.auth.delegated_token(subject, DRIVE_SCOPE)
+        resp = self.http.get(f"{DRIVE}{path}", params={"supportsAllDrives": "true", **params},
+                             headers={"Authorization": f"Bearer {token}"}, timeout=15)
+        if resp.status_code in (403, 404):
+            return None  # not theirs to see, or gone
+        if resp.status_code >= 400:
+            raise GoogleError(f"Google Drive returned HTTP {resp.status_code}: {resp.text[:200]}")
+        return resp.json()
+
+    def file(self, subject: str, file_id: str) -> dict | None:
+        """A file's details as ``subject`` sees them, or None if they can't open it."""
+        return self._get(subject, f"/files/{quote(file_id)}", {"fields": DRIVE_FIELDS})
+
+    def folder(self, subject: str, folder_id: str, limit: int = 50) -> list[dict]:
+        """What's in a folder (up to ``limit``), as ``subject`` sees it."""
+        out = self._get(subject, "/files", {
+            "q": f"'{folder_id}' in parents and trashed = false", "pageSize": str(limit),
+            "orderBy": "folder,name", "includeItemsFromAllDrives": "true",
+            "fields": "files(id,name,mimeType,webViewLink)"})
+        return (out or {}).get("files") or []
+
+
+class NoDrive:
+    """Drive titles are turned off."""
+
+    enabled = False
+
+
+def make_drive(settings, http):
+    if not getattr(settings, "drive_titles", False):
+        return NoDrive()
+    return GoogleDrive(http, GoogleAuth(http))
 
 
 class NoCalendar:
