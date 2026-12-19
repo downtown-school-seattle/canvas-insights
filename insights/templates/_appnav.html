@@ -16,6 +16,7 @@
   {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
   {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
   {"key": "scheduler", "group": "academics", "href": url_for('scheduler.page'), "text": "Scheduler", "show": nav.scheduler or current == 'scheduler'},
+  {"key": "transitions", "group": "academics", "href": url_for('transitions.page'), "text": "Arrivals & exits", "show": nav.transitions or current == 'transitions'},
   {"key": "blackbaud", "group": "academics", "href": url_for('rosters.page'), "text": "Blackbaud", "show": nav.blackbaud or current == 'blackbaud'},
   {"key": "evals", "group": "academics", "href": url_for('evals.page'), "text": "Course evaluations", "show": nav.evals or current == 'evals'},
   {"key": "counseling", "group": "", "href": url_for('counseling.page'), "text": "College counseling", "show": nav.counseling or current == 'counseling'},

@@ -631,7 +631,8 @@
       el("p", {}, el("a", { class: "control", href: "/usage", text: "See how Insights is used" })),
       el("div", { class: "checks feature-checks" }, boxes),
       saveBar(area, () => ({ features_off: [...off] })),
-    ]), setupCheck(), aboutSchool(area), schoolLook(area), messages, sharing, formerBlock()];
+    ]), setupCheck(), aboutSchool(area), schoolLook(area), messages, sharing, formerBlock(),
+    peopleBlock("transitions", "Arrivals and exits", "The people who handle students joining or leaving partway through the year (often the registrar and the academic dean): they start a checklist for each student on Arrivals & exits. Making Canvas changes from it also needs a Canvas admin role. Insights admins can too.", area.transitions || [])];
     if (owners.length) out.push(section("Always admins", "Set when Insights was deployed, so they can't be removed here.", [
       el("ul", { class: "plain" }, owners.map((o) => el("li", { text: o.name }))),
     ]));

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Arrivals & exits · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery transitions" id="app">
+  {% set current = "transitions" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Arrivals &amp; exits</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Arrivals and exits" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>One checklist for each student who joins or leaves partway through the year. Steps Insights can see tick themselves off; changes in Canvas are made as you, only after you've seen them, and are never deletions.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='transitions.js') }}" defer></script>
+{% endblock %}
