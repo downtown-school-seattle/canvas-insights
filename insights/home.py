@@ -9,6 +9,7 @@ Insights the person can use.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -308,3 +309,41 @@ def summary_choice():
     except StoreError:
         return jsonify({"error": "store", "message": "Couldn't save just now. Try again in a minute."}), 503
     return jsonify({"digest": choice})
+
+
+# --- Guides: step-by-step help on involved pages (static/guides.js) -------------
+
+
+@bp.route("/api/guides", methods=["GET", "POST"])
+def guides():
+    """Each person's guides: whether they start by themselves on pages
+    someone hasn't been through yet, and which they've finished."""
+    if not (session.get("user") and session.get("desk")):
+        return jsonify({"error": "forbidden", "message": "Open Insights from Canvas first."}), 403
+    store, key = current_app.extensions["request_store"], str(_me()["id"])
+    try:
+        prefs = store.get("people_prefs", key) or {}
+    except StoreError:
+        prefs = {}
+    if request.method == "POST":
+        from .desk import _csrf_ok
+
+        if not _csrf_ok():
+            return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
+        body = request.get_json(silent=True) or {}
+        prefs = dict(prefs)
+        if "on" in body:
+            prefs["guides_off"] = not bool(body["on"])
+        done = str(body.get("done") or "")[:60]
+        if done and re.fullmatch(r"[a-z0-9_-]+", done):
+            finished = dict(prefs.get("guides_done") or {})
+            if len(finished) < 200:
+                finished[done] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            prefs["guides_done"] = finished
+        if body.get("again"):
+            prefs["guides_done"] = {}
+        try:
+            store.put("people_prefs", key, prefs)
+        except StoreError:
+            return jsonify({"error": "store", "message": "Couldn't save just now."}), 503
+    return jsonify({"on": not prefs.get("guides_off"), "done": prefs.get("guides_done") or {}})

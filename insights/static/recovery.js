@@ -532,6 +532,18 @@
 
   $("kicker").dataset.school = $("kicker").textContent;
   window.addEventListener("hashchange", () => { if (base) route(); });
-  I.cached("/api/recovery", 30000).then((out) => { base = out; route(); })
+  I.cached("/api/recovery", 30000).then((out) => { base = out; route(); guides(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+
+  // Step-by-step guide (guides.js) for coordinators starting a plan.
+  function guides() {
+    if (!I.guides || !(base.me && base.me.coordinator)) return;
+    I.guides("recovery", [{ id: "recovery-start", title: "Start a work recovery plan", auto: true, steps: [
+      { title: "Choose the student", text: "Choose why (back from a long absence, or joining mid-year), then the student: their classes appear below. Set the days away and when teachers should fill in their part.", go: "#new", goText: "Open Start a plan", target: "input[placeholder=\"Type a student's name\"]" },
+      { title: "A note for teachers", text: "What teachers should keep in mind while they decide what's essential. Keep medical details out: every teacher on the plan reads this.", target: "textarea" },
+      { title: "Start it", text: "Start the plan asks each teacher to sort their missed work into required, modified and excused.", target: "Start the plan", done: () => /^#plan\//.test(location.hash) },
+      { title: "Follow it through", text: "Open plans shows who each plan is waiting on. Message a teacher who hasn't filled in their part, or fill it in for them.", go: "#open", target: "Open plans" },
+      { title: "Review, then share", text: "Once every class is in, mark the plan reviewed and share it with the student, who then sees what to do and by when.", target: /^Share with / },
+    ] }]);
+  }
 })();

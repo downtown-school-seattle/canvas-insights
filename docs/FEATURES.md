@@ -146,6 +146,20 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
 
+## Guides on involved pages
+
+A step-by-step panel walks someone through a page's workflow the first time
+they open it: Courses & rosters (compare, tick, make, tell teachers), the
+Scheduler (setup to export, and drafts), writing a Scope & sequence course
+page, exploring the curriculum, and starting an academic support or work
+recovery plan. Each step can open the right view, outlines the button or
+field it's about, and moves on by itself once that's done. **Guide** at the
+top of each of these pages starts any of its guides again, and turns guides
+on or off; so does a box on Home (with **Show every guide again**). The
+choice and the guides each person has finished are kept with their other
+preferences (`people_prefs`), so they follow them to any device; where they
+are in a guide is kept for the browser tab.
+
 ## Messages and emails
 
 Insights sends Canvas inbox messages from the person who did something (a

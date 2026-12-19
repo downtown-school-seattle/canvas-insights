@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   {% if brand and brand.theme %}<link rel="stylesheet" href="{{ brand.theme }}">{% endif %}
   <script src="{{ url_for('static', filename='common.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='guides.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>

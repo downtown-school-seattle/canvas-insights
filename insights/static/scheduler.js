@@ -1055,5 +1055,21 @@
   }
 
   window.addEventListener("hashchange", () => { if (D) { route(); window.scrollTo(0, 0); } });
-  load().then(route).catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+  load().then(() => { route(); guides(); }).catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
+
+  // Step-by-step guide (guides.js) through a year's schedule, in order.
+  function guides() {
+    if (!window.Insights || !window.Insights.guides) return;
+    window.Insights.guides("scheduler", [{ id: "scheduler-year", title: "Build next year's schedule", auto: true, steps: [
+      { title: "Start the year", text: "Copy an earlier year's setup, or start from this year's courses in Insights. Everything can be changed afterwards, and every save is kept as a version.", go: "#overview", goText: "Go to the overview", here: () => !location.hash, target: /^(Copy an earlier year's setup|Start from)/ },
+      { title: "Blocks and rooms", text: "The blocks in your rotation (with A and B day names if you use them), and each room's seats and features, like a lab.", go: "#blocks", target: "Add a block" },
+      { title: "Teachers", text: "The most sections each teacher teaches, blocks they can't teach or would like free, and a home room.", go: "#teachers", target: "Add a teacher" },
+      { title: "Courses", text: "Sections (and up to how many), seats, who can teach each course, blocks it must or should meet in, and rooms it needs.", go: "#courses", target: "Add a course" },
+      { title: "Rules and study hall", text: "Courses that must never share a block, and who supervises study hall.", go: "#rules", target: "Add a rule" },
+      { title: "Students' requests", text: "Bring in 4-year plans turns each student's plan for the year into requests (approved ones by default). Add incoming students from a CSV, or by hand.", go: "#students", target: /^Bring in 4-year plans/ },
+      { title: "Build", text: "Build the schedule places sections, teachers, students and rooms together, meeting as many requests as it can. Each build is kept to compare; pin sections you like and build again.", go: "#build", target: "Build the schedule" },
+      { title: "Export", text: "Download the files your student information system imports: sections, enrollments, the master grid and course requests. Rename columns to match your import on this tab.", go: "#export", target: "Download course requests" },
+      { title: "Try ideas in a draft", text: "Make a draft to try a different arrangement without touching the main schedule, compare the two, and merge back what works.", go: "#versions", target: "Make a draft" },
+    ] }]);
+  }
 })();
