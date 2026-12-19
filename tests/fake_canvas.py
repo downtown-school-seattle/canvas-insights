@@ -391,6 +391,10 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         if self.revoked or request.headers.get("Authorization") != f"Bearer {self.access_token}":
             return self._response(request, 401, {"errors": [{"message": "Invalid access token."}]},
                                   {"WWW-Authenticate": 'Bearer realm="canvas-lms"'})
+        if getattr(self, "unscoped_path", None) and path.endswith(self.unscoped_path):
+            # Enforce Scopes on the developer key, without this call's scope.
+            return self._response(request, 401, {"errors": [{"message": "Insufficient scopes on access token."}]},
+                                  {"WWW-Authenticate": 'Bearer realm="canvas-lms", error="insufficient_scope"'})
         if self.forbid_path and urlparse(request.url).path.endswith(self.forbid_path):
             return self._response(request, 401, {"status": "unauthorized",
                                                  "errors": [{"message": "user not authorized to perform that action"}]})
@@ -448,6 +452,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
             f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),
             f"{c}/modules": lambda: self._paged(request, data.get("modules", [])),
+            f"{c}/pages": lambda: self._paged(request, data.get("pages", [])),
             # The course's default due time (Canvas's own default unless a test sets one).
             f"{c}/settings": lambda: self._response(request, 200, {"default_due_time": data.get("default_due_time", "23:59:59")}),
         }

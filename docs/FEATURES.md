@@ -702,6 +702,31 @@ Insights menu (under Academics); it shows for anyone who teaches a course.
   unit's examples alongside this year's. Leads can read every course's
   earlier years at once on Progress (**Read earlier years of every course**).
   **Start from last year** keeps the examples last year's page chose.
+* **Documents linked from Canvas.** When it reads a course's summatives,
+  Insights also collects the links to Google Docs, Slides, Sheets, Forms,
+  Drive folders and Sites in the course's Canvas modules (link items),
+  assignment instructions, pages and syllabus, with where each is linked. A
+  teacher editing their page picks a unit's **Documents** from them, grouped
+  by module, or pastes any link; units started from modules bring their
+  module's documents along. Only the links are kept, never a document's
+  contents. A document linked in, or attached to units of, two or more
+  courses connects those courses (attachments on draft pages count once the
+  page is ready). With [Drive titles](SETUP.md#drive-titles) on, the list
+  shows each document's real title, who can open it, and what's in a linked
+  folder, read from Drive *as the teacher looking*, so they only see what
+  Drive already shows them.
+* **Timeline.** Every summative with a due date, on its date, in rows by
+  grade (from each course's grades), department or course, filtered by
+  department and type. By grade or department, each week is shaded by how
+  many summatives fall in it, with each row's busiest week called out; by
+  course, each unit is a bar from its first example summative to its last.
+  The same is available as a list by week.
+* **Connections.** Start from a course, a shared-list item or a document and
+  see what it's tied to: the items its units check, courses its units link
+  to, courses it comes after (the course guide's rules, including the
+  planner's "Comes after"), and documents; then what's tied to two or more
+  of those. Click anything to explore from it. Beside the picture, the same
+  connections in words, with the units and sentences behind each.
 * **Start units from Canvas modules.** For teachers who organize Canvas by
   unit: while editing a course page, **Start units from Canvas modules** lists
   the modules of this course's Canvas courses (this year's and earlier
@@ -746,7 +771,9 @@ Insights menu (under Academics); it shows for anyone who teaches a course.
   course in Shared lists.
 
 It uses the same Firestore database as Requests (collections `cmap_meta`,
-`cmap_pages`, `cmap_evidence`) and no extra Canvas scopes. Nothing in it
+`cmap_pages`, `cmap_evidence`, and `cmap_drive` for Drive titles). Besides
+the course reads it shares with other parts, it needs the Canvas pages scope
+to find links on pages (without it, pages are skipped). Nothing in it
 uses AI.
 
 ## Former students

@@ -60,8 +60,8 @@ GROUPS = [
          "Support plans with their reasons, actions and check-ins. Late and missing work are read from Canvas at "
          "each check-in.", True),
         ("/demo/curriculum", "A curriculum lead", "Scope & sequence",
-         "Every course's unit plan by department, with vertical alignment, progress and shared lists "
-         "of skills and themes.", True),
+         "Every course's unit plan by department, with vertical alignment, a timeline of the year's summatives, "
+         "connections between courses, progress and shared lists of skills and themes.", True),
         ("/demo/scheduler", "Morgan, a dean", "Scheduler",
          "Next year's master schedule: courses, teachers, rooms and rules, students' requests from 4-year plans "
          "and incoming students, then a schedule built to fit as many requests as possible, ready to export.", True),

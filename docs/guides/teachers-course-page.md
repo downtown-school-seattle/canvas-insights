@@ -20,7 +20,11 @@ summatives so you don't retype them.
    - the **skills** it really develops (from the school-wide and department
      lists), each with one sentence on how it shows up;
    - a few **example summatives** (they don't have to be every one);
-   - materials and texts, and any **themes** or connections to other courses.
+   - materials and texts, and any **themes** or connections to other courses;
+   - its **documents**: under **Choose from documents linked in Canvas**,
+     tick the handouts, slides, folders and other Google documents that go
+     with the unit. They're grouped by Canvas module, with the module named
+     like the unit first. Or paste any link.
 5. Correct a summative's type (test, lab, project…) in the list if the guess
    is wrong.
 6. **Save** as often as you like. While it's a draft, only your department and
@@ -48,6 +52,21 @@ too.)
 
 **Organize Canvas by unit?** While editing, choose **Start units from Canvas
 modules**, tick the modules that are units, and choose **Add units**. Each
-becomes a unit with its title and example summatives filled in; write the
-rest as usual, then **Save**. If you've taught the course before, you can
+becomes a unit with its title, example summatives and the Google documents
+linked in that module filled in; write the rest as usual, then **Save**. If you've taught the course before, you can
 pick an earlier year's modules too.
+
+**Where do the documents come from?** When Insights reads your summatives, it
+also collects the links to Google Docs, Slides, Sheets, Forms and Drive
+folders in your Canvas modules, assignment instructions, pages and
+syllabus. It keeps only the links, never what's in them. If your school
+turned on Drive titles, you'll see each document's real title, who can open
+it (look for **Only people it's shared with** if students need it), and
+what's in a linked folder. Linked something new in Canvas? Choose **Look in
+Canvas again**.
+
+**See the year, and how courses connect.** **Timeline** puts every
+summative on its due date, by grade, department or course, with each unit
+spanning its example summatives, and shades the busiest weeks.
+**Connections** starts from a course, a skill or theme, or a document and
+shows what it's tied to; click anything to explore from there.

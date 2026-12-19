@@ -18,7 +18,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from . import (api, attendance, blackbaud, changes, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
                profile, recovery, rosters, schedule_versions, scheduler, settings_page, setup_check, support, term_end, usage,
                watch, web)
-from .google import make_calendar
+from .google import make_calendar, make_drive
 from .mail import make_notices
 from .store import make_store
 from .config import Settings
@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         source_factory=LiveCanvasSource,
         request_store=make_store(settings, http),
         calendar=make_calendar(settings, http),
+        drive=make_drive(settings, http),
         notices=make_notices(settings, http),
     )
 

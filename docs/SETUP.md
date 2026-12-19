@@ -107,7 +107,8 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/groups/:group_id/users`
 
    Student support, Scope & sequence and the 4-year planner (lists courses
-   and people; earlier years of a course; its modules):
+   and people; earlier years of a course; its modules; and the pages whose
+   links to Google documents Scope & sequence collects):
    - `url:GET|/api/v1/accounts/:account_id/courses`
    - `url:GET|/api/v1/accounts/:account_id/users`
    - `url:GET|/api/v1/courses`
@@ -115,6 +116,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/users/:user_id/profile`
    - `url:GET|/api/v1/courses/:course_id/modules`
    - `url:GET|/api/v1/courses/:course_id/modules/:module_id/items`
+   - `url:GET|/api/v1/courses/:course_id/pages`
 
    Requests, work recovery and messages (the only ones that change Canvas
    besides tags): Canvas inbox messages, new due dates for an approved
@@ -460,6 +462,44 @@ Canvas doesn't let students read teachers' email addresses, so Insights
 remembers each person's email when they open it from Canvas. A teacher who
 has never opened Insights isn't on calendar invites yet; they get a Canvas
 inbox message about the booking instead.
+
+### Drive titles
+
+Scope & sequence collects the links to Google Docs, Slides, Sheets, Forms
+and Drive folders in each course's Canvas modules, assignments, pages and
+syllabus, so teachers can attach them to units. Without anything more,
+each link shows the words Canvas has for it. With Drive titles on, Insights
+also reads each document's details in Drive: its real title and type, when
+it last changed, who can open it (anyone with the link, anyone at the
+school, or only the people it's shared with), and what's in a linked folder.
+It never reads a document's contents.
+
+Insights asks Drive *as the teacher who's looking*, so they only ever see
+titles they could already see in Drive. That uses domain-wide delegation,
+like calendar invites, with Drive's read-only *metadata* scope.
+
+1. Do step 1 of [Calendar invites](#calendar-invites) if you haven't (the
+   service account signs its own sign-ins), and turn on the Drive API:
+   ```
+   gcloud services enable drive.googleapis.com --project PROJECT
+   ```
+2. In the Google Admin console (super admin): **Security → Access and data
+   control → API controls → Manage domain-wide delegation**. Edit the web
+   app's entry (the `uniqueId` of `canvas-insights@PROJECT`), or add it, and
+   add the scope `https://www.googleapis.com/auth/drive.metadata.readonly`
+   (scopes are separated by commas; keep `calendar.events` if it's there).
+3. Set `GOOGLE_DRIVE_TITLES: "on"` in `deploy/env.yaml` and deploy.
+
+What this allows: the web app's service account can read the *names*,
+types, sharing and folder listings of files in anyone's Drive at the school,
+though Insights only ever asks about documents linked from a teacher's own
+Canvas course, as that teacher. As with the other delegations, keep the list
+of people who can deploy or act as the service account short. To stop it,
+remove the scope in the Admin console and set `GOOGLE_DRIVE_TITLES` back to
+empty.
+
+Insights keeps a copy of what it read for a day (Firestore collection
+`cmap_drive`, per person and document), so the panel opens quickly.
 
 ### Backups and alerts
 
