@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const view = $("view");
 
-  const AREA = { setup: "Setup", canvas: "Canvas tools", transitions: "Arrivals & exits", requests: "Requests", recovery: "Work recovery", counseling: "College counseling", eap: "Academic support", evals: "Course evaluations", planner: "4-year plan" };
+  const AREA = { attendance: "Class attendance", setup: "Setup", canvas: "Canvas tools", transitions: "Arrivals & exits", requests: "Requests", recovery: "Work recovery", counseling: "College counseling", eap: "Academic support", evals: "Course evaluations", planner: "4-year plan" };
 
   function draw(d) {
     const items = d.items;
@@ -90,6 +90,11 @@
   function watch(d) {
     if (!d || d.me.student) return;
     I.api("/api/watch/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+    // And for advisors and whoever watches attendance, a fresh read of
+    // Blackbaud's attendance list when the last one is a few hours old.
+    if (d.attendance) {
+      I.api("/api/class-attendance/refresh", {}).then((o) => { if (o && o.read && o.new) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+    }
     // And, for the people who run Courses & rosters, whether Blackbaud's
     // class rosters changed since the last compare (rosters.py).
     if ((d.tools || []).some((t) => t.key === "blackbaud")) {

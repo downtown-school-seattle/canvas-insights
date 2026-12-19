@@ -198,3 +198,27 @@ lets students and parents read grades directly:
 Insights reads a list only when someone runs the audit or makes the standing
 lists, and never keeps the grades. A list that can't be read makes Blackbaud
 pause the connection for a minute; try again after that.
+
+## A list for class attendance (optional)
+
+Class attendance (Support → Class attendance) reads absences and tardies
+from an **advanced list**, because Blackbaud's attendance endpoint gives
+absences one school level and one day at a time, and not by class:
+
+1. In Blackbaud, **Reporting → Manage lists → Add → Create advanced list**,
+   starting from the student and adding the attendance (absence) records for
+   their classes.
+2. One row per absence or tardy in a class: the student's email (or name),
+   the class (group or section name), the date, the attendance or excuse
+   type, and the term. Optional: the excuse category (excused or not) and the
+   section teacher's email. Filter it to this school year and current
+   students.
+3. Give the account Insights is connected with access to it, as for the lists
+   above.
+4. In Insights, **Class attendance → Setup**, choose the list, check the
+   columns and what each attendance type counts as, and set the lines.
+
+Insights reads the list at most every four hours, when someone who uses Class
+attendance opens Insights (or chooses **Read now**). It keeps each student's
+counts per class for this year and when they reached a line; not the days,
+the excuse types or any comments.

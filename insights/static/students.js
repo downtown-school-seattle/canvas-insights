@@ -39,7 +39,7 @@
   }
 
   function row(r) {
-    const main = [el("a", { href: r.href, class: "pr-text", text: r.text }), r.detail ? el("span", { class: "muted small", text: r.detail }) : null];
+    const main = [r.href ? el("a", { href: r.href, class: "pr-text", text: r.text }) : el("span", { class: "pr-text", text: r.text }), r.detail ? el("span", { class: "muted small", text: r.detail }) : null];
     if (r.answers && r.answers.length) {
       main.push(el("details", { class: "pr-answers" }, [el("summary", { text: "Read the answers" }),
         el("dl", { class: "answers" }, r.answers.flatMap((a) => [el("dt", { text: a.label }), el("dd", {}, a.value ? el("p", { class: "answer-text", text: a.value }) : el("p", { class: "muted", text: "No answer" }))]))]));
@@ -60,7 +60,8 @@
     if (d.classes.length) parts.push(el("div", { class: "pr-classes" }, [el("span", { class: "muted small", text: "Now taking" }), ...d.classes.map((c) => el("span", { class: "chip", text: c.name }))]));
     if (d.links.length) parts.push(el("p", { class: "pr-links" }, d.links.map((l) => el("a", { class: "control", href: l.href, text: l.text }))));
     parts.push(el("div", { class: "pr-grid" }, d.sections.map((sec) => el("section", { class: "sheet pad pr-sec pr-" + sec.key }, [
-      el("h2", { class: "sheet-h" }, el("a", { href: sec.href, text: sec.title })),
+      el("h2", { class: "sheet-h" }, sec.href ? el("a", { href: sec.href, text: sec.title }) : sec.title),
+      sec.note ? el("p", { class: "fine", text: sec.note }) : null,
       sec.rows.length ? el("ul", { class: "plain pr-rows" }, sec.rows.map(row)) : el("p", { class: "muted", text: sec.empty })]))));
     if (!d.sections.length) parts.push(el("p", { class: "muted", text: "Nothing in Insights about this student yet." }));
     view.replaceChildren(...parts);

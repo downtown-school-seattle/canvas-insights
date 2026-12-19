@@ -24,6 +24,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Counselors, students and teachers: college counseling](college-counseling.md)
 - [The academic support team, advisors, teachers and students: academic support plans](academic-support.md)
 - [Staff: one student at a glance](students-profiles.md)
+- [Advisors and the dean: keep an eye on class attendance](advisors-class-attendance.md)
 - [Registrars and admins: keep Canvas's courses in step with Blackbaud](courses-and-rosters.md)
 
 "Insights" is the default name of the link in Canvas's left-hand menu; if

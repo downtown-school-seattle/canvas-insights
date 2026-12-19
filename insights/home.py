@@ -248,10 +248,10 @@ def data():
     me = _me()
     today = _today()
     items: list[dict] = []
-    from . import canvas_tools, counseling, curriculum, eap, getting_started, records, recovery, rosters, transitions
+    from . import canvas_tools, class_attendance, counseling, curriculum, eap, getting_started, records, recovery, rosters, transitions
 
     for part in (lambda: _requests(me["id"], today), recovery.home_items, eap.home_items, counseling.home_items,
-                 curriculum.home_items, rosters.home_items, getting_started.home_items, transitions.home_items, records.home_items, canvas_tools.home_items,
+                 curriculum.home_items, rosters.home_items, getting_started.home_items, transitions.home_items, records.home_items, canvas_tools.home_items, class_attendance.home_items,
                  lambda: _evals(me["id"]), lambda: _planner(me["id"])):
         try:
             items += part()
@@ -270,7 +270,20 @@ def data():
     prefs = current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}
     return jsonify({"me": {"name": me["name"], "student": bool(session.get("student"))},
                     "today": str(today), "items": items, "tools": tools(), "summary": summary,
-                    "guide": not prefs.get("guide_seen")})
+                    "guide": not prefs.get("guide_seen"), "attendance": _attendance_stale()})
+
+
+def _attendance_stale() -> bool:
+    """Whether Home should ask for a fresh read of Blackbaud's attendance list."""
+    from . import class_attendance
+
+    try:
+        if not class_attendance.can_use():
+            return False
+        last = class_attendance._parse(class_attendance.config()["last_read"].get("at"))
+        return not last or (class_attendance._now() - last).total_seconds() >= class_attendance.REFRESH_HOURS * 3600
+    except Exception:  # noqa: BLE001
+        return False
 
 
 @bp.route("/api/home/guide", methods=["POST"])

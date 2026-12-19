@@ -9,6 +9,18 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Class attendance** (Support menu): each student's absences and tardies
+  in each class this year, read from a Blackbaud advanced list, with watch
+  and alert lines for each term (full-year terms start at twice the school's)
+  and for any class. Excused absences count or not; tardies can add up to an
+  absence. A student reaching a line shows on their advisor's Home, in the
+  summary email, on Home for the new **Attendance alerts** people, and on
+  their profile. Only counts are kept, not the days.
+
+  **Upgrading:** build the advanced list in Blackbaud (BLACKBAUD.md, "A list
+  for class attendance") and choose it on Class attendance → Setup. Name the
+  Attendance alerts people on Settings → Insights admins. *(Hudson)*
+
 - **Canvas tools** (Academics menu), for whoever looks after Canvas:
   - **Earlier courses for teachers.** Find a teacher and Insights suggests
     earlier years' Canvas courses with the same codes as what they teach

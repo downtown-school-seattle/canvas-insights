@@ -62,11 +62,12 @@ def viewer() -> dict:
     return {"id": settings_store.my_id(), "admin": admin, "support": admin or can("support"),
             "requests": admin or can("requests") or can("support"), "recovery": admin or can("recovery") or can("support"),
             "eap": admin or can("eap"), "planner": admin or can("planner") or can("support"),
-            "counseling": admin or can("counseling"), "on": {k: on(k) for k in settings_store.FEATURES}}
+            "counseling": admin or can("counseling"), "attendance": admin or settings_store.my_id() in settings_store.editor_ids("attendance"),
+            "on": {k: on(k) for k in settings_store.FEATURES}}
 
 
 def _broad(v: dict) -> bool:
-    return any(v[k] for k in ("admin", "support", "requests", "recovery", "eap", "planner", "counseling"))
+    return any(v[k] for k in ("admin", "support", "requests", "recovery", "eap", "planner", "counseling", "attendance"))
 
 
 def _advisor_of(sid: int) -> dict:
@@ -221,6 +222,14 @@ def _profile(sid: int):
             rows.sort(key=lambda r: (not r["upcoming"], r["when"] if r["upcoming"] else "", r["when"]), reverse=False)
             sections.append({"key": "requests", "title": "Absences and tests", "href": "/requests", "rows": rows[:12],
                              "empty": "No planned absences or accommodated tests."})
+
+    # Class attendance (from Blackbaud's list) ------------------------------------
+    if on.get("blackbaud"):
+        from . import class_attendance
+
+        sec = class_attendance.profile_section(sid, me, (session.get("user") or {}).get("email", ""), advisor)
+        if sec:
+            sections.append(sec)
 
     # Work recovery ------------------------------------------------------------
     if on.get("recovery"):

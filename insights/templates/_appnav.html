@@ -12,6 +12,7 @@
   {"key": "students", "group": "", "href": url_for('profile.page'), "text": "Students", "show": nav.students or current == 'students'},
   {"key": "support", "group": "support", "href": url_for('support.page'), "text": "Student support", "show": nav.admin or current == 'support'},
   {"key": "recovery", "group": "support", "href": url_for('recovery.page'), "text": "Work recovery", "show": nav.recovery or current == 'recovery'},
+  {"key": "attendance", "group": "support", "href": url_for('class_attendance.page'), "text": "Class attendance", "show": nav.attendance or current == 'attendance'},
   {"key": "eap", "group": "support", "href": url_for('eap.page'), "text": "Academic support", "show": nav.eap or current == 'eap'},
   {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
   {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},

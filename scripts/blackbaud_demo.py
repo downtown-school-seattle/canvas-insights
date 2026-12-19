@@ -92,3 +92,39 @@ def seed(app, fake) -> None:
                     section(701, 701, "CHEM", "Chemistry", "CHEM-3", 11, "1st Semester", chem + [taylor]),
                     section(711, 701, "CHEM", "Chemistry", "CHEM-3", 12, "2nd Semester", chem + [taylor])]
     sky.blocks = {601: "Block 2", 602: "Block 5", 701: "Block 3"}
+    _attendance(app, sky, today)
+
+
+def _attendance(app, sky, today) -> None:
+    """A Blackbaud list of absences and tardies by class, for Class attendance."""
+    from datetime import timedelta
+
+    from scripts.planner_demo import STUDENTS
+
+    store = app.extensions["request_store"]
+    days = [today - timedelta(days=n) for n in range(1, 60) if (today - timedelta(days=n)).weekday() < 5]
+    plan = {  # email -> [(class, term, unexcused, excused, tardies)]
+        "mayao28@example.org": [("Chemistry - 3", "1st Semester", 4, 2, 1), ("English 10 - 1", "Full Year", 3, 1, 0)],
+        "jordane28@example.org": [("Algebra 1 - 2", "1st Semester", 3, 1, 4), ("Spanish 2 - 1", "Full Year", 2, 0, 0)],
+        "priyar29@example.org": [("World History - 2", "Full Year", 6, 3, 2)],
+        "theol27@example.org": [("Physics - 1", "1st Semester", 1, 1, 0)],
+        "samw30@example.org": [("Biology - 4", "1st Semester", 2, 0, 3)],
+    }
+    names = {s["email"]: s["name"] for s in STUDENTS}
+    rows, i = [], 0
+    for email, classes in plan.items():
+        for cls, term, unex, exc, tard in classes:
+            for kind, n in (("Unexcused", unex), ("Excused - Illness", exc), ("Tardy", tard)):
+                for _ in range(n):
+                    rows.append({"Student Email": email, "Student Name": names.get(email, ""), "Group Name": cls,
+                                 "Calendar Date": str(days[(i * 3) % len(days)]), "Attendance Type": kind, "Term": term,
+                                 "Teacher Email": "taylor@example.org" if cls.startswith(("Chemistry", "Algebra")) else ""})
+                    i += 1
+    rows.append({"Student Email": "mayao28@example.org", "Student Name": "Maya Okafor", "Group Name": "Chemistry - 3",
+                 "Calendar Date": str(days[0]), "Attendance Type": "Field Trip", "Term": "1st Semester", "Teacher Email": ""})
+    sky.lists = {**getattr(sky, "lists", {}), 801: {"name": "Class attendance (absences and tardies)", "rows": rows}}
+    if store.get("app_meta", "class_attendance") is None:
+        store.put("app_meta", "class_attendance", {
+            "list": {"list_id": 801, "name": "Class attendance (absences and tardies)", "columns": {}},
+            "rule": {"watch": 4, "alert": 6, "excused": True, "tardies": 3},
+            "terms": {"1st Semester": {"watch": 4, "alert": 6}, "Full Year": {"watch": 8, "alert": 12}}})
