@@ -9,6 +9,17 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Course rollover** (Academics menu): every course of a year with what it
+  has and what it'll start with. Teachers can choose (last year's course,
+  one of their own, or nothing), with **Ask teachers first** so Courses &
+  rosters leaves new courses empty until they do. Every copy, including
+  Courses & rosters', now moves due dates to the new course's dates, and is
+  followed to done or failed. Rollover never creates courses or changes
+  enrollments, and copies only into empty courses.
+
+  **Upgrading:** if the API key enforces scopes, add
+  `url:GET|/api/v1/courses/:course_id/content_migrations/:id`. *(Hudson)*
+
 - **Class attendance** (Support menu): each student's absences and tardies
   in each class this year, read from a Blackbaud advanced list, with watch
   and alert lines for each term (full-year terms start at twice the school's)

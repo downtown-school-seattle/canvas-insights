@@ -15,6 +15,7 @@ which.
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
 - [Student support](#student-support)
+- [Course rollover: what next year's courses start with](#course-rollover-what-next-years-courses-start-with)
 - [Class attendance: absences by class, with lines that alert advisors](#class-attendance-absences-by-class-with-lines-that-alert-advisors)
 - [Students: one student at a glance](#students-one-student-at-a-glance)
 - [Work recovery](#work-recovery)
@@ -146,6 +147,34 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   failing) or, for choices to look over, marked done by an admin. Logo and
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
+
+## Course rollover: what next year's courses start with
+
+Under Academics → **Course rollover**. Works on the Canvas courses in a
+year's terms (the ones Courses & rosters uses), alongside Courses &
+rosters: it never creates, renames or deletes a course or changes who's in
+one, and copies only into a course with no modules or assignments that isn't
+getting a blueprint.
+
+* **Every course** (Insights admins, the Canvas tools and Courses & rosters
+  people): each course of the year with its content (empty, copying, copied,
+  copy failed, has content, gets its blueprint), its teachers, and what it'll
+  start with: its teacher's choice, else last year's course of the same code.
+  Tick empty courses and **Copy**. Copies are followed to done or failed; a
+  failed one shows on Home and can be ticked again.
+* **Ask teachers first** (per year, with a date): Courses & rosters then
+  leaves that year's new courses empty, and teachers see "Choose what your
+  courses start with" on Home. Each picks last year's course (the school's
+  choice), one of their own earlier courses, or nothing; copying from their
+  own course they can do at once (**Copy it now**). The rest are copied from
+  Every course.
+* **Dates move.** Every copy, Rollover's or Courses & rosters', shifts due
+  and availability dates from the old course's start and end to the new
+  one's (`date_shift_options`). If either course has no dates, they're
+  removed (or kept, a setting), so nothing arrives due last year.
+* Kept: `app_meta/rollover`, `rollover_choices`, `rollover_copies` (source,
+  migration, state, how dates moved, who), `rollover_targets` (the year's
+  courses and teachers, for Home).
 
 ## Canvas tools: earlier courses for teachers, and a check-up
 
@@ -727,7 +756,10 @@ a Canvas admin role, since changes are made with their own Canvas sign-in.
   * **Copy last year's course.** A new course without a blueprint can start
     with the content of the newest Canvas course outside this year's terms
     with the same course code. The change names the course it copies from.
-    A copy can't be undone (the course can be deleted in Canvas).
+    Due dates move from the old course's dates to the new one's (see Course
+    rollover). It follows a teacher's choice on Course rollover, and doesn't
+    copy at all for a year whose teachers choose first. A copy can't be
+    undone (the course can be deleted in Canvas).
   * **Term dates.** One-term courses open and close with their Blackbaud
     term's dates (Canvas's "restrict to course dates").
   * **Tell teachers.** After applying, **Preview the messages** shows one

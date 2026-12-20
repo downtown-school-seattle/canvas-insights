@@ -295,6 +295,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.account_users: list[dict] = []
         self.blueprint_links: dict[int, list[int]] = {}   # blueprint course id -> linked course ids
         self.migrations: list[tuple] = []                 # (kind, course id, detail)
+        self.migration_forms: list[dict] = []             # each course copy's settings
+        self.migration_states: dict[int, str] = {}        # migration id -> workflow_state (default completed)
 
     # -- helpers -----------------------------------------------------------
     def sign_launch(self, nonce: str, **overrides) -> str:
@@ -436,6 +438,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
                                 "term": d.get("term") or {}})
             return self._paged(request, out)
 
+        if m := re.fullmatch(r"/api/v1/courses/\d+/content_migrations/(\d+)", path):
+            mid = int(m.group(1))
+            return self._response(request, 200, {"id": mid, "workflow_state": self.migration_states.get(mid, "completed")})
         m = re.match(r"/api/v1/courses/(\d+)", path)
         cid_in_path = int(m.group(1)) if m else COURSE_ID
         if cid_in_path not in self.courses:
@@ -537,7 +542,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.next_id += 1
             c = {"id": self.next_id, "name": form["course[name]"], "course_code": form.get("course[course_code]", ""),
                  "sis_course_id": form.get("course[sis_course_id]", ""),
-                 "enrollment_term_id": int(form.get("course[term_id]") or 0), "workflow_state": "unpublished"}
+                 "enrollment_term_id": int(form.get("course[term_id]") or 0), "workflow_state": "unpublished",
+                 "start_at": form.get("course[start_at]"), "end_at": form.get("course[end_at]")}
             self.courses[c["id"]] = self.blank_course(c)
             return ok(c)
         if (m := re.fullmatch(r"/api/v1/courses/(\d+)/sections", path)) and request.method == "POST":
@@ -611,6 +617,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             return ok({"id": len(self.migrations)})
         if (m := re.fullmatch(r"/api/v1/courses/(\d+)/content_migrations", path)) and request.method == "POST":
             self.migrations.append(("copy", int(m.group(1)), form.get("settings[source_course_id]")))
+            self.migration_forms.append(dict(form))
             return ok({"id": len(self.migrations), "workflow_state": "running"})
         if path == f"/api/v1/accounts/{ACCOUNT_ID}/users" and request.method == "POST":
             self.next_id += 1

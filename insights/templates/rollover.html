@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Course rollover · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery canvas-tools rollover-page" id="app">
+  {% set current = "rollover" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Course rollover</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Course rollover" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Rollover only copies content into empty courses. It never creates, renames or deletes a course, or changes who's in one: Courses &amp; rosters does that, from Blackbaud. Copies are made in Canvas with the sign-in of whoever starts them.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='rollover.js') }}" defer></script>
+{% endblock %}
