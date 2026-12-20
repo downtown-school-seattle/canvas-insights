@@ -241,6 +241,47 @@ can change the 4-year planner's settings.
 * Kept (`app_meta/catalog`): the cover, the year, what's left out, the link's
   token.
 
+## AI use disclosures on assignments
+
+The school's AI use disclosure form, built into Canvas assignments, in place
+of a box students copy into their work.
+
+- **Asking for it**: at the bottom of an assignment's **Edit** page in
+  Canvas, a teacher ticks **Ask students for an AI use disclosure** (a new
+  assignment is saved first). Or, in Insights in the course, **AI
+  disclosures** → tick the assignments. Quizzes and discussions work the same.
+- **Filling it in**: students see the form at the bottom of the assignment:
+  **No AI tools were used**, or one row per tool (the tool, what they used it
+  for, a link if there is one), with what the disclosure covers, then they
+  sign by typing their name (the date is added). After they submit, Canvas
+  reloads the page and the form asks for it straight away. They can change
+  it until the work is graded. For group work, each member fills in their
+  own.
+- **In SpeedGrader**: each disclosure (and each change) is also posted as a
+  comment on the student's submission, from their own Canvas account, so it
+  sits beside the work and stays in Canvas.
+- **Who has**: Insights in the course → **AI disclosures** lists each
+  assignment that asks for one, with who filled it in, who submitted without
+  one and who hasn't submitted yet, what each student wrote, and how many
+  used AI.
+- **Reminders**: tick students (those who submitted without one are ticked
+  already) and **Remind**: a Canvas message from the teacher to each, shown
+  before it's sent. **Remind automatically** (on unless the teacher turns it
+  off, per assignment) emails a student the morning after Insights sees they
+  submitted without one, once; this needs "Messages and calendar invites to
+  students" on and the sending account. Insights keeps no one's Canvas
+  sign-in, so it can't check Canvas overnight: it knows about a submission
+  when the student is on the assignment page, or when the teacher opens the
+  course in Insights. Students also see it on their Home.
+- **The wording**: Settings → **AI use disclosures** has every line of the
+  form (title, the two choices, column names and examples, what it covers,
+  the signature and group-work notes) for admins and the people they name;
+  an empty box keeps the default, which follows the school's 2026–27 form.
+
+Kept: which assignments ask for one, what each student wrote with their
+typed name and when, and who submitted without one until they fill it in.
+Switch it off in Settings → Insights admins.
+
 ## Test & project calendar: busy days, before they happen
 
 Under Academics → **Test & project calendar**, for all staff.

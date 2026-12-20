@@ -163,6 +163,11 @@ class SchoolSettings:
     # Academic support: teachers of a student on a plan read the whole plan
     # (not the family log or the team's own notes) and add quick notes.
     eap_teachers_see: bool = True
+    # AI use disclosures: the form's wording, as JSON (disclosures.py fills
+    # in anything not set), and whether students who submitted without one
+    # get a reminder the next morning.
+    ai_form: str = ""
+    ai_reminders: bool = True
     # Canvas courses that don't make a student current: one that never ends
     # (a Health or advisory course students stay in after they leave).
     not_current_courses: tuple[int, ...] = ()

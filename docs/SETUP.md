@@ -193,6 +193,17 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
      (`pip install -r requirements.txt`), and paste what it prints.
 4. (The custom fields in that configuration matter: if you ever change the
    key, keep them.)
+
+   The configuration puts Insights in four places in Canvas: the course
+   menu (teachers only), the left-hand menu, and two for **AI use
+   disclosures**: the bottom of each assignment, quiz and discussion page
+   (`assignment_view`, for everyone in the course; it shrinks to nothing on
+   pages that don't ask for a disclosure) and the bottom of their Edit pages
+   (`assignment_edit`, where teachers switch it on). A key set up before
+   these were added: open it (**Edit**) and **Save** so Canvas reads the
+   configuration again (with **Paste JSON**, paste the new output first).
+   To leave AI use disclosures out, switch them off in Settings → Insights
+   admins: the spaces then stay empty.
 5. **Save**, then switch the key **ON**.
 6. Note its **client ID**.
 

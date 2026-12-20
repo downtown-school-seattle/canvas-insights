@@ -76,6 +76,14 @@ GROUPS = [
         ("/demo/calendar", "Taylor, a teacher", "Test & project calendar",
          "Major work due each school day by class year, the days students have too much, and Try a date before "
          "setting a test's due date.", False),
+        ("/demo/ai-disclosure", "Gray, a student", "AI use disclosure",
+         "At the bottom of an assignment that asks for one: the school's form, “no AI tools” or a row per tool, signed "
+         "by typing a name. A copy goes into SpeedGrader as the student's comment.", False),
+        ("/demo/ai-disclosure/teacher", "Taylor, a teacher", "AI use disclosure",
+         "At the bottom of an assignment's Edit page: ask for a disclosure, and remind students automatically.", False),
+        ("/demo/ai-disclosures", "Taylor, a teacher", "AI use disclosures",
+         "In the course's Insights: who filled it in, who submitted without one and who hasn't submitted, what each "
+         "wrote, and a reminder to those missing.", False),
         ("/demo/course-setup", "Avery, an administrator", "Course setup",
          "The school's checklist for getting a course ready: teachers see it as Setup in each course's Insights, "
          "Insights checks what it can in Canvas, and you follow every course and remind teachers.", True),

@@ -1676,3 +1676,24 @@ li.is-done .todo-name, li.is-done > .todo-main > span:first-child { transition: 
 .spread-median { fill: var(--graphite); }
 .spread-med { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--graphite-soft); min-width: 3.2em; }
 .spread-cell { white-space: nowrap; }
+/* AI disclosures tab (ai_disclosures_tab.js) */
+.aidt-head h2 { margin: 4px 0 4px; }
+.aidt-head p { max-width: 75ch; }
+.aidt-pick { margin: 0 0 16px; }
+.aidt-pick > summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.aidt-list { columns: 2 260px; margin: 8px 0; }
+.aidt-list li { break-inside: avoid; padding: 2px 0; }
+.aidt-counts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.aidt-c { font-size: var(--fs-sm); padding: 1px 8px; border-radius: 999px; background: var(--paper-deep); color: var(--graphite-soft); }
+.aidt-c.ok { background: var(--green-wash, var(--paper-deep)); color: var(--green); }
+.aidt-c.due { background: var(--red-wash); color: var(--red); }
+.aidt-state { font-size: var(--fs-sm); }
+.aidt-state-disclosed { color: var(--green); }
+.aidt-state-missing { color: var(--red); font-weight: 600; }
+.aidt-state-not_submitted { color: var(--pencil); }
+.aidt-tools > summary { cursor: pointer; }
+.aidt-tools li { padding: 2px 0; font-size: var(--fs-md); }
+.aidt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+.aidt-preview { margin-top: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+.aidt-msg { padding: 10px 12px; background: var(--sheet); border-radius: 6px; border: 1px solid var(--rule); white-space: pre-wrap; font-size: var(--fs-md); }
+.aidt-msg p { margin: 6px 0 0; }

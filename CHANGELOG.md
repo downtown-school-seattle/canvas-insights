@@ -9,6 +9,21 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **AI use disclosures on assignments**: the school's AI use disclosure form
+  inside Canvas. Teachers ask for it at the bottom of an assignment's Edit
+  page (or several at once in Insights in the course); students fill it in at
+  the bottom of the assignment, "no AI tools" or a row per tool, signed by
+  typing their name, and can change it until it's graded. Each disclosure
+  goes into SpeedGrader as a comment from the student. Insights in the course
+  has an **AI disclosures** tab: who filled it in, who submitted without one,
+  who hasn't submitted, what each wrote, and a reminder to those missing (a
+  Canvas message from the teacher, previewed first). Students who submit
+  without one get an email the next morning, once, if the school allows
+  messages to students. Admins edit the form's wording in Settings → AI use
+  disclosures. **Setup**: the LTI key gains two placements (assignment pages
+  and their Edit pages): open the key in Canvas and Save so it reads the
+  configuration again. No new API scopes. *(Hudson)*
+
 - **Scores on the Grading tab**: each assignment gets a small chart of how
   the class did, how many scores fell in each 5% band (red below the
   school's low-grade line), with the median marked, on one scale for the

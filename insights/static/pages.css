@@ -329,3 +329,37 @@ ul.procs > li { margin: 4px 0; }
 .ts-table > summary { cursor: pointer; color: var(--ink); font-size: var(--fs-sm); }
 .ts-loading { height: 160px; border-radius: 8px; background: linear-gradient(90deg, var(--paper-deep), var(--sheet), var(--paper-deep)); background-size: 200% 100%; }
 @media (prefers-reduced-motion: no-preference) { .ts-loading { animation: ts-shimmer 1.4s linear infinite; } @keyframes ts-shimmer { to { background-position: -200% 0; } } }
+
+/* --- AI use disclosure, inside Canvas's assignment page (ai_disclosure.js) ---------------
+   It sits under Canvas's own content, so it's a plain card on a transparent page. */
+body:has(> .aid) { background: transparent; margin: 0; }
+.aid { max-width: 760px; padding: 4px 2px 2px; }
+.aid:empty { display: none; }
+.aid-card { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); padding: 16px 18px; }
+.aid-card.is-due { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
+.aid-h { font: 600 var(--fs-lg)/1.25 var(--serif); margin: 0 0 6px; }
+.aid-due { margin: 0 0 10px; font-weight: 600; color: var(--ink); }
+.aid-intro, .aid-cover { color: var(--graphite-soft); font-size: var(--fs-md); margin: 0 0 12px; max-width: 70ch; }
+.aid-pick { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
+.aid-choice { align-items: flex-start; font-weight: 600; }
+.aid-choice input { margin-top: 4px; }
+.aid-used { margin: 0 0 12px 26px; }
+.aid-rows { display: grid; gap: 10px; margin-bottom: 8px; }
+.aid-row { position: relative; border: 1px solid var(--rule); border-radius: 8px; padding: 10px 40px 10px 12px; margin: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.2fr); gap: 8px 12px; background: var(--paper); }
+.aid-row label { display: grid; gap: 3px; font-size: var(--fs-sm); color: var(--graphite-soft); }
+.aid-row input, .aid-row textarea { width: 100%; font: inherit; font-size: var(--fs-md); }
+.aid-row textarea { resize: vertical; min-height: 2.6em; }
+.aid-x { position: absolute; top: 6px; right: 6px; }
+.aid-sign { display: grid; gap: 4px; max-width: 26rem; margin: 0 0 12px; }
+.aid-sign label { font-weight: 600; }
+.aid-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.aid-done > p { margin: 0 0 6px; }
+.aid-ok { color: var(--green); font-weight: 600; }
+.aid-tools li { padding: 4px 0; border-top: 1px solid var(--rule); }
+.aid-teacher { display: grid; gap: 10px; }
+.aid-switch { align-items: flex-start; }
+.aid-switch input { margin-top: 4px; }
+.aid-sum, .aid-note { margin: 0; color: var(--graphite-soft); font-size: var(--fs-md); }
+@media (max-width: 640px) { .aid-row { grid-template-columns: 1fr; } .aid-used { margin-left: 0; } }
+.aid .status:empty, .aidt-actions .status:empty { display: none; }
