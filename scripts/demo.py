@@ -397,49 +397,6 @@ def _rollover_seed():
                              "Avery Admin", "rosters")
 
 
-def _calendar_seed():
-    """A read of every course's major work, as an admin's visit would make."""
-    from datetime import date, timedelta
-
-    from insights import workload
-    from scripts.planner_demo import STUDENTS
-
-    st = app.extensions["request_store"]
-    for s in STUDENTS:
-        d = st.get("planner_students", str(s["id"])) or {}
-        if not d:
-            st.put("planner_students", str(s["id"]), {"student_id": s["id"], "name": s["name"], "email": s["email"]})
-    ids = [s["id"] for s in STUDENTS]
-    t = date.today() + timedelta(days=(7 - date.today().weekday()) if date.today().weekday() >= 5 else 0)
-    monday = t - timedelta(days=t.weekday())
-    plan = [("Algebra 1", [TEACHER_ID], ids[:5], [(2, "Unit 3 test"), (9, "Systems project"), (16, "Quiz: inequalities")]),
-            ("Chemistry", [TEACHER_ID], ids[:4], [(2, "Lab report: reaction rates"), (11, "Unit 4 test")]),
-            ("English 10", [77], ids, [(2, "Essay: The Things They Carried"), (8, "Socratic seminar")]),
-            ("World History", [78], ids[1:], [(4, "DBQ essay"), (9, "Unit test: revolutions"), (18, "Research paper")]),
-            ("Spanish 2", [79], ids[2:], [(9, "Oral exam"), (15, "Chapter 5 test")])]
-    for n, (name, teachers, students, items) in enumerate(plan):
-        st.put(workload.COURSES, str(7000 + n), {"course_id": 7000 + n, "name": name, "code": "", "teacher_ids": teachers,
-                                                 "teachers": [], "students": students,
-                                                 "items": [{"id": i, "name": t, "due": str(monday + timedelta(days=d)), "group": ""}
-                                                           for i, (d, t) in enumerate(items)]})
-    with app.test_request_context():
-        st.put(*workload.META, {"limit": 3, "read_at": workload._now(), "by": "Avery Admin", "courses": len(plan)})
-
-
-@app.route("/demo/calendar")
-def demo_calendar():
-    _calendar_seed()
-    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/calendar")
-
-
-@app.route("/demo/course-setup")
-def demo_course_setup():
-    _rollover_seed()
-    fake.courses[COURSE_ID]["course"].update({"syllabus_body": "<p>Welcome to Algebra 1.</p>", "default_view": "modules"})
-    fake.courses[COURSE_ID]["modules"] = [{"id": 1, "name": "Unit 1: Linear equations", "published": True}]
-    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/course-setup")
-
-
 @app.route("/demo/rollover")
 def demo_rollover():
     _rollover_seed()
