@@ -1,0 +1,32 @@
+/* Course catalog: a document, on screen and on paper. */
+.catalog-doc { max-width: 780px; margin: 0 auto; padding: 24px 20px 60px; font-size: 15px; line-height: 1.55; }
+.cat-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 28px; }
+.cat-cover { border-bottom: 3px solid var(--brand, var(--ink)); padding-bottom: 18px; margin-bottom: 20px; }
+.cat-logo { max-height: 64px; max-width: 220px; display: block; margin-bottom: 12px; }
+.cat-school { margin: 0; color: var(--muted, #666); letter-spacing: .02em; }
+.cat-cover h1 { font-family: var(--serif, Georgia, serif); font-size: 2.2rem; margin: 4px 0 0; }
+.cat-year { color: var(--brand, var(--ink)); }
+.cat-intro p { margin: 0 0 10px; }
+.cat-toc { margin: 24px 0 32px; }
+.cat-toc h2, .cat-dept > h2 { font-family: var(--serif, Georgia, serif); font-size: 1.4rem; margin: 0 0 10px; }
+.cat-toc ol { columns: 2; padding-left: 1.2em; margin: 0; }
+.cat-dept { margin-top: 34px; }
+.cat-dept > h2 { border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.cat-course { margin: 18px 0; break-inside: avoid; }
+.cat-course h3 { font-size: 1.05rem; margin: 0 0 2px; }
+.cat-code { font-weight: 400; color: var(--muted, #666); font-size: .9em; margin-left: 6px; }
+.cat-facts { color: var(--muted, #555); font-size: .9em; margin: 0 0 6px; }
+.cat-course p { margin: 0 0 6px; }
+.cat-units, .cat-note { font-size: .92em; }
+.cat-req { border-collapse: collapse; width: 100%; }
+.cat-req th, .cat-req td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.cat-foot { margin-top: 40px; color: var(--muted, #666); font-size: .85em; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .catalog-doc { max-width: none; padding: 0; font-size: 11pt; }
+  .cat-dept { break-before: page; }
+  .cat-toc ol { columns: 2; }
+  a { color: inherit; text-decoration: none; }
+  @page { margin: 2cm; }
+}

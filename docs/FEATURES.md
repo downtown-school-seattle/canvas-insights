@@ -15,6 +15,7 @@ which.
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
 - [Student support](#student-support)
+- [Course catalog: the program of studies](#course-catalog-the-program-of-studies)
 - [Test & project calendar: busy days, before they happen](#test--project-calendar-busy-days-before-they-happen)
 - [Course setup: the school's checklist, inside each course](#course-setup-the-schools-checklist-inside-each-course)
 - [Course rollover: what next year's courses start with](#course-rollover-what-next-years-courses-start-with)
@@ -149,6 +150,29 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   failing) or, for choices to look over, marked done by an admin. Logo and
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
+
+## Course catalog: the program of studies
+
+Under Academics → **Course catalog**, for Insights admins and the people who
+can change the 4-year planner's settings.
+
+* **Made from what Insights keeps.** Courses come from the 4-year planner's
+  course list (what students plan from: code, name, department, credits,
+  lab, level, what it comes after, notes; courses not offered or taken before
+  joining are left out), and each course's description and units from Scope
+  & sequence (this year's page). Departments follow the graduation
+  requirements' order, which close the catalog.
+* **The editor**: title, the year it's for, an introduction, and which
+  departments and courses are in it; courses without a description are
+  flagged, with where teachers write them.
+* **The catalog** (`/catalog/view`): a print-ready page with the school's
+  logo and colour, contents, each department on its own page when printed.
+  **Print or save as PDF**.
+* **A link for families** (`/catalog/p/<token>`): readable without signing
+  in, and only the catalog; a new link turns the old one off, and it can be
+  turned off. Not indexed by search engines.
+* Kept (`app_meta/catalog`): the cover, the year, what's left out, the link's
+  token.
 
 ## Test & project calendar: busy days, before they happen
 

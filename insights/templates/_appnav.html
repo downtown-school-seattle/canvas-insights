@@ -17,6 +17,7 @@
   {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
   {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
   {"key": "scheduler", "group": "academics", "href": url_for('scheduler.page'), "text": "Scheduler", "show": nav.scheduler or current == 'scheduler'},
+  {"key": "catalog", "group": "academics", "href": url_for('catalog.editor'), "text": "Course catalog", "show": nav.catalog or current == 'catalog'},
   {"key": "workload", "group": "academics", "href": url_for('workload.page'), "text": "Test & project calendar", "show": nav.workload or current == 'workload'},
   {"key": "course_setup", "group": "academics", "href": url_for('course_setup.page'), "text": "Course setup", "show": nav.course_setup or current == 'course_setup'},
   {"key": "rollover", "group": "academics", "href": url_for('rollover.page'), "text": "Course rollover", "show": nav.rollover or current == 'rollover'},

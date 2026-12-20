@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Course catalog · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery canvas-tools catalog-page" id="app">
+  {% set current = "catalog" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Course catalog</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Course catalog" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Courses come from the 4-year planner's course list (Settings → 4-year planner), and descriptions and units from Scope &amp; sequence: change them there and the catalog follows.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='catalog.js') }}" defer></script>
+{% endblock %}

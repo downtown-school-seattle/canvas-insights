@@ -9,6 +9,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Teachers: choose what your new courses start with](teachers-course-rollover.md)
 - [Teachers: get your course ready with Setup](teachers-course-setup.md)
 - [Teachers: plan tests and projects around busy days](teachers-test-calendar.md)
+- [Registrar: make the course catalog](registrar-course-catalog.md)
 - [Admins: write the course setup checklist and follow every course](admins-course-setup.md)
 - [Registrar and dean: graduation audit, course requests and academic standing](registrar-records.md)
 - [Students: plan an absence](students-planned-absence.md)
