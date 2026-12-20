@@ -9,28 +9,6 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
-- **New staff onboarding** in Arrivals & exits: a checklist for each
-  teacher or staff member joining, with what Insights sees in Canvas
-  (account, courses, earlier-course access, course setup progress), a
-  mentor, sign-offs, and 30/60/90-day check-ins that remind the mentor on
-  Home. *(Hudson)*
-
-- **Test & project calendar** (Academics menu, all staff): major work
-  (summative, as Insights already marks it) due each school day by class
-  year, the days students have three or more, and **Try a date** to check a
-  due date before setting it. Read from Canvas every 12 hours by someone with
-  an account-wide sign-in; keeps assignment names, dates and enrollments, no
-  grades. No new Canvas scopes. *(Hudson)*
-
-- **Course setup** (Academics menu, and **Setup** in each course's
-  Insights): the school's checklist for getting a course ready. Insights
-  checks what it can in Canvas with the teacher's sign-in (syllabus, home
-  page, a published module, grading scheme, weights, published) and
-  teachers tick the rest, with help and a link to where to do each. With a
-  date, the tab opens first and Home lists courses with items left. Admins
-  see every course's progress and can remind teachers (a preview first).
-  No new Canvas scopes. *(Hudson)*
-
 - **Course rollover** (Academics menu): every course of a year with what it
   has and what it'll start with. Teachers can choose (last year's course,
   one of their own, or nothing), with **Ask teachers first** so Courses &
