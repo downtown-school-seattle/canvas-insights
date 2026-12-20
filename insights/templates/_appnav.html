@@ -61,4 +61,6 @@
   <button type="button" id="navRefresh" class="nav-refresh{% if not nav.students %} nav-end{% endif %}" title="Get the latest without leaving this page">Refresh</button>
   {% if nav.share %}<button type="button" id="navShare" class="nav-refresh" data-canvas="{{ nav.share.canvas }}" data-launch="{{ nav.share.launch }}" title="Copy a link to this page that opens in Canvas">Copy link</button>{% endif %}
   <a id="settingsLink" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
+  {% set who = ((session.get('user') or {}).get('name') or '').split() %}
+  {% if session.get('user') %}<a class="nav-me" href="{{ url_for('prefs.page') }}"{% if current == 'me' %} aria-current="page"{% endif %} title="Your settings: appearance, email, guides"><span class="avatar" aria-hidden="true">{{ (who[0][:1] if who else '?') ~ (who[-1][:1] if who|length > 1 else '') }}</span><span class="visually-hidden">Your settings</span></a>{% endif %}
 </nav>

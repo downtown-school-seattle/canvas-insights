@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Your settings** (your initials, top right): light, dark or your device's
+  colours; larger text; compact lists; the summary email and guides. Across
+  Insights: named colours instead of ~150 typed-in ones, status badges with
+  an icon as well as a colour, stronger focus outlines, reduced motion when
+  your device asks, and a favicon (the school's logo if set). *(Hudson)*
+
 - **Course catalog** (Academics menu): the program of studies from the
   4-year planner's course list and Scope & sequence descriptions and units.
   A print-ready page (save as PDF) with the school's look, and an optional

@@ -3,7 +3,7 @@
 .cat-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 28px; }
 .cat-cover { border-bottom: 3px solid var(--brand, var(--ink)); padding-bottom: 18px; margin-bottom: 20px; }
 .cat-logo { max-height: 64px; max-width: 220px; display: block; margin-bottom: 12px; }
-.cat-school { margin: 0; color: var(--muted, #666); letter-spacing: .02em; }
+.cat-school { margin: 0; color: var(--muted, var(--pencil)); letter-spacing: .02em; }
 .cat-cover h1 { font-family: var(--serif, Georgia, serif); font-size: 2.2rem; margin: 4px 0 0; }
 .cat-year { color: var(--brand, var(--ink)); }
 .cat-intro p { margin: 0 0 10px; }
@@ -14,16 +14,16 @@
 .cat-dept > h2 { border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
 .cat-course { margin: 18px 0; break-inside: avoid; }
 .cat-course h3 { font-size: 1.05rem; margin: 0 0 2px; }
-.cat-code { font-weight: 400; color: var(--muted, #666); font-size: .9em; margin-left: 6px; }
+.cat-code { font-weight: 400; color: var(--muted, var(--pencil)); font-size: .9em; margin-left: 6px; }
 .cat-facts { color: var(--muted, #555); font-size: .9em; margin: 0 0 6px; }
 .cat-course p { margin: 0 0 6px; }
 .cat-units, .cat-note { font-size: .92em; }
 .cat-req { border-collapse: collapse; width: 100%; }
 .cat-req th, .cat-req td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
-.cat-foot { margin-top: 40px; color: var(--muted, #666); font-size: .85em; }
+.cat-foot { margin-top: 40px; color: var(--muted, var(--pencil)); font-size: .85em; }
 @media print {
   .no-print { display: none !important; }
-  body { background: #fff; }
+  body { background: var(--sheet); }
   .catalog-doc { max-width: none; padding: 0; font-size: 11pt; }
   .cat-dept { break-before: page; }
   .cat-toc ol { columns: 2; }

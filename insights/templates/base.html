@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ ui.theme if ui else 'light' }}" data-text="{{ ui.text if ui else 'normal' }}" data-density="{{ ui.density if ui else 'comfortable' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Insights{% endblock %}</title>
   <meta name="insights-user" content="{{ (session.get('user') or {}).get('canvas_user_id', '') }}">
+  <link rel="icon" href="{{ brand.logo if brand and brand.logo else url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   {% if brand and brand.theme %}<link rel="stylesheet" href="{{ brand.theme }}">{% endif %}
   <script src="{{ url_for('static', filename='common.js') }}" defer></script>
