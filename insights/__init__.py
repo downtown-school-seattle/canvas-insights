@@ -15,7 +15,7 @@ import requests
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
+from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, workload, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
                getting_started, profile, records, recovery, rosters, schedule_versions, scheduler, settings_page, setup_check, support, term_end, transitions, usage,
                watch, web)
 from .google import make_calendar, make_drive
@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
                recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, setup_check.bp, usage.bp, cleanup.bp, web.bp,
                watch.bp, scheduler.bp, schedule_versions.bp, blackbaud.bp, rosters.bp, attendance.bp, changes.bp,
-               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp):
+               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp, workload.bp):
         app.register_blueprint(bp)
 
     # A switched-off part of Insights: its pages say so and its API refuses.
@@ -256,7 +256,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                 return False
 
         return {"brand": brand, "nav": {"transitions": launched and sees_transitions(), "records": launched and sees_records(),
-                        "canvas_tools": launched and sees_canvas_tools(), "attendance": launched and on("blackbaud") and sees_attendance(), "rollover": launched and sees_rollover(), "course_setup": launched and sees_canvas_tools(), "admin": admin and on("support"), "staff": (admin or bool(session.get("staff"))) and on("curriculum"),
+                        "canvas_tools": launched and sees_canvas_tools(), "attendance": launched and on("blackbaud") and sees_attendance(), "rollover": launched and sees_rollover(), "course_setup": launched and sees_canvas_tools(), "workload": launched and not session.get("student"), "admin": admin and on("support"), "staff": (admin or bool(session.get("staff"))) and on("curriculum"),
                         "settings": can_change_settings(), "planner": sees_planner() and on("planner"),
                         "evals": sees_evals() and on("evals"), "home": launched,
                         "requests": on("absences") or on("bookings"),
@@ -288,7 +288,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
         if request.path.startswith(("/api/", "/courses/", "/home", "/support", "/requests", "/curriculum", "/evals", "/planner",
-                                     "/recovery", "/counseling", "/eap", "/students", "/usage", "/settings", "/scheduler", "/blackbaud", "/transitions", "/records", "/canvas", "/attendance", "/rollover", "/course-setup",
+                                     "/recovery", "/counseling", "/eap", "/students", "/usage", "/settings", "/scheduler", "/blackbaud", "/transitions", "/records", "/canvas", "/attendance", "/rollover", "/course-setup", "/calendar",
                                      "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
