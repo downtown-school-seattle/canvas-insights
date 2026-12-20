@@ -283,3 +283,49 @@ ul.procs > li { margin: 4px 0; }
 .tcard .check { margin: 10px 0 4px; }
 .req-form { padding-top: 14px; }
 .req-form .checks .check { padding: 3px 0; }
+
+/* --- Term at a glance (term_strip.js) ---------------------------------------------
+   One hue per row's job: absences in graphite, missing work in correction red
+   (with its count written in), grades in ink, support plans in plum. Text stays
+   in the text colours. */
+.ts .sheet-h-row { align-items: center; }
+.ts-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-xs); color: var(--pencil); }
+.ts-key > span { display: inline-block; width: 10px; height: 10px; margin-left: 8px; border-radius: 2px; }
+.ts-key .k-abs { background: var(--graphite-soft); }
+.ts-key .k-miss { background: var(--red); }
+.ts-key .k-line { height: 2px; background: var(--ink); }
+.ts-key .k-dot { border-radius: 50%; background: var(--ink); opacity: .4; }
+.ts-key .k-ev { width: 8px; height: 8px; transform: rotate(45deg); background: var(--plum); border-radius: 1px; }
+.ts-chart { position: relative; overflow-x: auto; margin: 6px 0 4px; min-height: 120px; }
+.ts-svg { display: block; overflow: visible; outline-offset: 4px; }
+.ts-svg text { font-family: var(--sans); }
+.ts-month { font-size: var(--fs-xs); fill: var(--pencil); }
+.ts-label { font-size: var(--fs-xs); fill: var(--graphite-soft); font-weight: 600; }
+.ts-axis { font-size: var(--fs-xs); fill: var(--pencil); }
+.ts-val { font-size: var(--fs-xs); fill: var(--graphite); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ts-base { stroke: var(--rule); stroke-width: 1; }
+.ts-now { fill: var(--paper-deep); }
+.ts-cross { fill: var(--ink); opacity: .07; pointer-events: none; }
+.ts-abs { fill: var(--graphite-soft); }
+.ts-miss { fill: var(--red); }
+.ts-low { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.ts-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ts-dot { fill: var(--ink); opacity: .35; stroke: var(--sheet); stroke-width: 2; }
+.ts-dot.is-low { fill: var(--red); opacity: .6; }
+.ts-end { fill: var(--ink); stroke: var(--sheet); stroke-width: 2; }
+.ts-ev { fill: var(--plum); stroke: var(--sheet); stroke-width: 2; }
+.ts-ev-checkin { fill: var(--plum-wash); stroke: var(--plum); stroke-width: 1.5; }
+.ts-readout { min-height: 5.4em; margin: 4px 0 6px; padding: 8px 12px; border-radius: 8px; background: var(--paper-deep); font-size: var(--fs-sm); }
+.ts-tip { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.ts-tip strong { flex-basis: 100%; }
+.ts-tip strong { font-size: var(--fs-md); }
+.ts-tip-ev { color: var(--plum); }
+.ts-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 2px 20px; margin: 8px 0; }
+.ts-courses li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--rule); }
+.ts-courses li > span:first-child { flex: 1 1 auto; min-width: 7em; }
+.ts-c-grade { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ts-c-grade.is-low { color: var(--red); }
+.ts-table { margin: 4px 0 8px; }
+.ts-table > summary { cursor: pointer; color: var(--ink); font-size: var(--fs-sm); }
+.ts-loading { height: 160px; border-radius: 8px; background: linear-gradient(90deg, var(--paper-deep), var(--sheet), var(--paper-deep)); background-size: 200% 100%; }
+@media (prefers-reduced-motion: no-preference) { .ts-loading { animation: ts-shimmer 1.4s linear infinite; } @keyframes ts-shimmer { to { background-position: -200% 0; } } }

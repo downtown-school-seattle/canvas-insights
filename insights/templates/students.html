@@ -22,8 +22,9 @@
   <main id="view" hidden></main>
 
   <footer class="foot">
-    <p>Everything here comes from what Insights keeps, so it opens at once. Each part shows only what you'd see in that part of Insights; grades and missing work stay in Student support.</p>
+    <p>Everything here comes from what Insights keeps, so it opens at once; each part shows only what you'd see in that part of Insights. Term at a glance reads grades and missing work from Canvas as you, each time, and keeps none of it.</p>
   </footer>
 </div>
+<script src="{{ url_for('static', filename='term_strip.js') }}" defer></script>
 <script src="{{ url_for('static', filename='students.js') }}" defer></script>
 {% endblock %}
