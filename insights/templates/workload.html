@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Test &amp; project calendar · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery canvas-tools workload-page" id="app">
+  {% set current = "workload" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Test &amp; project calendar</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Calendar" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Major work is what Insights calls summative: a “(S)” title or the school's summative pattern. Read from Canvas every 12 hours by someone with an account-wide sign-in; Insights keeps assignment names, due dates and who's in each course, never submissions or grades.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='workload.js') }}" defer></script>
+{% endblock %}

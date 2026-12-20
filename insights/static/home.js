@@ -92,6 +92,7 @@
     I.api("/api/watch/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
     // And for advisors and whoever watches attendance, a fresh read of
     // Blackbaud's attendance list when the last one is a few hours old.
+    if (d.workload) I.api("/api/workload/read", { if_stale: true }).catch(() => {});
     if (d.attendance) {
       I.api("/api/class-attendance/refresh", {}).then((o) => { if (o && o.read && o.new) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
     }

@@ -15,6 +15,7 @@ which.
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
 - [Student support](#student-support)
+- [Test & project calendar: busy days, before they happen](#test--project-calendar-busy-days-before-they-happen)
 - [Course setup: the school's checklist, inside each course](#course-setup-the-schools-checklist-inside-each-course)
 - [Course rollover: what next year's courses start with](#course-rollover-what-next-years-courses-start-with)
 - [Class attendance: absences by class, with lines that alert advisors](#class-attendance-absences-by-class-with-lines-that-alert-advisors)
@@ -148,6 +149,26 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   failing) or, for choices to look over, marked done by an admin. Logo and
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
+
+## Test & project calendar: busy days, before they happen
+
+Under Academics → **Test & project calendar**, for all staff.
+
+* **Major work** is what Insights already calls summative (a "(S)" title or
+  the school's summative pattern on the title or group), published, with a
+  due date, from a week ago to eight weeks ahead.
+* **Each school day, by class year**: how many students have major work
+  due, and how many have a heavy day (3 or more by default; admins can
+  change it). A teacher also sees **Your students**. Choosing a day lists
+  what's due across courses and, for a teacher, which of their own students
+  have a heavy day and why.
+* **Try a date**: before setting a due date, how many of a course's
+  students already have major work that day, and who would reach the line.
+* **Reading.** Every course is read with an account-wide Canvas sign-in
+  (Insights admins and the Canvas tools people), when one of them opens the
+  calendar or Home and the last read is over 12 hours old, or **Read Canvas
+  now**. Kept (`workload_courses`): each course's name, teachers, student IDs
+  and its major assignments' names and dates. No submissions or grades.
 
 ## Course setup: the school's checklist, inside each course
 
