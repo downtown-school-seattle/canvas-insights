@@ -77,6 +77,16 @@ leaves the menu and its API refuses; its data stays until it's switched back on.
 Pages keep what they've read for a minute or two in the browser tab, so going
 back and forth doesn't wait on Canvas again; any change clears it.
 
+**Today, pins and putting things away.** Home opens with the date and what's
+due today or needs the person soon, then their pinned pages. Each waiting
+card has a **⋯** menu: **Done**, **Snooze until tomorrow**, **Snooze for a
+week**, or **Not mine**, with **Undo**. A card put away comes back when it
+changes (a new count or detail) or when its snooze ends; **put away** at the
+end of the list brings any back. Kept in `people_prefs.home_hidden`.
+**New in Insights** shows the newest changelog entries once, until **Got
+it** (the container now includes CHANGELOG.md). The summary email and guides
+choices moved to Your settings.
+
 ## Your settings and how Insights looks
 
 Everyone has **Your settings** (their initials, top right):
