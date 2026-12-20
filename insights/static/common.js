@@ -201,6 +201,12 @@
         location.replace(last.url);
         return true;
       }
+      // Otherwise the page they chose to start on (Your settings), if they can open it.
+      const start = (document.querySelector('meta[name="insights-start"]') || {}).content || "/home";
+      if (start !== "/home" && document.querySelector('.app-nav a[href="' + start + '"]:not([hidden])')) {
+        location.replace(start);
+        return true;
+      }
     }
     return false;
   }
@@ -246,7 +252,7 @@
     btn.addEventListener("click", () => {
       clearCache();
       try { sessionStorage.setItem(SPOT, JSON.stringify({ url: here(), y: Math.round(window.scrollY), at: Date.now() })); } catch (e) { /* blocked */ }
-      btn.disabled = true; btn.textContent = "Refreshing…";
+      btn.disabled = true; btn.classList.add("is-busy");
       location.reload();
     });
   }
@@ -298,7 +304,10 @@
     return el("div", { class: "field" }, [el("label", { for: id, text: label }), input, hint ? el("p", { class: "hint", text: hint }) : null]);
   }
   function copyText(text, button) {
-    const done = () => { const old = button.textContent; button.textContent = "Copied"; setTimeout(() => { button.textContent = old; }, 1500); };
+    const done = () => {
+      if (button.classList.contains("icon-btn")) { toast("Link copied."); return; }
+      const old = button.textContent; button.textContent = "Copied"; setTimeout(() => { button.textContent = old; }, 1500);
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => window.prompt("Copy:", text));
     else window.prompt("Copy:", text);
   }

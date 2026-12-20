@@ -19,8 +19,15 @@ bp = Blueprint("prefs", __name__)
 DEFAULTS = {"theme": "light", "text": "normal", "density": "comfortable", "start": "/home"}
 CHOICES = {"theme": ("light", "dark", "system"), "text": ("normal", "large", "larger"),
            "density": ("comfortable", "compact")}
-STARTS = ("/home", "/students", "/requests", "/support", "/curriculum", "/planner", "/calendar", "/transitions",
-          "/blackbaud", "/canvas", "/attendance", "/records", "/scheduler", "/counseling")
+
+
+def _pages() -> set[str]:
+    """Insights' own pages (one word after the slash): what can be a start page."""
+    import re
+
+    return {r.rule for r in current_app.url_map.iter_rules()
+            if "GET" in r.methods and not r.arguments and re.fullmatch(r"/[a-z-]+", r.rule)
+            and not r.rule.startswith(("/api", "/lti", "/oauth", "/demo", "/school"))}
 
 
 def _me() -> str:
@@ -85,7 +92,7 @@ def api():
                     return jsonify({"error": "bad", "message": f"Choose one of: {', '.join(allowed)}."}), 400
                 changes[k] = body[k]
         if "start" in body:
-            if body["start"] not in STARTS:
+            if body["start"] not in _pages():
                 return jsonify({"error": "bad", "message": "Choose a page from the list."}), 400
             changes["start"] = body["start"]
         if "pins" in body:

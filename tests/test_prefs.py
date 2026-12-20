@@ -19,3 +19,12 @@ def test_the_school_colour_has_a_dark_version(cmap_app):
     from insights import branding
 
     assert branding.lighten("#1f4e8c", 0.55).lower() != "#1f4e8c" and branding.darken("#1f4e8c", 0.72).startswith("#")
+
+
+def test_a_start_page_and_pins(admin):
+    assert admin.post("/api/prefs", {"start": "/calendar"}).get_json()["start"] == "/calendar"
+    assert admin.post("/api/prefs", {"start": "https://elsewhere.test"}).status_code == 400
+    assert admin.post("/api/prefs", {"start": "/api/prefs"}).status_code == 400
+    assert 'name="insights-start" content="/calendar"' in admin.get("/home").get_data(as_text=True)
+    out = admin.post("/api/prefs", {"pins": [{"href": "/planner", "text": "4-year plans"}, {"href": "javascript:x", "text": "bad"}]}).get_json()
+    assert out["pins"] == [{"href": "/planner", "text": "4-year plans"}]
