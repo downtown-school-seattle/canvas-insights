@@ -164,6 +164,8 @@
       el("p", { class: "back" }, el("a", { href: "#open", text: "← Every checklist" })),
       el("section", { class: "sheet pad" }, [
         el("p", { class: "lede", text: (c.kind === "exit" ? "Last day " : "First day ") + day(c.date) + ". " + done + " of " + c.steps.length + " steps done." }),
+        c.status !== "closed" && c.steps.every((s) => s.state === "done" || s.optional || s.state === "later")
+          ? el("p", { class: "all-done" }, [el("span", { "aria-hidden": "true", text: "✓ " }), "Everything that needs doing is done. Close the checklist when you're ready."]) : null,
         bar,
         c.note ? el("p", { class: "prose", text: c.note }) : null,
         el("ol", { class: "plain t-steps" }, c.steps.map(stepEl)),

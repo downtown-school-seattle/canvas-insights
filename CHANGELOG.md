@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Printing and Settings**: every page prints with the school's
+  letterhead and without controls (quick jump: Print this page). Settings
+  has a search box across every area, and admins see every change in one
+  list. *(Hudson)*
+
 - **Tables and phones**: sort any results table by any column; on phones,
   rows become cards, the menu is one swipeable row, and a tab bar has Home,
   Find, Requests and You. Loading shows the page's shape; "2 hours ago"

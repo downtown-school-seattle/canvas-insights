@@ -1517,3 +1517,34 @@ table.sums thead th { position: sticky; top: 0; z-index: 2; background: var(--sh
   .app-nav > * { flex: none; }
   .app-nav .nav-jump, .app-nav .icon-btn, .app-nav .nav-me, .app-nav #settingsLink { display: none; }
 }
+
+/* ---- Printing: a letterhead, no controls, nothing cut in half ------------------ */
+.print-head { display: none; }
+@media print {
+  :root, html[data-theme] { --paper: #fff; --sheet: #fff; --graphite: #111; --pencil: #444; --rule: #ccc; color-scheme: light; }
+  body { background: #fff; zoom: 1 !important; padding: 0 !important; font-size: 10.5pt; }
+  .print-head { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--brand, #1f4e8c); padding-bottom: 8px; margin-bottom: 14px; }
+  .print-head img { max-height: 36px; max-width: 160px; }
+  .print-school { font-weight: 700; }
+  .print-date { margin-left: auto; color: #444; font-size: 9pt; }
+  .app-nav, .tabbar, .views, .top-actions, .guide-panel, .gd-panel, .toast, .savebar, .activity, .activity-slow, .pal-backdrop,
+  .todo-more, .form-foot, .save-bar, .table-find, button, .control, input[type="search"], .no-print, .home-settings, .foot { display: none !important; }
+  .app { border-top: 0 !important; max-width: none; padding: 0; }
+  .sheet, .todo-card, table, tr, li, .cat-course, .t-step, .cs-item { break-inside: avoid; }
+  .sheet { box-shadow: none !important; border-color: #ccc !important; }
+  h1, h2, h3 { break-after: avoid; }
+  a { color: inherit; text-decoration: none; }
+  table.sums thead th { position: static; }
+  .state { border: 1px solid currentColor; background: none !important; }
+  @page { margin: 1.6cm; }
+}
+
+/* Settings search */
+.set-search { position: relative; margin: 6px 0 16px; }
+.set-search-in { width: 100%; padding: 9px 12px; border: 1px solid var(--rule-strong); border-radius: var(--radius); font: inherit; background: var(--sheet); color: var(--graphite); }
+.set-search-list { position: absolute; left: 0; right: 0; top: 44px; z-index: 30; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow); padding: 4px; }
+.set-search-list a { display: block; padding: 7px 10px; border-radius: 6px; text-decoration: none; }
+.set-search-list a:hover, .set-search-list a:focus { background: var(--ink-wash); }
+.cs-cheer h2 { animation: cheer .6s ease-out; transform-origin: left center; }
+@keyframes cheer { 0% { transform: scale(.96); opacity: .4; } 60% { transform: scale(1.03); } 100% { transform: none; opacity: 1; } }
+.all-done { background: var(--green-wash); color: var(--green); border-radius: var(--radius); padding: 8px 12px; font-weight: 500; }

@@ -891,7 +891,19 @@
     const area = data.areas.find((a) => a.key === key) || data.areas[0];
     nav.replaceChildren(...data.areas.map((a) => el("a", { href: "#" + a.key, "aria-current": a.key === area.key ? "page" : null, text: a.label })));
     nav.hidden = false;
-    const body = area.key === "requests" ? [...requestsArea(area),
+    const body = areaBody(area);
+    view.replaceChildren(...[searchBox(), area.key === "admins" ? gettingStarted() : null, ...body, editorsBlock(area), historyBlock(area.key),
+      area.key === "admins" ? allHistory() : null].filter(Boolean));
+    view.hidden = false;
+    if (anchor) {
+      const target = document.getElementById(anchor);
+      if (target) { target.scrollIntoView({ block: "start" }); target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1600); }
+    }
+  }
+
+  // Each area's own sections.
+  function areaBody(area) {
+    return area.key === "requests" ? [...requestsArea(area),
         peopleBlock("absence_viewers", "Can see every planned absence", "For attendance or learning support: they see every student's planned absences and the work plans, read-only. Teachers always see absences in their own classes.", area.absence_viewers || []),
         peopleBlock("booking_viewers", "Can see every accommodation booking", "For learning support: they see every student's accommodated test bookings, read-only. Teachers always see bookings in their own classes.", area.booking_viewers || [])]
       : area.key === "support" ? supportArea(area)
@@ -903,12 +915,61 @@
       : area.key === "rosters" ? roleArea("rosters", "Courses & rosters", "Checks Canvas's courses, sections and class lists against Blackbaud. Nothing changes until someone ticks a change and applies it; removing a student only makes their enrollment inactive, and a run can be undone. Connecting Blackbaud, and the school's choices, are on the Blackbaud page's Setup.", "/blackbaud", "Open Blackbaud")
       : area.key === "scheduler" ? roleArea("scheduler", "Scheduler", "Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports.", "/scheduler", "Open the scheduler")
       : curriculumArea(area);
-    view.replaceChildren(...[area.key === "admins" ? gettingStarted() : null, ...body, editorsBlock(area), historyBlock(area.key)].filter(Boolean));
-    view.hidden = false;
-    if (anchor) {
-      const target = document.getElementById(anchor);
-      if (target) { target.scrollIntoView({ block: "start" }); target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1600); }
+  }
+
+  // Search every area's settings: built once (each area drawn off-screen),
+  // then matched on titles, labels and help.
+  let index = null;
+  function buildIndex() {
+    index = [];
+    for (const area of data.areas) {
+      let nodes = [];
+      try { nodes = [...areaBody(area), editorsBlock(area)].filter(Boolean); } catch (e) { continue; }
+      const box = el("div", {}, nodes);
+      box.querySelectorAll("section[id], details[id], .sheet[id], [id^='sec-'], [id^='people-']").forEach((sec) => {
+        const h = sec.querySelector("h2, h3, summary, legend");
+        const title = (h ? h.textContent : "").trim();
+        if (!title) return;
+        index.push({ area: area.key, areaLabel: area.label, id: sec.id, title, text: sec.textContent.toLowerCase() });
+      });
+      index.push({ area: area.key, areaLabel: area.label, id: "", title: area.label, text: (area.label + " " + box.textContent).toLowerCase() });
     }
+  }
+  function searchBox() {
+    const input = el("input", { type: "search", class: "set-search-in", placeholder: "Search settings: a setting, a list of people, a word…", "aria-label": "Search settings", autocomplete: "off" });
+    const list = el("ul", { class: "plain set-search-list", role: "listbox", hidden: true });
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      if (q.length < 2) { list.hidden = true; return; }
+      if (!index) buildIndex();
+      const words = q.split(/\s+/);
+      const all = index.filter((x) => words.every((w) => x.text.includes(w) || x.title.toLowerCase().includes(w)));
+      const withSection = new Set(all.filter((x) => x.id).map((x) => x.area));
+      const hits = all.filter((x) => x.id || !withSection.has(x.area))
+        .sort((a, b) => (b.title.toLowerCase().includes(q) - a.title.toLowerCase().includes(q)) || (!!b.id - !!a.id)).slice(0, 10);
+      list.replaceChildren(...(hits.length ? hits.map((x) => el("li", {}, el("a", { href: "#" + x.area + (x.id ? "/" + x.id : ""), on: { click: () => { list.hidden = true; input.value = ""; } } },
+        [el("span", { class: "muted", text: x.areaLabel + (x.id ? " › " : "") }), x.id ? x.title : ""]))) : [el("li", { class: "muted", text: "Nothing matches." })]));
+      list.hidden = false;
+    });
+    input.addEventListener("keydown", (e) => { if (e.key === "Escape") { input.value = ""; list.hidden = true; } if (e.key === "Enter") { const a = list.querySelector("a"); if (a) a.click(); location.hash = a ? a.getAttribute("href") : location.hash; } });
+    return el("div", { class: "set-search" }, [input, list]);
+  }
+
+  // Every change, from every area: who changed what, and when (admins).
+  function allHistory() {
+    const rows = data.history || [];
+    if (!rows.length) return null;
+    const label = Object.fromEntries(data.areas.map((a) => [a.key, a.label]));
+    const q = el("input", { type: "search", placeholder: "Find a change, a person or an area", "aria-label": "Find a change" });
+    const ul = el("ul", { class: "plain" });
+    const draw = () => {
+      const t = q.value.trim().toLowerCase();
+      ul.replaceChildren(...rows.filter((h) => !t || (h.by + " " + h.what + " " + (label[h.area] || h.area)).toLowerCase().includes(t)).slice(0, 200)
+        .map((h) => el("li", {}, [el("span", { class: "when", text: when(h.at) }), " ", el("strong", { text: h.by || "Insights" }), ": " + h.what + " ",
+          el("span", { class: "kind-tag", text: label[h.area] || h.area })])));
+    };
+    q.addEventListener("input", draw); draw();
+    return el("details", { class: "sheet pad history", id: "sec-activity" }, [el("summary", { text: "Everything that changed (" + rows.length + ")" }), q, ul]);
   }
 
   // Getting started: the steps that set up Insights, each done or not.
