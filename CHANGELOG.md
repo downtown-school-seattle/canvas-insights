@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Term at a glance** on student profiles: the term's weeks, with planned
+  absences, work due each week that's now missing, the running grade and each
+  week's graded work, and when support plans started or checked in, lined up
+  so patterns show. Point at a week (or use the arrow keys) for its details,
+  or show it as a table. Grades and missing work are read from Canvas as the
+  person looking, each time, and never kept. *(Hudson)*
+
 - **Settings save themselves**: no more Save buttons. A switch, choice or
   colour saves as soon as it's made; typing saves once you move on from that
   card, or leave the page; adding or removing a person saves at once, with an

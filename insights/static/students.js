@@ -63,6 +63,7 @@
     if (d.last_seen && fresh) parts.push(el("p", { class: "since-note" }, [el("span", { class: "fresh-tag", text: "New" }),
       " " + I.plural(fresh, "thing") + " since you last looked, " + day(d.last_seen) + "."]));
     if (d.links.length) parts.push(el("p", { class: "pr-links" }, d.links.map((l) => el("a", { class: "control", href: l.href, text: l.text }))));
+    if (window.TermStrip) parts.push(window.TermStrip.section(id));
     parts.push(el("div", { class: "pr-grid" }, d.sections.map((sec) => el("section", { class: "sheet pad pr-sec pr-" + sec.key }, [
       el("h2", { class: "sheet-h" }, sec.href ? el("a", { href: sec.href, text: sec.title }) : sec.title),
       sec.note ? el("p", { class: "fine", text: sec.note }) : null,

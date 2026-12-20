@@ -577,9 +577,21 @@ class (see BLACKBAUD.md).
 
 **Students** (in the menu for staff) lists the students someone works with
 and opens a profile for each: current classes, advisor, and a card for each
-part of Insights that's switched on. Everything comes from what Insights
-keeps, so it opens at once; grades and missing work stay in Student support,
-which the profile links to for those who can open it.
+part of Insights that's switched on. The cards come from what Insights
+keeps, so they open at once.
+
+**Term at a glance**, at the top of a profile, lines up the term's weeks:
+planned absences (days off), work due each week that's now missing, the
+student's running grade (a line) and each week's own graded work (dots, red
+below the school's low-grade line), and when support plans started or had a
+check-in. Point at a week, or use the arrow keys, for its details, including
+which courses the missing work is in; **Show as a table** has the same
+numbers. Grades and missing work are read from Canvas as the person looking,
+each time, so Canvas decides which courses they see (a course they can't read
+says so); Insights keeps none of it. The running grade averages each course's
+percentage of graded work so far, which is close to Canvas's grade but doesn't
+weight assignment groups. Up to the last 20 weeks are shown, from the start of
+the student's current Canvas terms.
 
 Staff who can open profiles also get a **Find a student** box in the menu
 bar on every page; it searches the same list.

@@ -38,7 +38,7 @@ from flask import Response, redirect, render_template_string, request, session  
 
 from insights import create_app  # noqa: E402
 from insights.config import SchoolSettings, Settings  # noqa: E402
-from scripts import (blackbaud_demo, curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo,  # noqa: E402
+from scripts import (blackbaud_demo, curriculum_demo, demo_tour, evals_demo, flows_demo, planner_demo, term_demo,  # noqa: E402
                      scheduler_demo)
 from insights import curriculum  # noqa: E402
 from tests.fake_canvas import SECOND_COURSE_ID  # noqa: E402
@@ -522,18 +522,29 @@ def demo_eap_student():
 
 
 @app.route("/demo/students")
+def _term_seed():
+    """Canvas work for Jordan's current courses (scripts/term_demo.py)."""
+    from datetime import datetime, timezone
+
+    _seed_curriculum()
+    term_demo.seed(fake, 2003, datetime.now(timezone.utc).date())
+
+
 def demo_students():
+    _term_seed()
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", admin=True, to="/students#2003")
 
 
 @app.route("/demo/students/advisor")
 def demo_students_advisor():
+    _term_seed()
     p = flows_demo.ADVISOR
     return _as(p["id"], p["name"], "riley@example.org", to="/students#2003")
 
 
 @app.route("/demo/students/teacher")
 def demo_students_teacher():
+    _term_seed()
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/students#2003")
 
 
