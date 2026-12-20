@@ -479,7 +479,17 @@
   }
   let autoSort = 0;
   function autoTables() {
-    const run = () => document.querySelectorAll("table.sums").forEach((t) => {
+    const run = () => document.querySelectorAll("table").forEach((t) => {
+      // A tick-box column's heading says what it's for, for screen readers.
+      if (t.tHead && t.tHead.rows[0]) for (const th of t.tHead.rows[0].cells) {
+        if (!th.textContent.trim() && !th.querySelector("[aria-label], input") && !th.dataset.named) { th.dataset.named = "1"; th.append(el("span", { class: "visually-hidden", text: "Choose" })); }
+      }
+      // A table that scrolls sideways can be scrolled with the keyboard.
+      const wrap = t.closest(".table-wrap");
+      if (wrap && !wrap.hasAttribute("tabindex") && wrap.scrollWidth > wrap.clientWidth + 2) {
+        wrap.tabIndex = 0; wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", "Table (scrolls sideways)");
+      }
+      if (!t.classList.contains("sums")) return;
       labelTable(t);
       if (t.dataset.sort === undefined && t.dataset.find === undefined && !t.hasAttribute("data-nosort")
           && !t.closest("[data-nosort]") && !(t.tHead && t.tHead.querySelector("[aria-sort], button, input, select"))) {

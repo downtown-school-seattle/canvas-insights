@@ -269,12 +269,13 @@
     // The arrow appears only on the sorted column, on the side away from the
     // column's edge, so every label lines up with the values under it.
     const arrow = on ? el("span", { class: "arrow", "aria-hidden": "true", text: state.sort.dir > 0 ? "▲" : "▼" }) : null;
-    const b = el("button", { type: "button", class: "sort" + (on ? " on" : "") }, alignNum ? [arrow, label] : [label, arrow]);
+    const said = on ? el("span", { class: "visually-hidden", text: state.sort.dir > 0 ? ", sorted low to high" : ", sorted high to low" }) : null;
+    const b = el("button", { type: "button", class: "sort" + (on ? " on" : "") }, alignNum ? [arrow, label, said] : [label, arrow, said]);
     b.addEventListener("click", () => {
       state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: key === "name" || key === "tags" ? 1 : -1 };
       render();
     });
-    return el("span", { class: [alignNum ? "col num" : "", extraClass || ""].join(" ").trim() || null, "aria-sort": on ? (state.sort.dir > 0 ? "ascending" : "descending") : null }, b);
+    return el("span", { class: [alignNum ? "col num" : "", extraClass || ""].join(" ").trim() || null }, b);
   }
 
   function renderStudents(sv) {

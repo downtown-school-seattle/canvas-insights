@@ -8,3 +8,5 @@ __pycache__/
 school.toml
 deploy/env.yaml
 site/
+node_modules/
+quality/

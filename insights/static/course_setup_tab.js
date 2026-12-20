@@ -21,7 +21,7 @@
     const cheer = wasDone === false && doneNow;   // just finished, while watching
     wasDone = doneNow;
     const pct = p.total ? Math.round((100 * p.done) / p.total) : 100;
-    const bar = el("div", { class: "cs-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p.total), "aria-valuenow": String(p.done) }, el("span"));
+    const bar = el("div", { class: "cs-bar", role: "progressbar", "aria-label": "Setup progress", "aria-valuemin": "0", "aria-valuemax": String(p.total), "aria-valuenow": String(p.done) }, el("span"));
     bar.firstChild.style.width = pct + "%";
     const again = el("button", { type: "button", class: "control", text: "Check again", on: { click: () => load(true) } });
     const due = p.due ? new Date(p.due + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";

@@ -44,9 +44,9 @@
 
   function cell(d, n, heavy, label) {
     const cls = "wl-cell" + (heavy ? " is-heavy" : n ? " is-busy" : "");
-    return el("button", { type: "button", class: cls, "aria-label": dayName(d) + ", " + label + ": " + (heavy ? heavy + " with " + data.limit + "+ major items" : n + " with major work"),
-      "aria-pressed": String(openDay === d), on: { click: () => { openDay = openDay === d ? "" : d; draw(); } } },
-      [n ? el("span", { class: "wl-n", text: String(n) }) : el("span", { class: "wl-n muted", text: "·" }), heavy ? el("span", { class: "wl-heavy", text: heavy + " heavy" }) : null]);
+    return el("button", { type: "button", class: cls, "aria-pressed": String(openDay === d), on: { click: () => { openDay = openDay === d ? "" : d; draw(); } } },
+      [n ? el("span", { class: "wl-n", text: String(n) }) : el("span", { class: "wl-n muted", text: "·" }), heavy ? el("span", { class: "wl-heavy", text: heavy + " heavy" }) : null,
+        el("span", { class: "visually-hidden", text: " " + label + ", " + dayName(d) + (n ? ": with major work due" : ": nothing due") + (heavy ? ", " + data.limit + " or more for " + heavy : "") })]);
   }
 
   function grid() {

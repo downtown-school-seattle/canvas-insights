@@ -33,15 +33,14 @@
       } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
     };
     const missing = data.departments.flatMap((d) => d.courses.filter((c) => !c.description && !hiddenC.has(c.code.toLowerCase()) && !hiddenS.has(d.id)));
-    const depts = data.departments.map((d) => el("details", { class: "cat-ed-dept", open: data.departments.length < 4 }, [
-      el("summary", {}, [el("label", { class: "check", on: { click: (e) => e.stopPropagation() } }, [el("input", { type: "checkbox", checked: !hiddenS.has(d.id),
-        on: { change: (e) => { e.target.checked ? hiddenS.delete(d.id) : hiddenS.add(d.id); } } }), " " + d.name]),
-        el("span", { class: "muted", text: " · " + plural(d.courses.length, "course") })]),
+    const depts = data.departments.map((d) => el("div", { class: "cat-ed-row" }, [el("input", { type: "checkbox", class: "cat-ed-pick", checked: !hiddenS.has(d.id), "aria-label": "Include " + d.name,
+        on: { change: (e) => { e.target.checked ? hiddenS.delete(d.id) : hiddenS.add(d.id); } } }), el("details", { class: "cat-ed-dept", open: data.departments.length < 4 }, [
+      el("summary", {}, [d.name, el("span", { class: "muted", text: " · " + plural(d.courses.length, "course") })]),
       el("ul", { class: "plain cat-ed-list" }, d.courses.map((c) => el("li", {}, [
         el("label", { class: "check" }, [el("input", { type: "checkbox", checked: !hiddenC.has(c.code.toLowerCase()),
           on: { change: (e) => { const k = c.code.toLowerCase(); e.target.checked ? hiddenC.delete(k) : hiddenC.add(k); } } }), " " + c.name + " (" + c.code + ")"]),
         c.description ? null : el("span", { class: "kind-tag", text: "No description" })]))),
-    ]));
+    ])]));
     const link = data.public_url;
     view.replaceChildren(
       el("p", { class: "lede", text: "The program of studies, made from the 4-year planner's course list and each course's description and units in Scope & sequence. Print it as a PDF, or share a link families can read without signing in." }),

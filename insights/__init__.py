@@ -39,6 +39,10 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     app = Flask(__name__)
     # Cloud Run (and most hosts) terminate HTTPS in front of the app.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    # Registered first, so it runs last: compression sees the final response.
+    from . import speed
+
+    speed.init(app)
     app.config.update(
         SETTINGS=settings,
         SECRET_KEY=flask_secret(settings.session_secret),
