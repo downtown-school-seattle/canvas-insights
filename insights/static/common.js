@@ -108,20 +108,61 @@
   // The nav's Support and Academics menus: one open at a time; a click
   // elsewhere or Escape closes them; a link revealed later shows its menu.
   function navMenus() {
-    const menus = [...document.querySelectorAll(".app-nav .nav-menu")];
-    menus.forEach((m) => m.addEventListener("toggle", () => { if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; }); }));
-    document.addEventListener("click", (e) => { menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }); });
+    // Live, so the More menu (made by fitNav) behaves like the others.
+    const all = () => [...document.querySelectorAll(".app-nav .nav-menu")];
+    document.addEventListener("toggle", (e) => {
+      const m = e.target;
+      if (m.classList && m.classList.contains("nav-menu") && m.open) all().forEach((o) => { if (o !== m) o.open = false; });
+    }, true);
+    document.addEventListener("click", (e) => { all().forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }); });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      menus.forEach((m) => { if (m.open) { m.open = false; m.querySelector("summary").focus(); } });
+      all().forEach((m) => { if (m.open) { m.open = false; m.querySelector("summary").focus(); } });
     });
     // A menu whose links are all hidden stays hidden until one is revealed.
-    const sync = () => menus.forEach((m) => {
+    const sync = () => all().forEach((m) => {
       const hide = ![...m.querySelectorAll("a")].some((a) => !a.hidden);
       if (m.hidden !== hide) m.hidden = hide;
     });
     sync();
-    new MutationObserver(sync).observe(document.querySelector(".app-nav") || document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    const nav = document.querySelector(".app-nav");
+    new MutationObserver(() => { sync(); fitNav(); }).observe(nav || document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    fitNav();
+    let frame = 0;
+    window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fitNav); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNav);
+  }
+
+  // The menu bar stays on one line: links that don't fit move, from the end,
+  // into a More menu (in their usual order), and come back when there's room.
+  // Phones scroll the bar sideways instead.
+  function fitNav() {
+    const nav = document.querySelector(".app-nav");
+    if (!nav) return;
+    let more = nav.querySelector(".nav-more");
+    if (more) {
+      [...more.querySelector(".nav-menu-list").children].forEach((a) => more.before(a));
+      more.remove(); more = null;
+    }
+    if (window.matchMedia("(max-width: 640px)").matches) return;
+    const shown = () => [...nav.children].filter((k) => !k.hidden && k.offsetParent !== null);
+    const wraps = () => { const k = shown(); return k.length > 1 && k.some((x) => x.offsetTop > k[0].offsetTop + 4); };
+    if (!wraps()) return;
+    const list = el("div", { class: "nav-menu-list" });
+    more = el("details", { class: "nav-menu nav-more" }, [el("summary", { text: "More" }), list]);
+    const end = nav.querySelector(".nav-end");
+    nav.insertBefore(more, end);
+    while (wraps()) {
+      const links = [...nav.children].filter((k) => k.tagName === "A" && !k.classList.contains("icon-btn") && !k.classList.contains("nav-me") && k.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const last = links.filter((a) => !a.hidden).pop();
+      if (!last) break;
+      list.prepend(last);
+      // Hidden links between it and More go with it, to keep the order.
+      let after = last;
+      links.slice(links.indexOf(last) + 1).forEach((h) => { after.after(h); after = h; });
+    }
+    if (!list.children.length) { more.remove(); return; }
+    more.classList.toggle("is-current", !!list.querySelector('[aria-current="page"]'));
   }
 
   // Find a student from any page: their Insights profile, a click away.
@@ -482,7 +523,7 @@
     const run = () => document.querySelectorAll("table").forEach((t) => {
       // A tick-box column's heading says what it's for, for screen readers.
       if (t.tHead && t.tHead.rows[0]) for (const th of t.tHead.rows[0].cells) {
-        if (!th.textContent.trim() && !th.querySelector("[aria-label], input") && !th.dataset.named) { th.dataset.named = "1"; th.append(el("span", { class: "visually-hidden", text: "Choose" })); }
+        if (!th.textContent.trim() && !th.querySelector("[aria-label], input") && !th.dataset.named) { th.dataset.named = "1"; th.setAttribute("data-nosort", ""); th.classList.add("pick-col"); th.append(el("span", { class: "visually-hidden", text: "Choose" })); }
       }
       // A table that scrolls sideways can be scrolled with the keyboard.
       const wrap = t.closest(".table-wrap");

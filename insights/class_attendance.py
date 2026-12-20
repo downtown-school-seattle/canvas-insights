@@ -506,7 +506,22 @@ def profile_section(sid: int, me: int, my_email: str, advisor: bool) -> dict | N
     read_at = cfg["last_read"].get("at", "")
     return {"key": "attendance", "title": "Class attendance", "href": "/attendance" if (manage or advisor) else "",
             "rows": rows, "empty": "No absences or tardies in Blackbaud's list this year.",
-            "note": ("From Blackbaud, read " + read_at[:10]) if read_at else ""}
+            "note": _read_note(read_at)}
+
+
+def _read_note(at: str) -> str:
+    """When Blackbaud's list was last read, in the school's time: 'Read from Blackbaud today at 7:05 AM'."""
+    if not at:
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(ss.school().timezone)
+        when = datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(tz)
+    except ValueError:
+        return ""
+    today = _now().astimezone(tz).date()
+    day = "today" if when.date() == today else "yesterday" if when.date() == today - timedelta(days=1) else f"on {when:%b} {when.day}"
+    return f"Read from Blackbaud {day} at {when:%-I:%M %p}"
 
 
 # --- Pages and API ---------------------------------------------------------------------------

@@ -9,6 +9,17 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Design pass**: one type scale (seven sizes, where there were 23) and the
+  serif for the heading of each part of a page, like a printed report.
+  Settings cards have even margins, their Save button along the bottom edge,
+  and fields sized to what goes in them. When the menu bar has more links
+  than fit (teachers often do), the last ones move into a More menu instead
+  of wrapping. "New" is a highlighter mark, and no longer stretches across a
+  student's profile. The test & project calendar keeps empty days quiet and
+  marks heavy days in red with their count; on a phone it scrolls sideways.
+  Tick-box columns are as narrow as the box, and dates read "Nov 24" or
+  "today at 7:05 AM" instead of 2026-11-24. *(Hudson)*
+
 - **Polish**: the menu bar's icons (notifications, refresh, copy link,
   settings) sit together so it stays on one line; waiting badges get a
   drawn dot; cards lift slightly under the pointer; content arrives with a

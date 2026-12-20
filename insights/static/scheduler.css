@@ -1,12 +1,12 @@
 /* Scheduler: setup forms, the build's master grid, and the student list. */
 
-.scheduler .year-pick { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--pencil); }
+.scheduler .year-pick { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-md); color: var(--pencil); }
 .scheduler .sub-views { margin: 8px 0 12px; }
 .scheduler .figure.hot .value { color: var(--red); }
 .scheduler .pad-h { padding: 14px 16px 0; }
 
 .sched-issues { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 4px; }
-.sched-issues li { padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.sched-issues li { padding: 6px 10px; border-radius: 6px; font-size: var(--fs-md); }
 .issue-stop { color: var(--red); }
 .sched-issues .issue-stop { background: var(--red-wash); }
 .issue-warn { color: var(--amber); }
@@ -15,17 +15,17 @@
 .chosen-tag { background: var(--green-wash); color: var(--green); margin-left: 6px; }
 .kind-tag + .kind-tag { margin-left: 4px; }
 
-.sched-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sched-t { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
 .sched-t th, .sched-t td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--rule); vertical-align: top; }
-.sched-t thead th { border-top: 0; font-size: 12.5px; color: var(--pencil); font-weight: 600; }
+.sched-t thead th { border-top: 0; font-size: var(--fs-sm); color: var(--pencil); font-weight: 600; }
 .sched-t .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sched-t tr.over td, .sched-t tr.over th { background: var(--red-wash); }
 .edit-t input[type="text"] { width: 100%; min-width: 8em; }
 .edit-t td { vertical-align: middle; }
 
-.sched-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.sched-label { font-weight: 600; font-size: 13px; color: var(--graphite); }
-.sched-field .hint { font-size: 12.5px; }
+.sched-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); }
+.sched-label { font-weight: 600; font-size: var(--fs-sm); color: var(--graphite); }
+.sched-field .hint { font-size: var(--fs-sm); }
 .edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 18px; padding: 12px 0 4px; }
 .edit-grid .wide { grid-column: 1 / -1; }
 .edit-grid input[type="text"], .edit-grid input[type="email"], .edit-grid select { width: 100%; }
@@ -37,11 +37,11 @@
 .sched-save { margin-top: 12px; }
 
 .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.pick-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border: 1px solid var(--rule-strong); border-radius: 999px; font-size: 13.5px; background: var(--sheet); cursor: pointer; }
+.pick-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border: 1px solid var(--rule-strong); border-radius: 999px; font-size: var(--fs-md); background: var(--sheet); cursor: pointer; }
 .pick-chip:has(input:checked) { border-color: var(--ink); background: var(--ink-wash); }
 .pick-chip input { margin: 0; }
 .pick-chip.with-num label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.pick-chip.with-num input[type="number"] { width: 4.2em; padding: 1px 4px; font-size: 13px; }
+.pick-chip.with-num input[type="number"] { width: 4.2em; padding: 1px 4px; font-size: var(--fs-sm); }
 
 .course-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .course-chips select { max-width: 16em; }
@@ -54,9 +54,9 @@
 .import-row { margin-top: 10px; align-items: center; }
 
 /* The master grid: a row per teacher (or room), a column per block. */
-.sched-grid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; min-width: 760px; }
+.sched-grid { width: 100%; border-collapse: collapse; font-size: var(--fs-md); table-layout: fixed; min-width: 760px; }
 .sched-grid th, .sched-grid td { border: 1px solid var(--rule); padding: 6px 8px; vertical-align: top; text-align: left; }
-.sched-grid thead th { background: var(--paper-deep); font-size: 12.5px; }
+.sched-grid thead th { background: var(--paper-deep); font-size: var(--fs-sm); }
 .sched-grid tbody th { width: 11em; font-weight: 600; background: var(--paper); }
 .sched-grid td { height: 3.4em; }
 .cell-sec { display: flex; flex-direction: column; line-height: 1.3; padding: 2px 0; }
@@ -83,7 +83,7 @@
 .draft-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin: 0 0 14px;
   background: var(--plum-wash); border: 1px solid #d9cbe8; border-radius: var(--radius); }
 .draft-bar.closed { background: var(--paper); border-style: dashed; }
-.draft-flag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--plum);
+.draft-flag { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--plum);
   background: var(--sheet); border-radius: 4px; padding: 2px 6px; }
 .draft-actions { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .sched-row.tight { gap: 4px; flex-wrap: wrap; }
@@ -118,14 +118,14 @@ tr.current-draft th, tr.current-draft td { background: #f6f1fb; }
 .diff-t tr.k-added th { color: var(--green); }
 .diff-t tr.k-removed th { color: var(--red); text-decoration: line-through; }
 .grid-compare td { width: 45%; }
-.cell-list li { padding: 2px 6px; margin: 2px 0; border-radius: 4px; font-size: 13px; }
+.cell-list li { padding: 2px 6px; margin: 2px 0; border-radius: 4px; font-size: var(--fs-sm); }
 .cell-list li.moved { background: var(--mark); font-weight: 600; }
 
 .merge-rows { margin: 4px 0 12px; }
 .merge-row { border-top: 1px solid var(--rule); padding: 8px 0; }
 .merge-row label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .merge-row.conflict { background: var(--amber-wash); border-radius: 6px; padding: 8px 10px; }
-.conflict-note { margin-top: 6px; font-size: 13.5px; }
+.conflict-note { margin-top: 6px; font-size: var(--fs-md); }
 .field-list { margin: 4px 0 0; }
 
 /* Ready for Blackbaud? (scheduler.js bbCheck) */
