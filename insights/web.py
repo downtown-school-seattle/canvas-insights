@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from flask import Blueprint, current_app, render_template, session
 
+from .desk import csrf_token
+
 bp = Blueprint("web", __name__)
 
 
@@ -36,4 +38,5 @@ def course(course_id: int):
         course_title=launched.get("title") or "Course",
         canvas_course_url=f"{s.canvas_base_url}/courses/{course_id}",
         school_name=s.school.name,
+        csrf=csrf_token(),
     )

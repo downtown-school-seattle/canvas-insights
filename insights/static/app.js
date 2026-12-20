@@ -12,7 +12,7 @@
   const groupList = $("group-list");
   const groupClear = $("group-clear");
   const tagsEl = $("tags");
-  const TABS = ["students", "feedback", "missing", "blind", "reports"];
+  const TABS = ["setup", "students", "feedback", "missing", "blind", "reports"];
   const panels = Object.fromEntries(TABS.map((t) => [t, $("panel-" + t)]));
   const tabs = Object.fromEntries(TABS.map((t) => [t, $("tab-" + t)]));
 
@@ -664,8 +664,10 @@
       const on = k === name;
       tabs[k].setAttribute("aria-selected", on ? "true" : "false");
       tabs[k].tabIndex = on ? 0 : -1;
-      panels[k].hidden = !on || !state.data;
+      panels[k].hidden = !on || (!state.data && k !== "setup");
     }
+    // Setup has no students or assignments: the filters belong to the other tabs.
+    for (const id of ["tags", "group-picker"]) { const n = $(id); if (n) n.classList.toggle("off-tab", name === "setup"); }
     if (focus) tabs[name].focus();
   }
 
@@ -774,8 +776,9 @@
     tabs[name].addEventListener("click", () => selectTab(name, false));
     tabs[name].addEventListener("keydown", (e) => {
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const i = TABS.indexOf(name);
-      selectTab(TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length], true);
+      const shown = TABS.filter((t) => !tabs[t].hidden);
+      const i = shown.indexOf(name);
+      selectTab(shown[(i + (e.key === "ArrowRight" ? 1 : shown.length - 1)) % shown.length], true);
       e.preventDefault();
     });
   }

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Course setup · {{ school_name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">{% endblock %}
+{% block body %}
+<div class="app recovery canvas-tools course-setup-page" id="app">
+  {% set current = "course_setup" %}{% include "_appnav.html" %}
+  <header class="top">
+    <div>
+      {% if brand and brand.logo %}<img class="school-logo" src="{{ brand.logo }}" alt="">{% endif %}
+      <p class="school" id="kicker">{{ school_name }}</p>
+      <h1 id="title">Course setup</h1>
+    </div>
+    <div class="top-actions" id="actions"></div>
+  </header>
+
+  <nav class="views" aria-label="Course setup" id="views" hidden></nav>
+
+  <div id="loading" class="loading-block">
+    <p class="status" role="status" id="status">Loading…</p>
+  </div>
+  <main id="view" hidden></main>
+
+  <footer class="foot">
+    <p>Teachers see this checklist as Setup, the first tab of Insights in each course. Insights checks what it can in Canvas with the signed-in person's own account; it changes nothing in Canvas.</p>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='course_setup.js') }}" defer></script>
+{% endblock %}

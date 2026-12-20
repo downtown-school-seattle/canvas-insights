@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ course_title }} · Insights{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf }}">{% endblock %}
 {% block body %}
 <div class="app" id="app" data-course-id="{{ course_id }}">
   <header class="top">
@@ -27,6 +28,7 @@
 
   <div class="band">
     <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" hidden>Setup</button>
       <button role="tab" id="tab-students" aria-controls="panel-students" aria-selected="true">Students</button>
       <button role="tab" id="tab-feedback" aria-controls="panel-feedback" aria-selected="false">Grading</button>
       <button role="tab" id="tab-missing" aria-controls="panel-missing" aria-selected="false">Missing work</button>
@@ -39,6 +41,7 @@
   <div id="loading" class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
   <p id="status" class="status" role="status">Reading this course from Canvas…</p>
 
+  <section id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" hidden></section>
   <section id="panel-students" role="tabpanel" aria-labelledby="tab-students"></section>
   <section id="panel-feedback" role="tabpanel" aria-labelledby="tab-feedback" hidden></section>
   <section id="panel-missing" role="tabpanel" aria-labelledby="tab-missing" hidden></section>
@@ -46,8 +49,9 @@
   <section id="panel-reports" role="tabpanel" aria-labelledby="tab-reports" hidden></section>
 
   <footer class="foot">
-    <p>Read from Canvas with your own account. Insights keeps the course in memory for two minutes so filters are quick, and writes nothing down. Refresh reads Canvas again.</p>
+    <p>Read from Canvas with your own account. Insights keeps the course in memory for two minutes so filters are quick, and writes nothing down about students (Setup keeps only its checklist ticks). Refresh reads Canvas again.</p>
   </footer>
 </div>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+<script src="{{ url_for('static', filename='course_setup_tab.js') }}" defer></script>
 {% endblock %}
