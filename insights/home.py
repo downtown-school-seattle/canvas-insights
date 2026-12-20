@@ -268,9 +268,121 @@ def data():
     if not session.get("student") and notify.digest_running():
         summary = (current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}).get("digest") or "daily"
     prefs = current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}
+    items, put_away = triage(items, prefs.get("home_hidden") or {}, today)
+    news = whats_new()
     return jsonify({"me": {"name": me["name"], "student": bool(session.get("student"))},
                     "today": str(today), "items": items, "tools": tools(), "summary": summary,
+                    "put_away": put_away, "pins": prefs.get("pins") or [],
+                    "news": news if news and news["sig"] != prefs.get("news_seen") and not session.get("student") else None,
                     "guide": not prefs.get("guide_seen"), "attendance": _attendance_stale(), "workload": _workload_stale()})
+
+
+# --- Triage: done, snoozed, or not mine -----------------------------------------
+
+def item_key(i: dict) -> str:
+    return f"{i.get('area', '')}|{i.get('kind', '')}|{i.get('href', '')}"
+
+
+def item_sig(i: dict) -> str:
+    import hashlib
+
+    return hashlib.sha1(f"{i.get('title', '')}|{i.get('detail', '')}".encode()).hexdigest()[:10]
+
+
+def triage(items: list[dict], hidden: dict, today) -> tuple[list[dict], list[dict]]:
+    """Items put away by this person stay away: snoozed ones until their
+    date, done or not-mine ones until they change (a new count or detail)."""
+    shown, away = [], []
+    for i in items:
+        k, sig = item_key(i), item_sig(i)
+        i = {**i, "key": k, "sig": sig}
+        h = hidden.get(k)
+        gone = bool(h) and ((h.get("why") == "snooze" and h.get("until", "") > str(today))
+                            or (h.get("why") in ("done", "not_mine") and h.get("sig") == sig))
+        (away if gone else shown).append({**i, "away": h} if gone else i)
+    return shown, away
+
+
+@bp.route("/api/home/triage", methods=["POST"])
+def put_away():
+    from .desk import _csrf_ok
+
+    if not (session.get("user") and session.get("desk")):
+        return jsonify({"error": "forbidden", "message": "Open Insights from Canvas first."}), 403
+    if not _csrf_ok():
+        return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
+    body = request.get_json(silent=True) or {}
+    store, key = current_app.extensions["request_store"], str(_me()["id"])
+    try:
+        prefs = store.get("people_prefs", key) or {}
+        hidden = dict(prefs.get("home_hidden") or {})
+        if body.get("restore"):
+            hidden.pop(str(body["restore"]), None)
+        elif body.get("restore_all"):
+            hidden = {}
+        else:
+            why = body.get("why")
+            if why not in ("done", "snooze", "not_mine"):
+                return jsonify({"error": "bad", "message": "Choose done, snooze or not mine."}), 400
+            entry = {"why": why, "sig": str(body.get("sig") or "")[:20], "at": str(_today())}
+            if why == "snooze":
+                days = 7 if body.get("for") == "week" else 1
+                entry["until"] = str(_today() + timedelta(days=days))
+            hidden[str(body.get("key") or "")[:300]] = entry
+        if len(hidden) > 300:
+            hidden = dict(list(hidden.items())[-300:])
+        store.put("people_prefs", key, {**prefs, "home_hidden": hidden})
+    except StoreError:
+        return jsonify({"error": "store", "message": "Couldn't save just now. Try again in a minute."}), 503
+    return jsonify({"ok": True})
+
+
+# --- What's new: the changelog's latest entries ------------------------------------
+
+def whats_new(limit: int = 5) -> dict | None:
+    """The newest changelog entries (their bold titles and first sentence)."""
+    import hashlib
+    import re
+    from pathlib import Path
+
+    cache = current_app.extensions.setdefault("whats_new", {})
+    if "value" in cache:
+        return cache["value"]
+    out = None
+    for path in (Path(current_app.root_path).parent / "CHANGELOG.md", Path("CHANGELOG.md")):
+        if path.exists():
+            text = path.read_text(encoding="utf-8")
+            entries = []
+            for m in re.finditer(r"^- \*\*(.+?)\*\*(.*?)(?=^- \*\*|^## |\Z)", text, re.M | re.S):
+                if text.rfind("\n## ", 0, m.start()) != text.find("\n## "):
+                    break  # only the first section: what's newest
+                raw = " ".join(m.group(2).split()).split("**Upgrading:**")[0]
+                raw = re.sub(r"^\s*\(.*?\)\s*", "", raw).lstrip(": ")   # "(Academics menu):" says where, not what
+                rest = re.sub(r"\*\(.+?\)\*|\*\*|`", "", raw).strip()
+                first = re.split(r"(?<=[.!?])\s", rest)[0] if rest else ""
+                entries.append({"title": m.group(1).strip(" ."), "text": first.strip()})
+                if len(entries) >= limit:
+                    break
+            if entries:
+                out = {"entries": entries, "sig": hashlib.sha1(repr(entries).encode()).hexdigest()[:10]}
+            break
+    cache["value"] = out
+    return out
+
+
+@bp.route("/api/home/news", methods=["POST"])
+def news_seen():
+    from .desk import _csrf_ok
+
+    if not (session.get("user") and session.get("desk")) or not _csrf_ok():
+        return jsonify({"error": "forbidden", "message": "Reload the page and try again."}), 403
+    store, key = current_app.extensions["request_store"], str(_me()["id"])
+    try:
+        store.put("people_prefs", key, {**(store.get("people_prefs", key) or {}),
+                                        "news_seen": str((request.get_json(silent=True) or {}).get("sig") or "")[:20]})
+    except StoreError:
+        return jsonify({"error": "store", "message": "Couldn't save just now."}), 503
+    return jsonify({"ok": True})
 
 
 def _workload_stale() -> bool:

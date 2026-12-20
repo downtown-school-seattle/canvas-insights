@@ -1443,3 +1443,34 @@ kbd { font: 11.5px var(--sans); border: 1px solid var(--rule-strong); border-bot
 .icon-btn:hover { background: var(--ink-wash); color: var(--ink); }
 .icon-btn.is-busy svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Home: today, pins, news, triage */
+.today-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 14px; }
+.today-date { font-weight: 600; margin-right: 4px; }
+.today-chip { font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--paper-deep); color: var(--graphite-soft); }
+.today-chip.is-due { background: var(--amber-wash); color: var(--amber); }
+.today-chip.is-urgent { background: var(--red-wash); color: var(--red); }
+.home-pins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 14px; }
+.pin { font-size: 13.5px; padding: 3px 11px; border: 1px solid var(--rule-strong); border-radius: 99px; text-decoration: none; background: var(--sheet); }
+.pin:hover { border-color: var(--ink); }
+.home-news { border: 1px solid var(--ink-line); background: var(--ink-wash); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px; }
+.news-head { display: flex; justify-content: space-between; align-items: center; }
+.news-head .home-h { margin: 0; }
+.news-list li { padding: 3px 0; font-size: 14px; }
+.todo-item { position: relative; }
+.todo-more { position: absolute; top: 6px; right: 6px; }
+.todo-more summary { list-style: none; cursor: pointer; width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--pencil); font-size: 18px; line-height: 1; }
+.todo-more summary::-webkit-details-marker { display: none; }
+.todo-more summary:hover, .todo-more[open] summary { background: var(--paper-deep); color: var(--graphite); }
+.todo-more-list { position: absolute; right: 0; top: 30px; z-index: 20; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; min-width: 190px; display: grid; }
+.todo-more-list button { text-align: left; border: 0; background: none; font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--graphite); }
+.todo-more-list button:hover { background: var(--ink-wash); }
+.todo-gone { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border: 1px dashed var(--rule-strong); border-radius: var(--radius); color: var(--pencil); font-size: 14px; min-height: 60px; }
+.home-away { margin-top: 10px; font-size: 14px; color: var(--pencil); }
+.home-away li { padding: 3px 0; }
+.empty-state { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border: 1px dashed var(--rule-strong); border-radius: var(--radius); }
+.empty-mark { width: 30px; height: 30px; border-radius: 50%; background: var(--green-wash); color: var(--green); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.empty-state p { margin: 0; }
+.home-settings { margin-top: 24px; color: var(--pencil); }
+.todo-item .todo-card { padding-right: 38px; height: 100%; }
+.news-list li { display: block; }

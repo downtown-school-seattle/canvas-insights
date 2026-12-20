@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY insights ./insights
 COPY main.py .
+COPY CHANGELOG.md .
 
 # Run as an unprivileged user.
 RUN useradd --create-home app

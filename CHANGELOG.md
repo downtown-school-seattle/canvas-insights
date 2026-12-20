@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Home**: today's date with what's due, pinned pages, **New in Insights**
+  (what changed lately, once), and a **⋯** menu on each card to mark it
+  done, snooze it, or say it's not yours, with Undo. Cards come back when
+  they change. *(Hudson)*
+
 - **Quick jump** (Ctrl+K / ⌘K, or the menu bar's search box): any page,
   student, common action, pinned page or recent page. Pin pages to Home;
   choose the page Insights opens on (Your settings). The menu is now
