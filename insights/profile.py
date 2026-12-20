@@ -168,6 +168,35 @@ def _name_from_records(sid: int) -> dict | None:
     return None
 
 
+def _seen(sid: int, sections: list[dict]) -> str:
+    """Mark what's new on this profile since this person last opened it, and
+    remember today as their last look. Returns the date of the last look."""
+    from datetime import date as _date
+
+    store = current_app.extensions["request_store"]
+    me = str((session.get("user") or {}).get("canvas_user_id") or "")
+    if not me:
+        return ""
+    prefs = store.get("people_prefs", me) or {}
+    seen = dict(prefs.get("seen_students") or {})
+    last = seen.get(str(sid), "")
+    if last:
+        for sec in sections:
+            for r in sec.get("rows") or []:
+                if str(r.get("when") or "")[:10] > last:
+                    r["new"] = True
+    today = str(_date.today())
+    if last != today:
+        seen[str(sid)] = today
+        if len(seen) > 400:
+            seen = dict(sorted(seen.items(), key=lambda kv: kv[1])[-400:])
+        try:
+            store.put("people_prefs", me, {**prefs, "seen_students": seen})
+        except StoreError:
+            pass
+    return last
+
+
 @bp.route("/api/students/<int:sid>")
 def profile(sid: int):
     if not _launched() or session.get("student"):
@@ -347,7 +376,8 @@ def _profile(sid: int):
     links = []
     if v["support"] and on.get("support"):
         links.append({"href": "/support#student=" + str(sid), "text": "Grades and missing work (Student support)"})
-    return jsonify({"student": {"id": sid, "name": name, "email": email if broad else "",
+    last_seen = _seen(sid, sections)
+    return jsonify({"last_seen": last_seen, "student": {"id": sid, "name": name, "email": email if broad else "",
                                 "class_of": pdoc.get("class_of") or _class_year(email),
                                 "advisor": adv.get("name", ""), "advisors": len(adv.get("ids") or [])},
                     "you": "advisor" if advisor else ("staff" if _broad(v) else "teacher"),

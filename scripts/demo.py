@@ -311,8 +311,25 @@ def demo_evals_reviewer():
     return redirect("/evals#review")
 
 
+def _seed_inbox(user_id):
+    """A few notices in the bell, as if Insights had told this person things."""
+    from datetime import datetime, timedelta, timezone
+
+    st = app.extensions["request_store"]
+    if st.query("inbox", "to_id", "==", int(user_id)):
+        return
+    now = datetime.now(timezone.utc)
+    for hours, subject, body, read in ((2, "Jordan Ellis: absence plan to approve", "Jordan will miss Chemistry on Friday for a college visit. Approve or ask for changes.", False),
+                                       (26, "Work recovery: fill in Chemistry for Devon Dogwood", "Devon was out for two weeks. Say what they need to catch up on by Sunday.", False),
+                                       (80, "Course evaluations are open", "Students can evaluate Algebra 1 until Friday. Open it in class when you're ready.", True)):
+        st.create("inbox", {"to_id": int(user_id), "subject": subject, "body": body, "link": "", "from": "Insights",
+                            "at": (now - timedelta(hours=hours)).isoformat().replace("+00:00", "Z"), "read": read})
+
+
 def _as(user_id, name, email, admin=False, student=False, to="/home"):
     _seed_curriculum()
+    if not student:
+        _seed_inbox(user_id)
     sign_in(user_id, name, email)
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": admin}
     if admin:

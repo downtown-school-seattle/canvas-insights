@@ -39,7 +39,8 @@
   }
 
   function row(r) {
-    const main = [r.href ? el("a", { href: r.href, class: "pr-text", text: r.text }) : el("span", { class: "pr-text", text: r.text }), r.detail ? el("span", { class: "muted small", text: r.detail }) : null];
+    const main = [r.href ? el("a", { href: r.href, class: "pr-text", text: r.text }) : el("span", { class: "pr-text", text: r.text }),
+      r.new ? el("span", { class: "new-tag", text: "New" }) : null, r.detail ? el("span", { class: "muted small", text: r.detail }) : null];
     if (r.answers && r.answers.length) {
       main.push(el("details", { class: "pr-answers" }, [el("summary", { text: "Read the answers" }),
         el("dl", { class: "answers" }, r.answers.flatMap((a) => [el("dt", { text: a.label }), el("dd", {}, a.value ? el("p", { class: "answer-text", text: a.value }) : el("p", { class: "muted", text: "No answer" }))]))]));
@@ -58,6 +59,9 @@
     setHead(s.name || "Student " + s.id, [s.class_of ? "Class of " + s.class_of : "", s.advisor ? (s.advisors > 1 ? "Advisors: " : "Advisor: ") + s.advisor : "", d.you === "advisor" ? "Your advisee" : ""].filter(Boolean).join(" · ") || SCHOOL);
     const parts = [el("p", { class: "back" }, el("a", { href: "#", text: "← Students" }))];
     if (d.classes.length) parts.push(el("div", { class: "pr-classes" }, [el("span", { class: "muted small", text: "Now taking" }), ...d.classes.map((c) => el("span", { class: "chip", text: c.name }))]));
+    const fresh = d.sections.reduce((n, sec) => n + sec.rows.filter((r) => r.new).length, 0);
+    if (d.last_seen && fresh) parts.push(el("p", { class: "since-note" }, [el("span", { class: "new-tag", text: "New" }),
+      " " + I.plural(fresh, "thing") + " since you last looked, " + day(d.last_seen) + "."]));
     if (d.links.length) parts.push(el("p", { class: "pr-links" }, d.links.map((l) => el("a", { class: "control", href: l.href, text: l.text }))));
     parts.push(el("div", { class: "pr-grid" }, d.sections.map((sec) => el("section", { class: "sheet pad pr-sec pr-" + sec.key }, [
       el("h2", { class: "sheet-h" }, sec.href ? el("a", { href: sec.href, text: sec.title }) : sec.title),

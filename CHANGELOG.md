@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Notifications** (the bell in the menu bar): every notice Insights sent
+  you, with unread ones counted, read when you open it. **New since your
+  last visit**: Home cards and student profiles mark what's new since you
+  last looked. *(Hudson)*
+
 - **Faster**: stylesheets and scripts are cached by browsers until they
   change (instead of being checked on every page), and pages, data, styles
   and scripts are compressed (about a fifth of the size). *(Hudson)*
