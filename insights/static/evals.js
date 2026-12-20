@@ -1388,6 +1388,8 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
+  // While the page is open, the list keeps itself current (common.js live).
+  window.Insights.liveData("/api/evals", () => base, (d) => { if (!base) return; base = d; return route(); });
   window.Insights.cached("/api/evals", 30000, (d) => { base = d; if (location.hash.slice(1) === "") route(); }).then((out) => { base = out; route(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 })();

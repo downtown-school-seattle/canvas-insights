@@ -9,17 +9,21 @@
 
   const AREA = { setup_course: "Course setup", rollover: "Course rollover", attendance: "Class attendance", setup: "Setup", canvas: "Canvas tools", transitions: "Arrivals & exits", requests: "Requests", recovery: "Work recovery", counseling: "College counseling", eap: "Academic support", evals: "Course evaluations", planner: "4-year plan" };
 
-  const fresh = () => { I.clearCache && I.clearCache(); return I.api("/api/home").then(draw); };
+  const fresh = () => { I.clearCache && I.clearCache(); return I.api("/api/home").then((d) => draw(keepNew(d))); };
 
-  // Put a card away: done, snoozed, or not mine. It comes back when it changes.
-  async function putAway(i, why, extra, li) {
-    try {
-      await I.api("/api/home/triage", Object.assign({ key: i.key, sig: i.sig, why }, extra || {}));
-      const words = { done: "Marked done", snooze: extra && extra.for === "week" ? "Snoozed for a week" : "Snoozed until tomorrow", not_mine: "Marked not yours" }[why];
-      li.replaceChildren(el("div", { class: "todo-gone" }, [el("span", { text: words + ": " + i.title + ". " }),
-        el("button", { type: "button", class: "control quiet small", text: "Undo", on: { click: async () => { await I.api("/api/home/triage", { restore: i.key }); fresh(); } } })]));
-      setTimeout(() => { if (li.isConnected && li.querySelector(".todo-gone")) li.remove(); }, 8000);
-    } catch (e) { I.toast && I.toast(e.message); }
+  // Put a card away: done, snoozed, or not mine. It comes back when it
+  // changes. The card goes at once; if Insights refuses, it comes back.
+  function putAway(i, why, extra, li) {
+    const words = { done: "Marked done", snooze: extra && extra.for === "week" ? "Snoozed for a week" : "Snoozed until tomorrow", not_mine: "Marked not yours" }[why];
+    const menu = li.querySelector("details"); if (menu) menu.open = false;
+    const card = [...li.childNodes];
+    const gone = el("div", { class: "todo-gone", "data-hold-live": "" }, [el("span", { text: words + ": " + i.title + ". " }),
+      el("button", { type: "button", class: "control quiet small", text: "Undo", on: { click: () => I.instant({
+        apply: () => li.replaceChildren(...card), revert: () => li.replaceChildren(gone),
+        send: () => I.api("/api/home/triage", { restore: i.key }) }) } })]);
+    I.instant({ apply: () => li.replaceChildren(gone), revert: () => li.replaceChildren(...card),
+      send: () => I.api("/api/home/triage", Object.assign({ key: i.key, sig: i.sig, why }, extra || {})) });
+    setTimeout(() => { if (li.isConnected && li.contains(gone)) li.remove(); }, 8000);
   }
 
   function card(i) {
@@ -70,10 +74,21 @@
     return el("details", { class: "home-away" }, [el("summary", { text: d.put_away.length + " put away" }),
       el("ul", { class: "plain" }, d.put_away.map((i) => el("li", {}, [el("a", { href: i.href, text: i.title }),
         el("span", { class: "muted", text: " · " + (why[i.away.why] || "") + (i.away.until ? " until " + day(i.away.until) : "") + " " }),
-        el("button", { type: "button", class: "control quiet small", text: "Bring back", on: { click: async () => { await I.api("/api/home/triage", { restore: i.key }); fresh(); } } })])))]);
+        el("button", { type: "button", class: "control quiet small", text: "Bring back", on: { click: (e) => { const row = e.target.closest("li"), at = row.nextSibling, list = row.parentNode;
+          I.instant({ apply: () => row.remove(), revert: () => list.insertBefore(row, at), send: () => I.api("/api/home/triage", { restore: i.key }), after: fresh }); } } })])))]);
+  }
+
+  let shown = null;
+  // A card marked New stays New for this visit, even after a quiet refresh
+  // has recorded it as seen.
+  function keepNew(d) {
+    const was = new Set(shown ? shown.items.filter((i) => i.new).map((i) => i.sig) : []);
+    d.items.forEach((i) => { if (was.has(i.sig)) i.new = true; });
+    return d;
   }
 
   function draw(d) {
+    shown = d;
     const items = d.items;
     const waiting = el("section", { class: "home-waiting", "aria-labelledby": "waitingH" }, [
       el("h2", { id: "waitingH", class: "home-h", text: items.length ? "Waiting for you" : "All clear" }),
@@ -123,20 +138,26 @@
   // anything changed, Home is redrawn with it.
   function watch(d) {
     if (!d || d.me.student) return;
-    I.api("/api/watch/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+    I.api("/api/watch/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then((d) => draw(keepNew(d))).catch(() => {}); }).catch(() => {});
     // And for advisors and whoever watches attendance, a fresh read of
     // Blackbaud's attendance list when the last one is a few hours old.
     if (d.workload) I.api("/api/workload/read", { if_stale: true }).catch(() => {});
     if (d.attendance) {
-      I.api("/api/class-attendance/refresh", {}).then((o) => { if (o && o.read && o.new) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+      I.api("/api/class-attendance/refresh", {}).then((o) => { if (o && o.read && o.new) I.api("/api/home").then((d) => draw(keepNew(d))).catch(() => {}); }).catch(() => {});
     }
     // And, for the people who run Courses & rosters, whether Blackbaud's
     // class rosters changed since the last compare (rosters.py).
     if ((d.tools || []).some((t) => t.key === "blackbaud")) {
-      I.api("/api/rosters/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then(draw).catch(() => {}); }).catch(() => {});
+      I.api("/api/rosters/check", {}).then((o) => { if (o && o.flagged) I.api("/api/home").then((d) => draw(keepNew(d))).catch(() => {}); }).catch(() => {});
     }
   }
 
-  I.cached("/api/home", 20000, draw).then((d) => { draw(d); watch(d); })
+  // While Home is open, what's waiting keeps itself current.
+  I.live(async () => {
+    const d = keepNew(await I.api("/api/home", undefined, { quiet: true }));
+    if (JSON.stringify(d.items) !== JSON.stringify(shown && shown.items) || JSON.stringify(d.put_away) !== JSON.stringify(shown && shown.put_away)) I.keepScroll(() => draw(d));
+  });
+
+  I.cached("/api/home", 20000, (d) => draw(keepNew(d))).then((d) => { draw(d); watch(d); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 })();

@@ -129,9 +129,15 @@
       });
       return el("div", { class: "field" }, [q, found]);
     };
-    const tick = async (s, on) => {
-      try { paint(await api("/api/transitions/" + c.id, { tick: s.key, done: on })); } catch (e) { view.prepend(status("error", e.message)); }
+
+    // Show the step done (or not) straight away; put it back if Insights refuses.
+    const flipStep = (li, on, num) => {
+      if (!li) return;
+      li.classList.toggle("done", on);
+      const t = li.querySelector(".gs-tick"); if (t) t.textContent = on ? "✓" : num;
     };
+    const tick = (s, on, li, num) => window.Insights.instant({ apply: () => flipStep(li, on, num), revert: () => flipStep(li, !on, num),
+      send: () => api("/api/transitions/" + c.id, { tick: s.key, done: on }), after: paint });
     const stepEl = (s, i) => el("li", { class: "t-step" + (s.state === "done" ? " done" : "") + (s.optional || s.state === "later" ? " optional" : "") }, [
       el("span", { class: "gs-tick", "aria-hidden": "true", text: s.state === "done" ? "✓" : String(i + 1) }),
       el("div", {}, [
@@ -150,7 +156,7 @@
         el("div", { class: "t-actions" }, [
           s.href ? el("a", { class: "control quiet small", href: s.href, text: "Open" }) : null,
           c.status !== "closed" && !s.mentor && (s.manual || s.state !== "done" || s.ticked_by)
-            ? el("button", { type: "button", class: "control quiet small", text: s.ticked_by ? "Untick" : "Mark done", on: { click: () => tick(s, !s.ticked_by) } }) : null,
+            ? el("button", { type: "button", class: "control quiet small", text: s.ticked_by ? "Untick" : "Mark done", on: { click: (e) => tick(s, !s.ticked_by, e.target.closest("li"), String(i + 1)) } }) : null,
         ]),
       ]),
     ]);
@@ -244,6 +250,8 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
+  // While the page is open, the list keeps itself current (common.js live).
+  window.Insights.liveData("/api/transitions", () => base, (d) => { if (!base) return; base = d; return route(); });
   api("/api/transitions").then((out) => { base = out; route(); guides(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 

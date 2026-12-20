@@ -978,7 +978,9 @@
     const draw = (out) => {
       const bar = el("div", { class: "gs-bar", role: "img", "aria-label": out.done + " of " + out.of + " steps done" }, el("span"));
       bar.firstChild.style.width = Math.round(100 * out.done / Math.max(1, out.of)) + "%";
-      const mark = async (body) => { try { draw(await api("/api/setup/steps", body)); } catch (e) { box.append(el("p", { class: "status error", text: e.message })); } };
+      const flip = (li, on) => { if (!li) return; li.classList.toggle("done", on); const t = li.querySelector(".gs-tick"); if (t) t.textContent = on ? "✓" : ""; };
+      const mark = (body, li) => window.Insights.instant({ apply: () => flip(li, body.done), revert: () => flip(li, !body.done),
+        send: () => api("/api/setup/steps", body), after: draw });
       box.replaceChildren(
         el("div", { class: "gs-head" }, [el("h2", { class: "sheet-h", text: "Getting started" }),
           el("span", { class: "muted", text: out.done + " of " + out.of + " done" + (out.done >= out.of ? ". Insights is set up." : "") })]),
@@ -990,7 +992,7 @@
             el("span", { class: "visually-hidden", text: st.done ? " (done)" : " (not done yet)" }),
             el("p", { class: "hint", text: st.detail }),
             st.mark ? el("button", { type: "button", class: "control quiet small", text: st.done ? "Not done yet" : "Mark done",
-              on: { click: () => mark({ key: st.key, done: !st.done }) } }) : null,
+              on: { click: (e) => mark({ key: st.key, done: !st.done }, e.target.closest("li")) } }) : null,
           ]),
         ]))),
         out.done < out.of ? el("p", { class: "hint" }, [out.hidden ? "Hidden from Home. " : "Shown on Home for Insights admins until it's done. ",

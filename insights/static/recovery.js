@@ -440,12 +440,8 @@
     if (waiting.length) out.push(el("p", { class: "muted", text: "Still to come from " + waiting.map((c) => c.name).join(", ") + "." }));
     if (todo.length) {
       out.push(el("section", { class: "sheet" }, [el("h2", { class: "sheet-h", text: "To do" }), el("ul", { class: "plain todo-list" }, todo.map((i) => {
-        const box = el("input", { type: "checkbox", checked: i.student_done, "aria-label": "Done: " + i.name });
-        box.addEventListener("change", async () => {
-          box.disabled = true;
-          try { redraw(await api("/api/recovery/plans/" + p.id + "/items/" + encodeURIComponent(i.id) + "/done", { done: box.checked })); }
-          catch (e) { box.checked = !box.checked; box.disabled = false; alert(e.message); }
-        });
+        const box = window.Insights.tickBox(el("input", { type: "checkbox", checked: i.student_done, "aria-label": "Done: " + i.name }),
+          (done) => api("/api/recovery/plans/" + p.id + "/items/" + encodeURIComponent(i.id) + "/done", { done }), redraw);
         return el("li", { class: i.student_done ? "is-done" : "" }, [box, el("div", { class: "todo-main" }, [
           el("span", { class: "todo-name" }, [i.kind ? el("span", { class: "kind kind-" + i.kind, text: i.kind }) : null, i.url ? el("a", { href: i.url, target: "_blank", rel: "noopener", text: i.name }) : el("span", { text: i.name }), i.decision === "modified" ? el("span", { class: "pill", text: "Modified" }) : null]),
           el("span", { class: "muted", text: i.course + (i.due ? " · by " + day(i.due) : "") }),
@@ -532,6 +528,8 @@
 
   $("kicker").dataset.school = $("kicker").textContent;
   window.addEventListener("hashchange", () => { if (base) route(); });
+  // While the page is open, the list keeps itself current (common.js live).
+  window.Insights.liveData("/api/recovery", () => base, (d) => { if (!base) return; base = d; return route(); });
   I.cached("/api/recovery", 30000).then((out) => { base = out; route(); guides(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 

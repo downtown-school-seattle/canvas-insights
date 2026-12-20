@@ -178,8 +178,10 @@
     return el("span", { class: "set-time" }, [input, go]);
   }
 
+  let shownList = null;   // what the list on screen was drawn from
   async function showList(scope, given) {
     let data = given;
+    if (data) shownList = data;
     if (!data) {
       if (scope === "all") return showAll();
       view.replaceChildren(status("", "Loading…"));
@@ -188,6 +190,7 @@
       try {
         data = await window.Insights.cached(path, 30000, (d) => { if (location.hash === here) window.Insights.keepScroll(() => showList(scope, d)); });
       } catch (e) { return view.replaceChildren(status("error", e.message)); }
+      shownList = data;
     }
     const refresh = () => window.Insights.keepScroll(() => showList(scope));
     if (scope === "mine") {
@@ -990,6 +993,15 @@
       : me.changes && me.changes.on && (me.changes.registrar || me.changes.advisor) ? "#changes" : "#all");
     window.addEventListener("hashchange", route);
     route();
+    // The lists keep themselves current while the page is open.
+    window.Insights.live(async () => {
+      const h = location.hash || "#mine";
+      const scope = { "#mine": "mine", "#teaching": "teaching", "#changes": "changes" }[h];
+      if (!scope) return;
+      const before = JSON.stringify(shownList);
+      const d = await api("/api/requests", undefined, { quiet: true, cache: true });
+      if (JSON.stringify(d) !== before && location.hash === h) window.Insights.keepScroll(() => showList(scope, d));
+    });
   }
   start();
 })();

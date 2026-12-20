@@ -491,6 +491,86 @@
     clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, opts.undo ? 7000 : opts.kind === "error" ? 6000 : 2500);
   }
 
+  // --- Instant actions -----------------------------------------------------------------
+  // The page changes first and Insights is told after. If it refuses, the
+  // change is put back and the reason shown. While a change is on its way,
+  // quiet refreshes (live) wait and leaving the page asks first.
+  let inFlight = 0;
+  async function instant({ apply, send, revert, after }) {
+    if (apply) apply();
+    inFlight++;
+    try { const out = await send(); if (after) after(out); return out; }
+    catch (e) { if (revert) revert(); toast(e.message, { kind: "error" }); return undefined; }
+    finally { inFlight--; }
+  }
+  window.addEventListener("beforeunload", (e) => { if (inFlight) { e.preventDefault(); e.returnValue = ""; } });
+
+  // A tick box that answers at once: its row shows done (or not) straight
+  // away. send(done) tells Insights; redraw(out) runs once the last tick on
+  // the page has landed, so quick ticks in a row don't redraw under you.
+  let ticking = 0, lastOut = null;
+  function tickBox(box, send, redraw, cls) {
+    cls = cls || "is-done";
+    box.addEventListener("change", () => {
+      const on = box.checked, row = box.closest("li, tr");
+      const mark = (v) => {
+        box.checked = v;
+        if (row) { row.classList.toggle(cls, v); row.querySelectorAll("[data-done-text], .is-done-text, .todo-text").forEach((t) => t.classList.toggle("is-done-text", v)); }
+      };
+      ticking++;
+      instant({ apply: () => mark(on), revert: () => mark(!on), send: () => send(on), after: (out) => { lastOut = out; } })
+        .finally(() => { ticking--; if (!ticking && lastOut && redraw) { const o = lastOut; lastOut = null; keepScroll(() => redraw(o)); } });
+    });
+    return box;
+  }
+
+  // --- Pages that keep themselves current ----------------------------------------------------
+  // live(load): run load() again while the page is open and in view: every
+  // minute, and when someone comes back to the tab. It waits while they're
+  // typing, have a menu or picker open, have unsaved changes or a change on
+  // its way, or have an Undo showing. load() redraws only what changed.
+  function quietNow() {
+    const a = document.activeElement;
+    if (inFlight || document.hidden || dirty) return false;
+    if (a && (a.matches("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]"))) return false;
+    if (document.querySelector("details.nav-menu[open], details.todo-more[open], .bell-panel:not([hidden]), .palette:not([hidden]), [data-hold-live], dialog[open]")) return false;
+    if (toastEl && !toastEl.hidden && toastEl.querySelector(".toast-undo")) return false;
+    const sel = window.getSelection && window.getSelection();
+    if (sel && String(sel).trim()) return false;
+    return true;
+  }
+  // Reads cost something, and Insights tabs stay open in Canvas all day: a
+  // page nobody has touched for 20 minutes stops refreshing, and catches up
+  // within seconds of someone coming back to it. (Never on the click itself,
+  // which could redraw the page under it.)
+  let touched = Date.now();
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => window.addEventListener(t, () => { touched = Date.now(); }, { passive: true, capture: true }));
+  const IDLE = 20 * 60000;
+  function live(load, every) {
+    every = every || 90000;
+    let last = Date.now(), running = false;
+    const go = async () => {
+      if (running || !quietNow()) return;
+      running = true; last = Date.now();
+      try { await load(); } catch (e) { /* the next visit tries again */ }
+      running = false;
+    };
+    setInterval(() => { if (Date.now() - last >= every && Date.now() - touched < IDLE) go(); }, 10000);
+    const back = () => { if (Date.now() - last > 15000) go(); };
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) back(); });
+    window.addEventListener("focus", back);
+  }
+  // The usual case: GET `path` again and call draw(data) if it changed.
+  // `same` is the data on screen now (or a function giving it).
+  function liveData(path, same, draw, every) {
+    live(async () => {
+      const d = await api(path, undefined, { quiet: true, cache: true });
+      const now = typeof same === "function" ? same() : same;
+      if (JSON.stringify(d) === JSON.stringify(now)) return;
+      keepScroll(() => draw(d));
+    }, every);
+  }
+
   // "2 hours ago", "yesterday", "Mar 4": how long since a moment, in words.
   function ago(iso) {
     if (!iso) return "";
@@ -745,7 +825,7 @@
     return el("div", { class: "full-h" }, [el("h2", { text }), hint ? el("p", { class: "muted small", text: hint }) : null]);
   }
 
-  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, ago, progress, refreshTable: arrange, asked, fullHeading };
+  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, ago, progress, refreshTable: arrange, asked, fullHeading, instant, tickBox, live, liveData };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", prefetchNav);
   else prefetchNav();
 })();

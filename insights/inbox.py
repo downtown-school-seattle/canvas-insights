@@ -45,6 +45,8 @@ def api():
 
     if not (session.get("user") and session.get("desk")):
         return jsonify({"error": "forbidden", "message": "Open Insights from Canvas first."}), 403
+    if request.method == "GET" and request.args.get("count"):
+        return jsonify({"unread": unread()})   # the bell, kept current while a page is open
     store = current_app.extensions["request_store"]
     try:
         docs = _mine()

@@ -11,6 +11,7 @@ def test_notices_land_in_the_panel_and_are_read_when_opened(cmap_app, admin, tea
         notify.log([TEACHER_ID], "Approve an absence", "Jordan will miss Chemistry. https://canvas.test/x")
     page = teacher.get("/home").get_data(as_text=True)
     assert 'id="navBell"' in page and "1 unread" in page
+    assert teacher.get("/api/inbox?count=1").get_json() == {"unread": 1}   # the bell's quiet refresh
     out = teacher.get("/api/inbox").get_json()
     assert out["unread"] == 1 and out["items"][0]["subject"] == "Approve an absence" and out["items"][0]["link"] == "https://canvas.test/x"
     assert teacher.post("/api/inbox", {}).get_json()["unread"] == 0

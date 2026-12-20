@@ -29,11 +29,19 @@
         ])]))) : el("div", { class: "empty-state pad" }, [el("span", { class: "empty-mark", "aria-hidden": "true", text: "✓" }),
           el("p", { text: "Nothing yet. When Insights tells you about something (a request, a plan, a reminder), a copy shows here." })]));
     // Opened: they're read now.
-    if (data.unread) I.api("/api/inbox", {}).then(() => {
-      const c = bell.querySelector(".bell-count"); if (c) c.remove();
-      bell.setAttribute("aria-label", "Notifications");
-    }).catch(() => {});
+    if (data.unread) I.api("/api/inbox", {}).then(() => setCount(0)).catch(() => {});
   }
+
+  // The count keeps itself current while the page is open.
+  function setCount(n) {
+    let c = bell.querySelector(".bell-count");
+    if (!n) { if (c) c.remove(); bell.setAttribute("aria-label", "Notifications"); return; }
+    if (!c) { c = el("span", { class: "bell-count", "aria-hidden": "true" }); bell.append(c); }
+    const text = n < 10 ? String(n) : "9+";
+    if (c.textContent !== text) { c.textContent = text; c.classList.remove("is-new"); void c.offsetWidth; c.classList.add("is-new"); }
+    bell.setAttribute("aria-label", "Notifications: " + n + " unread");
+  }
+  I.live(async () => { if (!panel) setCount((await I.api("/api/inbox?count=1", undefined, { quiet: true })).unread); }, 180000);
 
   bell.setAttribute("aria-expanded", "false");
   bell.addEventListener("click", (e) => { e.stopPropagation(); open(); });
