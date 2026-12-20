@@ -15,6 +15,12 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+  {# Printed pages get a letterhead: the school's logo and name, and the date. #}
+  <div class="print-head" aria-hidden="true">
+    {% if brand and brand.logo %}<img src="{{ brand.logo }}" alt="">{% endif %}
+    <span class="print-school">{{ school_name or (brand.name if brand and brand.name else '') }}</span>
+    <span class="print-date" id="printDate"></span>
+  </div>
   {% block body %}{% endblock %}
 </body>
 </html>

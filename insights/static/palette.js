@@ -23,6 +23,7 @@
     ["Open the course catalog", "/catalog/view"],
     ["Change how Insights looks", "/me"],
   ];
+  const PRINT = { group: "This page", text: "Print this page (or save it as a PDF)", run: () => { close(); setTimeout(() => window.print(), 50); } };
 
   function readRecent() { try { return JSON.parse(localStorage.getItem(RECENT) || "[]"); } catch (e) { return []; } }
   function title() { return (document.title || "").split(" · ")[0].trim(); }
@@ -89,6 +90,7 @@
     const match = (t) => !q || t.toLowerCase().includes(q) || q.split(/\s+/).every((w) => t.toLowerCase().includes(w));
     const out = [];
     if (!q && prefs) out.push(pinToggle());
+    if (!q || match("print pdf")) out.push(PRINT);
     ((prefs && prefs.pins) || []).filter((p) => match(p.text)).forEach((p) => out.push({ group: "Pinned", text: p.text, href: p.href }));
     pages().filter((p) => match(p.text)).forEach((p) => out.push({ group: "Pages", text: p.text, href: p.href }));
     if (q.length >= 2 && students) students.filter((s) => match(s.name || "") || (s.email || "").toLowerCase().includes(q)).slice(0, 6)

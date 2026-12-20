@@ -123,6 +123,13 @@ Requests and You; buttons are big enough to tap. Pages show the shape of what's
 loading, notes can offer **Undo**, and "read from Canvas" times read "2 hours
 ago".
 
+**Printing.** Any page prints (or saves as a PDF) with a letterhead (the
+school's logo and name, and the date), without the menu or buttons, with
+folded parts opened and nothing cut across pages; quick jump has **Print this
+page**. **Settings** has a search box across every area (a setting, a list of
+people, a word), and Insights admins see **Everything that changed**, every
+area's history in one list with a find box. A finished checklist says so.
+
 ## Settings and who can change what
 
 **Insights admins.** On the Settings page, **Insights admins** names the

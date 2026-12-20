@@ -9,7 +9,7 @@
   const tab = document.getElementById("tab-setup");
   const panel = document.getElementById("panel-setup");
   const cid = document.getElementById("app").dataset.courseId;
-  let first = true;
+  let first = true, wasDone = null;
 
   function label(p) {
     tab.textContent = "Setup" + (p.done < p.total ? " (" + (p.total - p.done) + " left)" : " ✓");
@@ -17,6 +17,9 @@
 
   function draw(p) {
     label(p);
+    const doneNow = p.done >= p.total;
+    const cheer = wasDone === false && doneNow;   // just finished, while watching
+    wasDone = doneNow;
     const pct = p.total ? Math.round((100 * p.done) / p.total) : 100;
     const bar = el("div", { class: "cs-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p.total), "aria-valuenow": String(p.done) }, el("span"));
     bar.firstChild.style.width = pct + "%";
@@ -24,7 +27,7 @@
     const due = p.due ? new Date(p.due + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
     panel.replaceChildren(
       el("div", { class: "cs-head" }, [
-        el("div", {}, [el("h2", { text: p.done >= p.total ? "This course is set up" : "Getting this course ready" }),
+        el("div", { class: cheer ? "cs-cheer" : null }, [el("h2", { text: p.done >= p.total ? (cheer ? "Done: this course is set up 🎉" : "This course is set up") : "Getting this course ready" }),
           el("p", { class: "muted", text: p.done + " of " + p.total + " done" + (due ? " · the school asks for these by " + due : "") + ". Insights checks the marked ones in Canvas itself; tick the rest when they're done." })]),
         again]),
       bar,

@@ -657,7 +657,19 @@
     };
   }
 
-  function boot() { guardLeaving(); watchTables(); autoTables(); }
+  // Printing: today's date on the letterhead, and every folded part opened
+  // (then folded again afterwards).
+  function printing() {
+    let opened = [];
+    window.addEventListener("beforeprint", () => {
+      const d = document.getElementById("printDate");
+      if (d) d.textContent = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+      opened = [...document.querySelectorAll("details:not([open]):not(.nav-menu):not(.todo-more)")];
+      opened.forEach((x) => { x.open = true; });
+    });
+    window.addEventListener("afterprint", () => { opened.forEach((x) => { x.open = false; }); opened = []; });
+  }
+  function boot() { guardLeaving(); watchTables(); autoTables(); printing(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
