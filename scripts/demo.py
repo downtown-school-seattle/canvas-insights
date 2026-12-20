@@ -426,6 +426,23 @@ def _calendar_seed():
         st.put(*workload.META, {"limit": 3, "read_at": workload._now(), "by": "Avery Admin", "courses": len(plan)})
 
 
+@app.route("/demo/onboarding")
+def demo_onboarding():
+    """A new teacher's checklist in Arrivals & exits."""
+    from datetime import date, timedelta
+
+    _rollover_seed()
+    st = app.extensions["request_store"]
+    if not [d for d in st.all("transitions") if d.get("kind") == "staff"]:
+        fake.histories[TEACHER_ID] = fake.histories.get(TEACHER_ID) or [{"id": 9101, "name": "Chemistry", "type": "teacher"}]
+        st.create("transitions", {"kind": "staff", "student_id": TEACHER_ID, "student_name": "Taylor Teacher",
+                                  "date": str(date.today() - timedelta(days=26)), "note": "Joining the science department.",
+                                  "status": "open", "ticks": {"handbook": {"done": True, "by": "Avery Admin", "at": ""}},
+                                  "mentor": {"id": 77, "name": "Morgan Mentor"}, "mentor_id": 77, "history": [],
+                                  "created_at": "", "created_by": "Avery Admin"})
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/transitions")
+
+
 @app.route("/demo/calendar")
 def demo_calendar():
     _calendar_seed()
