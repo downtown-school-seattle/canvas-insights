@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **New staff onboarding** in Arrivals & exits: a checklist for each
+  teacher or staff member joining, with what Insights sees in Canvas
+  (account, courses, earlier-course access, course setup progress), a
+  mentor, sign-offs, and 30/60/90-day check-ins that remind the mentor on
+  Home. *(Hudson)*
+
 - **Test & project calendar** (Academics menu, all staff): major work
   (summative, as Insights already marks it) due each school day by class
   year, the days students have three or more, and **Try a date** to check a

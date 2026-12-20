@@ -22,3 +22,12 @@ exits** on the Settings page.
      deleted; an enrollment can be switched back on in Canvas.
 4. **Close the checklist** when it's done. Open checklists with steps left
    show on your Home page.
+
+## New staff
+
+Choose **New staff**, find the person (or type their name if they aren't in
+Canvas yet), and their first day. Insights ticks what it sees in Canvas: their
+account, the courses they teach, access to earlier courses, and their
+courses' progress through the school's Setup checklist. Choose a **mentor**:
+they're reminded on their Home page before each 30-, 60- and 90-day
+check-in. Tick the handbook sign-offs and check-ins as they happen.

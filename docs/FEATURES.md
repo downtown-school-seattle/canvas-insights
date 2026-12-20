@@ -323,6 +323,16 @@ day.
   within three days of the date). Stored in `transitions`: the student's
   Canvas ID and name, the date, notes, ticks and a history. Never grades.
 
+* **New staff.** The third kind: a teacher or staff member joining (from
+  Canvas, or by name before they're in it). Its steps: a Canvas account;
+  their Canvas courses (teaching enrollments, which Courses & rosters makes);
+  earlier courses to learn from (Canvas tools access); their courses through
+  Course setup's checklist (once they have courses); a mentor, chosen from
+  staff; handbook and policies; Insights lists for their role; and 30-, 60-
+  and 90-day check-ins from the first day. Insights ticks what it can see in
+  Canvas; a check-in counts as due from a week before, and its mentor sees
+  it on Home until it's ticked.
+
 ## Guides on involved pages
 
 A step-by-step panel walks someone through a page's workflow the first time

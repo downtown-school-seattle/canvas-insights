@@ -238,7 +238,9 @@ def steps(doc: dict) -> list[dict]:
     chg = _safe(lambda: _changes(sid), [])
     rows = _safe(lambda: roster_rows(sid, name), None)
 
-    if doc["kind"] == "arrival":
+    if doc["kind"] == "staff":
+        out = _staff_steps(doc, ticked, today)
+    elif doc["kind"] == "arrival":
         if rows is not None:
             mine = [r for r in rows["rows"] if r["for_student"]]
             made = [r for r in mine if (r.get("result") or {}).get("ok")]
@@ -301,8 +303,65 @@ def steps(doc: dict) -> list[dict]:
     return out
 
 
+CHECKINS = (30, 60, 90)
+
+
+def _staff_steps(doc: dict, ticked, today: date) -> list[dict]:
+    """A new teacher or staff member: what Insights can see in Canvas, and the rest."""
+    uid, name = int(doc.get("student_id") or 0), doc.get("student_name", "")
+    first = name.split(" ")[0] if name else "them"
+    mentor = doc.get("mentor") or {}
+    out = [_step("account", "A Canvas account",
+                 f"{first} is in Canvas." if uid else "Not in Canvas yet: your accounts process (or Courses & rosters, for teachers) makes it. Then start a new checklist with them chosen, or tick this.",
+                 "done" if uid else ticked("account", "todo"), manual=not uid)]
+
+    def teaching():
+        client = _client()
+        return [c for c in client.get_all(f"/users/{uid}/courses", {"enrollment_state": "active", "include[]": ["term"],
+                                                                   "state[]": ["available", "unpublished"]})
+                if any(e.get("type") in ("teacher", "ta", "designer") for e in c.get("enrollments") or [])]
+
+    courses = _safe(teaching, None) if uid else None
+    if courses is None:
+        out.append(_step("courses", "Their Canvas courses", "Teachers get their courses from Courses & rosters once Blackbaud has them in sections. Insights couldn't check Canvas for them.",
+                         ticked("courses", "todo"), "/blackbaud#rosters", manual=True))
+    else:
+        out.append(_step("courses", "Their Canvas courses",
+                         (f"Teaching {len(courses)} course{'s' if len(courses) != 1 else ''} in Canvas: " + ", ".join(c.get("name", "") for c in courses[:5]) + ".")
+                         if courses else "No courses in Canvas yet. Compare in Courses & rosters once Blackbaud has them in sections (or tick this for staff who don't teach).",
+                         "done" if courses else ticked("courses", "todo"), "/blackbaud#rosters", manual=not courses))
+    grants = _safe(lambda: [g for g in _store().query("course_access", "teacher_id", "==", uid) if g.get("status") == "active"], []) if uid else []
+    out.append(_step("earlier", "Earlier courses to learn from",
+                     f"Access to {len(grants)} earlier course{'s' if len(grants) != 1 else ''}." if grants else "Give them last year's courses for what they'll teach (Canvas tools), so they can look and copy.",
+                     "done" if grants else ticked("earlier", "todo"), "/canvas#access", manual=not grants, extra={"optional": True}))
+    setup = _safe(lambda: _store().query("course_setup", "teacher_ids", "array-contains", uid), []) if uid else []
+    if setup:
+        ready = [d for d in setup if d.get("total") and d.get("done", 0) >= d.get("total", 0)]
+        out.append(_step("setup", "Their courses set up",
+                         f"{len(ready)} of {len(setup)} course{'s' if len(setup) != 1 else ''} through the school's checklist (Setup, in each course).",
+                         "done" if len(ready) == len(setup) else ticked("setup", "todo"), "/course-setup", manual=len(ready) != len(setup)))
+    out.append(_step("mentor", "A mentor",
+                     f"{mentor.get('name')} is {first}'s mentor; they're reminded before each check-in." if mentor.get("name") else "Choose a colleague to mentor them.",
+                     "done" if mentor.get("name") else "todo", extra={"mentor": True}))
+    out.append(_step("handbook", "Handbook and policies", "Faculty handbook, and anything they sign: acceptable use, safeguarding training, emergency procedures.",
+                     ticked("handbook", "todo"), manual=True))
+    out.append(_step("insights", "Insights and other tools", "Name them in any Insights lists their role needs (Settings), and walk them through Home.",
+                     ticked("insights", "todo"), "/settings#admins", manual=True, extra={"optional": True}))
+    try:
+        start = date.fromisoformat(doc.get("date") or "")
+    except ValueError:
+        start = today
+    for days in CHECKINS:
+        due = start + timedelta(days=days)
+        state = ticked(f"check{days}", "later" if today < due - timedelta(days=7) else "todo")
+        out.append(_step(f"check{days}", f"{days}-day check-in",
+                         f"Around {due:%B} {due.day}: how it's going, with {mentor.get('name') or 'their mentor or supervisor'}.",
+                         state, manual=True, extra={"due": str(due)}))
+    return out
+
+
 def _public(doc: dict, full: bool = False) -> dict:
-    out = {k: doc.get(k) for k in ("id", "kind", "student_id", "student_name", "date", "note", "status",
+    out = {k: doc.get(k) for k in ("id", "kind", "student_id", "student_name", "date", "note", "status", "mentor",
                                    "created_at", "created_by", "closed_at", "closed_by")}
     if full:
         out["steps"] = steps(doc)
@@ -387,28 +446,28 @@ def find_students():
 def create():
     body = request.get_json(silent=True) or {}
     kind = body.get("kind")
-    if kind not in ("arrival", "exit"):
-        raise Refusal(400, "Choose arriving or leaving.")
+    if kind not in ("arrival", "exit", "staff"):
+        raise Refusal(400, "Choose arriving, leaving, or new staff.")
     name = _text(body.get("student_name"), 120)
     try:
         sid = int(body.get("student_id") or 0)
     except (TypeError, ValueError):
         sid = 0
     if not name:
-        raise Refusal(400, "Choose the student.")
+        raise Refusal(400, "Choose the person." if kind == "staff" else "Choose the student.")
     if kind == "exit" and not sid:
         raise Refusal(400, "Choose the student from the list, so Insights can find their classes.")
     try:
         day = date.fromisoformat(str(body.get("date") or ""))
     except ValueError:
-        raise Refusal(400, "Give the " + ("first day" if kind == "arrival" else "last day") + ".")
+        raise Refusal(400, "Give the " + ("first day" if kind in ("arrival", "staff") else "last day") + ".")
     for d in _store().all(CASES):
         if d.get("status") != "closed" and d.get("kind") == kind and sid and d.get("student_id") == sid:
-            raise Refusal(409, f"{name} already has an open {'arrival' if kind == 'arrival' else 'exit'} checklist.")
+            raise Refusal(409, f"{name} already has an open {({'arrival': 'arrival', 'exit': 'exit'}).get(kind, 'onboarding')} checklist.")
     me = _me()
     doc = {"kind": kind, "student_id": sid, "student_name": name, "date": str(day), "note": _text(body.get("note")),
            "status": "open", "ticks": {}, "created_at": _now(), "created_by": me["name"], "created_by_id": me["id"]}
-    doc["history"] = _log(doc, "Started the " + ("arrival" if kind == "arrival" else "exit") + " checklist")
+    doc["history"] = _log(doc, "Started the " + ({"arrival": "arrival", "exit": "exit"}).get(kind, "new staff") + " checklist")
     cid = _store().create(CASES, doc)
     return jsonify(_public({**doc, "id": cid}, full=True)), 201
 
@@ -450,6 +509,15 @@ def update(cid):
                 ticks.pop(key, None)
                 what.append(f"Unticked “{key}”")
             d["ticks"] = ticks
+        if "mentor" in body:
+            m = body.get("mentor") or {}
+            try:
+                mid = int(m.get("id") or 0)
+            except (TypeError, ValueError):
+                mid = 0
+            d["mentor"] = {"id": mid, "name": _text(m.get("name"), 120)} if m.get("name") else {}
+            d["mentor_id"] = mid if m.get("name") else 0
+            what.append(f"Mentor: {d['mentor'].get('name') or 'none'}")
         if "note" in body and "tick" not in body:
             d["note"] = _text(body.get("note"))
             what.append("Changed the notes")
@@ -541,20 +609,41 @@ def inactivate(cid):
     return jsonify({"results": results, "case": _public(_case(cid), full=True)})
 
 
-def home_items() -> list[dict]:
-    """For the people who handle them: open checklists with steps left."""
-    if not can_handle():
+def mentor_items() -> list[dict]:
+    """For a mentor: a check-in coming up (or missed) with the person they mentor."""
+    if not (session.get("user") and session.get("desk")) or session.get("student"):
+        return []
+    me = _me()["id"]
+    if not me:
         return []
     out = []
+    for d in _store().query(CASES, "mentor_id", "==", me):
+        if d.get("status") == "closed" or d.get("kind") != "staff":
+            continue
+        for st in steps(d):
+            if st["key"].startswith("check") and st["state"] == "todo":
+                out.append({"area": "transitions", "kind": "mentor", "href": "",
+                            "title": f"{st['title']} with {d.get('student_name', '')}",
+                            "detail": f"You're their mentor. Around {st['due']}.", "urgent": st["due"] <= str(_today())})
+                break
+    return out
+
+
+def home_items() -> list[dict]:
+    """For the people who handle them: open checklists with steps left."""
+    out = mentor_items()
+    if not can_handle():
+        return out
     for d in _store().all(CASES):
         if d.get("status") == "closed":
             continue
         st = steps(d)
-        left = sum(1 for s in st if s["state"] != "done" and not s.get("optional"))
+        left = sum(1 for s in st if s["state"] == "todo" and not s.get("optional"))
         if not left:
             continue
+        label = {"arrival": "Arriving", "exit": "Leaving"}.get(d["kind"], "New staff")
         out.append({"area": "transitions", "kind": "registrar", "href": f"/transitions#case/{d['id']}",
-                    "title": f"{'Arriving' if d['kind'] == 'arrival' else 'Leaving'}: {d.get('student_name', '')}",
-                    "detail": f"{left} step{'s' if left != 1 else ''} left · {'first' if d['kind'] == 'arrival' else 'last'} day {d.get('date', '')}",
+                    "title": f"{label}: {d.get('student_name', '')}",
+                    "detail": f"{left} step{'s' if left != 1 else ''} left · {'last' if d['kind'] == 'exit' else 'first'} day {d.get('date', '')}",
                     "urgent": d.get("date", "") <= str(_today() + timedelta(days=3)), "due": d.get("date", "")})
     return out

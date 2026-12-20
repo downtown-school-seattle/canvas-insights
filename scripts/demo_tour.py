@@ -69,6 +69,8 @@ GROUPS = [
          "Connecting Blackbaud step by step, then Courses & rosters: Canvas's courses and class lists compared with "
          "Blackbaud, changed only where you tick a change. Recording planned absences in Blackbaud's attendance is off unless an admin turns it on (Setup, step 10).",
          True),
+        ("/demo/onboarding", "Avery, an administrator", "New staff onboarding",
+         "A new teacher's checklist in Arrivals & exits: what Insights sees in Canvas, a mentor, and 30/60/90-day check-ins.", True),
         ("/demo/calendar", "Taylor, a teacher", "Test & project calendar",
          "Major work due each school day by class year, the days students have too much, and Try a date before "
          "setting a test's due date.", False),

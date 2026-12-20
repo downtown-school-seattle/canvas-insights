@@ -148,7 +148,9 @@ def people():
         return _error(403, "forbidden", "Open Insights from Canvas first.")
     from .canvas_tools import can_use as canvas_tools_user
 
-    tools = canvas_tools_user()
+    from .transitions import can_handle as handles_transitions
+
+    tools = canvas_tools_user() or handles_transitions()
     if not (ss.is_admin() or ss.can_edit("curriculum") or tools):
         return _error(403, "forbidden", "Only admins and curriculum leads can look people up.")
     q = (request.args.get("q") or "").strip()[:60]
