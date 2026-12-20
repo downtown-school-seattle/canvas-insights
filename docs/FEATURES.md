@@ -87,6 +87,15 @@ end of the list brings any back. Kept in `people_prefs.home_hidden`.
 it** (the container now includes CHANGELOG.md). The summary email and guides
 choices moved to Your settings.
 
+**Notifications and what's new.** The bell in the menu bar keeps a copy of
+every notice Insights sent the person (by email or Canvas message): subject,
+first lines, link, who it was from and when; the badge counts unread ones,
+and opening the bell marks them read (the last 60 are kept, `inbox`). Home
+marks cards **New** that weren't there on the person's last visit, and a
+student's profile marks what was added since the person last opened it,
+with a line saying how many and since when (`people_prefs.home_seen`,
+`seen_students`).
+
 ## Your settings and how Insights looks
 
 Everyone has **Your settings** (their initials, top right):

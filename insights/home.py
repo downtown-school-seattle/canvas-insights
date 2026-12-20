@@ -269,6 +269,17 @@ def data():
         summary = (current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}).get("digest") or "daily"
     prefs = current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}
     items, put_away = triage(items, prefs.get("home_hidden") or {}, today)
+    # New since the last visit: cards this person hasn't been shown before.
+    seen = prefs.get("home_seen")
+    if seen is not None:
+        for i in items:
+            i["new"] = i["sig"] not in seen
+    now_seen = list(dict.fromkeys([i["sig"] for i in items] + list(seen or [])))[:300]
+    if now_seen != (seen or []):
+        try:
+            current_app.extensions["request_store"].put("people_prefs", str(me["id"]), {**prefs, "home_seen": now_seen})
+        except StoreError:
+            pass
     news = whats_new()
     return jsonify({"me": {"name": me["name"], "student": bool(session.get("student"))},
                     "today": str(today), "items": items, "tools": tools(), "summary": summary,

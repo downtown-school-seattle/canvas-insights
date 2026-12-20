@@ -46,6 +46,26 @@ def first_right_away() -> bool:
     return school_settings().first_notice != "digest" or not digest_running()
 
 
+INBOX = "inbox"          # what each person was told, for the bell in the menu bar
+
+
+def log(people, subject: str, body: str) -> None:
+    """Keep a copy of a notice for each person's notifications panel (best effort)."""
+    import re
+
+    from .mail import now_iso
+
+    try:
+        store = current_app.extensions["request_store"]
+        me = (session.get("user") or {}).get("name", "") if session else ""
+        link = (re.search(r"https?://\S+", body or "") or [None])[0]
+        for p in {int(x) for x in people if str(x or "").isdigit()}:
+            store.create(INBOX, {"to_id": p, "subject": (subject or "")[:200], "body": " ".join((body or "").split())[:400],
+                                 "link": (link or "").rstrip(").,")[:500], "from": me, "at": now_iso(), "read": False})
+    except (StoreError, RuntimeError, KeyError) as e:
+        current_app.logger.info("couldn't keep a copy for the notifications panel: %s", e)
+
+
 def send(client: CanvasClient, recipients, subject: str, body: str, course_id: int | None = None,
          bulk: bool = False) -> bool:
     """A Canvas inbox message from the signed-in person. Best effort: what
@@ -62,6 +82,7 @@ def send(client: CanvasClient, recipients, subject: str, body: str, course_id: i
         data["context_code"] = f"course_{course_id}"
     try:
         client.post("/conversations", data)
+        log(recipients, subject, body)
         return True
     except CanvasError as e:
         if course_id and e.status in (400, 401, 403):
@@ -70,6 +91,7 @@ def send(client: CanvasClient, recipients, subject: str, body: str, course_id: i
             data.pop("context_code", None)
             try:
                 client.post("/conversations", data)
+                log(recipients, subject, body)
                 return True
             except CanvasError as e2:
                 e = e2
@@ -130,6 +152,9 @@ def _queue_emails(msgs: list[tuple[int, str, str]]) -> set[int]:
             except StoreError:
                 pass
         return set()
+    for pid, subject, body in msgs:
+        if pid in queued:
+            log([pid], subject, body)
     return set(queued)
 
 
