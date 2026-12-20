@@ -82,6 +82,9 @@ def feedback_view(data: CourseData, student_ids: set[int], now: datetime) -> dic
             if s.submitted_at and s.graded_at and s.graded_at >= s.submitted_at
         ]
         commented = sum(1 for s in graded if s.teacher_comment_count > 0)
+        # How the class did: each graded score as a percentage, without names.
+        pts = a.points_possible
+        spread = sorted(round(s.score / pts * 100, 1) for s in graded if s.score is not None and pts) if pts else []
         waits = [_days(now - s.submitted_at) for s in awaiting if s.submitted_at]
         all_turnaround += turnaround
         graded_total += len(graded)
@@ -99,6 +102,8 @@ def feedback_view(data: CourseData, student_ids: set[int], now: datetime) -> dic
                 "oldest_wait_days": max(waits) if waits else None,
                 "median_turnaround_days": median(turnaround) if turnaround else None,
                 "with_comments": commented,
+                "spread": spread,
+                "median_pct": median(spread) if spread else None,
             }
         )
 

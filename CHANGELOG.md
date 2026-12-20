@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Scores on the Grading tab**: each assignment gets a small chart of how
+  the class did, how many scores fell in each 5% band (red below the
+  school's low-grade line), with the median marked, on one scale for the
+  whole table so assignments compare. Read from Canvas with the rest of the
+  course; no names, and nothing kept. *(Hudson)*
+
 - **Term at a glance** on student profiles: the term's weeks, with planned
   absences, work due each week that's now missing, the running grade and each
   week's graded work, and when support plans started or checked in, lined up

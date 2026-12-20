@@ -1666,3 +1666,13 @@ li.is-done .todo-name, li.is-done > .todo-main > span:first-child { transition: 
 .settings .autosave .status, .settings .autosave-people .status { font-size: var(--fs-sm); color: var(--pencil); }
 .settings .autosave .status.ok, .settings .autosave-people .status.ok { color: var(--green); }
 .settings .autosave .status.error, .settings .autosave-people .status.error { color: var(--red); }
+/* Scores: how many in each 5% band, on a scale shared by the whole table. */
+.spread { display: inline-flex; align-items: center; gap: 8px; }
+.spread-svg { display: block; overflow: visible; }
+.spread-axis { stroke: var(--rule); stroke-width: 1; }
+.spread-low { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+.spread-bar { fill: var(--ink); }
+.spread-bar.low { fill: var(--red); }
+.spread-median { fill: var(--graphite); }
+.spread-med { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--graphite-soft); min-width: 3.2em; }
+.spread-cell { white-space: nowrap; }
