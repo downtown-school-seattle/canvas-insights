@@ -42,7 +42,7 @@
       } catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
     } } });
     return el("div", { class: "view-head" }, [
-      el("span", { class: "muted", text: last.at ? "Read from Blackbaud " + when(last.at) + (last.by ? " (" + last.by + ")" : "") + " · " + plural(last.students || 0, "student") + " with absences or tardies"
+      el("span", { class: "muted", text: last.at ? "Read from Blackbaud " + I.ago(last.at) + (last.by ? " (" + last.by + ")" : "") + " · " + plural(last.students || 0, "student") + " with absences or tardies"
         + (last.unmatched ? " · " + plural(last.unmatched, "row") + " matched no student" : "") : "Not read from Blackbaud yet." }),
       btn, msg]);
   }

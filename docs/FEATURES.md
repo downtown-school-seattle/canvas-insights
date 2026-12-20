@@ -114,6 +114,15 @@ Copy link are icon buttons. **Where Insights opens** (Your settings): the
 page to start on when opening it from Canvas, unless the person was
 somewhere else in the last half hour (Insights takes them back there).
 
+**Tables, phones and feel.** Every results table sorts by any column (the
+existing `data-sort` sorter, now switched on for all `table.sums` unless a
+table sorts itself or says `data-nosort`), with headings that stay at the
+top. On phones, rows become cards with each value labelled; the top menu is
+one row to swipe, and a tab bar at the bottom has Home, Find (quick jump),
+Requests and You; buttons are big enough to tap. Pages show the shape of what's
+loading, notes can offer **Undo**, and "read from Canvas" times read "2 hours
+ago".
+
 ## Settings and who can change what
 
 **Insights admins.** On the Settings page, **Insights admins** names the

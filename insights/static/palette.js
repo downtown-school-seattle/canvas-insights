@@ -122,5 +122,7 @@
     const k = btn.querySelector(".nav-kbd"); if (k) k.textContent = MAC ? "⌘K" : "Ctrl K";
     btn.addEventListener("click", open);
   }
+  const tab = document.getElementById("tabJump");
+  if (tab) tab.addEventListener("click", open);
   I.jump = open;
 })();

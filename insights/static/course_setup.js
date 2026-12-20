@@ -120,7 +120,7 @@
       el("td", { text: c.teachers.join(", ") || "—" }),
       el("td", {}, c.done == null ? el("span", { class: "muted", text: "Not checked yet" }) : [
         el("span", { class: "state " + (c.done >= c.total ? "st-done" : "st-waiting"), text: c.done + " of " + c.total }),
-        c.checked_at ? el("span", { class: "block fine", text: "checked " + when(c.checked_at) }) : null]),
+        c.checked_at ? el("span", { class: "block fine", text: "checked " + I.ago(c.checked_at) }) : null]),
       el("td", { class: "fine", text: c.left.join(", ") + (c.reminded_at ? " · reminded " + when(c.reminded_at) : "") }),
     ]));
     const due = data.config.due ? " · due " + new Date(data.config.due + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "";

@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Tables and phones**: sort any results table by any column; on phones,
+  rows become cards, the menu is one swipeable row, and a tab bar has Home,
+  Find, Requests and You. Loading shows the page's shape; "2 hours ago"
+  times; notes can offer Undo. *(Hudson)*
+
 - **Home**: today's date with what's due, pinned pages, **New in Insights**
   (what changed lately, once), and a **⋯** menu on each card to mark it
   done, snooze it, or say it's not yours, with Undo. Cards come back when
