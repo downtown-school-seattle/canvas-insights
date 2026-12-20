@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Quick jump** (Ctrl+K / ⌘K, or the menu bar's search box): any page,
+  student, common action, pinned page or recent page. Pin pages to Home;
+  choose the page Insights opens on (Your settings). The menu is now
+  **Support**, **Courses** and **Records**. *(Hudson)*
+
 - **Your settings** (your initials, top right): light, dark or your device's
   colours; larger text; compact lists; the summary email and guides. Across
   Insights: named colours instead of ~150 typed-in ones, status badges with

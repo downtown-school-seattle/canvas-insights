@@ -10,6 +10,8 @@
   {% if brand and brand.theme %}<link rel="stylesheet" href="{{ brand.theme }}">{% endif %}
   <script src="{{ url_for('static', filename='common.js') }}" defer></script>
   <script src="{{ url_for('static', filename='guides.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='palette.js') }}" defer></script>
+  <meta name="insights-start" content="{{ ui.start if ui else '/home' }}">
   {% block head %}{% endblock %}
 </head>
 <body>

@@ -43,7 +43,13 @@
         p.density, (v) => save({ density: v }, msg).then(redraw)),
       msg,
     ]);
-    const parts = [look];
+    const pagesHere = [...document.querySelectorAll(".app-nav a[href]")].filter((a) => !a.hidden && !a.classList.contains("nav-me") && a.getAttribute("href").startsWith("/"))
+      .map((a) => [a.getAttribute("href"), a.textContent.trim()]).filter(([h, t], i, all) => t && all.findIndex((x) => x[0] === h) === i);
+    const sMsg = el("span", { class: "status", role: "status" });
+    const start = el("select", { id: "prStart", on: { change: () => save({ start: start.value }, sMsg) } },
+      pagesHere.map(([h, t]) => el("option", { value: h, text: t, selected: h === p.start })));
+    const parts = [look, sheet("Where Insights opens", "When you open Insights from Canvas (unless you were somewhere else in the last half hour, which it takes you back to).",
+      [el("div", { class: "field" }, [el("label", { for: "prStart", text: "Start on" }), start, sMsg])])];
     if (!p.student) {
       const dMsg = el("span", { class: "status", role: "status" });
       const digest = el("select", { id: "prDigest", on: { change: async () => {

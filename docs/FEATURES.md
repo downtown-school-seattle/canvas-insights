@@ -93,6 +93,17 @@ status badges with an icon as well as a colour, stronger focus outlines,
 reduced motion when the device asks for it, and a favicon (the school's logo
 when there is one).
 
+**Finding your way.** **Ctrl+K** (⌘K on a Mac), or the "Find a student or
+page" box in the menu bar, opens quick jump: every page the person can use,
+students (for staff who can look them up), common actions ("Start an
+arrival, exit or new staff checklist", "Try a due date"…), pinned pages and
+the last few opened in this browser. **Pin this page to Home** keeps a page
+at hand (pins are kept in `people_prefs`; recents only in the browser). The
+menu groups pages into **Support**, **Courses** and **Records**; Refresh and
+Copy link are icon buttons. **Where Insights opens** (Your settings): the
+page to start on when opening it from Canvas, unless the person was
+somewhere else in the last half hour (Insights takes them back there).
+
 ## Settings and who can change what
 
 **Insights admins.** On the Settings page, **Insights admins** names the

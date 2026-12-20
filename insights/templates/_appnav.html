@@ -3,8 +3,8 @@
    shown; the page script reveals Scope & sequence and Settings once it
    learns the person teaches or can change settings.
 
-   With more than six links, related ones fold into two menus (Support and
-   Academics), so the bar stays on one line. A menu with a single link left
+   With more than six links, related ones fold into menus (Support, Courses
+   and Records), so the bar stays on one line. A menu with a single link left
    in it shows as that link. #}
 {% set links = [
   {"key": "home", "group": "", "href": url_for('home.page'), "text": "Home", "show": nav.home or current == 'home'},
@@ -15,22 +15,22 @@
   {"key": "attendance", "group": "support", "href": url_for('class_attendance.page'), "text": "Class attendance", "show": nav.attendance or current == 'attendance'},
   {"key": "eap", "group": "support", "href": url_for('eap.page'), "text": "Academic support", "show": nav.eap or current == 'eap'},
   {"key": "planner", "group": "academics", "href": url_for('planner.page'), "text": "4-year plan", "show": nav.planner or current == 'planner'},
-  {"key": "curriculum", "group": "academics", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
+  {"key": "curriculum", "group": "courses", "href": url_for('curriculum.page'), "text": "Scope & sequence", "show": nav.staff or current == 'curriculum', "id": "cmapLink", "late": true},
   {"key": "scheduler", "group": "academics", "href": url_for('scheduler.page'), "text": "Scheduler", "show": nav.scheduler or current == 'scheduler'},
-  {"key": "catalog", "group": "academics", "href": url_for('catalog.editor'), "text": "Course catalog", "show": nav.catalog or current == 'catalog'},
-  {"key": "workload", "group": "academics", "href": url_for('workload.page'), "text": "Test & project calendar", "show": nav.workload or current == 'workload'},
-  {"key": "course_setup", "group": "academics", "href": url_for('course_setup.page'), "text": "Course setup", "show": nav.course_setup or current == 'course_setup'},
-  {"key": "rollover", "group": "academics", "href": url_for('rollover.page'), "text": "Course rollover", "show": nav.rollover or current == 'rollover'},
-  {"key": "canvas", "group": "academics", "href": url_for('canvas_tools.page'), "text": "Canvas tools", "show": nav.canvas_tools or current == 'canvas'},
+  {"key": "catalog", "group": "courses", "href": url_for('catalog.editor'), "text": "Course catalog", "show": nav.catalog or current == 'catalog'},
+  {"key": "workload", "group": "courses", "href": url_for('workload.page'), "text": "Test & project calendar", "show": nav.workload or current == 'workload'},
+  {"key": "course_setup", "group": "courses", "href": url_for('course_setup.page'), "text": "Course setup", "show": nav.course_setup or current == 'course_setup'},
+  {"key": "rollover", "group": "courses", "href": url_for('rollover.page'), "text": "Course rollover", "show": nav.rollover or current == 'rollover'},
+  {"key": "canvas", "group": "courses", "href": url_for('canvas_tools.page'), "text": "Canvas tools", "show": nav.canvas_tools or current == 'canvas'},
   {"key": "records", "group": "academics", "href": url_for('records.page'), "text": "Academic records", "show": nav.records or current == 'records'},
   {"key": "transitions", "group": "academics", "href": url_for('transitions.page'), "text": "Arrivals & exits", "show": nav.transitions or current == 'transitions'},
   {"key": "blackbaud", "group": "academics", "href": url_for('rosters.page'), "text": "Blackbaud", "show": nav.blackbaud or current == 'blackbaud'},
-  {"key": "evals", "group": "academics", "href": url_for('evals.page'), "text": "Course evaluations", "show": nav.evals or current == 'evals'},
+  {"key": "evals", "group": "courses", "href": url_for('evals.page'), "text": "Course evaluations", "show": nav.evals or current == 'evals'},
   {"key": "counseling", "group": "", "href": url_for('counseling.page'), "text": "College counseling", "show": nav.counseling or current == 'counseling'},
 ] %}
 {% set shown = links | selectattr("show") | list %}
 {% set fold = shown | length > 6 %}
-{% set groups = {"support": "Support", "academics": "Academics"} %}
+{% set groups = {"support": "Support", "courses": "Courses", "academics": "Records"} %}
 {% macro link(l, hide=False) -%}
 <a href="{{ l.href }}"{% if l.id %} id="{{ l.id }}"{% endif %}{% if current == l.key %} aria-current="page"{% endif %}{% if hide %} hidden{% endif %}>{{ l.text }}</a>
 {%- endmacro %}
@@ -57,9 +57,9 @@
       {{ link(l, not l.show) }}
     {% endif %}
   {% endfor %}
-  {% if nav.students %}<div class="nav-find nav-end" role="search"><input type="search" id="navFind" placeholder="Find a student" aria-label="Find a student" autocomplete="off"><ul id="navFindList" class="nav-find-list" role="listbox" hidden></ul></div>{% endif %}
-  <button type="button" id="navRefresh" class="nav-refresh{% if not nav.students %} nav-end{% endif %}" title="Get the latest without leaving this page">Refresh</button>
-  {% if nav.share %}<button type="button" id="navShare" class="nav-refresh" data-canvas="{{ nav.share.canvas }}" data-launch="{{ nav.share.launch }}" title="Copy a link to this page that opens in Canvas">Copy link</button>{% endif %}
+  <button type="button" id="navJump" class="nav-jump nav-end" aria-keyshortcuts="Control+K Meta+K" data-students="{{ '1' if nav.students else '' }}"><span>{{ 'Find a student or page' if nav.students else 'Go to a page' }}</span><kbd class="nav-kbd">Ctrl K</kbd></button>
+  <button type="button" id="navRefresh" class="nav-refresh icon-btn" title="Refresh: get the latest without leaving this page" aria-label="Refresh"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.7h-3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  {% if nav.share %}<button type="button" id="navShare" class="nav-refresh icon-btn" data-canvas="{{ nav.share.canvas }}" data-launch="{{ nav.share.launch }}" title="Copy a link to this page that opens in Canvas" aria-label="Copy link"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>{% endif %}
   <a id="settingsLink" href="{{ url_for('settings.page') }}"{% if current == 'settings' %} aria-current="page"{% endif %}{% if not (nav.settings or current == 'settings') %} hidden{% endif %}>Settings</a>
   {% set who = ((session.get('user') or {}).get('name') or '').split() %}
   {% if session.get('user') %}<a class="nav-me" href="{{ url_for('prefs.page') }}"{% if current == 'me' %} aria-current="page"{% endif %} title="Your settings: appearance, email, guides"><span class="avatar" aria-hidden="true">{{ (who[0][:1] if who else '?') ~ (who[-1][:1] if who|length > 1 else '') }}</span><span class="visually-hidden">Your settings</span></a>{% endif %}
