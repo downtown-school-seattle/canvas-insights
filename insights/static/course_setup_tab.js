@@ -33,11 +33,8 @@
       bar,
       el("ol", { class: "cs-list" }, p.items.map((it) => {
         const box = it.auto ? el("span", { class: "cs-mark " + (it.done ? "is-done" : ""), "aria-hidden": "true", text: it.done ? "✓" : "" })
-          : el("input", { type: "checkbox", class: "cs-tick", checked: it.done, "aria-label": it.title + " done", on: { change: async (e) => {
-              e.target.disabled = true;
-              try { draw(Object.assign(p, await api("/api/course-setup/" + cid + "/tick", { item: it.id, done: e.target.checked }))); }
-              catch (err) { e.target.checked = !e.target.checked; e.target.disabled = false; I.toast && I.toast(err.message); }
-            } } });
+          : I.tickBox(el("input", { type: "checkbox", class: "cs-tick", checked: it.done, "aria-label": it.title + " done" }),
+              (done) => api("/api/course-setup/" + cid + "/tick", { item: it.id, done }), (out) => draw(Object.assign(p, out)), "done");
         return el("li", { class: "cs-item" + (it.done ? " done" : "") }, [box,
           el("div", {}, [
             el("p", { class: "cs-title" }, [it.title, it.required === false ? el("span", { class: "kind-tag", text: "Optional" }) : null]),

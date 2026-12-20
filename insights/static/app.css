@@ -1654,3 +1654,10 @@ th .fine, th .muted, th .small { font-weight: 400; }
 .sums td:first-child:has(> input[type="checkbox"]:only-child), .sums td[data-label="Choose"] { min-width: 0; width: 1%; }
 /* On a phone the calendar keeps its week shape and scrolls sideways. */
 @media (max-width: 640px) { .wl-table { min-width: 600px; } .wl-table th:first-child { width: 104px; } }
+/* A count that just went up gives one small pop (not with reduced motion). */
+@media (prefers-reduced-motion: no-preference) {
+  .bell-count.is-new { animation: bell-pop 360ms ease-out; }
+  @keyframes bell-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+}
+/* Instant ticks: the row settles into done without waiting. */
+li.is-done .todo-name, li.is-done > .todo-main > span:first-child { transition: color 160ms ease; }

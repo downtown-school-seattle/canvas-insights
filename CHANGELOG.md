@@ -9,6 +9,19 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Instant actions**: ticking a step (a course's setup checklist, a work
+  recovery plan, an academic support plan, an arrival's checklist, Getting
+  started) and putting a Home card away happen on screen at once, and Insights
+  is told after. If it refuses, the change is put back and the reason shown.
+  Undo on Home is instant too. *(Hudson)*
+- **Pages that keep themselves current**: Home, Requests, Work recovery,
+  Academic support, College counseling, Course evaluations, Arrivals & exits
+  and Class attendance re-read their lists every minute and a half while open
+  and in view, and when you come back to the tab, and redraw only if something
+  changed. They wait while you type, have a menu open, have unsaved changes or
+  an Undo showing; a page nobody has touched for 20 minutes stops until
+  someone does. The bell's count updates every few minutes. *(Hudson)*
+
 - **Design pass**: one type scale (seven sizes, where there were 23) and the
   serif for the heading of each part of a page, like a printed report.
   Settings cards have even margins, their Save button along the bottom edge,

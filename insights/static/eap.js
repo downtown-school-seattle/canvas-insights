@@ -202,8 +202,8 @@
       box.replaceChildren(...[
         list.length ? el("ul", { class: "plain eap-actions" }, list.map((a, i) => {
           const mine = t;  // others tick their own steps under Asked of you
-          const tick = el("input", { type: "checkbox", checked: a.done, disabled: !mine, "aria-label": "Done: " + a.text });
-          tick.addEventListener("change", () => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done: tick.checked }).then(redraw).catch((e) => { tick.checked = !tick.checked; tick.closest("li").append(status("error", e.message)); }));
+          const tick = window.Insights.tickBox(el("input", { type: "checkbox", checked: a.done, disabled: !mine, "aria-label": "Done: " + a.text }),
+            (done) => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done }), redraw);
           const row = [tick, el("div", { class: "todo-main" }, [el("span", { class: a.done ? "is-done-text" : "", text: a.text }),
             el("span", { class: "muted small", text: OWNERS[a.owner] + (a.due ? " · by " + day(a.due) : "") + (a.done && a.done_at ? " · done " + shortDate(a.done_at) : "") })])];
           if (t) row.push(el("button", { type: "button", class: "control danger-quiet small", text: "Remove", on: { click: () => { list.splice(i, 1); draw(); dirty(); } } }));
@@ -421,9 +421,8 @@
 
   function stepList(c, steps, canTick, redraw) {
     return el("ul", { class: "plain eap-actions" }, steps.map((a) => {
-      const tick = el("input", { type: "checkbox", checked: a.done, disabled: !canTick, "aria-label": "Done: " + a.text });
-      tick.addEventListener("change", () => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done: tick.checked }).then(redraw)
-        .catch((e) => { tick.checked = !tick.checked; tick.closest("li").append(status("error", e.message)); }));
+      const tick = window.Insights.tickBox(el("input", { type: "checkbox", checked: a.done, disabled: !canTick, "aria-label": "Done: " + a.text }),
+        (done) => api("/api/eap/cases/" + c.id + "/actions/" + a.id, { done }), redraw);
       return el("li", { class: a.done ? "is-done" : "" }, [tick, el("div", { class: "todo-main" }, [el("span", { class: a.done ? "is-done-text" : "", text: a.text }),
         el("span", { class: "muted small", text: (a.due ? "by " + day(a.due) : "") + (a.done && a.done_at ? (a.due ? " · " : "") + "done " + shortDate(a.done_at) : "") })])]);
     }));
@@ -611,6 +610,8 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
+  // While the page is open, the list keeps itself current (common.js live).
+  window.Insights.liveData("/api/eap", () => base, (d) => { if (!base) return; base = d; return route(); });
   I.cached("/api/eap", 30000).then((out) => { base = out; route(); guides(); })
     .catch((e) => { $("status").textContent = e.message; $("status").className = "status error"; });
 

@@ -230,6 +230,8 @@
   }
 
   window.addEventListener("hashchange", () => { if (base) route(); });
+  // While the page is open, the list keeps itself current (common.js live).
+  window.Insights.liveData("/api/class-attendance", () => base, (d) => { if (!base) return; base = d; return route(); });
   api("/api/class-attendance").then((out) => {
     base = out; route(); guides();
     // Read again if the last read is a few hours old; redraw if anything changed.
