@@ -397,14 +397,6 @@ def _rollover_seed():
                              "Avery Admin", "rosters")
 
 
-@app.route("/demo/course-setup")
-def demo_course_setup():
-    _rollover_seed()
-    fake.courses[COURSE_ID]["course"].update({"syllabus_body": "<p>Welcome to Algebra 1.</p>", "default_view": "modules"})
-    fake.courses[COURSE_ID]["modules"] = [{"id": 1, "name": "Unit 1: Linear equations", "published": True}]
-    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/course-setup")
-
-
 @app.route("/demo/rollover")
 def demo_rollover():
     _rollover_seed()

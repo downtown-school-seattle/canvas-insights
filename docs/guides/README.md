@@ -7,8 +7,6 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Registrar: handle a student joining or leaving mid-year](registrar-arrivals-exits.md)
 - [Canvas admins: tidy Canvas, and give teachers last year's courses](admins-canvas-tools.md)
 - [Teachers: choose what your new courses start with](teachers-course-rollover.md)
-- [Teachers: get your course ready with Setup](teachers-course-setup.md)
-- [Admins: write the course setup checklist and follow every course](admins-course-setup.md)
 - [Registrar and dean: graduation audit, course requests and academic standing](registrar-records.md)
 - [Students: plan an absence](students-planned-absence.md)
 - [Students: your 4-year plan](students-4-year-plan.md)

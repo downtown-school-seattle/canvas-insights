@@ -1310,21 +1310,3 @@ table.audit td, table.audit th { vertical-align: top; }
 .rv-table td:first-child, .rv-table th:first-child { width: 2.5rem; }
 .rv-card .plain-set { border: 0; padding: 0; margin: 8px 0; }
 .rv-card label.block { display: block; padding: 3px 0; }
-
-/* Course setup (in a course) */
-.cs-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin: 8px 0 12px; }
-.cs-head h2 { margin: 0 0 4px; font-size: 1.15rem; }
-.cs-bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
-.cs-bar span { display: block; height: 100%; background: var(--brand, var(--ink)); }
-.cs-list { list-style: none; padding: 0; margin: 0; }
-.cs-item { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid var(--rule); }
-.cs-item p { margin: 0 0 2px; }
-.cs-title { font-weight: 600; }
-.cs-item.done .cs-title { color: var(--muted, #666); }
-.cs-mark { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--rule); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; margin-top: 1px; }
-.cs-mark.is-done { background: #2f6b3a; border-color: #2f6b3a; color: #fff; }
-.cs-tick { width: 18px; height: 18px; margin-top: 2px; }
-.cs-row { margin-bottom: 10px; }
-.cs-row .inline-row { gap: 8px; align-items: center; }
-.cs-msg pre { white-space: pre-wrap; background: var(--ink-wash, #f4f4f2); padding: 10px; border-radius: 6px; }
-.off-tab { display: none !important; }

@@ -15,7 +15,6 @@ which.
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
 - [Student support](#student-support)
-- [Course setup: the school's checklist, inside each course](#course-setup-the-schools-checklist-inside-each-course)
 - [Course rollover: what next year's courses start with](#course-rollover-what-next-years-courses-start-with)
 - [Class attendance: absences by class, with lines that alert advisors](#class-attendance-absences-by-class-with-lines-that-alert-advisors)
 - [Students: one student at a glance](#students-one-student-at-a-glance)
@@ -148,33 +147,6 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   failing) or, for choices to look over, marked done by an admin. Logo and
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
-
-## Course setup: the school's checklist, inside each course
-
-Insights admins and the Canvas tools people write the checklist under
-Academics → **Course setup**; teachers see it as **Setup**, the first tab of
-Insights in each course.
-
-* **Items.** Each has a title, help for teachers, where to do it (a path in
-  the course, like `/settings`, or a web address such as the handbook), and
-  whether it counts toward done. It's done when Insights sees it in Canvas,
-  or when the teacher ticks it. Insights can check, with the teacher's own
-  sign-in: the Syllabus page has something on it; the home page is a page
-  they wrote (Pages front page); a module is published; a grading scheme is
-  on; assignment groups are weighted; the course is published. A starter
-  checklist is there until the school writes its own.
-* **In the course.** Setup shows each item with its help, what Insights
-  checks, and **Do it in Canvas**; **Check again** reads Canvas again. With
-  a date set, the tab opens first from three weeks before (and after, until
-  done), and teachers see "Finish setting up …" on Home.
-* **Every course** (for a year's Canvas terms, as Courses & rosters uses):
-  each course's progress and what's left. **Check these courses in Canvas**
-  reads them with the person's own sign-in; **Remind their teachers**
-  previews one Canvas message per teacher listing what's left in each course,
-  then sends them.
-* Kept: the checklist (`app_meta/course_setup`) and per course
-  (`course_setup`) the ticks, the last checks, teachers, and when it was last
-  read and reminded. Nothing about students; nothing changed in Canvas.
 
 ## Course rollover: what next year's courses start with
 

@@ -69,9 +69,6 @@ GROUPS = [
          "Connecting Blackbaud step by step, then Courses & rosters: Canvas's courses and class lists compared with "
          "Blackbaud, changed only where you tick a change. Recording planned absences in Blackbaud's attendance is off unless an admin turns it on (Setup, step 10).",
          True),
-        ("/demo/course-setup", "Avery, an administrator", "Course setup",
-         "The school's checklist for getting a course ready: teachers see it as Setup in each course's Insights, "
-         "Insights checks what it can in Canvas, and you follow every course and remind teachers.", True),
         ("/demo/rollover", "Avery, an administrator", "Course rollover",
          "Next year's courses with what each has and what it'll start with: a teacher's choice or last year's course, "
          "copied with due dates moved to the new term.", True),
