@@ -293,10 +293,15 @@ def test_double_time_is_two_sittings(student, desk_app):
     assert len(events) == 2 and "sitting 2 of 2" in events[1]["summary"]
 
 
-def test_booking_needs_a_days_notice_on_a_school_day(student):
-    today_early = book(student, date=school_day(0), start="08:25")
+def test_booking_needs_a_days_notice_on_a_school_day(student, desk_app):
+    # A fixed morning (a Wednesday at 7), so it doesn't depend on the day the tests run.
+    from datetime import time as clock_time, timezone as tz
+
+    wed = datetime.now(TZ).date() + timedelta(days=(2 - datetime.now(TZ).weekday()) % 7 + 7)
+    desk_app.extensions["clock"] = lambda: datetime.combine(wed, clock_time(7, 0), TZ).astimezone(tz.utc)
+    today_early = book(student, date=wed.isoformat(), start="08:25")
     assert today_early.status_code == 400 and "24 hours" in today_early.get_json()["message"]
-    saturday = datetime.now(TZ).date() + timedelta(days=(5 - datetime.now(TZ).weekday()) % 7 + 7)
+    saturday = wed + timedelta(days=3)
     assert book(student, date=saturday.isoformat()).get_json()["message"] == "Choose a school day."
 
 

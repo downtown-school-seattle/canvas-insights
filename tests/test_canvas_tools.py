@@ -45,7 +45,7 @@ def test_a_teacher_gets_their_own_section_in_an_earlier_course(admin, fake):
     assert admin.post(f"/api/canvas/access/{g['id']}/remove", {}).status_code == 200
     assert any(m == "DELETE" and p == f"/api/v1/courses/901/enrollments/{enr['id']}" for m, p, f in fake.writes)
     # Dates must be in the next year and a half.
-    bad = admin.post("/api/canvas/access", {"teacher_id": NEW_TEACHER, "courses": [901], "until": str(date.today())})
+    bad = admin.post("/api/canvas/access", {"teacher_id": NEW_TEACHER, "courses": [901], "until": str(date.today() - timedelta(days=2))})
     assert bad.status_code == 400
 
 
