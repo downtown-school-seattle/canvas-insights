@@ -64,3 +64,10 @@
   {% set who = ((session.get('user') or {}).get('name') or '').split() %}
   {% if session.get('user') %}<a class="nav-me" href="{{ url_for('prefs.page') }}"{% if current == 'me' %} aria-current="page"{% endif %} title="Your settings: appearance, email, guides"><span class="avatar" aria-hidden="true">{{ (who[0][:1] if who else '?') ~ (who[-1][:1] if who|length > 1 else '') }}</span><span class="visually-hidden">Your settings</span></a>{% endif %}
 </nav>
+{# On phones: the few things people reach for, at the bottom of the screen. #}
+<nav class="tabbar" aria-label="Insights shortcuts">
+  <a href="{{ url_for('home.page') }}"{% if current == 'home' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Home</a>
+  <button type="button" id="tabJump"><span aria-hidden="true">⌕</span>Find</button>
+  {% if nav.requests %}<a href="{{ url_for('desk.page') }}"{% if current == 'requests' %} aria-current="page"{% endif %}><span aria-hidden="true">✓</span>Requests</a>{% endif %}
+  <a href="{{ url_for('prefs.page') }}"{% if current == 'me' %} aria-current="page"{% endif %}><span aria-hidden="true">☺</span>You</a>
+</nav>

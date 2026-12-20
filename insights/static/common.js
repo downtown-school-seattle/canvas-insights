@@ -437,12 +437,60 @@
     });
     buttonSeen.observe(b);
   }
+  // toast("Saved.") or toast("Removed.", { undo: () => … }): a note in the
+  // corner, with an Undo button for a few seconds when there's something to undo.
   function toast(text, kind) {
-    if (!toastEl) { toastEl = el("p", { class: "toast", role: "status", hidden: true }); document.body.append(toastEl); }
-    toastEl.className = "toast" + (kind ? " " + kind : "");
-    toastEl.textContent = text; toastEl.hidden = false;
-    clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, kind === "error" ? 6000 : 2500);
+    const opts = typeof kind === "object" && kind ? kind : { kind };
+    if (!toastEl) { toastEl = el("div", { class: "toast", role: "status", hidden: true }); document.body.append(toastEl); }
+    toastEl.className = "toast" + (opts.kind ? " " + opts.kind : "");
+    toastEl.replaceChildren(el("span", { text }), opts.undo ? el("button", { type: "button", class: "toast-undo", text: "Undo", on: { click: () => {
+      toastEl.hidden = true; clearTimeout(toastT); opts.undo();
+    } } }) : null);
+    toastEl.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, opts.undo ? 7000 : opts.kind === "error" ? 6000 : 2500);
   }
+
+  // "2 hours ago", "yesterday", "Mar 4": how long since a moment, in words.
+  function ago(iso) {
+    if (!iso) return "";
+    const t = new Date(iso), s = (Date.now() - t.getTime()) / 1000;
+    if (isNaN(s)) return "";
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) { const h = Math.round(s / 3600); return h + " hour" + (h === 1 ? "" : "s") + " ago"; }
+    if (s < 172800) return "yesterday";
+    if (s < 7 * 86400) return Math.round(s / 86400) + " days ago";
+    return t.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  // --- Tables on phones: each cell labelled with its column -------------------
+  // So narrow screens can show rows as cards (app.css). Every results table
+  // (table.sums) also gets sortable headings through the opt-in above
+  // (data-sort), unless it sorts itself or says data-nosort.
+  function labelTable(t) {
+    const heads = t.tHead && t.tHead.rows[0] ? [...t.tHead.rows[0].cells] : [];
+    if (!heads.length) return;
+    for (const row of t.tBodies[0] ? t.tBodies[0].rows : []) {
+      [...row.cells].forEach((cell, i) => {
+        const h = heads[i] && heads[i].textContent.trim();
+        if (h && cell.dataset.label !== h) cell.dataset.label = h;
+      });
+    }
+  }
+  let autoSort = 0;
+  function autoTables() {
+    const run = () => document.querySelectorAll("table.sums").forEach((t) => {
+      labelTable(t);
+      if (t.dataset.sort === undefined && t.dataset.find === undefined && !t.hasAttribute("data-nosort")
+          && !t.closest("[data-nosort]") && !(t.tHead && t.tHead.querySelector("[aria-sort], button, input, select"))) {
+        t.dataset.sort = "auto-" + (++autoSort);
+        enhanceTable(t);
+      }
+    });
+    run();
+    new MutationObserver(() => { clearTimeout(autoTables.t); autoTables.t = setTimeout(run, 80); }).observe(document.body, { childList: true, subtree: true });
+  }
+
   // A write finished. `byButton`: someone pressed a save-like button just
   // before; otherwise it saved itself after an edit (or isn't a save at all).
   function wrote(ok, message, byButton, auto) {
@@ -609,7 +657,7 @@
     };
   }
 
-  function boot() { guardLeaving(); watchTables(); }
+  function boot() { guardLeaving(); watchTables(); autoTables(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
@@ -634,7 +682,7 @@
     return el("div", { class: "full-h" }, [el("h2", { text }), hint ? el("p", { class: "muted small", text: hint }) : null]);
   }
 
-  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, progress, refreshTable: arrange, asked, fullHeading };
+  window.Insights = { el, status, plural, api, cached, clearCache, reauth, busy, keepScroll, day, shortDate, field, copyText, csrf, user, toast, ago, progress, refreshTable: arrange, asked, fullHeading };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", prefetchNav);
   else prefetchNav();
 })();

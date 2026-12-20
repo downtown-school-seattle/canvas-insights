@@ -37,7 +37,7 @@
       el("button", { type: "button", class: "control quiet", text: "Later →", on: { click: () => { start = addDays(start, 7); load(); } } }),
     ]);
     return el("div", { class: "view-head" }, [nav,
-      el("span", { class: "muted", text: data.read_at ? "Read from Canvas " + when(data.read_at) + " · " + plural(data.courses, "course") : "Not read from Canvas yet." + (data.can_read ? "" : " It's read when an Insights admin opens it.") }),
+      el("span", { class: "muted", text: data.read_at ? "Read from Canvas " + I.ago(data.read_at) + " · " + plural(data.courses, "course") : "Not read from Canvas yet." + (data.can_read ? "" : " It's read when an Insights admin opens it.") }),
       data.can_read ? el("button", { type: "button", class: "control", text: "Read Canvas now", on: { click: () => readNow(false) } }) : null,
       el("span", { id: "wlStatus", class: "status", role: "status" })]);
   }
@@ -59,7 +59,7 @@
     if (data.grid[days[0]] && data.grid[days[0]].years[""] !== undefined && days.some((d) => data.grid[d].years[""].busy)) {
       rows.push(["Others", (d) => data.grid[d].years[""].busy, (d) => data.grid[d].years[""].heavy]);
     }
-    return weeks.map((w) => el("div", { class: "table-wrap" }, el("table", { class: "sums wl-table" }, [
+    return weeks.map((w) => el("div", { class: "table-wrap" }, el("table", { class: "sums wl-table", "data-nosort": "" }, [
       el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Students with major work due" })].concat(w.map((d) => el("th", { scope: "col", class: d === openDay ? "is-open" : "" }, [dayName(d), el("span", { class: "block fine", text: plural(data.grid[d].items.length, "item") })]))))),
       el("tbody", {}, rows.map(([label, busy, heavy]) => el("tr", {}, [el("th", { scope: "row", text: label })].concat(w.map((d) => el("td", {}, cell(d, busy(d), heavy(d), label))))))),
     ])));

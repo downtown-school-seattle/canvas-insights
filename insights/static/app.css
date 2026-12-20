@@ -1474,3 +1474,46 @@ kbd { font: 11.5px var(--sans); border: 1px solid var(--rule-strong); border-bot
 .home-settings { margin-top: 24px; color: var(--pencil); }
 .todo-item .todo-card { padding-right: 38px; height: 100%; }
 .news-list li { display: block; }
+
+/* ---- Tables, phones and feel ---------------------------------------------------- */
+table.sums thead th { position: sticky; top: 0; z-index: 2; background: var(--sheet); }
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast-undo { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; padding: 2px 4px; text-decoration: underline; }
+/* Loading: the shape of a page, not just a word. */
+.loading-block { position: relative; }
+.loading-block::before { content: ""; display: block; height: 150px; margin: 16px 0 10px; border-radius: var(--radius);
+  background: linear-gradient(var(--paper-deep) 0 18px, transparent 18px 34px, var(--paper-deep) 34px 48px, transparent 48px 62px,
+              var(--paper-deep) 62px 76px, transparent 76px 90px, var(--paper-deep) 90px 104px, transparent 104px);
+  background-size: 100% 150px; background-repeat: no-repeat; animation: pulse 1.4s ease-in-out infinite; }
+.loading-block[hidden]::before { display: none; }
+@keyframes pulse { 50% { opacity: .5; } }
+.tabbar { display: none; }
+@media (max-width: 640px) {
+  /* Rows become cards, each value labelled with its column. */
+  table.sums:not([data-nosort]):not(.no-cards) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.sums:not([data-nosort]):not(.no-cards), table.sums:not([data-nosort]):not(.no-cards) tbody,
+  table.sums:not([data-nosort]):not(.no-cards) tr, table.sums:not([data-nosort]):not(.no-cards) td,
+  table.sums:not([data-nosort]):not(.no-cards) tbody th { display: block; width: 100%; }
+  table.sums:not([data-nosort]):not(.no-cards) tr { border: 1px solid var(--rule); border-radius: var(--radius); margin: 0 0 10px; padding: 8px 12px; background: var(--sheet); }
+  table.sums:not([data-nosort]):not(.no-cards) td, table.sums:not([data-nosort]):not(.no-cards) tbody th { border: 0; padding: 3px 0; text-align: left; }
+  table.sums:not([data-nosort]):not(.no-cards) td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--pencil); }
+  /* Things to tap are big enough to tap. */
+  .control, .chip, .todo-more summary, .pal-item { min-height: 40px; }
+  /* The tab bar. */
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    background: var(--sheet); border-top: 1px solid var(--rule); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; font: inherit; font-size: 11.5px;
+    color: var(--pencil); text-decoration: none; background: none; border: 0; border-radius: 8px; }
+  .tabbar span { font-size: 19px; line-height: 1; }
+  .tabbar [aria-current="page"] { color: var(--ink); background: var(--ink-wash); }
+  body { padding-bottom: 72px; }
+  .toast, .savebar, .activity-slow { bottom: 76px; }
+}
+@media (max-width: 640px) {
+  /* The top menu: one row to swipe; Find and You are in the tab bar. */
+  .app-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .app-nav::-webkit-scrollbar { display: none; }
+  .app-nav > * { flex: none; }
+  .app-nav .nav-jump, .app-nav .icon-btn, .app-nav .nav-me, .app-nav #settingsLink { display: none; }
+}
