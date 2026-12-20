@@ -29,7 +29,7 @@
         ["Done", "done"], ["Snooze until tomorrow", "snooze", { for: "day" }], ["Snooze for a week", "snooze", { for: "week" }], ["Not mine", "not_mine"],
       ].map(([t, why, extra]) => el("button", { type: "button", text: t, on: { click: () => putAway(i, why, extra, li) } })))]);
     li.append(el("a", { class: "todo-card" + (i.urgent ? " urgent" : ""), href: i.href || "#" }, [
-      el("span", { class: "todo-area area-" + i.area }, [AREA[i.area] || "", i.new ? el("span", { class: "new-tag", text: "New" }) : null]),
+      el("span", { class: "todo-area area-" + i.area }, [AREA[i.area] || "", i.new ? el("span", { class: "fresh-tag", text: "New" }) : null]),
       el("strong", { class: "todo-title", text: i.title }),
       i.detail ? el("span", { class: "todo-detail", text: i.detail }) : null,
       i.due ? el("span", { class: "todo-due", text: "Due " + day(i.due) }) : null,

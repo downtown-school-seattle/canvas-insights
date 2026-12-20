@@ -1,5 +1,5 @@
 /* Course catalog: a document, on screen and on paper. */
-.catalog-doc { max-width: 780px; margin: 0 auto; padding: 24px 20px 60px; font-size: 15px; line-height: 1.55; }
+.catalog-doc { max-width: 780px; margin: 0 auto; padding: 24px 20px 60px; font-size: var(--fs-base); line-height: 1.55; }
 .cat-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 28px; }
 .cat-cover { border-bottom: 3px solid var(--brand, var(--ink)); padding-bottom: 18px; margin-bottom: 20px; }
 .cat-logo { max-height: 64px; max-width: 220px; display: block; margin-bottom: 12px; }

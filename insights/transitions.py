@@ -629,6 +629,15 @@ def mentor_items() -> list[dict]:
     return out
 
 
+def _md(iso: str) -> str:
+    """'2026-11-24' as 'Nov 24', for a card's small print."""
+    try:
+        d = date.fromisoformat(iso[:10])
+    except ValueError:
+        return iso
+    return f"{d:%b} {d.day}"
+
+
 def home_items() -> list[dict]:
     """For the people who handle them: open checklists with steps left."""
     out = mentor_items()
@@ -644,6 +653,6 @@ def home_items() -> list[dict]:
         label = {"arrival": "Arriving", "exit": "Leaving"}.get(d["kind"], "New staff")
         out.append({"area": "transitions", "kind": "registrar", "href": f"/transitions#case/{d['id']}",
                     "title": f"{label}: {d.get('student_name', '')}",
-                    "detail": f"{left} step{'s' if left != 1 else ''} left · {'last' if d['kind'] == 'exit' else 'first'} day {d.get('date', '')}",
+                    "detail": f"{left} step{'s' if left != 1 else ''} left" + (f" · {'last' if d['kind'] == 'exit' else 'first'} day {_md(d['date'])}" if d.get("date") else ""),
                     "urgent": d.get("date", "") <= str(_today() + timedelta(days=3)), "due": d.get("date", "")})
     return out
