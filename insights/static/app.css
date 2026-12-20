@@ -1573,3 +1573,31 @@ a.bell-item:hover { background: var(--ink-wash); }
 .pad { padding: 12px 14px; }
 @media (max-width: 640px) { .bell-panel { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; } .app-nav .nav-bell { display: inline-flex; } }
 .bell-panel .empty-state { border: 0; }
+
+/* ---- Polish ---------------------------------------------------------------------- */
+/* Waiting: a drawn dot (font glyphs vary). */
+.state.st-waiting::before, .state.eap-monitoring::before, .state.att-watch::before, .state-pending::before, .state-needs_time::before, .rec-requested::before {
+  content: "" / ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+/* Sheets: a soft edge rather than a hard line. */
+.sheet { box-shadow: 0 1px 2px rgba(20, 24, 28, .04); }
+/* Cards lift a little under the pointer, so they read as things to open. */
+.todo-card, .tool, .pal-item, .pin { transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease; }
+a.todo-card:hover, a.tool:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+a.todo-card:active, a.tool:active { transform: none; }
+/* Content arrives gently. */
+main#view:not([hidden]), #view:not([hidden]) { animation: arrive .22s ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+/* The settings gear sits with the other icons. */
+#settingsLink.icon-btn[aria-current="page"] { background: var(--ink-wash); color: var(--ink); }
+.app-nav .icon-btn { color: var(--pencil); }
+.app-nav .icon-btn:hover { color: var(--ink); }
+/* Headings and numbers. */
+h1, .top h1 { letter-spacing: -.01em; }
+.num, td.num, .wl-n { font-variant-numeric: tabular-nums; }
+/* Buttons: one feel everywhere. */
+.control { transition: background-color .12s ease, border-color .12s ease, box-shadow .12s ease; }
+.control.primary:hover { filter: brightness(1.08); }
+::selection { background: var(--mark); color: inherit; }
+/* The icons sit closer together than the links, so the bar stays on one line. */
+.app-nav .icon-btn + .icon-btn, .app-nav .icon-btn + .nav-me, .app-nav .nav-jump + .icon-btn { margin-left: -14px; }
+.app-nav .nav-jump { min-width: 190px; }
