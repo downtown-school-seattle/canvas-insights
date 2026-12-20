@@ -21,3 +21,24 @@ jobs:
       - run: python -m pytest -q
       - name: Check the page scripts parse
         run: for f in insights/static/*.js; do node --check "$f"; done
+
+  # Every demo page at desktop and phone width: accessibility (axe-core),
+  # console errors, and phone layout. Screenshots are kept with the run.
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: npm install --no-save axe-core@4
+      - run: python scripts/quality.py quality node_modules/axe-core/axe.min.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-screenshots
+          path: quality
+          retention-days: 14

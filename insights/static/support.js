@@ -133,12 +133,13 @@
   function sortButton(key, label, num) {
     const on = state.sort.key === key;
     const arrow = on ? el("span", { class: "arrow", "aria-hidden": "true", text: state.sort.dir > 0 ? "▲" : "▼" }) : null;
-    const b = el("button", { type: "button", class: "sort" + (on ? " on" : "") }, num ? [arrow, label] : [label, arrow]);
+    const said = on ? el("span", { class: "visually-hidden", text: state.sort.dir > 0 ? ", sorted low to high" : ", sorted high to low" }) : null;
+    const b = el("button", { type: "button", class: "sort" + (on ? " on" : "") }, num ? [arrow, label, said] : [label, arrow, said]);
     b.addEventListener("click", () => {
       state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: key === "name" || key === "grade" ? 1 : -1 };
       renderList();
     });
-    return el("span", { class: num ? "col num" : "", "aria-sort": on ? (state.sort.dir > 0 ? "ascending" : "descending") : null }, b);
+    return el("span", { class: num ? "col num" : "" }, b);
   }
 
   function renderList() {

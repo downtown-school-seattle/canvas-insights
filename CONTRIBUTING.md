@@ -37,3 +37,12 @@ support commitment, and changes are reviewed when there's time.
   screen. Update `docs/SETUP.md`, the guides in `docs/guides`, and
   `CHANGELOG.md`.
 - Try it with `python scripts/demo.py`. If you add a page or a demo sign-in, list it in `scripts/demo_tour.py` (the tests check) so it shows on the demo start page and, if marked for the tour, in the screenshot tour ([docs/DEMO.md](docs/DEMO.md)).
+
+## Quality checks
+
+`python scripts/quality.py out/ node_modules/axe-core/axe.min.js` (after
+`npm install --no-save axe-core@4` and `python -m playwright install chromium`)
+opens every demo tour stop at 1280px and 390px and fails on serious or
+critical accessibility problems, browser console errors, or a page wider than
+the phone's screen. Screenshots and `report.json` land in `out/`. CI runs it on
+every pull request and keeps the screenshots for two weeks.
