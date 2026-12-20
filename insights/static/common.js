@@ -67,7 +67,7 @@
 
   async function api(path, body, opts) {
     opts = opts || {};
-    const init = { credentials: "same-origin", headers: {}, insightsQuiet: !!opts.quiet };
+    const init = { credentials: "same-origin", headers: {}, insightsQuiet: !!opts.quiet, keepalive: !!opts.keepalive };
     if (body !== undefined) {
       init.method = "POST";
       init.headers["Content-Type"] = "application/json";
@@ -396,6 +396,8 @@
 
   function isFilter(t) {
     if (t.matches("input[type=search], input[type=file], [data-filter]") || t.closest("[data-filter], [data-nosave], .app-nav, .filters, .list-tools, .tools, .table-find, .plan-kinds")) return true;
+    // Parts that save themselves (Settings) need no reminder to save.
+    for (let n = t.parentElement; n && !n.matches("main, #view, body"); n = n.parentElement) if ([...n.children].some((c) => c.classList && c.classList.contains("autosave"))) return true;
     if (t.type === "checkbox" && (t.closest(".pick-cell, .pick-col, th, .plan-rows") || /^(select|tick) /i.test(t.getAttribute("aria-label") || ""))) return true;
     return false;
   }

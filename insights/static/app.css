@@ -1661,3 +1661,8 @@ th .fine, th .muted, th .small { font-weight: 400; }
 }
 /* Instant ticks: the row settles into done without waiting. */
 li.is-done .todo-name, li.is-done > .todo-main > span:first-child { transition: color 160ms ease; }
+/* Settings save themselves: the footer is a quiet line saying what was saved. */
+.settings .save-bar.autosave { position: static; background: transparent; padding: 10px 20px; }
+.settings .autosave .status, .settings .autosave-people .status { font-size: var(--fs-sm); color: var(--pencil); }
+.settings .autosave .status.ok, .settings .autosave-people .status.ok { color: var(--green); }
+.settings .autosave .status.error, .settings .autosave-people .status.error { color: var(--red); }

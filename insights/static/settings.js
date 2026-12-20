@@ -33,8 +33,9 @@
   let seq = 0;
   const fid = (name) => "f-" + name + "-" + (++seq);
 
-  async function api(path, body) {
-    const opts = { credentials: "same-origin", headers: {} };
+  const I = window.Insights;
+  async function api(path, body, more) {
+    const opts = { credentials: "same-origin", headers: {}, keepalive: !!(more && more.keepalive) };
     if (body !== undefined) {
       opts.method = "POST";
       opts.headers["Content-Type"] = "application/json";
@@ -818,22 +819,59 @@
     return el("section", { class: "sheet pad", id: slug(title) }, [el("h2", { class: "sheet-h", text: title }), hint ? el("p", { class: "muted", text: hint }) : null, ...children]);
   }
 
+  // Settings save themselves. A switch, a choice or a colour saves as soon as
+  // it's made; typing saves once you move on from this part of the page (or
+  // leave the page). The footer says what was saved.
+  const pending = new Set();
+  const flushAll = () => pending.forEach((f) => f(true));
+  window.addEventListener("pagehide", flushAll);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flushAll(); });
+  const TEXTY = "input[type=text], input[type=number], input[type=time], input[type=url], input[type=email], input:not([type]), textarea";
+
   function saveBar(area, collect) {
-    const msg = el("p", { class: "status", role: "status" });
-    const btn = el("button", { class: "control primary", type: "button", text: "Save changes" });
-    btn.addEventListener("click", async () => {
-      btn.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
+    const msg = el("p", { class: "status", role: "status", text: "Changes save as you make them." });
+    const foot = el("div", { class: "save-bar autosave" }, [msg]);
+    let timer = 0, saving = false, again = false, last = "";
+    try { last = JSON.stringify(collect()); } catch (e) { /* drawn before its values */ }
+    const typingHere = () => { const a = document.activeElement, sec = foot.parentElement; return !!(sec && a && sec.contains(a) && a.matches(TEXTY)); };
+    const save = async (now) => {
+      clearTimeout(timer); timer = 0;
+      if (now !== true && typingHere()) { timer = setTimeout(save, 1000); return; }   // still typing here
+      pending.delete(save);
+      const values = collect(), sig = JSON.stringify(values);
+      if (sig === last) { if (!saving) { msg.textContent = msg.dataset.saved || "Changes save as you make them."; msg.className = "status" + (msg.dataset.saved ? " ok" : ""); } return; }
+      if (saving) { again = true; return; }
+      saving = true; msg.textContent = "Saving…"; msg.className = "status";
       try {
-        const out = await api("/api/settings/" + area.key, { values: collect() });
-        Object.assign(area, out.area);
-        data.history = out.history;
-        render(area.key);
-        const after = view.querySelector(".save-bar .status");
-        if (after) { after.textContent = out.changed.length ? "Saved: " + out.changed.join(", ") + "." : "Nothing changed."; after.className = "status ok"; }
-      } catch (e) { msg.textContent = e.message; msg.className = "status error"; btn.disabled = false; }
-    });
-    return el("div", { class: "save-bar" }, [btn, msg]);
+        const out = await api("/api/settings/" + area.key, { values }, { keepalive: now === true });
+        last = sig; Object.assign(area, out.area); data.history = out.history;
+        msg.dataset.saved = out.changed.length ? "Saved: " + out.changed.join(", ") + "." : "Saved.";
+        msg.textContent = msg.dataset.saved; msg.className = "status ok";
+      } catch (e) { msg.textContent = e.message.replace(/([^.!?])$/, "$1.") + " Change it to try again."; msg.className = "status error"; }
+      saving = false;
+      if (again) { again = false; save(); }
+    };
+    foot.edited = (e) => {
+      pending.add(save);
+      const t = e.target, texty = t.matches(TEXTY);
+      if (e.type === "input" && texty) { msg.textContent = "Saves when you move on."; msg.className = "status"; clearTimeout(timer); timer = setTimeout(save, 4000); return; }
+      clearTimeout(timer); timer = setTimeout(save, texty ? 300 : 450);
+    };
+    return foot;
   }
+  // One listener for every card: an edit goes to the nearest footer that
+  // holds it (the card's own, or a part's within it).
+  const footFor = (t) => {
+    for (let n = t.parentElement; n && n !== view; n = n.parentElement) {
+      const f = [...n.children].find((c) => c.classList && c.classList.contains("autosave"));
+      if (f) return f;
+    }
+    return null;
+  };
+  ["input", "change"].forEach((type) => view.addEventListener(type, (e) => {
+    if (!(e.target instanceof Element) || !e.target.matches("input, select, textarea") || e.target.closest("[data-filter]") || e.target.type === "file") return;
+    const f = footFor(e.target); if (f && f.edited) f.edited(e);
+  }));
 
   function editorsBlock(area) {
     const names = { requests: "Requests settings", support: "Student support settings", curriculum: "Scope & sequence's shared lists, and every course page",
@@ -854,20 +892,27 @@
     const parts = [el("h2", { class: "sheet-h", text: title }), el("p", { class: "muted", text: hint })];
     if (data.admin) {
       const people = current.map((p) => Object.assign({}, p));
-      const msg = el("p", { class: "status", role: "status" });
-      const btn = el("button", { class: "control", type: "button", text: "Save people", on: { click: async () => {
-        btn.disabled = true; msg.textContent = "Saving…"; msg.className = "status";
+      const msg = el("p", { class: "status", role: "status", text: "Changes save as you make them." });
+      // Adding or removing someone saves at once, with an Undo for a few seconds.
+      let saved = JSON.stringify(people), timer = 0;
+      const save = async () => {
+        const before = JSON.parse(saved), now = JSON.stringify(people);
+        if (now === saved) return;
+        msg.textContent = "Saving…"; msg.className = "status";
         try {
           const out = await api("/api/settings/" + key + "/editors", { people });
           const area = data.areas.find((a) => a.key === out.area.key);
           if (area) Object.assign(area, out.area);
-          data.history = out.history;
+          data.history = out.history; saved = now;
           msg.textContent = "Saved."; msg.className = "status ok";
+          I.toast("Saved: " + title + ".", { undo: async () => {
+            try { await api("/api/settings/" + key + "/editors", { people: before }); people.splice(0, people.length, ...before); saved = JSON.stringify(before); render(location.hash.slice(1)); I.toast("Put back."); }
+            catch (e) { I.toast(e.message, { kind: "error" }); }
+          } });
         } catch (e) { msg.textContent = e.message; msg.className = "status error"; }
-        btn.disabled = false;
-      } } });
-      parts.push(peoplePicker(people, "Add someone", () => { msg.textContent = "Not saved yet."; msg.className = "status"; }),
-        el("div", { class: "form-foot" }, [btn, msg]));
+      };
+      parts.push(peoplePicker(people, "Add someone", () => { clearTimeout(timer); timer = setTimeout(save, 250); }),
+        el("div", { class: "form-foot autosave-people" }, [msg]));
     } else {
       parts.push(current.length ? el("ul", { class: "plain" }, current.map((e) => el("li", { text: e.name }))) : el("p", { class: "muted", text: "Only Canvas admins." }));
     }
