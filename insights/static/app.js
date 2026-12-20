@@ -12,7 +12,8 @@
   const groupList = $("group-list");
   const groupClear = $("group-clear");
   const tagsEl = $("tags");
-  const TABS = ["setup", "students", "feedback", "missing", "blind", "reports"];
+  const TABS = ["setup", "students", "feedback", "missing", "blind", "reports", "disclosures"];
+  const OWN_DATA = ["setup", "disclosures"];   // tabs that load their own data, without the course's
   const panels = Object.fromEntries(TABS.map((t) => [t, $("panel-" + t)]));
   const tabs = Object.fromEntries(TABS.map((t) => [t, $("tab-" + t)]));
 
@@ -699,10 +700,10 @@
       const on = k === name;
       tabs[k].setAttribute("aria-selected", on ? "true" : "false");
       tabs[k].tabIndex = on ? 0 : -1;
-      panels[k].hidden = !on || (!state.data && k !== "setup");
+      panels[k].hidden = !on || (!state.data && !OWN_DATA.includes(k));
     }
-    // Setup has no students or assignments: the filters belong to the other tabs.
-    for (const id of ["tags", "group-picker"]) { const n = $(id); if (n) n.classList.toggle("off-tab", name === "setup"); }
+    // Setup and AI disclosures have their own lists: the filters belong to the other tabs.
+    for (const id of ["tags", "group-picker"]) { const n = $(id); if (n) n.classList.toggle("off-tab", OWN_DATA.includes(name)); }
     if (focus) tabs[name].focus();
   }
 

@@ -472,6 +472,60 @@ def demo_calendar():
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/calendar")
 
 
+# --- AI use disclosures -----------------------------------------------------------------------
+
+DRAFT = 4   # Algebra 1's graphing project draft: most of the class has submitted it
+
+
+def _ai_seed():
+    """The project draft asks for a disclosure; a few students have filled it in."""
+    from insights import disclosures
+
+    st = app.extensions["request_store"]
+    if st.get(disclosures.REQUIRED, f"{COURSE_ID}-{DRAFT}"):
+        return
+    st.put(disclosures.REQUIRED, f"{COURSE_ID}-{DRAFT}", {"course_id": COURSE_ID, "assignment_id": DRAFT, "name": "Graphing project draft",
+                                                          "required": True, "auto_remind": True, "by_id": TEACHER_ID, "by": "Taylor Teacher", "at": disclosures._now()})
+    filled = [(1008, "Indigo Ivy", [{"tool": "ChatGPT", "use": "Asked it to explain slope-intercept form two ways before I graphed mine", "link": "https://chatgpt.com/share/example"},
+                                    {"tool": "Grammarly", "use": "Suggested sentence rewrites in my write-up; I accepted or rejected each one", "link": ""}]),
+              (1010, "Kai Kapok", []), (1012, "Morgan Maple", []),
+              (1014, "Oakley Olive", [{"tool": "Desmos AI hints", "use": "Checked whether my table of values matched the line", "link": ""}])]
+    for sid, name, tools in filled:
+        st.put(disclosures.DISCLOSURES, f"{COURSE_ID}-{DRAFT}-{sid}", {
+            "course_id": COURSE_ID, "assignment_id": DRAFT, "assignment": "Graphing project draft", "student_id": sid, "student_name": name,
+            "no_ai": not tools, "tools": tools, "signature": name, "signed_on": "Dec 18, 2026", "at": "2026-12-18T19:00:00Z",
+            "first_at": "2026-12-18T19:00:00Z", "versions": 1, "comment_at": "2026-12-18T19:00:00Z"})
+
+
+def _at_assignment(user_id, name, email, teacher):
+    from insights import disclosures
+
+    _ai_seed()
+    sign_in(user_id, name, email)
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    session["student"] = not teacher
+    disclosures.remember_launch(COURSE_ID, DRAFT, teacher)
+    return redirect(f"/ai-disclosure/{COURSE_ID}/{DRAFT}" + ("?edit=1" if teacher else ""))
+
+
+@app.route("/demo/ai-disclosure")
+def demo_ai_disclosure():
+    return _at_assignment(1006, "Gray Ginkgo", "gray@example.org", teacher=False)
+
+
+@app.route("/demo/ai-disclosure/teacher")
+def demo_ai_disclosure_teacher():
+    return _at_assignment(TEACHER_ID, "Taylor Teacher", "taylor@example.org", teacher=True)
+
+
+@app.route("/demo/ai-disclosures")
+def demo_ai_disclosures():
+    _ai_seed()
+    sign_in(TEACHER_ID, "Taylor Teacher", "taylor@example.org")
+    session["courses"] = {str(COURSE_ID): {"title": "Algebra 1"}}
+    return redirect(f"/courses/{COURSE_ID}#disclosures")
+
+
 @app.route("/demo/course-setup")
 def demo_course_setup():
     _rollover_seed()

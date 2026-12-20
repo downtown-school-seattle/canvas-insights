@@ -279,6 +279,7 @@ class FakeCanvas(requests.adapters.BaseAdapter):
         self.no_context_senders: set[int] = set()  # Canvas refuses these a course context
         self.overrides: dict[tuple, str] = {}
         self.excused: list[tuple] = []
+        self.comments: list[dict] = []   # students' comments on their own submissions
         self.next_id = 5000
         self.throttle_next = 0
         self.forbid_path = ""
@@ -341,6 +342,16 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             body.encode() if isinstance(body, str) else body)
         r.encoding = "utf-8"
         return r
+
+    def _subs(self, subs: list[dict], q: dict) -> list[dict]:
+        """Like Canvas: only the students and assignments asked for ("self" is
+        whoever's token it is; "all", or none given, is everyone)."""
+        who = q.get("student_ids[]") or []
+        if who and "all" not in who:
+            ids = {self.token_user if w == "self" else int(w) for w in who if w == "self" or w.isdigit()}
+            subs = [x for x in subs if int(x.get("user_id") or 0) in ids]
+        wanted = {int(a) for a in q.get("assignment_ids[]") or [] if a.isdigit()}
+        return [x for x in subs if not wanted or int(x.get("assignment_id") or 0) in wanted]
 
     def _paged(self, request, items):
         q = parse_qs(urlparse(request.url).query)
@@ -453,8 +464,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/enrollments": lambda: self._paged(request, [
                 {"user_id": TEACHER_ID, "type": "TeacherEnrollment", "user": {"id": TEACHER_ID, "name": "Taylor Teacher"}}]
                 if q.get("type[]") == ["TeacherEnrollment"] else data["enrollments"]),
-            f"{c}/assignments": lambda: self._paged(request, data["assignments"]),
-            f"{c}/students/submissions": lambda: self._paged(request, data["submissions"]),
+            f"{c}/assignments": lambda: self._paged(request, [a for a in data["assignments"] if not q.get("assignment_ids[]")
+                                                             or str(a["id"]) in q["assignment_ids[]"]]),
+            f"{c}/students/submissions": lambda: self._paged(request, self._subs(data["submissions"], q)),
             f"{c}/assignment_groups": lambda: self._paged(request, data["groups"]),
             f"{c}/modules": lambda: self._paged(request, data.get("modules", [])),
             f"{c}/pages": lambda: self._paged(request, data.get("pages", [])),
@@ -462,6 +474,9 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/settings": lambda: self._response(request, 200, {"default_due_time": data.get("default_due_time", "23:59:59")}),
         }
         q = parse_qs(urlparse(request.url).query)
+        if am := re.fullmatch(rf"{c}/assignments/(\d+)", path):   # one assignment
+            a = next((x for x in data["assignments"] if int(x["id"]) == int(am.group(1))), None)
+            return self._response(request, 200 if a else 404, a or {"errors": [{"message": "not found"}]})
         state = q.get("collaboration_state", ["collaborative"])[0]
 
         def categories():
@@ -658,6 +673,11 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             self.messages.append({"from": self.token_user, **{k: v for k, v in form.items()},
                                   "recipients": parse_qs(request.body or "").get("recipients[]", [])})
             return self._response(request, 201, [{"id": len(self.messages)}])
+        if m := re.fullmatch(r"/api/v1/courses/(\d+)/assignments/(\d+)/submissions/self", path):
+            # A student commenting on their own submission.
+            self.comments.append({"course": int(m.group(1)), "assignment": int(m.group(2)), "user": self.token_user,
+                                  "text": form.get("comment[text_comment]", "")})
+            return self._response(request, 200, {"id": 1})
         if m := re.fullmatch(r"/api/v1/courses/(\d+)/assignments/(\d+)/submissions/(\d+)", path):
             if self.token_user != TEACHER_ID:
                 return denied

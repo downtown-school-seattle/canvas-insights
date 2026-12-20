@@ -15,6 +15,7 @@ so a change shows up everywhere within half a minute.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 import threading
 import time
@@ -42,6 +43,7 @@ AREAS = {
     "eap": "Academic support",
     "scheduler": "Scheduler",
     "rosters": "Courses & rosters",
+    "disclosures": "AI use disclosures",
 }
 # The parts of Insights an admin can switch off for the whole school.
 FEATURES = {
@@ -56,6 +58,7 @@ FEATURES = {
     "eap": "Academic support (EAP)",
     "scheduler": "Scheduler (next year's master schedule)",
     "blackbaud": "Blackbaud (courses, rosters and attendance)",
+    "disclosures": "AI use disclosures on assignments",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year
@@ -331,6 +334,29 @@ def _text(v, limit=200) -> str:
     return str(v or "").strip()[:limit]
 
 
+def _ai_form_shown(v: str) -> dict:
+    """The wording in effect, for the Settings page: saved over the defaults."""
+    from .disclosures import FORM_TEXT
+
+    saved = json.loads(v) if v else {}
+    return {k: saved.get(k) or default for k, (default, _) in FORM_TEXT.items()}
+
+
+def _ai_form(v) -> dict:
+    """The AI use disclosure form's wording (disclosures.FORM_TEXT); blank
+    keeps the school's default."""
+    from .disclosures import FORM_TEXT
+
+    if not isinstance(v, dict):
+        raise Invalid("should be the form's wording")
+    out = {}
+    for key, (_, limit) in FORM_TEXT.items():
+        text = _text(v.get(key), limit)
+        if text:
+            out[key] = text
+    return out
+
+
 def _names(v, limit=40) -> list[str]:
     if not isinstance(v, list):
         raise Invalid("should be a list")
@@ -531,6 +557,9 @@ FIELDS: dict[str, Field] = {
     "counseling_feedback": Field("counseling", "Notes for the Insights admins", lambda v: _text(v, 4000)),
     "counseling_grades": Field("counseling", "Grades that see College counseling", lambda v: _grades(v),
                                lambda v: tuple(_grades(v)), list),
+    "ai_form": Field("disclosures", "The form", lambda v: _ai_form(v), lambda v: json.dumps(_ai_form(v), sort_keys=True),
+                     lambda v: _ai_form_shown(v)),
+    "ai_reminders": Field("disclosures", "Remind students the next morning", _bool),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "eap_teachers_see": Field("eap", "Teachers see their students' plans", _bool),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),

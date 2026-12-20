@@ -27,6 +27,9 @@ so Cloud Run and the alert in SETUP.md notice):
    BIGQUERY_DATASET. Older results already in that table are summarized
    (counts only, no names or comments) so teachers' results can show their
    earlier terms.
+5. **AI use disclosure reminders.** Students Insights saw submit without
+   a disclosure before today get one email, if the school allows messages
+   to students and the teacher left automatic reminders on (disclosures.py).
 """
 
 from __future__ import annotations
@@ -228,6 +231,25 @@ def reminder_text(name: str, items: list[dict], seen: dict, today: date, menu: s
               "You get this on weekdays when something is new or due soon, and a roundup on Mondays. "
               f"To get it weekly or not at all, use the setting at the bottom of {menu}'s Home page."]
     return subject, "\n".join(lines)
+
+
+def queue_ai_reminders(app) -> int:
+    """AI use disclosures: queue the morning emails to students Insights saw
+    submit without one (disclosures.morning_reminders), for "waiting emails"
+    to send. Each student is reminded once per assignment."""
+    from . import disclosures
+
+    store = app.extensions["request_store"]
+    if not store.all(disclosures.PENDING):
+        return 0
+    queued = 0
+    for m in disclosures.morning_reminders(store, app.config["SETTINGS"]):
+        store.create(mail.OUTBOX, {"to": m["to"], "to_id": m["to_id"], "subject": m["subject"], "body": m["body"],
+                                   "reply_to": "", "created_at": mail.now_iso(), "tries": 0})
+        store.update(disclosures.PENDING, m["key"], lambda d: {**d, "reminded_at": mail.now_iso(), "reminded_by": "automatic"})
+        queued += 1
+    log.info("AI disclosure reminders: queued %s", queued)
+    return queued
 
 
 def send_reminders(app, http, auth) -> int:
@@ -681,7 +703,8 @@ def run(app, http=None, auth=None) -> bool:
     auth = auth or GoogleAuth(http)
     ok, failed = True, {}
     with app.app_context():
-        for name, step in (("waiting emails", lambda: send_notices(app, http, auth)),
+        for name, step in (("AI disclosure reminders", lambda: queue_ai_reminders(app)),
+                           ("waiting emails", lambda: send_notices(app, http, auth)),
                            ("reminders", lambda: send_reminders(app, http, auth)),
                            ("clean-up", lambda: purge(app)),
                            ("dashboards", lambda: export_bigquery(app, http, auth)),

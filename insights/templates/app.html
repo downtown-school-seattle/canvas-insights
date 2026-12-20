@@ -34,6 +34,7 @@
       <button role="tab" id="tab-missing" aria-controls="panel-missing" aria-selected="false">Missing work</button>
       <button role="tab" id="tab-blind" aria-controls="panel-blind" aria-selected="false">Blind spots</button>
       <button role="tab" id="tab-reports" aria-controls="panel-reports" aria-selected="false">Report cards</button>
+      <button role="tab" id="tab-disclosures" aria-controls="panel-disclosures" aria-selected="false"{% if not disclosures_on %} hidden{% endif %}>AI disclosures</button>
     </nav>
     <div class="show" id="tags" role="group" aria-label="Show assignments" hidden></div>
   </div>
@@ -47,11 +48,13 @@
   <section id="panel-missing" role="tabpanel" aria-labelledby="tab-missing" hidden></section>
   <section id="panel-blind" role="tabpanel" aria-labelledby="tab-blind" hidden></section>
   <section id="panel-reports" role="tabpanel" aria-labelledby="tab-reports" hidden></section>
+  <section id="panel-disclosures" role="tabpanel" aria-labelledby="tab-disclosures" hidden></section>
 
   <footer class="foot">
-    <p>Read from Canvas with your own account. Insights keeps the course in memory for two minutes so filters are quick, and writes nothing down about students (Setup keeps only its checklist ticks). Refresh reads Canvas again.</p>
+    <p>Read from Canvas with your own account. Insights keeps the course in memory for two minutes so filters are quick, and writes nothing down about students (Setup keeps only its checklist ticks; AI disclosures keep what students wrote in them). Refresh reads Canvas again.</p>
   </footer>
 </div>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 <script src="{{ url_for('static', filename='course_setup_tab.js') }}" defer></script>
+{% if disclosures_on %}<script src="{{ url_for('static', filename='ai_disclosures_tab.js') }}" defer></script>{% endif %}
 {% endblock %}

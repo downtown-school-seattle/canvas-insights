@@ -54,7 +54,7 @@
       if (!p.on) return;
       tab.hidden = false;
       draw(p);
-      if (first && p.focus) tab.click();
+      if (first && p.focus && !location.hash) tab.click();   // a link to another tab wins
       first = false;
       if (again) I.toast && I.toast("Checked Canvas again.");
     } catch (e) {

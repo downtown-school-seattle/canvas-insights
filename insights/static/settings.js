@@ -684,6 +684,32 @@
     ])];
   }
 
+  // AI use disclosures: the form students fill in on assignments that ask for
+  // one, in the school's words, and the morning reminder.
+  function disclosuresArea(area) {
+    const f = area.fields.ai_form ? area.fields.ai_form.value || {} : {};
+    const draft = { ai_form: { ...f }, ai_reminders: area.fields.ai_reminders ? area.fields.ai_reminders.value !== false : true };
+    const PARTS = [
+      ["title", "Title", 80], ["intro", "Under the title", 400, true], ["none_label", "The “no AI” choice", 160], ["used_label", "The “I used AI” choice", 160],
+      ["tool_label", "Column: the tool", 40], ["use_label", "Column: what it was used for", 60], ["link_label", "Column: a link", 60],
+      ["tool_example", "Example in the tool box", 80], ["use_example", "Example in the “used it for” box", 160], ["link_example", "Example in the link box", 80],
+      ["coverage", "What the disclosure covers", 600, true], ["signature_note", "Under the signature", 300, true], ["group_note", "For group work", 300, true]];
+    const fields = PARTS.map(([k, label, max, long]) => {
+      const id = "aiF-" + k;
+      const input = el(long ? "textarea" : "input", Object.assign({ id, maxlength: String(max) }, long ? { rows: "2" } : { type: "text" }));
+      input.value = f[k] || "";
+      input.addEventListener("input", () => { draft.ai_form[k] = input.value; });
+      return el("div", { class: "field" }, [el("label", { for: id, text: label }), input]);
+    });
+    const remind = el("input", { type: "checkbox", checked: draft.ai_reminders, on: { change: (e) => { draft.ai_reminders = e.target.checked; } } });
+    return [section("AI use disclosures", "Teachers ask for the school's AI use disclosure on an assignment from the bottom of its Edit page in Canvas, or from Insights in the course. Students fill it in at the bottom of the assignment, and a copy goes into SpeedGrader as their comment. Here is the form's wording: leave a box empty for the default.", [
+      el("label", { class: "check" }, [remind, " Remind students the morning after they submit without one",
+        el("span", { class: "hint", text: " Once, by email, for assignments whose teacher leaves automatic reminders on. Needs “Messages and calendar invites to students” on (Insights admins), and the sending account. Insights reminds only about submissions it has seen: on the assignment page, or when the teacher opens the course in Insights." })]),
+      el("fieldset", { class: "field" }, [el("legend", { text: "The form" }), ...fields]),
+      saveBar(area, () => draft),
+    ])];
+  }
+
   function roleArea(key, title, hint, link, linkText) {
     return [section(title, hint, [el("p", {}, el("a", { class: "control", href: link, text: linkText }))])];
   }
@@ -877,6 +903,7 @@
     const names = { requests: "Requests settings", support: "Student support settings", curriculum: "Scope & sequence's shared lists, and every course page",
       evals: "nothing here on their own: only the people below see course evaluation responses",
       recovery: "every work recovery plan", counseling: "every student's college counseling page",
+      disclosures: "the AI use disclosure form's wording and the morning reminder",
       planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
     if (area.key === "admins") return peopleBlock("admins", "Insights admins", "Insights admins name the people for every other area here, change every setting, see every student's requests and run school-wide reads from Canvas. Once anyone is named, a Canvas admin role on its own (such as Advisor) isn't enough." + ((area.owners || []).length ? "" : " Keep at least one."), area.editors);
     if (area.key === "recovery") return peopleBlock("recovery", "Coordinators", "Coordinators start work recovery plans, see every plan and remind teachers. Insights admins can too. Teachers see only their own students' plans; students see their own.", area.editors);
@@ -957,6 +984,7 @@
       : area.key === "recovery" ? roleArea("recovery", "Work recovery", "Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part.", "/recovery", "Open work recovery")
       : area.key === "eap" ? eapArea(area)
       : area.key === "counseling" ? counselingArea(area)
+      : area.key === "disclosures" ? disclosuresArea(area)
       : area.key === "rosters" ? roleArea("rosters", "Courses & rosters", "Checks Canvas's courses, sections and class lists against Blackbaud. Nothing changes until someone ticks a change and applies it; removing a student only makes their enrollment inactive, and a run can be undone. Connecting Blackbaud, and the school's choices, are on the Blackbaud page's Setup.", "/blackbaud", "Open Blackbaud")
       : area.key === "scheduler" ? roleArea("scheduler", "Scheduler", "Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports.", "/scheduler", "Open the scheduler")
       : curriculumArea(area);

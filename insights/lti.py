@@ -66,9 +66,15 @@ CUSTOM_FIELDS = {
     # Which installed tool this is, to build links to Insights pages that
     # open in Canvas (share.py).
     "canvas_tool_id": "$Canvas.externalTool.global_id",
+    # Only filled in on an assignment's pages (AI use disclosures).
+    "canvas_assignment_id": "$Canvas.assignment.id",
 }
 # The support view launches with this in its target link.
 SUPPORT_VIEW = "view=support"
+# AI use disclosures: the student's form at the bottom of an assignment, and
+# the teacher's switch at the bottom of its edit page.
+DISCLOSURE_VIEW = "view=disclosure"
+DISCLOSURE_EDIT = "view=disclosure-edit"
 # Two people, on Canvas's 64x64 global navigation grid (also in
 # static/support-icon.svg).
 SUPPORT_ICON_PATH = (
@@ -251,8 +257,11 @@ def launch():
 
     custom = claims.get(CLAIM + "custom") or {}
     canvas_user_id = str(custom.get("canvas_user_id", "")).strip()
-    if SUPPORT_VIEW in (claims.get(CLAIM + "target_link_uri") or ""):
+    target_link = claims.get(CLAIM + "target_link_uri") or ""
+    if SUPPORT_VIEW in target_link:
         return _support_launch(claims, custom, canvas_user_id)
+    if DISCLOSURE_VIEW in target_link:   # both disclosure views
+        return _disclosure_launch(claims, custom, canvas_user_id, edit=DISCLOSURE_EDIT in target_link)
 
     course_id = str(custom.get("canvas_course_id", "")).strip()
     if not course_id.isdigit() or not canvas_user_id.isdigit():
@@ -358,6 +367,39 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
     return _continue(target)
 
 
+def _disclosure_launch(claims: dict, custom: dict, canvas_user_id: str, edit: bool):
+    """An assignment's page in Canvas: the student's AI use disclosure form,
+    or (on the edit page) the teacher's switch to require it."""
+    from . import disclosures
+    from .desk import remember_person
+
+    course_id = str(custom.get("canvas_course_id", "")).strip()
+    assignment_id = str(custom.get("canvas_assignment_id", "")).strip()
+    if not course_id.isdigit() or not canvas_user_id.isdigit():
+        return render_template("message.html", title="Tool is not configured for assignments",
+                               message="The launch did not include the Canvas course and user IDs. "
+                               "Update the LTI key's configuration (see the setup guide)."), 400
+    roles = claims.get(CLAIM + "roles") or []
+    teacher = is_teaching_role(roles)
+    if not assignment_id.isdigit():   # a new assignment, not saved yet
+        # (or an ungraded discussion or page, which has no assignment)
+        return render_template("ai_disclosure.html", off=not disclosures.is_on(), unsaved=True, csrf="", cid=int(course_id),
+                               aid=0, role="teacher" if teacher else "student", edit=edit)
+    _start_session(canvas_user_id, claims)
+    student = not teacher and any(r.endswith(("#Student", "#Learner")) for r in roles)
+    session["student"] = student
+    remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
+    disclosures.remember_launch(int(course_id), int(assignment_id), teacher)
+    account_id = str(custom.get("canvas_root_account_id", "")).strip()
+    if not session.get("desk") and account_id.isdigit():   # signing in to Canvas returns here
+        session["desk"] = {"account_id": account_id, "admin": any(r in ADMIN_ROLES for r in roles)}
+    target = url_for("disclosures.page", cid=int(course_id), aid=int(assignment_id), edit="1" if edit else None)
+    if current_token() is None:
+        session["go"] = target
+        return _continue(url_for("oauth.start", next="go"))
+    return _continue(target)
+
+
 # --- What Canvas reads to configure the tool -------------------------------
 
 
@@ -409,6 +451,24 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
         # built-in icons (icon_url alone shows as a fixed-color image).
         "icon_svg_path_64": SUPPORT_ICON_PATH,
     }
+    # AI use disclosures: at the bottom of each assignment (and quiz and
+    # discussion) page for the class, and of its edit page for teachers. Pages
+    # that don't ask for one shrink the space to nothing.
+    disclosure_view = {
+        "placement": "assignment_view",
+        "message_type": "LtiResourceLinkRequest",
+        "target_link_uri": f"{launch_url}?{DISCLOSURE_VIEW}",
+        "text": "AI use disclosure",
+        "visibility": "members",
+        "launch_height": 80,
+    }
+    disclosure_edit = {
+        "placement": "assignment_edit",
+        "message_type": "LtiResourceLinkRequest",
+        "target_link_uri": f"{launch_url}?{DISCLOSURE_EDIT}",
+        "text": "AI use disclosure",
+        "launch_height": 120,
+    }
     return {
         "title": "Insights",
         "description": "Grading, feedback, missing work and Canvas blind spots for each course. "
@@ -423,7 +483,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
                 "platform": "canvas.instructure.com",
                 "domain": urlparse(base).netloc,
                 "privacy_level": "public",
-                "settings": {"placements": [placement, support]},
+                "settings": {"placements": [placement, support, disclosure_view, disclosure_edit]},
             }
         ],
     }
