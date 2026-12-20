@@ -8,6 +8,7 @@
   const view = $("view"), nav = $("views");
   let base = null;
 
+  const KIND_LABEL = { arrival: "Arriving", exit: "Leaving", staff: "New staff" };
   function setHead(title) { $("title").textContent = title; document.title = title + " · " + $("kicker").textContent; }
   function day(iso) { return iso ? I.day(iso) : ""; }
   function tabs(active) {
@@ -23,9 +24,9 @@
     setHead("Arrivals & exits");
     const rows = base.cases.filter((c) => (which === "closed") === (c.status === "closed"));
     const card = (c) => el("li", {}, el("a", { class: "case-card", href: "#case/" + c.id }, [
-      el("span", { class: "pill pill-" + (c.kind === "arrival" ? "arrive" : "leave"), text: c.kind === "arrival" ? "Arriving" : "Leaving" }),
+      el("span", { class: "pill pill-" + (c.kind === "exit" ? "leave" : "arrive"), text: KIND_LABEL[c.kind] || c.kind }),
       el("strong", { text: c.student_name }),
-      el("span", { class: "muted", text: (c.kind === "arrival" ? "First day " : "Last day ") + day(c.date) }),
+      el("span", { class: "muted", text: (c.kind === "exit" ? "Last day " : "First day ") + day(c.date) }),
       c.of ? el("span", { class: "case-progress" }, [el("span", { class: "gs-bar small" }, el("span")), plural(c.done, "step") + " of " + c.of + " done"]) : null,
     ]));
     const list = el("ul", { class: "plain case-list" }, rows.map(card));
@@ -48,9 +49,12 @@
     setHead("Start a checklist");
     let kind = "arrival", student = null;
     const msg = el("p", { class: "status", role: "status" });
-    const pickKind = el("fieldset", { class: "field" }, [el("legend", { text: "The student is" }),
-      ...[["arrival", "Joining mid-year", "A new student starting partway through a term."], ["exit", "Leaving", "Withdrawing or transferring out before the end of the year."]]
-        .map(([k, t, h]) => el("label", { class: "check" }, [el("input", { type: "radio", name: "kind", value: k, checked: k === kind, on: { change: () => { kind = k; dayLabel.textContent = k === "arrival" ? "First day" : "Last day"; } } }),
+    const pickKind = el("fieldset", { class: "field" }, [el("legend", { text: "Who" }),
+      ...[["arrival", "A student joining mid-year", "A new student starting partway through a term."], ["exit", "A student leaving", "Withdrawing or transferring out before the end of the year."],
+        ["staff", "New staff", "A teacher or staff member joining: accounts, courses, a mentor, sign-offs and 30/60/90-day check-ins."]]
+        .map(([k, t, h]) => el("label", { class: "check" }, [el("input", { type: "radio", name: "kind", value: k, checked: k === kind, on: { change: () => {
+          kind = k; dayLabel.textContent = k === "exit" ? "Last day" : "First day"; whoLabel.textContent = k === "staff" ? "Person" : "Student";
+          q.placeholder = k === "staff" ? "Type their name" : "Type a student's name"; student = null; chosen.textContent = "Nobody chosen yet."; } } }),
           " ", el("strong", { text: t }), el("span", { class: "hint block", text: h })]))]);
     const q = el("input", { type: "search", id: "tStudent", placeholder: "Type a student's name", autocomplete: "off" });
     const found = el("ul", { class: "plain picks-list" });
@@ -62,20 +66,22 @@
         const v = q.value.trim();
         if (v.length < 2) { found.replaceChildren(); return; }
         try {
-          const out = await api("/api/transitions/students?q=" + encodeURIComponent(v));
+          const out = kind === "staff" ? { students: (await api("/api/people?q=" + encodeURIComponent(v))).people }
+            : await api("/api/transitions/students?q=" + encodeURIComponent(v));
           found.replaceChildren(...out.students.map((s) => el("li", {}, el("button", { type: "button", class: "control quiet", text: s.name + (s.email ? " · " + s.email : ""), on: { click: () => {
             student = s; chosen.textContent = "Chosen: " + s.name; chosen.className = ""; found.replaceChildren(); q.value = s.name;
-          } } }))), kind === "arrival" && v.length > 3 ? el("li", {}, el("button", { type: "button", class: "control quiet", text: "Not in Canvas yet: use “" + v + "”", on: { click: () => {
+          } } }))), kind !== "exit" && v.length > 3 ? el("li", {}, el("button", { type: "button", class: "control quiet", text: "Not in Canvas yet: use “" + v + "”", on: { click: () => {
             student = { id: 0, name: v }; chosen.textContent = "Chosen: " + v + " (not in Canvas yet)"; chosen.className = ""; found.replaceChildren();
           } } })) : null);
         } catch (e) { found.replaceChildren(el("li", {}, status("error", e.message))); }
       }, 300);
     });
     const dayLabel = el("label", { for: "tDate", text: "First day" });
+    const whoLabel = el("label", { for: "tStudent", text: "Student" });
     const when = el("input", { type: "date", id: "tDate" });
     const note = el("textarea", { id: "tNote", rows: "3", placeholder: "Anything the others handling this should know: their last school, a family contact, records requested…" });
     const go = el("button", { type: "button", class: "control primary", text: "Start the checklist", on: { click: async () => {
-      if (!student) { msg.textContent = "Choose the student first."; msg.className = "status error"; q.focus(); return; }
+      if (!student) { msg.textContent = kind === "staff" ? "Choose the person first." : "Choose the student first."; msg.className = "status error"; q.focus(); return; }
       go.disabled = true; msg.textContent = "Starting…"; msg.className = "status";
       try {
         const out = await api("/api/transitions", { kind, student_id: student.id, student_name: student.name, date: when.value, note: note.value });
@@ -85,7 +91,7 @@
     } } });
     view.replaceChildren(el("section", { class: "sheet pad" }, [
       pickKind,
-      el("div", { class: "field" }, [el("label", { for: "tStudent", text: "Student" }), q, found, chosen]),
+      el("div", { class: "field" }, [whoLabel, q, found, chosen]),
       el("div", { class: "field" }, [dayLabel, when]),
       el("div", { class: "field" }, [el("label", { for: "tNote", text: "Notes" }), note, el("p", { class: "hint", text: "Seen by the people who handle arrivals and exits." })]),
       el("div", { class: "form-foot" }, [go, msg]),
@@ -103,24 +109,47 @@
   }
 
   function paint(c) {
-    setHead((c.kind === "arrival" ? "Arriving: " : "Leaving: ") + c.student_name);
+    setHead((KIND_LABEL[c.kind] || "") + ": " + c.student_name);
     const done = c.steps.filter((s) => s.state === "done").length;
+    const mentorPart = () => {
+      const q = el("input", { type: "search", placeholder: "Type a colleague's name", "aria-label": "Mentor", autocomplete: "off" });
+      const found = el("ul", { class: "plain picks-list" });
+      let t = null;
+      q.addEventListener("input", () => {
+        clearTimeout(t);
+        t = setTimeout(async () => {
+          if (q.value.trim().length < 2) { found.replaceChildren(); return; }
+          try {
+            const out = await api("/api/people?q=" + encodeURIComponent(q.value.trim()));
+            found.replaceChildren(...out.people.map((p) => el("li", {}, el("button", { type: "button", class: "control quiet", text: p.name, on: { click: async () => {
+              try { paint(await api("/api/transitions/" + c.id, { mentor: { id: p.id, name: p.name } })); } catch (e) { view.prepend(status("error", e.message)); }
+            } } }))));
+          } catch (e) { found.replaceChildren(el("li", {}, status("error", e.message))); }
+        }, 300);
+      });
+      return el("div", { class: "field" }, [q, found]);
+    };
     const tick = async (s, on) => {
       try { paint(await api("/api/transitions/" + c.id, { tick: s.key, done: on })); } catch (e) { view.prepend(status("error", e.message)); }
     };
-    const stepEl = (s, i) => el("li", { class: "t-step" + (s.state === "done" ? " done" : "") + (s.optional ? " optional" : "") }, [
+    const stepEl = (s, i) => el("li", { class: "t-step" + (s.state === "done" ? " done" : "") + (s.optional || s.state === "later" ? " optional" : "") }, [
       el("span", { class: "gs-tick", "aria-hidden": "true", text: s.state === "done" ? "✓" : String(i + 1) }),
       el("div", {}, [
         el("h3", { class: "t-title" }, [s.title, s.optional ? el("span", { class: "gs-opt", text: "If it applies" }) : null,
+          s.state === "later" ? el("span", { class: "gs-opt", text: "Later" }) : null,
           el("span", { class: "visually-hidden", text: s.state === "done" ? " (done)" : " (not done yet)" })]),
         el("p", { class: "hint", text: s.detail }),
         s.ticked_by ? el("p", { class: "fine", text: "Ticked by " + s.ticked_by + " " + day(s.ticked_at.slice(0, 10)) }) : null,
         (s.links || []).length ? el("p", {}, s.links.flatMap((l, j) => [j ? " · " : "", el("a", { href: l.href, text: l.text })])) : null,
         s.rosters ? rostersPart(c, s.rosters) : null,
         s.canvas ? enrollmentsPart(c) : null,
+        s.mentor && c.status !== "closed" && s.state !== "done" ? mentorPart() : null,
+        s.mentor && s.state === "done" && c.status !== "closed" ? el("button", { type: "button", class: "control quiet small", text: "Change mentor", on: { click: async () => {
+          try { paint(await api("/api/transitions/" + c.id, { mentor: null })); } catch (e) { view.prepend(status("error", e.message)); }
+        } } }) : null,
         el("div", { class: "t-actions" }, [
           s.href ? el("a", { class: "control quiet small", href: s.href, text: "Open" }) : null,
-          c.status !== "closed" && (s.manual || s.state !== "done" || s.ticked_by)
+          c.status !== "closed" && !s.mentor && (s.manual || s.state !== "done" || s.ticked_by)
             ? el("button", { type: "button", class: "control quiet small", text: s.ticked_by ? "Untick" : "Mark done", on: { click: () => tick(s, !s.ticked_by) } }) : null,
         ]),
       ]),
@@ -134,7 +163,7 @@
     view.replaceChildren(
       el("p", { class: "back" }, el("a", { href: "#open", text: "← Every checklist" })),
       el("section", { class: "sheet pad" }, [
-        el("p", { class: "lede", text: (c.kind === "arrival" ? "First day " : "Last day ") + day(c.date) + ". " + done + " of " + c.steps.length + " steps done." }),
+        el("p", { class: "lede", text: (c.kind === "exit" ? "Last day " : "First day ") + day(c.date) + ". " + done + " of " + c.steps.length + " steps done." }),
         bar,
         c.note ? el("p", { class: "prose", text: c.note }) : null,
         el("ol", { class: "plain t-steps" }, c.steps.map(stepEl)),
@@ -219,7 +248,7 @@
   function guides() {
     if (!I.guides) return;
     I.guides("transitions", [{ id: "transitions-start", title: "Handle a student joining or leaving", auto: true, steps: [
-      { title: "Start a checklist", text: "One checklist per student: choose joining mid-year or leaving, the student, and their first or last day.", go: "#new", goText: "Open Start a checklist", target: "#tStudent" },
+      { title: "Start a checklist", text: "One checklist per student joining or leaving, or new member of staff: choose which, the person, and their first or last day.", go: "#new", goText: "Open Start a checklist", target: "#tStudent" },
       { title: "Start it", text: "Start the checklist lists every step for that student, in order. Steps Insights can see (their advisor, open plans, upcoming requests) tick themselves off.", target: "Start the checklist", done: () => /^#case\//.test(location.hash) },
       { title: "Classes in Canvas", text: "Arriving: their changes from the newest Courses & rosters compare, made here as you. Leaving: their active enrollments, made inactive here (never deleted).", target: ".t-step" },
       { title: "The rest of the list", text: "Open goes to where each step is done. Mark done is for steps Insights can't see, like accommodations or records sent. Close the checklist when every step is done.", target: "Close the checklist" },
