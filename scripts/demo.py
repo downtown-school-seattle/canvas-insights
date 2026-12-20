@@ -374,6 +374,41 @@ def demo_blackbaud():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/blackbaud#setup")
 
 
+def _rollover_seed():
+    """Next year's courses in term 77, as Courses & rosters would make them, and last year's."""
+    blackbaud_demo.seed(app, fake)
+    if 9101 in fake.courses:
+        return
+    last = {"start_at": "2025-08-25T00:00:00Z", "end_at": "2026-06-10T00:00:00Z"}
+    for cid, name, code, term in ((9001, "Chemistry", "CHEM", 66), (9002, "Algebra 1", "ALG1", 66),
+                                  (9101, "Chemistry", "CHEM", 77), (9102, "Algebra 1", "ALG1", 77),
+                                  (9103, "Spanish 2", "SPA2", 77), (9104, "Biology", "BIO", 77)):
+        fake.courses[cid] = FakeCanvas.blank_course({"id": cid, "name": name, "course_code": code, "enrollment_term_id": term,
+                                                     "workflow_state": "unpublished" if term == 77 else "available",
+                                                     **(last if term == 66 else {"start_at": "2026-08-31T00:00:00Z",
+                                                                                 "end_at": "2027-06-11T00:00:00Z"})})
+        fake.courses[cid]["term"] = {"name": "2025-26" if term == 66 else "Full year", **({"start_at": last["start_at"]} if term == 66 else {})}
+    fake.courses[9104]["assignments"] = [{"id": 1, "name": "Lab safety"}]
+    from insights import rollover
+
+    with app.app_context():
+        st = app.extensions["request_store"]
+        rollover.record_copy(9103, 8803, "Spanish 2 (2025-26)", 1, "dates moved from 2025-08-25 to 2026-08-31",
+                             "Avery Admin", "rosters")
+
+
+@app.route("/demo/rollover")
+def demo_rollover():
+    _rollover_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/rollover")
+
+
+@app.route("/demo/rollover/teacher")
+def demo_rollover_teacher():
+    _rollover_seed()
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/rollover")
+
+
 @app.route("/demo/attendance")
 def demo_attendance():
     blackbaud_demo.seed(app, fake)

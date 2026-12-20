@@ -58,8 +58,9 @@ If Setup says so, a new course can also get:
 - **Blueprint:** linked to the blueprint its course code matches. Its content
   arrives when the blueprint syncs. **Sync blueprint** is a separate change,
   unticked, because it updates every course linked to that blueprint.
-- **Copy last year:** last year's course with the same code copied in. Check
-  the course it names before applying.
+- **Copy last year:** last year's course with the same code copied in, with
+  due dates moved to the new term. Check the course it names before
+  applying. If teachers choose first (Course rollover), it isn't offered.
 - Dates: a one-term course opens and closes with its term.
 
 After applying, **Tell teachers their courses are ready** previews a message

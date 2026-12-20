@@ -596,7 +596,17 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
                 key=c["key"], name=course_name)
             return
         if cfg["copy_last_year"] and course_row:
-            src = _last_year_course(client, [code, c["code"]], term_ids, copy_cache)
+            # Course rollover: teachers may choose first (then it copies), or
+            # have chosen an earlier course of their own, or to start blank.
+            from . import rollover
+
+            if rollover.teachers_choose(year) or (course_id and rollover.copied(course_id)):
+                return
+            choice = rollover.choice_for(course_id) or {}
+            if choice.get("blank"):
+                return
+            src = ({"id": choice["source_id"], "name": choice.get("source_name") or "", "term": ""} if choice.get("source_id")
+                   else _last_year_course(client, [code, c["code"]], term_ids, copy_cache))
             if src:
                 add("copy", c, f"Copy last year's content into “{course_name}” from “{src['name']}”"
                     + (f" ({src['term']})" if src["term"] else ""), needs=[course_row], source_id=src["id"],
@@ -854,9 +864,13 @@ def _apply_row(row: dict, client: CanvasClient, ctx: dict, cfg: dict, year: str)
             client.put(f"/courses/{row['blueprint_id']}/blueprint_templates/{TEMPLATE}/update_associations",
                        {"course_ids_to_add[]": cid})
             return {"course_id": cid, "blueprint_id": row["blueprint_id"]}
-        m = client.post(f"/courses/{cid}/content_migrations", {"migration_type": "course_copy_importer",
-                                                              "settings[source_course_id]": row["source_id"]})
-        return {"course_id": cid, "migration_id": m.get("id")}
+        from . import rollover
+
+        data, dates = rollover.copy_data(client, int(row["source_id"]), int(cid))
+        m = client.post(f"/courses/{cid}/content_migrations", data) or {}
+        rollover.record_copy(cid, row["source_id"], row.get("source", ""), m.get("id"), dates,
+                             _me()["name"], "rosters", year)
+        return {"course_id": cid, "migration_id": m.get("id"), "dates": dates}
     if kind == "sync":
         m = client.post(f"/courses/{row['blueprint_id']}/blueprint_templates/{TEMPLATE}/migrations",
                         {"comment": "New courses from Courses & rosters", "send_notification": "false"})

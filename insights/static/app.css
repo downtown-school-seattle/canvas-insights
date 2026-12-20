@@ -1305,3 +1305,8 @@ table.audit td, table.audit th { vertical-align: top; }
   .att-list th:nth-child(7), .att-list td:nth-child(7) { display: none; }
   .att-name { min-width: 0; width: 100%; }
 }
+
+/* Course rollover */
+.rv-table td:first-child, .rv-table th:first-child { width: 2.5rem; }
+.rv-card .plain-set { border: 0; padding: 0; margin: 8px 0; }
+.rv-card label.block { display: block; padding: 3px 0; }
