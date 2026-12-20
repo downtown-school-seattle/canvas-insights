@@ -177,8 +177,12 @@ picked by name from Canvas: for example the student support lead for
 Requests, and the curriculum leads for Scope & sequence. People are matched
 on their Canvas user id, which they can't change themselves, never on an
 email address. Patterns that could make matching take forever (a repeated
-group that repeats, like `(a+)+`) are refused when saved. Changes are checked before they're
-saved, logged with who made them, and apply within about half a minute.
+group that repeats, like `(a+)+`) are refused when saved. There are no Save
+buttons: a switch or choice saves as soon as it's made, typing saves once you
+move on from that card (or leave the page), and adding or removing a person
+saves at once with an Undo. Each card's footer says what was saved, or what to
+fix. Changes are checked before they're saved, logged with who made them, and
+apply within about half a minute.
 Bookings and absences already made keep what was chosen at the time. A value set
 back to the deployment's (or Insights' default) goes back to following it.
 

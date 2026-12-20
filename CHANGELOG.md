@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Settings save themselves**: no more Save buttons. A switch, choice or
+  colour saves as soon as it's made; typing saves once you move on from that
+  card, or leave the page; adding or removing a person saves at once, with an
+  Undo. Each card's footer says what was saved, or what to fix. *(Hudson)*
+
 - **Instant actions**: ticking a step (a course's setup checklist, a work
   recovery plan, an academic support plan, an arrival's checklist, Getting
   started) and putting a Home card away happen on screen at once, and Insights
