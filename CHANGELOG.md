@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Polish**: the menu bar's icons (notifications, refresh, copy link,
+  settings) sit together so it stays on one line; waiting badges get a
+  drawn dot; cards lift slightly under the pointer; content arrives with a
+  short fade (off when your device asks for less motion); softer sheets,
+  aligned numbers, and one feel for buttons. *(Hudson)*
+
 - **Notifications** (the bell in the menu bar): every notice Insights sent
   you, with unread ones counted, read when you open it. **New since your
   last visit**: Home cards and student profiles mark what's new since you
