@@ -1549,3 +1549,4 @@ table.sums thead th { position: sticky; top: 0; z-index: 2; background: var(--sh
 @keyframes cheer { 0% { transform: scale(.96); opacity: .4; } 60% { transform: scale(1.03); } 100% { transform: none; opacity: 1; } }
 .all-done { background: var(--green-wash); color: var(--green); border-radius: var(--radius); padding: 8px 12px; font-weight: 500; }
 .cat-ed-row { display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid var(--rule); } .cat-ed-row .cat-ed-dept { border-top: 0; flex: 1; } .cat-ed-pick { margin-top: 12px; }
+.term-map { width: 100%; table-layout: fixed; } .term-map select { width: 100%; max-width: 100%; min-width: 0; }

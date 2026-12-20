@@ -11,7 +11,7 @@ under **Unreleased**; a test checks that each one is signed.
 
 - **Faster**: stylesheets and scripts are cached by browsers until they
   change (instead of being checked on every page), and pages, data, styles
-  and scripts are compressed (about a fifth of the size).
+  and scripts are compressed (about a fifth of the size). *(Hudson)*
 - **Quality checks** in CI: every demo page at desktop and phone width is
   checked for accessibility problems (axe-core), browser errors, and pages
   wider than a phone, with screenshots kept for each run
