@@ -100,6 +100,19 @@ def wash(hex_color: str, amount: float = 0.1) -> str:
     return _hex((255 - (255 - r) * amount, 255 - (255 - g) * amount, 255 - (255 - b) * amount))
 
 
+def lighten(hex_color: str, amount: float) -> str:
+    """Towards white, for the school colour on a dark page."""
+    r, g, b = _rgb(hex_color)
+    return _hex((r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount))
+
+
+def darken(hex_color: str, amount: float) -> str:
+    """Towards the dark page, for a wash behind the light colour."""
+    r, g, b = _rgb(hex_color)
+    base = (28, 31, 35)
+    return _hex((r + (base[0] - r) * amount, g + (base[1] - g) * amount, b + (base[2] - b) * amount))
+
+
 def color() -> str:
     try:
         return ss.school().brand_color or ""
@@ -347,8 +360,13 @@ def theme():
     c = color()
     css = "/* No school color set: Insights' own colors. */\n"
     if c:
+        light = lighten(c, 0.55)
+        dark = (f"--ink: {light}; --ink-strong: {lighten(c, 0.7)}; --ink-wash: {darken(c, 0.72)}; --brand: {light};")
         css = (f":root, .app, .cmap {{ --ink: {c}; --ink-wash: {wash(c)}; --brand: {c}; }}\n"
-               ".app { border-top: 4px solid var(--brand); }\n")
+               ".app { border-top: 4px solid var(--brand); }\n"
+               f"html[data-theme=\"dark\"], html[data-theme=\"dark\"] .app, html[data-theme=\"dark\"] .cmap {{ {dark} }}\n"
+               f"@media (prefers-color-scheme: dark) {{ html[data-theme=\"system\"], html[data-theme=\"system\"] .app,"
+               f" html[data-theme=\"system\"] .cmap {{ {dark} }} }}\n")
     resp = Response(css, mimetype="text/css")
     resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp

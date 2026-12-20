@@ -11,6 +11,7 @@ which.
 **Contents**
 
 - [Home and the menu](#home-and-the-menu)
+- [Your settings and how Insights looks](#your-settings-and-how-insights-looks)
 - [Settings and who can change what](#settings-and-who-can-change-what)
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
@@ -75,6 +76,22 @@ leaves the menu and its API refuses; its data stays until it's switched back on.
 
 Pages keep what they've read for a minute or two in the browser tab, so going
 back and forth doesn't wait on Canvas again; any change clears it.
+
+## Your settings and how Insights looks
+
+Everyone has **Your settings** (their initials, top right):
+
+* **Colours**: light (the default, to match Canvas around it), dark, or the
+  device's setting. The school colour has a lighter version for dark pages.
+* **Text size**: normal, large or larger; the whole page scales.
+* **Lists and tables**: comfortable or compact.
+* The summary email and guides choices, which were at the bottom of Home.
+
+Kept per person (`people_prefs`) and copied into the session, so pages are
+drawn with them by the server. Across Insights: one set of named colours,
+status badges with an icon as well as a colour, stronger focus outlines,
+reduced motion when the device asks for it, and a favicon (the school's logo
+when there is one).
 
 ## Settings and who can change what
 
