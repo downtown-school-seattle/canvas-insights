@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Course catalog** (Academics menu): the program of studies from the
+  4-year planner's course list and Scope & sequence descriptions and units.
+  A print-ready page (save as PDF) with the school's look, and an optional
+  public link for families that shows only the catalog. *(Hudson)*
+
 - **New staff onboarding** in Arrivals & exits: a checklist for each
   teacher or staff member joining, with what Insights sees in Canvas
   (account, courses, earlier-course access, course setup progress), a

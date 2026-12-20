@@ -1340,3 +1340,9 @@ table.audit td, table.audit th { vertical-align: top; }
 .wl-n { font-weight: 600; font-variant-numeric: tabular-nums; }
 .wl-heavy { font-size: 12px; color: var(--red); }
 .wl-detail h3 { font-size: 1rem; margin: 12px 0 4px; }
+
+/* Course catalog editor */
+.cat-ed-dept { border-top: 1px solid var(--rule); padding: 8px 0; }
+.cat-ed-dept summary { cursor: pointer; font-weight: 600; }
+.cat-ed-list { margin: 6px 0 4px 26px; }
+.cat-ed-list li { padding: 2px 0; }

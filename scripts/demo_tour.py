@@ -71,6 +71,8 @@ GROUPS = [
          True),
         ("/demo/onboarding", "Avery, an administrator", "New staff onboarding",
          "A new teacher's checklist in Arrivals & exits: what Insights sees in Canvas, a mentor, and 30/60/90-day check-ins.", True),
+        ("/demo/catalog", "Avery, an administrator", "Course catalog",
+         "The program of studies from the 4-year planner's course list and Scope & sequence: print it as a PDF or share a link.", True),
         ("/demo/calendar", "Taylor, a teacher", "Test & project calendar",
          "Major work due each school day by class year, the days students have too much, and Try a date before "
          "setting a test's due date.", False),

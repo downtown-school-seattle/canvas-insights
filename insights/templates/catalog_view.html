@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.title }}{% if cfg.year %} {{ cfg.year }}{% endif %} · {{ school_name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='catalog.css') }}">
+<script src="{{ url_for('static', filename='catalog_print.js') }}" defer></script>{% endblock %}
+{% block body %}
+<div class="catalog-doc">
+  <div class="cat-tools no-print">
+    {% if not public %}<a class="control quiet" href="/catalog">← Edit the catalog</a>{% endif %}
+    <button type="button" class="control primary" id="catPrint">Print or save as PDF</button>
+    {% if missing and not public %}<span class="muted">{{ missing }} course{{ 's' if missing != 1 }} without a description yet (Scope &amp; sequence).</span>{% endif %}
+  </div>
+  <header class="cat-cover">
+    {% if brand and brand.logo %}<img class="cat-logo" src="{{ brand.logo }}" alt="">{% endif %}
+    <p class="cat-school">{{ school_name }}</p>
+    <h1>{{ cfg.title }}{% if cfg.year %} <span class="cat-year">{{ cfg.year }}</span>{% endif %}</h1>
+  </header>
+  {% if cfg.intro %}<section class="cat-intro">{% for p in cfg.intro.split('\n\n') %}<p>{{ p }}</p>{% endfor %}</section>{% endif %}
+
+  <nav class="cat-toc" aria-label="Departments">
+    <h2>Contents</h2>
+    <ol>{% for d in data.departments %}<li><a href="#dept-{{ d.id }}">{{ d.name }}</a> <span class="muted">({{ d.courses|length }})</span></li>{% endfor %}
+      {% if data.requirements %}<li><a href="#requirements">Graduation requirements</a></li>{% endif %}</ol>
+  </nav>
+
+  {% for d in data.departments %}
+  <section class="cat-dept" id="dept-{{ d.id }}">
+    <h2>{{ d.name }}</h2>
+    {% for c in d.courses %}
+    <article class="cat-course">
+      <h3>{{ c.name }} <span class="cat-code">{{ c.code }}</span></h3>
+      <p class="cat-facts">{{ '%g'|format(c.credits) }} credit{{ 's' if c.credits != 1 }}{% if c.lab %} · lab science{% endif %}{% if c.level %} · level {{ c.level }}{% endif %}{% if c.provider %} · {{ c.provider }}{% endif %}{% if c.after %} · after {{ c.after|join(', ') }}{% endif %}</p>
+      {% if c.description %}{% for p in c.description.split('\n\n') %}<p>{{ p }}</p>{% endfor %}{% endif %}
+      {% if c.units %}<p class="cat-units"><strong>Units:</strong> {{ c.units|join(' · ') }}</p>{% endif %}
+      {% if c.note %}<p class="cat-note">{{ c.note }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  {% if data.requirements %}
+  <section class="cat-dept" id="requirements">
+    <h2>Graduation requirements</h2>
+    <table class="cat-req"><thead><tr><th scope="col">Area</th><th scope="col">Credits</th><th scope="col">Notes</th></tr></thead>
+      <tbody>{% for r in data.requirements %}<tr><th scope="row">{{ r.name }}</th><td>{{ '%g'|format(r.credits) }}</td><td>{{ r.note }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  <footer class="cat-foot"><p>{{ school_name }}{% if cfg.year %} · {{ cfg.year }}{% endif %}. Courses are offered when enough students enroll.</p></footer>
+</div>
+{% endblock %}

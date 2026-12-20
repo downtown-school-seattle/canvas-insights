@@ -443,6 +443,12 @@ def demo_onboarding():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/transitions")
 
 
+@app.route("/demo/catalog")
+def demo_catalog():
+    _seed_curriculum()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/catalog")
+
+
 @app.route("/demo/calendar")
 def demo_calendar():
     _calendar_seed()
