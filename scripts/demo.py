@@ -521,7 +521,6 @@ def demo_eap_student():
     return _as(2003, "Jordan Ellis", "jordane28@example.org", student=True, to="/eap")
 
 
-@app.route("/demo/students")
 def _term_seed():
     """Canvas work for Jordan's current courses (scripts/term_demo.py)."""
     from datetime import datetime, timezone
@@ -530,6 +529,7 @@ def _term_seed():
     term_demo.seed(fake, 2003, datetime.now(timezone.utc).date())
 
 
+@app.route("/demo/students")
 def demo_students():
     _term_seed()
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", admin=True, to="/students#2003")
