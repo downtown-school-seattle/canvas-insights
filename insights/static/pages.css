@@ -299,10 +299,10 @@ ul.procs > li { margin: 4px 0; }
 .ts-chart { position: relative; overflow-x: auto; margin: 6px 0 4px; min-height: 120px; }
 .ts-svg { display: block; overflow: visible; outline-offset: 4px; }
 .ts-svg text { font-family: var(--sans); }
-.ts-month { font-size: 11px; fill: var(--pencil); }
-.ts-label { font-size: 12px; fill: var(--graphite-soft); font-weight: 600; }
-.ts-axis { font-size: 11px; fill: var(--pencil); }
-.ts-val { font-size: 11px; fill: var(--graphite); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ts-month { font-size: var(--fs-xs); fill: var(--pencil); }
+.ts-label { font-size: var(--fs-xs); fill: var(--graphite-soft); font-weight: 600; }
+.ts-axis { font-size: var(--fs-xs); fill: var(--pencil); }
+.ts-val { font-size: var(--fs-xs); fill: var(--graphite); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ts-base { stroke: var(--rule); stroke-width: 1; }
 .ts-now { fill: var(--paper-deep); }
 .ts-cross { fill: var(--ink); opacity: .07; pointer-events: none; }
