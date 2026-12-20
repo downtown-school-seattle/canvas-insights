@@ -270,7 +270,17 @@ def data():
     prefs = current_app.extensions["request_store"].get("people_prefs", str(me["id"])) or {}
     return jsonify({"me": {"name": me["name"], "student": bool(session.get("student"))},
                     "today": str(today), "items": items, "tools": tools(), "summary": summary,
-                    "guide": not prefs.get("guide_seen"), "attendance": _attendance_stale()})
+                    "guide": not prefs.get("guide_seen"), "attendance": _attendance_stale(), "workload": _workload_stale()})
+
+
+def _workload_stale() -> bool:
+    """Whether Home should read Canvas again for the test & project calendar."""
+    from . import canvas_tools, workload
+
+    try:
+        return canvas_tools.can_use() and workload.stale()
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _attendance_stale() -> bool:
