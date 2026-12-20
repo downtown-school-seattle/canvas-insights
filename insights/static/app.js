@@ -424,7 +424,37 @@
 
   // --- Grading -----------------------------------------------------------------
 
-  function renderFeedback(v) {
+  // How the class did on one assignment: how many scores fell in each 5%
+  // band (red below the low-grade line), with the median marked, on a scale
+  // shared by every row so assignments compare.
+  function spreadStrip(a, scale, low) {
+    if (!a.spread || !a.spread.length) return el("span", { class: "muted", text: "–" });
+    const step = 5, bins = Math.round((scale.hi - scale.lo) / step), w = 100, h = 24, bw = w / bins;
+    const counts = new Array(bins).fill(0);
+    a.spread.forEach((v) => { counts[Math.max(0, Math.min(bins - 1, Math.floor((Math.min(v, scale.hi - 0.01) - scale.lo) / step)))]++; });
+    const most = Math.max(...counts), x = (v) => ((Math.min(scale.hi, Math.max(scale.lo, v)) - scale.lo) / (scale.hi - scale.lo)) * w;
+    const lowest = a.spread[0], highest = a.spread[a.spread.length - 1];
+    const summary = plural(a.spread.length, "graded score") + ": median " + pct(a.median_pct) + ", lowest " + pct(lowest) + ", highest " + pct(highest)
+      + (low ? "; " + a.spread.filter((v) => v < low).length + " below " + low + "%" : "");
+    const bars = counts.map((c, i) => {
+      if (!c) return null;
+      const bh = Math.max(3, (c / most) * (h - 6)), x0 = i * bw + 1, y0 = h - 2 - bh;
+      return svg("rect", { x: x0.toFixed(1), y: y0.toFixed(1), width: Math.max(2, bw - 2).toFixed(1), height: bh.toFixed(1), rx: 1.5,
+        class: "spread-bar" + (low && scale.lo + (i + 1) * step <= low ? " low" : "") });
+    });
+    return el("span", { class: "spread" }, [
+      svg("svg", { class: "spread-svg", width: w, height: h + 5, viewBox: "0 0 " + w + " " + (h + 5), role: "img", "aria-label": summary }, [
+        svgTitle(summary),
+        svg("line", { x1: 0, x2: w, y1: h - 1.5, y2: h - 1.5, class: "spread-axis" }),
+        low ? svg("line", { x1: x(low), x2: x(low), y1: 0, y2: h - 1, class: "spread-low" }) : null,
+        ...bars,
+        svg("path", { d: "M" + x(a.median_pct).toFixed(1) + "," + (h - 1) + " l-3.5,5 h7 z", class: "spread-median" }),
+      ].filter(Boolean)),
+      el("span", { class: "spread-med", text: pct(a.median_pct) }),
+    ]);
+  }
+
+  function renderFeedback(v, low) {
     const s = v.summary;
     const figures = el("div", { class: "figures" }, [
       figure(String(s.awaiting), "submissions waiting for a grade" + (s.awaiting ? ", across " + plural(s.assignments_awaiting, "assignment") : ""), s.awaiting > 0),
@@ -433,12 +463,15 @@
       figure(share(s.comment_rate), "of graded work has a comment"),
     ]);
     if (!v.assignments.length) return [figures, emptySheet("Nothing has been submitted or graded" + inTagText() + " yet.")];
+    const every = v.assignments.flatMap((a) => a.spread || []);
+    const scale = { lo: Math.min(50, ...every.map((x) => Math.floor(x / 10) * 10)), hi: Math.max(100, ...every.map((x) => Math.ceil(x / 5) * 5)) };
     const table = el("table", {}, [
       el("thead", {}, el("tr", {}, [
         el("th", { text: "Assignment" }), el("th", { text: "Due" }),
         el("th", { class: "num", text: "Submitted" }), el("th", { class: "num", text: "Graded" }),
         el("th", { class: "num", text: "Waiting" }), el("th", { class: "num", text: "Longest wait" }),
         el("th", { class: "num", text: "Typical turnaround" }), el("th", { class: "num", text: "With comments" }),
+        el("th", { text: "Scores", title: "How many graded scores fell in each 5% band; the mark underneath is the median" }),
       ])),
       el("tbody", {}, v.assignments.map((a) => el("tr", {}, [
         el("td", {}, [
@@ -452,6 +485,7 @@
         el("td", { class: "num", text: days(a.oldest_wait_days) }),
         el("td", { class: "num", text: days(a.median_turnaround_days) }),
         el("td", { class: "num", text: a.graded ? share(a.with_comments / a.graded) : "–" }),
+        el("td", { class: "spread-cell" }, spreadStrip(a, scale, low)),
       ]))),
     ]);
     return [
@@ -710,7 +744,7 @@
     renderTags();
     const v = d.views[d.selected.group][d.selected.tag];
     panels.students.replaceChildren(...renderStudents(d.students).filter(Boolean));
-    panels.feedback.replaceChildren(...renderFeedback(v.feedback));
+    panels.feedback.replaceChildren(...renderFeedback(v.feedback, d.students.thresholds.low_grade));
     panels.missing.replaceChildren(...renderMissing(v.missing));
     panels.blind.replaceChildren(...renderBlind(v.blind_spots));
     panels.reports.replaceChildren(...renderReadiness(d.readiness));

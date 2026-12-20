@@ -20,8 +20,9 @@ hours). More in [Trying the demo](docs/DEMO.md).
   searchable, with a score trend and support flags (several missing
   assignments, a low grade or summative average, scores dropping, often late,
   nothing turned in lately).
-- **Grading:** what's waiting to be graded and for how long, turnaround, and
-  how much graded work has a comment.
+- **Grading:** what's waiting to be graded and for how long, turnaround, how
+  much graded work has a comment, and a small chart of how the class scored on
+  each assignment.
 - **Missing work** and **blind spots** (paper work nobody marks missing,
   graded work with no due date, unpublished work past due).
 - Narrow any view to a grading period, a section, a differentiation tag,

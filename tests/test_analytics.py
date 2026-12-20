@@ -39,6 +39,9 @@ def test_feedback_view():
     first = by_name(rows, "Linear equations practice")
     assert first["median_turnaround_days"] == 2.1
     assert first["graded"] == 17 and first["awaiting"] == 0
+    # How the class did: each graded score as a percentage, sorted, no names.
+    assert len(first["spread"]) == 17 and first["spread"] == sorted(first["spread"])
+    assert all(0 <= v <= 150 for v in first["spread"]) and first["median_pct"] == sorted(first["spread"])[8]
     # Paper work graded with no submission time: no turnaround, still counted.
     paper = by_name(rows, "Unit 2 test (in class)")
     assert paper["graded"] == 16 and paper["median_turnaround_days"] is None
