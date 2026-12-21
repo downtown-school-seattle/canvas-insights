@@ -13,13 +13,20 @@ which.
 - [Home and the menu](#home-and-the-menu)
 - [Your settings and how Insights looks](#your-settings-and-how-insights-looks)
 - [Settings and who can change what](#settings-and-who-can-change-what)
-- [Messages and emails](#messages-and-emails)
-- [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
-- [Student support](#student-support)
+- [Your school's look, and getting started](#your-schools-look-and-getting-started)
+- [In each course: the course view](#in-each-course-the-course-view)
 - [Course catalog: the program of studies](#course-catalog-the-program-of-studies)
+- [AI use disclosures on assignments](#ai-use-disclosures-on-assignments)
 - [Test & project calendar: busy days, before they happen](#test--project-calendar-busy-days-before-they-happen)
 - [Course setup: the school's checklist, inside each course](#course-setup-the-schools-checklist-inside-each-course)
 - [Course rollover: what next year's courses start with](#course-rollover-what-next-years-courses-start-with)
+- [Canvas tools: earlier courses for teachers, and a check-up](#canvas-tools-earlier-courses-for-teachers-and-a-check-up)
+- [Academic records: graduation audit, course requests, standing](#academic-records-graduation-audit-course-requests-standing)
+- [Arrivals & exits](#arrivals--exits)
+- [Guides on involved pages](#guides-on-involved-pages)
+- [Messages and emails](#messages-and-emails)
+- [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
+- [Student support](#student-support)
 - [Class attendance: absences by class, with lines that alert advisors](#class-attendance-absences-by-class-with-lines-that-alert-advisors)
 - [Students: one student at a glance](#students-one-student-at-a-glance)
 - [Work recovery](#work-recovery)
@@ -42,7 +49,13 @@ part they can use. It reads only what Insights keeps, never Canvas, so it
 opens at once; Student support is one click away and reads Canvas only when
 opened.
 
-**Refresh** in the menu bar gets the latest without leaving the page: it
+**The menu bar** has the pages the person can use (grouped into **Support**,
+**Courses** and **Records** for those with many; links that don't fit on one
+line move into a **More** menu), then **Find**, the **bell**, **Refresh**,
+**Copy link**, **Settings** (for those who can change something) and their
+initials for Your settings. The icons say what they do when pointed at.
+
+**Refresh** gets the latest without leaving the page: it
 reloads just Insights, on the same page and view. (Student support and course
 views have their own Refresh, which also reads Canvas again.) Reloading the
 whole Canvas page opens Insights afresh, so within half an hour of last using
@@ -71,11 +84,26 @@ good, on every device.
 Insights admins can switch off any part the school doesn't use on
 **Settings → Insights admins → What Insights does here**: planned absences,
 test bookings, Student support, Scope & sequence, the 4-year planner,
-course evaluations, work recovery and college counseling. A switched-off part
+course evaluations, work recovery, college counseling, academic support, the
+Scheduler, Blackbaud, and AI use disclosures. A switched-off part
 leaves the menu and its API refuses; its data stays until it's switched back on.
 
 Pages keep what they've read for a minute or two in the browser tab, so going
 back and forth doesn't wait on Canvas again; any change clears it.
+
+**Pages keep themselves current.** Home, Requests, Work recovery, Academic
+support, College counseling, Course evaluations, Arrivals & exits and Class
+attendance read their lists again every minute and a half while open and in
+view, and when someone comes back to the tab, and redraw only if something
+changed. They wait while someone is typing, has a menu open, has unsaved
+changes or an **Undo** showing; a page nobody has touched for 20 minutes
+stops until someone does. The bell's count updates every few minutes.
+
+**Changes show at once.** Ticking a step (a course's setup checklist, a work
+recovery plan, an academic support plan, an arrival's checklist, Getting
+started) and putting a Home card away happen on screen straight away, and
+Insights is told after; if it refuses, the change is put back with the
+reason. Forms with a note or a choice still wait for their answer.
 
 **Today, pins and putting things away.** Home opens with the date and what's
 due today or needs the person soon, then their pinned pages. Each waiting
@@ -84,8 +112,7 @@ week**, or **Not mine**, with **Undo**. A card put away comes back when it
 changes (a new count or detail) or when its snooze ends; **put away** at the
 end of the list brings any back. Kept in `people_prefs.home_hidden`.
 **New in Insights** shows the newest changelog entries once, until **Got
-it** (the container now includes CHANGELOG.md). The summary email and guides
-choices moved to Your settings.
+it**.
 
 **Notifications and what's new.** The bell in the menu bar keeps a copy of
 every notice Insights sent the person (by email or Canvas message): subject,
@@ -104,7 +131,8 @@ Everyone has **Your settings** (their initials, top right):
   device's setting. The school colour has a lighter version for dark pages.
 * **Text size**: normal, large or larger; the whole page scales.
 * **Lists and tables**: comfortable or compact.
-* The summary email and guides choices, which were at the bottom of Home.
+* Whether they get the summary email, and whether step-by-step guides open
+  on involved pages.
 
 Kept per person (`people_prefs`) and copied into the session, so pages are
 drawn with them by the server. Across Insights: one set of named colours,
@@ -112,21 +140,18 @@ status badges with an icon as well as a colour, stronger focus outlines,
 reduced motion when the device asks for it, and a favicon (the school's logo
 when there is one).
 
-**Finding your way.** **Ctrl+K** (⌘K on a Mac), or the "Find a student or
-page" box in the menu bar, opens quick jump: every page the person can use,
+**Finding your way.** **Ctrl+K** (⌘K on a Mac), or **Find** in the menu
+bar, opens quick jump: every page the person can use,
 students (for staff who can look them up), common actions ("Start an
 arrival, exit or new staff checklist", "Try a due date"…), pinned pages and
 the last few opened in this browser. **Pin this page to Home** keeps a page
-at hand (pins are kept in `people_prefs`; recents only in the browser). The
-menu groups pages into **Support**, **Courses** and **Records**; Refresh and
-Copy link are icon buttons. **Where Insights opens** (Your settings): the
+at hand (pins are kept in `people_prefs`; recents only in the browser).
+**Where Insights opens** (Your settings): the
 page to start on when opening it from Canvas, unless the person was
 somewhere else in the last half hour (Insights takes them back there).
 
-**Tables, phones and feel.** Every results table sorts by any column (the
-existing `data-sort` sorter, now switched on for all `table.sums` unless a
-table sorts itself or says `data-nosort`), with headings that stay at the
-top. On phones, rows become cards with each value labelled; the top menu is
+**Tables, phones and feel.** Every results table sorts by any column, with
+headings that stay at the top. On phones, rows become cards with each value labelled; the top menu is
 one row to swipe, and a tab bar at the bottom has Home, Find (quick jump),
 Requests and You; buttons are big enough to tap. Pages show the shape of what's
 loading, notes can offer **Undo**, and "read from Canvas" times read "2 hours
@@ -152,7 +177,8 @@ can always get back in. Changes apply on each person's next click. Course
 evaluation reviewers are always named separately.
 
 Day-to-day settings can be changed inside Insights, with no redeploy, on the
-**Settings** page (at the right of the Insights menu, for anyone allowed to change something):
+**Settings** page (the sliders icon at the right of the Insights menu, for
+anyone allowed to change something):
 
 * **Requests:** accommodations, the note shown for each, extended-time
   sittings, test start times and length, notice needed, absence reasons and
@@ -166,8 +192,10 @@ Day-to-day settings can be changed inside Insights, with no redeploy, on the
   student current. The requirements, subjects from course codes and the
   course list live on the planner's Setup tab.
 * **Work recovery, Academic support, College counseling, Course
-  evaluations:** who runs each, plus each part's own choices (described in
-  its section below).
+  evaluations, Scheduler, Courses & rosters:** who runs each, plus each
+  part's own choices (described in its section below).
+* **AI use disclosures:** the form's wording and the morning reminder (see
+  [AI use disclosures](#ai-use-disclosures-on-assignments)).
 * **Insights admins:** the school's name, time zone and school-year start,
   which parts of Insights are in use, messages and emails, links to pages,
   former students, and the [setup check](SETUP.md#setup-check).
@@ -217,6 +245,31 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   failing) or, for choices to look over, marked done by an admin. Logo and
   color and Blackbaud are optional. Insights admins see **Finish setting up
   Insights** on Home until the rest are done, unless they hide it.
+
+## In each course: the course view
+
+Teachers open Insights from a course's menu in Canvas. Its tabs:
+
+- **Setup**: the school's checklist for getting the course ready (see
+  [Course setup](#course-setup-the-schools-checklist-inside-each-course)).
+- **Students**: every grade, comment and rubric comment for each student,
+  with a score trend and support flags (several missing assignments, a low
+  grade or summative average, scores dropping, often late, nothing turned in
+  lately; the thresholds are in Settings → Student support and course views).
+- **Grading**: what's waiting to be graded and for how long, turnaround, how
+  much graded work has a comment, and **Scores**: for each assignment, how
+  many graded scores fell in each 5% band (red below the low-grade line),
+  with the median marked, on one scale for the whole table.
+- **Missing work** and **Blind spots**: paper work nobody marks missing,
+  graded work with no due date, unpublished work past due.
+- **Report cards**: whether the gradebook is finished for a grading period.
+- **AI disclosures**: see [AI use disclosures](#ai-use-disclosures-on-assignments).
+
+Any view narrows to a grading period, a section, a differentiation tag,
+summative or formative work, or one assignment group. Everything is read
+from Canvas as the teacher, kept in memory for two minutes so filters are
+quick, and never written down (Setup keeps only its ticks; AI disclosures
+keep what students wrote).
 
 ## Course catalog: the program of studies
 
@@ -634,8 +687,8 @@ percentage of graded work so far, which is close to Canvas's grade but doesn't
 weight assignment groups. Up to the last 20 weeks are shown, from the start of
 the student's current Canvas terms.
 
-Staff who can open profiles also get a **Find a student** box in the menu
-bar on every page; it searches the same list.
+Staff who can open profiles can also go straight to a student from **Find**
+(Ctrl+K) on any page; it searches the same list.
 
 Each card shows only what that person would see in that part of Insights:
 
