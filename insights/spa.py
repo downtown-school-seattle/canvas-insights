@@ -23,11 +23,13 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from flask import current_app, g, render_template, request, session, url_for
+from flask import Blueprint, current_app, g, redirect, render_template, request, session, url_for
+
+bp = Blueprint("spa", __name__)
 
 # The pages with a new look: their key, and the classic page's route. The
 # front end draws a page for each of these keys (frontend/src/routes.tsx).
-PAGES = {"scheduler": "scheduler.page"}
+PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -148,8 +150,9 @@ def boot(current: str, title: str, extra: dict | None = None) -> dict:
     for key, endpoint in PAGES.items():
         try:
             pages[key] = url_for(endpoint)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - a page whose address has a part (a course's id)
             pass
+    pages["course"] = "/courses"
     return {
         "page": current, "title": title, "school": school, "csrf": csrf_token(),
         "user": {"id": str(user.get("canvas_user_id") or ""), "name": name,
@@ -175,3 +178,37 @@ def page(current: str, title: str, extra: dict | None = None):
     data = boot(current, title, extra)
     return render_template("spa.html", boot=json.dumps(data).replace("</", "<\\/"), assets=built,
                            title=title, nonce=nonce(), school_name=data["school"])
+
+
+# --- A view's own address (/requests/teaching) ---------------------------------------------
+# The new look draws it with the page's own route (which checks who may see
+# it); the classic page shows the same view after a #, and an open panel
+# (?panel=absence:abc) as #absence/abc.
+
+
+def _deep(key: str, rest: str):
+    if look() == "new" and assets():
+        return current_app.view_functions[PAGES[key]]()
+    from urllib.parse import urlencode
+
+    panel = request.args.get("panel", "")
+    query = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "panel"])
+    target = panel.replace(":", "/", 1) if ":" in panel else rest
+    return redirect(url_for(PAGES[key]) + ("?" + query if query else "") + "#" + target)
+
+
+@bp.route("/requests/<path:rest>")
+def requests_view(rest):
+    return _deep("requests", rest)
+
+
+@bp.route("/students/<path:rest>")
+def students_view(rest):
+    return _deep("students", rest)
+
+
+@bp.route("/courses/<int:course_id>/<path:rest>")
+def course_view(course_id, rest):
+    if look() == "new" and assets():
+        return current_app.view_functions["web.course"](course_id=course_id)
+    return redirect(f"/courses/{course_id}#{rest}")

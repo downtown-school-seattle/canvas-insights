@@ -6,11 +6,19 @@ import type { RouteObject } from "react-router";
 import { Loading } from "./ui/basics";
 
 const Scheduler = lazy(() => import("./pages/scheduler/Scheduler"));
+const Home = lazy(() => import("./pages/home/Home"));
+const Requests = lazy(() => import("./pages/requests/Requests"));
+const Course = lazy(() => import("./pages/course/Course"));
+const Students = lazy(() => import("./pages/students/Students"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
 export const routes: RouteObject[] = [
   { path: "scheduler/*", element: wrap(<Scheduler />) },
+  { path: "home", element: wrap(<Home />) },
+  { path: "requests/*", element: wrap(<Requests />) },
+  { path: "courses/:id/:tab?", element: wrap(<Course />) },
+  { path: "students/:id?", element: wrap(<Students />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];

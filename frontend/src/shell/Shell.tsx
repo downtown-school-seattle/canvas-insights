@@ -150,6 +150,15 @@ export function Shell({ children }: { children: ReactNode }) {
     catch { toast("Couldn't copy. Your browser blocked it.", { kind: "error" }); }
   };
 
+  if (b.chrome === "bare") {
+    return (
+      <div className="u-app bare">
+        <main id="main" className="u-main wide" tabIndex={-1}>{children}</main>
+        <Find open={finding} onClose={() => setFinding(false)} />
+        <GuidePanel />
+      </div>
+    );
+  }
   return (
     <div className="u-app">
       <a className="u-hide" href="#main" onFocus={(e) => e.currentTarget.classList.remove("u-hide")} onBlur={(e) => e.currentTarget.classList.add("u-hide")}>Skip to the page</a>

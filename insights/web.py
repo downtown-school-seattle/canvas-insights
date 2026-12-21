@@ -33,6 +33,14 @@ def course(course_id: int):
             message="Open Insights from this course's navigation in Canvas.",
         ), 401
     s = current_app.config["SETTINGS"]
+    from . import spa
+
+    # Inside Canvas, the course's own menu is the navigation: no menu bar.
+    new = spa.page("course", launched.get("title") or "Course", {"chrome": "bare", "course": {
+        "id": course_id, "title": launched.get("title") or "Course", "canvas_url": f"{s.canvas_base_url}/courses/{course_id}",
+        "disclosures_on": settings_store.feature_on("disclosures")}})
+    if new:
+        return new
     return render_template(
         "app.html",
         course_id=course_id,

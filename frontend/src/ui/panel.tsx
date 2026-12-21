@@ -35,24 +35,27 @@ export function usePanel(): [string | null, (v: string) => void, () => void] {
 
 /** Lays the page out as list + panel. */
 export function WithPanel({ panel, children }: { panel: ReactNode; children: ReactNode }) {
-  return <div className={cx("u-with-panel", !!panel && "open")}>{<div style={{ minWidth: 0 }}>{children}</div>}{panel}</div>;
+  const wide = !!panel && typeof panel === "object" && (panel as { props?: { wide?: boolean } }).props?.wide;
+  return <div className={cx("u-with-panel", !!panel && "open", wide && "wide")}>{<div style={{ minWidth: 0 }}>{children}</div>}{panel}</div>;
 }
 
-export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNext, label }: {
+export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNext, label, wide }: {
   title: ReactNode; kicker?: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode;
   onPrev?: () => void; onNext?: () => void; label?: string;
+  /** More room, for something with a chart (a student's profile). */
+  wide?: boolean;
 }) {
-  const wide = useMedia("(min-width: 900px)");
+  const docked = useMedia("(min-width: 900px)");
   // Escape closes the docked panel (a dialog open over it handles its own).
   useEffect(() => {
-    if (!wide) return;
+    if (!docked) return;
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".u-dialog, .u-menu, .u-find")) return;
       onClose();
     };
     document.addEventListener("keydown", h);
     return () => document.removeEventListener("keydown", h);
-  }, [wide, onClose]);
+  }, [docked, onClose]);
 
   const head = (Title: (p: { children: ReactNode }) => ReactNode) => (
     <div className="u-panel-head">
@@ -70,9 +73,9 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
     </div>
   );
 
-  if (wide) {
+  if (docked) {
     return (
-      <aside className="u-panel docked" aria-label={label || (typeof title === "string" ? title : "Details")}>
+      <aside className={cx("u-panel docked", wide && "wide")} aria-label={label || (typeof title === "string" ? title : "Details")}>
         {head(({ children }) => <h2 className="u-panel-title">{children}</h2>)}
         <div className="u-panel-body">{children}</div>
         {foot ? <div className="u-panel-foot">{foot}</div> : null}
@@ -83,7 +86,7 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
     <RDialog.Root open onOpenChange={(v) => { if (!v) onClose(); }}>
       <RDialog.Portal>
         <RDialog.Overlay className="u-overlay" />
-        <RDialog.Content className="u-panel sheet" aria-describedby={undefined}>
+        <RDialog.Content className={cx("u-panel sheet", wide && "wide")} aria-describedby={undefined}>
           {head(({ children }) => <RDialog.Title className="u-panel-title">{children}</RDialog.Title>)}
           <div className="u-panel-body">{children}</div>
           {foot ? <div className="u-panel-foot">{foot}</div> : null}

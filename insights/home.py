@@ -45,7 +45,9 @@ def page():
                                message="Open Insights from the left-hand menu in Canvas."), 401
     from .desk import csrf_token
 
-    return render_template("home.html", school_name=school_settings().name, csrf=csrf_token(),
+    from . import spa
+
+    return spa.page("home", "Home") or render_template("home.html", school_name=school_settings().name, csrf=csrf_token(),
                            first=(session.get("user") or {}).get("name", "").split(" ")[0])
 
 

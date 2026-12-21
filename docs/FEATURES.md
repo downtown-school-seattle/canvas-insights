@@ -91,10 +91,13 @@ leaves the menu and its API refuses; its data stays until it's switched back on.
 Pages keep what they've read for a minute or two in the browser tab, so going
 back and forth doesn't wait on Canvas again; any change clears it.
 
-**The new look.** The Scheduler has been rebuilt (in React) as the first of
-the pages in a new look; the rest follow page by page. In the new look,
-something opened from a list (a course, a teacher, a student, a section)
-opens in a **side panel** beside the list rather than a page of its own, with
+**The new look.** Pages are being rebuilt (in React) in a new look, page by
+page: so far Home, Requests, Students (profiles), a course's own view inside
+Canvas, and the Scheduler. In the new look, something opened from a list (a
+planned absence or schedule change, a student, a course, a teacher, a
+section) opens in a **side panel** beside the list rather than a page of its
+own (a student's profile opens wider, for the term at a glance, with **Open
+the full profile** for more room), with
 ↑ ↓ (or j and k) to go to the next one; the panel is in the page's address,
 so Back closes it and a copied link opens it. Edits collect in a bar that
 says what isn't saved, with **Save** (or Ctrl S) and **Discard**, and leaving

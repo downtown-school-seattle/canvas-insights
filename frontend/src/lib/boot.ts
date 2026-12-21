@@ -22,6 +22,8 @@ export type Boot = {
   brand: { logo: string; name: string };
   /** Pages with a new look, by key: their address. */
   pages: Record<string, string>;
+  /** "bare": no menu bar (the course view, inside Canvas's own menu). */
+  chrome?: string;
 };
 
 let cached: Boot | null = null;
