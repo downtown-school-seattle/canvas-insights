@@ -1,0 +1,11 @@
+/* Academic records in the new look. */
+.rd-lede { margin: 0; font-size: var(--fs-lg); max-width: 80ch; }
+.rd-hot { color: var(--red); font-weight: 600; }
+.rd-ok { color: var(--green); font-weight: 600; }
+.rd-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.rd-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.rd-lists > .u-sheet { margin: 0; }
+.rd-standing { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.rd-rule { border: 1px solid var(--rule); border-radius: 8px; margin: 0; padding: 8px 12px 12px; }
+.rd-rule legend { padding: 0 4px; }
+.rd-save { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 10px 0; background: var(--paper); border-top: 1px solid var(--rule); }

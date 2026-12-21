@@ -32,7 +32,8 @@ bp = Blueprint("spa", __name__)
 PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page",
          "support": "support.page", "recovery": "recovery.page",
          "counseling": "counseling.page", "eap": "eap.page",
-         "transitions": "transitions.page"}
+         "transitions": "transitions.page", "records": "records.page",
+         "attendance": "class_attendance.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -205,6 +206,16 @@ def _deep(key: str, rest: str):
 @bp.route("/requests/<path:rest>")
 def requests_view(rest):
     return _deep("requests", rest)
+
+
+@bp.route("/attendance/<path:rest>")
+def attendance_view(rest):
+    return _deep("attendance", rest)
+
+
+@bp.route("/records/<path:rest>")
+def records_view(rest):
+    return _deep("records", rest)
 
 
 @bp.route("/transitions/<path:rest>")

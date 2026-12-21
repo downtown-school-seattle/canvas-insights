@@ -1,0 +1,10 @@
+/* Class attendance in the new look. */
+.at-lede { margin: 0; font-size: var(--fs-lg); max-width: 80ch; }
+.at-rule { margin: 0; max-width: 90ch; }
+.at-tools { border-bottom: 0; padding-bottom: 0; }
+.at-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.at-classes tr.lv-alert > th { box-shadow: inset 3px 0 0 var(--red); }
+.at-classes tr.lv-watch > th { box-shadow: inset 3px 0 0 var(--amber); }
+.at-setlines { display: grid; gap: 8px; }
+.at-name { min-width: 200px; }
+.at-save { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 10px 0; background: var(--paper); border-top: 1px solid var(--rule); }

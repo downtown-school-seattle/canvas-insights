@@ -518,7 +518,9 @@ def page():
                                message="Academic records are for the registrar, the academic dean and Insights admins."), 403
     from .desk import csrf_token
 
-    return render_template("records.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("records", "Academic records") or render_template("records.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 def _bb_ready() -> bool:

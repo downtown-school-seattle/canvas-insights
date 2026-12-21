@@ -134,7 +134,10 @@ export function Tag({ tone, children, title }: { tone?: "ink" | "red" | "amber" 
 }
 
 export function Notice({ tone, children, role }: { tone?: "ok" | "error" | "warn"; children: ReactNode; role?: string }) {
-  return <div className={cx("u-notice", tone)} role={role ?? (tone === "error" ? "alert" : "status")}>{children}</div>;
+  return <div className={cx("u-notice", tone)} role={role ?? (tone === "error" ? "alert" : "status")}>
+    {/* One block, so links and text inside run on as a sentence rather than as flex items. */}
+    <div>{children}</div>
+  </div>;
 }
 
 export function Issues({ items }: { items: { level: string; text: string }[] }) {

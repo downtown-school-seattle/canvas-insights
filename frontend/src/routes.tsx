@@ -15,6 +15,8 @@ const Recovery = lazy(() => import("./pages/recovery/Recovery"));
 const Counseling = lazy(() => import("./pages/counseling/Counseling"));
 const Eap = lazy(() => import("./pages/eap/Eap"));
 const Transitions = lazy(() => import("./pages/transitions/Transitions"));
+const Records = lazy(() => import("./pages/records/Records"));
+const Attendance = lazy(() => import("./pages/attendance/Attendance"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -29,6 +31,8 @@ export const routes: RouteObject[] = [
   { path: "counseling/:a?/:b?/:c?", element: wrap(<Counseling />) },
   { path: "eap/:tab?/:id?", element: wrap(<Eap />) },
   { path: "transitions/:tab?/:id?", element: wrap(<Transitions />) },
+  { path: "records/:tab?", element: wrap(<Records />) },
+  { path: "attendance/:tab?", element: wrap(<Attendance />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];
