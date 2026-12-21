@@ -364,9 +364,15 @@ def whats_new(limit: int = 5) -> dict | None:
         if path.exists():
             text = path.read_text(encoding="utf-8")
             entries = []
-            for m in re.finditer(r"^- \*\*(.+?)\*\*(.*?)(?=^- \*\*|^## |\Z)", text, re.M | re.S):
-                if text.rfind("\n## ", 0, m.start()) != text.find("\n## "):
-                    break  # only the first section: what's newest
+            # The newest section with changes in it (Unreleased is empty just
+            # after a release), leaving out its Upgrading steps.
+            for section in re.split(r"(?m)^## ", text)[1:]:
+                section = re.sub(r"(?ms)^### Upgrading.*?(?=^### |\Z)", "", section)
+                if re.search(r"(?m)^- \*\*", section):
+                    break
+            else:
+                section = ""
+            for m in re.finditer(r"^- \*\*(.+?)\*\*(.*?)(?=^- \*\*|^#{2,3} |\Z)", section, re.M | re.S):
                 raw = " ".join(m.group(2).split()).split("**Upgrading:**")[0]
                 raw = re.sub(r"^\s*\(.*?\)\s*", "", raw).lstrip(": ")   # "(Academics menu):" says where, not what
                 rest = re.sub(r"\*\(.+?\)\*|\*\*|`", "", raw).strip()
