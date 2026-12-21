@@ -9,3 +9,5 @@ scripts
 school.toml
 *.pem
 .env
+frontend/node_modules
+insights/static/app

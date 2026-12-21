@@ -41,3 +41,21 @@ def seed(store) -> None:
                          "requests": [] if incoming and i % 10 == 0 else s["requests"], "unavailable": [], "note": ""})
     setup = {"courses": courses, "blocks": schedule_sample.BLOCKS}
     store.put(scheduler.STUDENTS, year, {"year": year, "students": [scheduler.clean_student(s, setup) for s in students]})
+
+
+def seed_build(store) -> str:
+    """A build of the demo year to look at and adjust by hand (made once;
+    runs inside a request, like the Build button)."""
+    year = scheduler.next_year()
+    seed(store)
+    have = [r for r in store.query(scheduler.RUNS, "year", "==", year) if scheduler._space_of(r) == year]
+    if have:
+        return sorted(have, key=lambda r: r.get("at", ""))[-1]["id"]
+    from insights import schedule_solver, schedule_versions
+
+    setup, students = scheduler._setup(year), scheduler._students(year)
+    result = schedule_solver.solve(scheduler.problem(setup, students, 10))
+    return store.create(scheduler.RUNS, {
+        "year": year, "space": year, "draft": "", "version": schedule_versions.keep_head(year), "at": scheduler._now(),
+        "by": "Morgan Dean", "name": "First try", "chosen": False, "result": result,
+        "students": {s["id"]: {"name": s["name"], "grade": s["grade"]} for s in students}})

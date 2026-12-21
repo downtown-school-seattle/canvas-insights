@@ -91,6 +91,23 @@ leaves the menu and its API refuses; its data stays until it's switched back on.
 Pages keep what they've read for a minute or two in the browser tab, so going
 back and forth doesn't wait on Canvas again; any change clears it.
 
+**The new look.** The Scheduler has been rebuilt (in React) as the first of
+the pages in a new look; the rest follow page by page. In the new look,
+something opened from a list (a course, a teacher, a student, a section)
+opens in a **side panel** beside the list rather than a page of its own, with
+↑ ↓ (or j and k) to go to the next one; the panel is in the page's address,
+so Back closes it and a copied link opens it. Edits collect in a bar that
+says what isn't saved, with **Save** (or Ctrl S) and **Discard**, and leaving
+with unsaved changes asks first. Tables sort by any column and find as you
+type, and remember both, with where you were, for the tab. Each view has its
+own address (`/scheduler/courses`, `/scheduler/run/<id>/grid`), so Back and
+Forward move between views and links to a view work. An Insights admin
+chooses the look for the school (**Settings → Insights admins → The new
+look**, on by default), and each person can choose for themselves on **Your
+settings → Pages**, or from the menu under their initials (**Switch to the
+classic look**). Pages without a new look yet are unchanged, and every page
+keeps its classic version, so either look can be gone back to.
+
 **Pages keep themselves current.** Home, Requests, Work recovery, Academic
 support, College counseling, Course evaluations, Arrivals & exits and Class
 attendance read their lists again every minute and a half while open and in
@@ -930,6 +947,25 @@ start from, or replaces it.
   build's blocks, teachers and rooms for the next build, so part of a
   schedule can be fixed while the rest is reworked. Settings that make a
   schedule impossible are named before building.
+* **Adjusting a build by hand.** A build can be changed without building
+  again. On **By teacher**, drag a section to another block in its
+  teacher's row; on **Sections**, drag students to another section of the
+  same course (click several to move them together). While dragging, every
+  place it could go says whether it can take it: blocks the course can't
+  meet in, where the teacher is teaching, away or supervising, and students
+  who'd have two classes at once are refused, with the reason; a section
+  over its seats or below its smallest size is allowed and said. A section
+  moved to a block where a few of its students have another class goes, and
+  those students come out of it (named, and counted while dragging). The
+  same moves are in the side panel without dragging: open a section to move
+  it to another block or move any of its students, or a student to see
+  their schedule and requests not met (with why) and put them into a
+  section from there; **Not met** has the same for each request. Each move
+  is checked again by Insights against the setup the build was made from,
+  saved at once, and can be undone (**Undo**, or Ctrl Z; Ctrl Shift Z to
+  redo). The figures say what the changes did since the build, and **Hand
+  changes** lists each with who made it and when. Exports, pinning,
+  comparing and the 4-year plan check use the build as it is now.
 * **Checking a plan.** On any 4-year plan, including sample plans for
   families, advisors see **Does the 2027-28 plan fit the schedule?** once a
   schedule has been built for that year. It uses the chosen build (or the
@@ -975,7 +1011,8 @@ start from, or replaces it.
 * **What's stored.** Firestore collections `scheduler` (each year's setup,
   and each draft's under `<year>~<draft>`), `scheduler_students` (each
   year's and draft's students, their SIS IDs, grades and requests),
-  `scheduler_runs` (builds, with the version each came from),
+  `scheduler_runs` (builds, with the version each came from, any hand
+  changes with who made them, and the build's figures before them),
   `scheduler_versions` (saved versions, in full), `scheduler_heads` and
   `scheduler_drafts`. Nothing about grades.
 

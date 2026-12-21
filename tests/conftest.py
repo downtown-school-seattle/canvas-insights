@@ -93,6 +93,9 @@ def make_app(tool_key_pem, fake):
         app = create_app(make_settings(tool_key_pem, **overrides), http=fake_session(fake))
         app.extensions["sleep"] = lambda s: None
         app.testing = True
+        # Tests see the classic pages unless they build the new look
+        # themselves (test_spa.py), whether or not frontend/ is built here.
+        app.config["SPA_MANIFEST"] = "/nonexistent/manifest.json"
         return app
 
     return _make

@@ -1,0 +1,29 @@
+<!doctype html>
+{# The new look (spa.py): the front end draws everything inside #root.
+   app.css still supplies the colors, type and dark mode, so both looks
+   share them, and the school's colors (brand.theme) apply to both. #}
+<html lang="en" data-theme="{{ ui.theme or 'light' }}" data-text="{{ ui.text or 'normal' }}" data-density="{{ ui.density or 'comfortable' }}" data-look="new">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Insights</title>
+  <meta name="csp-nonce" content="{{ nonce }}">
+  <link rel="icon" href="{{ brand.logo if brand and brand.logo else url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% for href in assets.styles %}<link rel="stylesheet" href="{{ href }}">
+  {% endfor %}
+  {% if brand and brand.theme %}<link rel="stylesheet" href="{{ brand.theme }}">{% endif %}
+  {% for href in assets.preload %}<link rel="modulepreload" href="{{ href }}">
+  {% endfor %}
+  <script type="module" src="{{ assets.script }}"></script>
+</head>
+<body>
+  <div class="print-head" aria-hidden="true">
+    {% if brand and brand.logo %}<img src="{{ brand.logo }}" alt="">{% endif %}
+    <span class="print-school">{{ school_name }}</span>
+  </div>
+  <script type="application/json" id="boot">{{ boot | safe }}</script>
+  <div id="root"><p class="status spa-loading" role="status">Loading…</p></div>
+  <noscript><p class="status error">Insights needs JavaScript switched on.</p></noscript>
+</body>
+</html>

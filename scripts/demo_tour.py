@@ -65,6 +65,9 @@ GROUPS = [
         ("/demo/scheduler", "Morgan, a dean", "Scheduler",
          "Next year's master schedule: courses, teachers, rooms and rules, students' requests from 4-year plans "
          "and incoming students, then a schedule built to fit as many requests as possible, ready to export.", True),
+        ("/demo/scheduler-adjust", "Morgan, a dean", "Scheduler: adjusting a build",
+         "A finished build with a section open beside it: drag sections to another block or students to another section, "
+         "and each move is checked (clashes, seats, teachers) as you drag, saved, and can be undone.", True),
         ("/demo/blackbaud", "Avery, an administrator", "Blackbaud",
          "Connecting Blackbaud step by step, then Courses & rosters: Canvas's courses and class lists compared with "
          "Blackbaud, changed only where you tick a change. Recording planned absences in Blackbaud's attendance is off unless an admin turns it on (Setup, step 10).",

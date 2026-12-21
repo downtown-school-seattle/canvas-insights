@@ -543,6 +543,7 @@ FIELDS: dict[str, Field] = {
     "diff_tags_skip_pattern": Field("support", "Courses that never need tags", _pattern()),
     "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
     "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
+    "new_look": Field("admins", "The new look", _bool),
     "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
     "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
     "canvas_link": Field("admins", "Insights' link in Canvas", lambda v: _canvas_link(v)),

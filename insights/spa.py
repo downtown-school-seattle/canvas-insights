@@ -1,0 +1,177 @@
+"""The new look: pages drawn by the React front end (frontend/).
+
+A page that has been rebuilt asks `page("scheduler", title)` first. When the
+person (or, if they haven't chosen, the school) wants the new look and the
+front end has been built, that returns the shell: one HTML page that loads
+the built script and style, with what every page needs (who is signed in,
+the menu bar's links, the look) as JSON in the page. Otherwise it returns
+None and the route draws its classic page, so a school that switches the
+new look off, a person who chooses the classic look, or a copy of Insights
+whose front end isn't built all keep working as before.
+
+The menu bar's links are worked out here, from the same `nav` the classic
+pages use (templates/_appnav.html), so both looks show the same links to
+the same people.
+
+`?look=classic` or `?look=new` on a page's address overrides the choice for
+that page, for checking one against the other.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from flask import current_app, g, render_template, request, session, url_for
+
+# The pages with a new look: their key, and the classic page's route. The
+# front end draws a page for each of these keys (frontend/src/routes.tsx).
+PAGES = {"scheduler": "scheduler.page"}
+
+LINKS = [
+    # key, group, endpoint, text, nav flag
+    ("home", "", "home.page", "Home", "home"),
+    ("requests", "", "desk.page", "Requests", "requests"),
+    ("students", "", "profile.page", "Students", "students"),
+    ("support", "support", "support.page", "Student support", "admin"),
+    ("recovery", "support", "recovery.page", "Work recovery", "recovery"),
+    ("attendance", "support", "class_attendance.page", "Class attendance", "attendance"),
+    ("eap", "support", "eap.page", "Academic support", "eap"),
+    ("planner", "academics", "planner.page", "4-year plan", "planner"),
+    ("curriculum", "courses", "curriculum.page", "Scope & sequence", "staff"),
+    ("scheduler", "academics", "scheduler.page", "Scheduler", "scheduler"),
+    ("catalog", "courses", "catalog.editor", "Course catalog", "catalog"),
+    ("workload", "courses", "workload.page", "Test & project calendar", "workload"),
+    ("course_setup", "courses", "course_setup.page", "Course setup", "course_setup"),
+    ("rollover", "courses", "rollover.page", "Course rollover", "rollover"),
+    ("canvas", "courses", "canvas_tools.page", "Canvas tools", "canvas_tools"),
+    ("records", "academics", "records.page", "Academic records", "records"),
+    ("transitions", "academics", "transitions.page", "Arrivals & exits", "transitions"),
+    ("blackbaud", "academics", "rosters.page", "Blackbaud", "blackbaud"),
+    ("evals", "courses", "evals.page", "Course evaluations", "evals"),
+    ("counseling", "", "counseling.page", "College counseling", "counseling"),
+]
+GROUPS = {"support": "Support", "courses": "Courses", "academics": "Records"}
+
+
+def _manifest_path() -> Path:
+    return Path(current_app.config.get("SPA_MANIFEST") or
+                Path(current_app.static_folder) / "app" / ".vite" / "manifest.json")
+
+
+@lru_cache(maxsize=4)
+def _read_manifest(path: str, mtime: float) -> dict | None:
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def assets() -> dict | None:
+    """The built script and styles, or None when the front end isn't built."""
+    path = _manifest_path()
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return None
+    m = _read_manifest(str(path), mtime)
+    entry = (m or {}).get("src/main.tsx")
+    if not entry or not entry.get("file"):
+        return None
+    base = "/static/app/"
+    return {"script": base + entry["file"], "styles": [base + c for c in entry.get("css") or []],
+            "preload": [base + m[i]["file"] for i in entry.get("imports") or [] if i in m and m[i].get("file")]}
+
+
+def look() -> str:
+    """"new" or "classic", for this request."""
+    asked = request.args.get("look")
+    if asked in ("new", "classic"):
+        return asked
+    from . import prefs
+
+    mine = prefs.ui().get("look", "school")
+    if mine in ("new", "classic"):
+        return mine
+    from . import settings_store
+
+    try:
+        return "new" if settings_store.school().new_look else "classic"
+    except Exception:  # noqa: BLE001 - the look never takes a page down
+        return "classic"
+
+
+def nonce() -> str:
+    """A fresh value each request, allowed by the page's style policy: the
+    front end's dialogs add one small style sheet while open (to stop the
+    page scrolling behind them), which needs it."""
+    import secrets
+
+    if "csp_nonce" not in g:
+        g.csp_nonce = secrets.token_urlsafe(16)
+    return g.csp_nonce
+
+
+def _links(nav: dict, current: str) -> list[dict]:
+    out = []
+    for key, group, endpoint, text, flag in LINKS:
+        if not (nav.get(flag) or current == key):
+            continue
+        try:
+            href = url_for(endpoint)
+        except Exception:  # noqa: BLE001 - a missing page just isn't linked
+            continue
+        out.append({"key": key, "group": group, "href": href, "text": text,
+                    "spa": key in PAGES})
+    return out
+
+
+def boot(current: str, title: str, extra: dict | None = None) -> dict:
+    """What every new-look page needs, before it asks the API for anything."""
+    from . import settings_store
+    from .desk import csrf_token
+
+    ctx: dict = {}
+    current_app.update_template_context(ctx)
+    nav = ctx.get("nav") or {}
+    ui = ctx.get("ui") or {}
+    brand = ctx.get("brand") or {}
+    user = session.get("user") or {}
+    name = user.get("name") or ""
+    parts = name.split()
+    try:
+        school = settings_store.school().name
+    except Exception:  # noqa: BLE001
+        school = ""
+    pages = {}
+    for key, endpoint in PAGES.items():
+        try:
+            pages[key] = url_for(endpoint)
+        except Exception:  # noqa: BLE001
+            pass
+    return {
+        "page": current, "title": title, "school": school, "csrf": csrf_token(),
+        "user": {"id": str(user.get("canvas_user_id") or ""), "name": name,
+                 "initials": ((parts[0][:1] if parts else "?") + (parts[-1][:1] if len(parts) > 1 else "")).upper(),
+                 "student": bool(session.get("student")), "staff": bool(session.get("staff")),
+                 "admin": bool((session.get("desk") or {}).get("admin"))},
+        "nav": {"links": _links(nav, current), "groups": GROUPS, "unread": nav.get("unread") or 0,
+                "students": bool(nav.get("students")), "settings": bool(nav.get("settings")),
+                "share": nav.get("share"), "requests": bool(nav.get("requests"))},
+        "ui": ui, "brand": {"logo": brand.get("logo") or "", "name": brand.get("name") or ""},
+        "pages": pages,
+        **(extra or {}),
+    }
+
+
+def page(current: str, title: str, extra: dict | None = None):
+    """The new-look page for `current`, or None to draw the classic one."""
+    if current not in PAGES or look() != "new":
+        return None
+    built = assets()
+    if not built:
+        return None
+    data = boot(current, title, extra)
+    return render_template("spa.html", boot=json.dumps(data).replace("</", "<\\/"), assets=built,
+                           title=title, nonce=nonce(), school_name=data["school"])

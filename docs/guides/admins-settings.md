@@ -40,6 +40,9 @@ isn't, Insights says so and suggests the nearest darker shade.
   emails**: whether students get messages and calendar invites (off until
   you roll out to students), the summary email to teachers, and whether a
   teacher's first ask goes out right away or waits for the summary.
+  **The new look** chooses whether pages rebuilt in the new look (so far
+  the Scheduler) show that way for everyone; each person can still choose
+  for themselves on Your settings.
 - **Student support and course views:** when students are flagged, which
   courses need differentiation tags (only active ones, and any to leave out
   such as advisory), and under Advanced, how summatives and formatives are

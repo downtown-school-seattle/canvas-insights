@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent.parent / "insights" / "static"
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend" / "src"
 # Glyphs (close crosses, carets, arrows) and badge numerals, not text.
 GLYPH_RULES = (".caret", ".chip-x", ".sort-arrow", "-x ", "close", "arrow", "tabbar span", "bell-count", "unit-label")
 GLYPH_SIZES = {"9px", "10px", "10.5px", "18px", "19px", "20px", "22px", "24px", "26px", "28px"}
@@ -12,7 +13,7 @@ GLYPH_SIZES = {"9px", "10px", "10.5px", "18px", "19px", "20px", "22px", "24px", 
 
 def test_text_sizes_come_from_the_scale():
     stray = []
-    for css in STATIC.glob("*.css"):
+    for css in [*STATIC.glob("*.css"), *FRONTEND.rglob("*.css")]:
         for n, line in enumerate(css.read_text(encoding="utf-8").splitlines(), 1):
             if any(g in line for g in GLYPH_RULES):
                 continue
