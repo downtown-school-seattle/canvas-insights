@@ -5,6 +5,7 @@
 
 :root {
   --u-panel-w: min(440px, 42vw);
+  --u-panel-wide: min(760px, 58vw);
   --u-ease: cubic-bezier(.2, .7, .2, 1);
   --u-ring: 0 0 0 3px var(--ink-wash);
   --u-field-h: 34px;
@@ -369,3 +370,9 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 
 /* A guide moves clear of an open side panel. */
 @media (min-width: 900px) { body:has(.u-panel.docked) .guide-panel { right: calc(var(--u-panel-w) + 18px); } }
+
+/* No menu bar (the course view inside Canvas): the panel starts at the top. */
+.u-app.bare { --u-nav-h: 0px; }
+
+.u-panel.docked.wide { width: var(--u-panel-wide); }
+@media (min-width: 900px) { .u-with-panel.open.wide { padding-right: calc(var(--u-panel-wide) - 8px); } }

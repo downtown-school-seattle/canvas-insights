@@ -9,6 +9,18 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Home, Requests, Students and the course view.** Home's
+  cards are put away from a menu, with Undo, and Home keeps itself current.
+  In Requests each view has its own address, and a planned absence or a
+  schedule change opens beside the list, with what you're asked to do first
+  (approve, set new due dates, ask for changes); the whole-school list sorts
+  and filters, remembers them, and deletes in bulk. Students opens a profile
+  beside the list, wide enough for the term at a glance, or as a full page.
+  The course view inside Canvas opens a student beside the class list with
+  every grade, comment and the trend, and keeps its view, section or tag,
+  kind of work and grading period in the address. Every one keeps its
+  classic page. *(Hudson)*
+
 - **The new look, starting with the Scheduler.** The Scheduler is rebuilt in
   React (with Radix for menus, dialogs and the side panel), the first page
   of a rebuild of every page. Opening a course, teacher, student or section

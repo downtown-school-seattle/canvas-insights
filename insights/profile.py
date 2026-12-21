@@ -133,9 +133,10 @@ def page():
     if session.get("student"):
         return render_template("message.html", title="Not for students",
                                message="Your Home page in Insights shows everything about you."), 403
+    from . import spa
     from .desk import csrf_token
 
-    return render_template("students.html", school_name=school_settings().name, csrf=csrf_token())
+    return spa.page("students", "Students") or render_template("students.html", school_name=school_settings().name, csrf=csrf_token())
 
 
 @bp.route("/api/students")

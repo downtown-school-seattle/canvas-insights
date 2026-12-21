@@ -51,7 +51,7 @@ def test_the_new_look_page_carries_what_every_page_needs(rapp, fake, admin, buil
     # Deep addresses are drawn by the same page.
     assert boot(admin.get("/scheduler/run/abc/grid").get_data(as_text=True))["page"] == "scheduler"
     # Classic pages keep the strict style policy.
-    assert "nonce" not in admin.get("/home").headers["Content-Security-Policy"]
+    assert "nonce" not in admin.get("/support").headers["Content-Security-Policy"]
 
 
 def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F811
@@ -73,5 +73,17 @@ def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F
 
 
 def test_pages_without_a_new_look_are_unchanged(rapp, fake, admin, built):  # noqa: F811
-    html = admin.get("/home").get_data(as_text=True)
+    html = admin.get("/support").get_data(as_text=True)
     assert 'data-look="new"' not in html and "common.js" in html
+
+
+def test_the_daily_pages_have_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path, page in (("/home", "home"), ("/requests", "requests"), ("/requests/teaching", "requests"), ("/students", "students")):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == page, path
+    # Views and panels go to the classic page's own addresses for the classic look.
+    admin.post("/api/prefs", {"look": "classic"})
+    r = admin.get("/requests/teaching?panel=absence:abc")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/requests#absence/abc")
+    assert admin.get("/students/2003").headers["Location"].endswith("/students#2003")

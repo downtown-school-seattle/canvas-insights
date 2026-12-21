@@ -300,7 +300,9 @@ def page():
             message=f"Open {_menu()} from the left-hand menu in Canvas.",
         ), 401
     s = _settings()
-    return render_template("requests.html", school_name=school_settings().name, csrf=csrf_token(),
+    from . import spa
+
+    return spa.page("requests", "Requests") or render_template("requests.html", school_name=school_settings().name, csrf=csrf_token(),
                            admin=_is_admin(), menu_label=_menu())
 
 

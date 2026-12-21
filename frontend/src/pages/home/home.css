@@ -1,0 +1,40 @@
+/* Home in the new look. */
+.hm { max-width: 1080px; }
+.hm-today { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: -6px 0 18px; }
+.hm-date { font-weight: 600; color: var(--graphite-soft); }
+.hm-pins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 18px; }
+.hm-pin { padding: 4px 10px; border-radius: 99px; background: var(--ink-wash); color: var(--ink-strong); text-decoration: none; font-size: var(--fs-sm); }
+.hm-pin:hover { background: var(--ink-line); }
+.hm-guide, .hm-news { margin: 0 0 22px; padding: 4px 20px 16px; border: 1px solid var(--ink-line); border-radius: var(--radius); background: var(--ink-wash); }
+.hm-guide ul, .hm-news ul { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 4px; }
+.hm-waiting { margin-bottom: 28px; }
+.hm-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.hm-card { position: relative; display: flex; }
+.hm-card-link { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 13px 40px 13px 15px; background: var(--sheet); border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-strong); border-radius: var(--radius); color: var(--graphite); text-decoration: none; transition: border-color .12s, box-shadow .12s; }
+.hm-card.urgent .hm-card-link { border-left-color: var(--ink); }
+.hm-card-link:hover { border-color: var(--pencil); box-shadow: var(--shadow); }
+.hm-card-link:hover .hm-title { text-decoration: underline; text-underline-offset: 3px; }
+.hm-card-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hm-area { display: flex; gap: 6px; align-items: center; font-size: var(--fs-sm); color: var(--pencil); }
+.hm-title { font-size: var(--fs-base); line-height: 1.3; }
+.hm-detail { font-size: var(--fs-md); color: var(--graphite-soft); }
+.hm-due { margin-top: auto; padding-top: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--pencil); }
+.hm-due.now { color: var(--amber); }
+.hm-more { all: unset; position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px;
+  color: var(--pencil); font-size: var(--fs-lg); cursor: pointer; }
+.hm-more:hover, .hm-more[data-state="open"] { background: var(--paper-deep); color: var(--graphite); }
+.hm-more:focus-visible { outline: 2px solid var(--ink); }
+.hm-clear { display: flex; gap: 14px; align-items: center; padding: 18px 20px; border: 1px dashed var(--rule-strong); border-radius: var(--radius); color: var(--graphite-soft); }
+.hm-clear span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--green-wash); color: var(--green); font-weight: 700; flex: none; }
+.hm-clear p { margin: 0; }
+.hm-away { margin-top: 12px; font-size: var(--fs-md); }
+.hm-away summary { cursor: pointer; color: var(--pencil); }
+.hm-away ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.hm-tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.hm-tool { display: flex; flex-direction: column; gap: 3px; height: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: var(--radius); border: 1px solid transparent;
+  background: var(--paper-deep); color: var(--graphite); text-decoration: none; }
+.hm-tool strong { color: var(--ink); }
+.hm-tool span { font-size: var(--fs-md); color: var(--pencil); }
+.hm-tool:hover { border-color: var(--rule-strong); background: var(--sheet); }
+.hm-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--rule); }
