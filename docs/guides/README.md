@@ -4,6 +4,8 @@ Short guides to paste into a faculty handbook or share with students. Each
 is written for the person doing the task, in the words they'll see on screen.
 
 - [Students: book test accommodations](students-test-accommodations.md)
+- [Students: fill in your AI use disclosure](students-ai-disclosure.md)
+- [Teachers: ask for AI use disclosures, and see who's filled them in](teachers-ai-disclosures.md)
 - [Registrar: handle a student joining or leaving mid-year](registrar-arrivals-exits.md)
 - [Canvas admins: tidy Canvas, and give teachers last year's courses](admins-canvas-tools.md)
 - [Teachers: choose what your new courses start with](teachers-course-rollover.md)
@@ -35,8 +37,9 @@ is written for the person doing the task, in the words they'll see on screen.
 "Insights" is the default name of the link in Canvas's left-hand menu; if
 your school renamed it, use your name.
 
-**To see the latest, use Refresh in the Insights menu bar** rather than
-reloading the whole Canvas page: it stays on the page you're on. If you do
+**Pages keep themselves current while they're open.** To get the latest
+straight away, use **Refresh** (the circular arrow) in the Insights menu bar
+rather than reloading the whole Canvas page: it stays on the page you're on. If you do
 reload Canvas, Insights takes you back to where you were (if you were there in
 the last half hour), with a link to Home.
 
