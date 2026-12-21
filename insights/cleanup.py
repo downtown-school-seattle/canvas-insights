@@ -14,8 +14,11 @@ to tell whether they're still here. Read every student from Canvas on the
 Deleting removes, for each chosen part: the 4-year plan and courses
 (planner_students), the student's Insights profile (people), advisee
 entries, planned absences and test bookings, work recovery plans,
-academic support plans, and college counseling records. Course evaluation
-answers are anonymous and aren't tied to anyone, so they're untouched.
+academic support plans, college counseling records, class attendance
+counts, arrivals and exits checklists, schedule change requests, AI use
+disclosures (and reminders waiting for them), and the student's own
+notifications and personal settings. Course evaluation answers are
+anonymous and aren't tied to anyone, so they're untouched.
 """
 
 from __future__ import annotations
@@ -30,7 +33,17 @@ from .store import StoreError
 bp = Blueprint("cleanup", __name__)
 
 PARTS = {"planner": "4-year plan", "requests": "Planned absences and test bookings", "recovery": "Work recovery plans",
-         "eap": "Academic support plans", "counseling": "College counseling (questionnaires, college list, letters)"}
+         "eap": "Academic support plans", "counseling": "College counseling (questionnaires, college list, letters)",
+         "attendance": "Class attendance counts", "transitions": "Arrivals and exits checklists",
+         "changes": "Schedule change requests", "disclosures": "AI use disclosures",
+         "personal": "Their notifications and personal settings"}
+
+
+# Once the 4-year plan (and so the student's profile) is gone, the student
+# leaves this list, so these go with it rather than be left where no one
+# could find them again. College counseling is the one part kept on purpose
+# (results by college); it keeps the student listed.
+GO_WITH_PLAN = ("attendance", "transitions", "changes", "disclosures", "personal")
 
 
 def _store():
@@ -57,6 +70,22 @@ def _records(sid: int) -> dict[str, list[tuple[str, str]]]:
             out[part].append((coll, d["id"]))
     if store.get("counsel_students", str(sid)) is not None:
         out["counseling"].append(("counsel_students", str(sid)))
+    if store.get("class_attendance", str(sid)) is not None:
+        out["attendance"].append(("class_attendance", str(sid)))
+    for d in store.query("transitions", "student_id", "==", sid):
+        if d.get("kind") != "staff":
+            out["transitions"].append(("transitions", d["id"]))
+    for coll, part in (("schedule_changes", "changes"), ("ai_disclosures", "disclosures"), ("ai_pending", "disclosures")):
+        for d in store.query(coll, "student_id", "==", sid):
+            out[part].append((coll, d["id"]))
+    seen = set()
+    for key in (sid, str(sid)):   # notices are addressed by Canvas ID, as a number or text
+        for d in store.query("inbox", "to_id", "==", key):
+            if d["id"] not in seen:
+                seen.add(d["id"])
+                out["personal"].append(("inbox", d["id"]))
+    if store.get("people_prefs", str(sid)) is not None:
+        out["personal"].append(("people_prefs", str(sid)))
     return out
 
 
@@ -232,6 +261,8 @@ def _chosen():
         raise ValueError("Only students who've graduated or left can be cleaned up. Read every student from Canvas "
                          "on the 4-year planner if someone is missing.")
     parts = [p for p in body.get("parts") or list(PARTS) if p in PARTS]
+    if "planner" in parts:
+        parts += [p for p in GO_WITH_PLAN if p not in parts]
     return ids, parts, body
 
 

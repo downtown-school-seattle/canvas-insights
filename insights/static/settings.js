@@ -565,7 +565,9 @@
       const years = [...new Set(d.students.map((s) => s.class_of).filter(Boolean))].sort();
       const all = el("input", { type: "checkbox", "aria-label": "Select every former student", checked: d.students.every((s) => picked.has(s.id)),
         on: { change: (e) => { d.students.forEach((s) => e.target.checked ? picked.add(s.id) : picked.delete(s.id)); draw(); } } });
-      const label = { planner: "4-year plan", requests: "requests", recovery: "recovery plans", eap: "support plans", counseling: "counseling records" };
+      const label = { planner: "4-year plan", requests: "requests", recovery: "recovery plans", eap: "support plans", counseling: "counseling records",
+        attendance: "attendance counts", transitions: "arrival or exit checklists", changes: "schedule changes", disclosures: "AI disclosures",
+        personal: "notifications and settings" };
       const rows = d.students.map((s) => el("tr", {}, [
         el("td", { class: "pick-cell" }, el("input", { type: "checkbox", checked: picked.has(s.id), "aria-label": "Select " + s.name, on: { change: (e) => { e.target.checked ? picked.add(s.id) : picked.delete(s.id); bar(); } } })),
         el("th", { scope: "row" }, [s.name, el("span", { class: "muted small block", text: s.email || "" })]),
@@ -573,7 +575,7 @@
           try { d = await api("/api/cleanup/left", { id: s.id, undo: true }); picked.delete(s.id); msg.textContent = s.name + " is current again."; msg.className = "status ok"; draw(); }
           catch (e) { msg.textContent = e.message; msg.className = "status error"; }
         } } }) : null]),
-        el("td", { class: "small", text: Object.entries(s.holds).filter(([, n]) => n).map(([k, n]) => (k === "planner" || k === "counseling") ? label[k] : n + " " + label[k]).join(", ") || "Nothing else" }),
+        el("td", { class: "small", text: Object.entries(s.holds).filter(([, n]) => n).map(([k, n]) => (["planner", "counseling", "attendance"].includes(k)) ? label[k] : n + " " + label[k]).join(", ") || "Nothing else" }),
       ]));
       const pickYear = years.length > 1 ? el("select", { "aria-label": "Select a class", on: { change: (e) => {
         if (!e.target.value) return; d.students.filter((s) => String(s.class_of) === e.target.value).forEach((s) => picked.add(s.id)); draw();
@@ -588,7 +590,7 @@
           el("tbody", {}, rows)])),
         el("div", { class: "row wrap bulk-advisees" }, [count, pickYear].filter(Boolean)),
         el("fieldset", { class: "field" }, [el("legend", { text: "What to delete" }), el("div", { class: "checks stacked" }, partBoxes),
-          el("p", { class: "hint", text: "College counseling is left unticked so past classes stay in Results by college. Course evaluation answers are anonymous and aren't affected." })]),
+          el("p", { class: "hint", text: "College counseling is left unticked so past classes stay in Results by college. Deleting the 4-year plan also deletes class attendance, arrivals and exits, schedule changes, AI disclosures, and their notifications and settings, since the student then leaves this list. Course evaluation answers are anonymous and aren't affected." })]),
         el("div", { class: "form-foot" }, [el("button", { type: "button", class: "control", text: "Download their records", on: { click: download } }),
           el("button", { type: "button", class: "control danger", text: "Delete for good", on: { click: remove } })]), msg);
       bar();

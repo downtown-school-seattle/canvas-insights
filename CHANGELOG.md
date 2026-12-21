@@ -9,6 +9,61 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+## v1.2.0 (2026-12-21)
+
+Changes by Hudson.
+
+### Upgrading
+
+Everything below in one place; each entry also says what it needs.
+
+- **Canvas, the LTI developer key:** open it (Admin → Developer Keys →
+  Edit) and **Save**, so Canvas reads the configuration again: it adds the
+  `canvas_tool_id` and `canvas_assignment_id` custom fields (links to pages,
+  AI use disclosures) and the two AI use disclosure placements. With
+  **Paste JSON**, paste the new output of `scripts/canvas_config.py` first.
+- **Canvas, the API key, only if it enforces scopes:** add these, and to
+  `API_SCOPES` (docs/SETUP.md has the full list):
+  - Courses & rosters and End of term:
+    `url:POST|/api/v1/accounts/:account_id/courses`,
+    `url:PUT|/api/v1/courses/:id`, `url:DELETE|/api/v1/courses/:id`,
+    `url:GET|/api/v1/accounts/:account_id/terms`,
+    `url:POST|/api/v1/courses/:course_id/sections`,
+    `url:PUT|/api/v1/sections/:id`, `url:DELETE|/api/v1/sections/:id`,
+    `url:POST|/api/v1/sections/:section_id/enrollments`,
+    `url:DELETE|/api/v1/courses/:course_id/enrollments/:id`,
+    `url:PUT|/api/v1/courses/:course_id/enrollments/:id/reactivate`,
+    `url:POST|/api/v1/accounts/:account_id/users`
+  - Blueprints and copying content (Courses & rosters, Course rollover):
+    `url:GET|/api/v1/courses/:course_id/blueprint_templates/:template_id/associated_courses`,
+    `url:PUT|/api/v1/courses/:course_id/blueprint_templates/:template_id/update_associations`,
+    `url:POST|/api/v1/courses/:course_id/blueprint_templates/:template_id/migrations`,
+    `url:POST|/api/v1/courses/:course_id/content_migrations`,
+    `url:GET|/api/v1/courses/:course_id/content_migrations/:id`
+  - Course setup: `url:GET|/api/v1/courses/:course_id/pages`,
+    `url:GET|/api/v1/courses/:course_id/settings`
+  - Calendar invites: `url:POST|/api/v1/calendar_events`,
+    `url:DELETE|/api/v1/calendar_events/:id`
+- **Google Cloud:** to email teachers right away instead of in the summary,
+  run `python3 scripts/setup.py notices` once.
+- **Optional, Blackbaud:** to use Courses & rosters or Class attendance,
+  connect Blackbaud (`python3 scripts/setup.py blackbaud`, then Academics →
+  Blackbaud) and, for Class attendance, build the advanced list in
+  docs/BLACKBAUD.md.
+- **Settings → Insights admins → Setup check** afterwards says whether
+  anything is still missing.
+
+### Changes
+
+- **Former students** (Settings → Insights admins) now also lists,
+  downloads and deletes class attendance counts, arrivals and exits
+  checklists, schedule change requests, AI use disclosures, and the
+  student's own notifications and personal settings. Deleting the 4-year
+  plan deletes these too, since the student then leaves the list. *(Hudson)*
+- **Documentation** brought up to date: the README, How Insights works
+  (with a section on the course view), and new guides for AI use
+  disclosures. *(Hudson)*
+
 - **AI use disclosures on assignments**: the school's AI use disclosure form
   inside Canvas. Teachers ask for it at the bottom of an assignment's Edit
   page (or several at once in Insights in the course); students fill it in at

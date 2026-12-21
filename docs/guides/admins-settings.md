@@ -1,8 +1,12 @@
 # Change settings, and choose who can
 
 Canvas admins can change Insights' day-to-day settings without anyone
-redeploying it. Open **Settings** from the bar at the top of any Insights
-page.
+redeploying it. Open **Settings** (the sliders icon) from the bar at the top
+of any Insights page. The search box at the top searches every area.
+
+There are no Save buttons: a switch or choice saves as soon as you make it,
+typing saves once you move on from that part of the page, and the line at
+the bottom of each part says what was saved (or what to fix).
 
 **Setting Insights up?** **Settings → Insights admins** opens with
 **Getting started**: the steps in order (your school's name and time zone,
@@ -42,11 +46,18 @@ isn't, Insights says so and suggests the nearest darker shade.
   recognized from titles.
 - **Scope & sequence:** which department each course code belongs to.
 - **4-year planner:** who keeps the planner, and who the advisors are.
+- **Work recovery, Academic support, College counseling, Course
+  evaluations, Scheduler, Courses & rosters:** who runs each, and each
+  part's own choices.
+- **AI use disclosures:** the wording of the school's AI use disclosure form
+  (leave a box empty to keep the default), and whether students who submit
+  without one get an email reminder the next morning.
 
 At the bottom of each area, **Who can change these** lets you name other
 people: type part of a name and pick them from Canvas. For example the
 student support lead for Requests, and ALT members for Scope & sequence
-(they become curriculum leads). Press **Save people** when you're done.
+(they become curriculum leads). Adding or removing someone saves at once,
+with **Undo** for a few seconds.
 
 Every change is checked before it's saved and logged with your name under
 **Recent changes**. Changes reach everyone within about half a minute.

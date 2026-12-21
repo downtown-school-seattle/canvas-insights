@@ -34,5 +34,8 @@ def test_pins_and_whats_new_on_home(admin):
     home = admin.get("/api/home").get_json()
     assert home["pins"] == [{"href": "/planner", "text": "4-year plans"}]
     assert home["news"] and home["news"]["entries"][0]["title"]
+    # The newest section with changes (Unreleased may be empty after a
+    # release), never its upgrade steps.
+    assert not any(e["title"].startswith(("Canvas, the", "Google Cloud")) for e in home["news"]["entries"])
     admin.post("/api/home/news", {"sig": home["news"]["sig"]})
     assert admin.get("/api/home").get_json()["news"] is None

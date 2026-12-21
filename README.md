@@ -25,23 +25,48 @@ hours). More in [Trying the demo](docs/DEMO.md).
   each assignment.
 - **Missing work** and **blind spots** (paper work nobody marks missing,
   graded work with no due date, unpublished work past due).
+- **Report cards:** whether the gradebook is finished for a grading period.
+- **Setup:** the school's checklist for getting the course ready, with the
+  items Canvas can show ticked by themselves.
+- **AI disclosures:** who has filled in the school's AI use disclosure for
+  each assignment that asks for one, what they wrote, and a reminder to
+  those who haven't.
 - Narrow any view to a grading period, a section, a differentiation tag,
   summative or formative work, or one assignment group.
 
+**On assignments (students and teachers):** the school's **AI use
+disclosure** at the bottom of an assignment that asks for one; teachers turn
+it on from the assignment's Edit page. A copy goes into SpeedGrader.
+
 **From Canvas's left-hand menu (everyone, by role):**
-- **Home:** what's waiting for each person, most urgent first.
+- **Home:** what's waiting for each person, most urgent first, with cards to
+  mark done or snooze, pinned pages and what's new; a **bell** keeps every
+  notice Insights sent them. Pages refresh themselves while open.
 - **Requests:** students plan absences against the work actually due and
   book test accommodations; each teacher approves their own class.
 - **Student support:** every student across every current course, with
   flags, and differentiation tags managed across the school.
 - **Students:** one student at a glance across Insights, showing each person
-  only what their role allows.
+  only what their role allows, with **Term at a glance**: absences, missing
+  work and grades by week, read from Canvas as the person looking.
+- **Class attendance:** absences and tardies by class from Blackbaud, with
+  lines for each term (or class) that flag students to advisors.
+- **Arrivals & exits:** a checklist for each student who joins or leaves
+  partway through the year, and for new staff (with a mentor).
 - **Work recovery:** a plan for catching up after a long absence, each
   teacher filling in their class's part from the Canvas work missed.
 - **Academic support:** academic support plans, started by the people the
   school names, with input from teachers and the student.
 - **4-year plan:** credits toward graduation from Canvas course history,
   next year's plan, advisor approval, summer and outside courses.
+- **Academic records:** the graduation audit, next year's course requests,
+  and academic standing lists, for the registrar and the dean.
+- **Test & project calendar:** the major work due each school day, and the
+  days a student has too much of it, before they happen.
+- **Course setup** (admins write the checklist teachers see in each course),
+  **course rollover** (what next year's courses start with, each teacher
+  choosing), the **course catalog** (the program of studies, shareable), and
+  **Canvas tools** (earlier courses for teachers, and a Canvas check-up).
 - **Scheduler:** next year's master schedule built from students' requests
   (4-year plans, or a file from the SIS for incoming students), with
   teachers, rooms, rules and study hall placed together, exported for the
@@ -62,7 +87,9 @@ hours). More in [Trying the demo](docs/DEMO.md).
   self-study asks for. Summatives, earlier years of a course and its modules
   come from Canvas.
 - **Settings:** admins, and the people they name for each area, change
-  day-to-day choices without a redeploy. Every change is logged.
+  day-to-day choices without a redeploy; changes save as they're made and
+  are logged. Everyone also has **Your settings** (colours including dark,
+  text size, where Insights opens).
 - A daily **summary email** for staff, Canvas messages when someone's asked
   to do something, a **usage** page (counts only, no names), and tools to
   clear out former students' records.
@@ -81,10 +108,14 @@ Nothing in Insights is written or suggested by AI.
   (Firestore, and optionally BigQuery): requests and teachers' decisions;
   work recovery, academic support and 4-year plans; college counseling
   questionnaires, lists, letters and notes; course evaluation responses;
-  Scope & sequence pages and each course's summative titles and dates; the
-  settings people changed; and weekly usage counts, where each person is a
-  code that changes every week. Grades, submissions and Canvas comments are
-  never stored. docs/SETUP.md says what each part keeps.
+  Scope & sequence pages and each course's summative titles and dates;
+  class attendance counts from Blackbaud; arrivals, exits and new staff
+  checklists; schedule change requests; course setup ticks; students' AI use
+  disclosures; a copy of each notice Insights sent; each person's own
+  settings; the settings people changed; and weekly usage counts, where each
+  person is a code that changes every week. Grades, submissions and Canvas
+  comments are never stored. [How Insights works](docs/FEATURES.md) says what
+  each part keeps.
 - **Blackbaud, if connected, is read with an account made for Insights**, and
   nothing changes there unless an admin turns on recording planned absences;
   then each record is sent by the person recording it, with their own
@@ -154,20 +185,27 @@ Code map:
 | `insights/canvas.py`, `sources.py` | Canvas API client (paging, throttling) and reading a course |
 | `insights/analytics.py`, `api.py`, `web.py` | Course views, flags and tags |
 | `insights/support.py`, `school.py`, `tags.py` | Student support across the school |
-| `insights/home.py`, `profile.py`, `share.py` | Home, student profiles, links to pages |
-| `insights/desk.py` | Requests: absences and test accommodations |
+| `insights/home.py`, `profile.py`, `term_strip.py`, `share.py` | Home, student profiles and their term at a glance, links to pages |
+| `insights/inbox.py`, `prefs.py` | Notifications and "new since your last visit", Your settings |
+| `insights/desk.py`, `accommodation_tags.py`, `changes.py`, `watch.py` | Requests: absences and test accommodations (from differentiation tags), schedule changes, and Canvas changes after a plan is set |
 | `insights/recovery.py`, `eap.py` | Work recovery and academic support plans |
 | `insights/planner.py` | 4-year planner |
-| `insights/scheduler.py`, `schedule_solver.py` | Scheduler: setup, imports, exports, and the solver |
+| `insights/records.py`, `transitions.py`, `class_attendance.py` | Academic records, arrivals and exits (and new staff), class attendance |
+| `insights/course_setup.py`, `rollover.py`, `catalog.py`, `workload.py` | Course setup, course rollover, the course catalog, the test & project calendar |
+| `insights/canvas_tools.py`, `readiness.py`, `term_end.py` | Canvas tools, report card readiness, end of term |
+| `insights/disclosures.py` | AI use disclosures on assignments |
+| `insights/scheduler.py`, `schedule_solver.py`, `schedule_sample.py` | Scheduler: setup, imports, exports, the solver, and a made-up school to try it on |
 | `insights/schedule_versions.py` | Scheduler versions, drafts, comparing and merging |
 | `insights/blackbaud.py`, `rosters.py`, `attendance.py` | Blackbaud (SKY API): connecting, Courses & rosters, attendance |
 | `insights/counseling.py` | College counseling |
 | `insights/evals.py` | Course evaluations |
-| `insights/curriculum.py` | Scope & sequence |
+| `insights/curriculum.py`, `curriculum_docs.py` | Scope & sequence, and documents linked from Canvas |
 | `insights/settings_store.py`, `settings_page.py`, `config.py` | Settings |
-| `insights/notify.py`, `jobs.py` | Messages, the nightly job (summary email, clean-up, BigQuery export) |
+| `insights/branding.py`, `getting_started.py`, `setup_check.py` | The school's look, Getting started, the setup check |
+| `insights/notify.py`, `mail.py`, `jobs.py` | Messages and emails, the nightly job (summary email, reminders, clean-up, BigQuery export) |
+| `insights/google.py`, `security.py` | Google Cloud, Calendar and Drive over HTTPS; small crypto helpers |
 | `insights/usage.py`, `cleanup.py` | Usage counts, former students |
-| `insights/store.py` | Firestore (and an in-memory store for tests) |
+| `insights/store.py`, `speed.py` | Firestore (and an in-memory store for tests); caching and compression |
 | `insights/static/`, `templates/` | The pages |
 
 ## Development
