@@ -481,7 +481,9 @@ def page():
                                message="Open Insights from the left-hand menu in Canvas, then choose College counseling."), 401
     from .desk import csrf_token
 
-    return render_template("counseling.html", school_name=school_settings().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("counseling", "College counseling") or render_template("counseling.html", school_name=school_settings().name, csrf=csrf_token())
 
 
 @bp.route("/api/counseling")

@@ -59,7 +59,9 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 
 .u-section-h { margin: 22px 0 10px; font: 600 var(--fs-lg)/1.3 var(--serif); }
 .u-stack { display: grid; gap: 12px; }
-.u-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.u-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; }
+/* app.css has its own .u-row (the usage table's rows); none of it applies here. */
+.u-row + .u-row { border-top: 0; }
 .u-row.end { justify-content: flex-end; }
 .u-row.between { justify-content: space-between; }
 .u-grow { flex: 1; min-width: 0; }
@@ -398,3 +400,8 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 .u-person-list li.on { background: var(--ink-wash); }
 .u-person-list li.none { cursor: default; }
 .u-person-chosen { padding: 6px 0; }
+
+/* A button that reads as a link, inside running text. */
+.u-link { border: 0; padding: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.u-link:hover { color: var(--ink-strong); }
+.u-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
