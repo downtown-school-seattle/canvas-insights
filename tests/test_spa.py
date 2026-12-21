@@ -1,0 +1,77 @@
+"""The new look (spa.py): who sees it, what the page carries, and that the
+classic page is always there to fall back to."""
+
+import json
+import re
+
+import pytest
+
+from insights import settings_store
+
+from .test_recovery_counseling import admin, rapp  # noqa: F401
+
+
+@pytest.fixture
+def built(rapp, tmp_path):  # noqa: F811
+    """A front end that has been built (only its manifest matters here)."""
+    m = tmp_path / "manifest.json"
+    m.write_text(json.dumps({"src/main.tsx": {"file": "assets/main-abc.js", "css": ["assets/main-abc.css"], "isEntry": True}}))
+    rapp.config["SPA_MANIFEST"] = str(m)
+    return m
+
+
+def boot(html: str) -> dict:
+    return json.loads(re.search(r'<script type="application/json" id="boot">(.*?)</script>', html, re.S).group(1))
+
+
+def test_without_a_built_front_end_the_classic_page_shows(rapp, fake, admin, tmp_path):  # noqa: F811
+    rapp.config["SPA_MANIFEST"] = str(tmp_path / "missing.json")
+    html = admin.get("/scheduler").get_data(as_text=True)
+    assert "scheduler.js" in html and 'data-look="new"' not in html
+    # A view's own address goes to the same view on the classic page.
+    r = admin.get("/scheduler/courses?year=2027-28&panel=course:x")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/scheduler?year=2027-28#courses")
+
+
+def test_the_new_look_page_carries_what_every_page_needs(rapp, fake, admin, built):  # noqa: F811
+    r = admin.get("/scheduler")
+    html = r.get_data(as_text=True)
+    assert 'data-look="new"' in html and "/static/app/assets/main-abc.js" in html and "/static/app/assets/main-abc.css" in html
+    b = boot(html)
+    assert b["page"] == "scheduler" and b["user"]["name"] == "Avery Admin" and b["user"]["initials"] == "AA" and b["csrf"]
+    keys = [link["key"] for link in b["nav"]["links"]]
+    assert "home" in keys and "scheduler" in keys
+    assert next(link for link in b["nav"]["links"] if link["key"] == "scheduler")["spa"] is True
+    assert b["pages"]["scheduler"] == "/scheduler"
+    # The one style sheet dialogs add is allowed by this page's nonce, and nothing inline runs.
+    nonce = re.search(r'<meta name="csp-nonce" content="([^"]+)">', html).group(1)
+    csp = r.headers["Content-Security-Policy"]
+    assert f"style-src 'self' 'nonce-{nonce}'" in csp and "script-src 'self';" in csp
+    assert "<script>" not in html
+    # Deep addresses are drawn by the same page.
+    assert boot(admin.get("/scheduler/run/abc/grid").get_data(as_text=True))["page"] == "scheduler"
+    # Classic pages keep the strict style policy.
+    assert "nonce" not in admin.get("/home").headers["Content-Security-Policy"]
+
+
+def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F811
+    assert 'data-look="new"' in admin.get("/scheduler").get_data(as_text=True)
+    assert 'data-look="new"' not in admin.get("/scheduler?look=classic").get_data(as_text=True)
+    # A person's own choice.
+    assert admin.post("/api/prefs", {"look": "classic"}).get_json()["look"] == "classic"
+    assert 'data-look="new"' not in admin.get("/scheduler").get_data(as_text=True)
+    assert 'data-look="new"' in admin.get("/scheduler?look=new").get_data(as_text=True)
+    assert admin.post("/api/prefs", {"look": "sparkly"}).status_code == 400
+    # Back to the school's choice, which an admin turns off.
+    admin.post("/api/prefs", {"look": "school"})
+    assert admin.post("/api/settings/admins", {"values": {"new_look": False}}).status_code == 200
+    with rapp.app_context():
+        settings_store.forget()
+    assert 'data-look="new"' not in admin.get("/scheduler").get_data(as_text=True)
+    admin.post("/api/prefs", {"look": "new"})
+    assert 'data-look="new"' in admin.get("/scheduler").get_data(as_text=True)
+
+
+def test_pages_without_a_new_look_are_unchanged(rapp, fake, admin, built):  # noqa: F811
+    html = admin.get("/home").get_data(as_text=True)
+    assert 'data-look="new"' not in html and "common.js" in html

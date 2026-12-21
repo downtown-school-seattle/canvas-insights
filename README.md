@@ -206,15 +206,22 @@ Code map:
 | `insights/google.py`, `security.py` | Google Cloud, Calendar and Drive over HTTPS; small crypto helpers |
 | `insights/usage.py`, `cleanup.py` | Usage counts, former students |
 | `insights/store.py`, `speed.py` | Firestore (and an in-memory store for tests); caching and compression |
-| `insights/static/`, `templates/` | The pages |
+| `insights/static/`, `templates/` | The pages (the classic look) |
+| `frontend/`, `insights/spa.py` | The new look: React pages, built into `insights/static/app/`; `spa.py` decides who sees them and gives each page what it needs |
+| `insights/schedule_adjust.py` | Adjusting a Scheduler build by hand: checking moves, working the results out again |
 
 ## Development
 
 ```
 pip install -r requirements.txt pytest
 python -m pytest                # tests run against a fake Canvas
+(cd frontend && npm ci && npm run build)   # the new look (Node 22)
 python scripts/demo.py          # then open http://localhost:8000
 ```
+
+While working on the new look, `npm run dev` in `frontend/` rebuilds it as
+files change (reload the page to see them), and `npm test` runs its tests.
+Without a build, every page shows in the classic look.
 
 The demo signs you in as invented people with invented courses, so you can
 try every page without Canvas; its start page lists who you can be. See

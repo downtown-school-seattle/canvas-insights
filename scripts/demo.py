@@ -385,6 +385,14 @@ def demo_scheduler():
     return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/scheduler")
 
 
+@app.route("/demo/scheduler-adjust")
+def demo_scheduler_adjust():
+    run_id = scheduler_demo.seed_build(app.extensions["request_store"])
+    p = flows_demo.DEAN
+    return _as(p["id"], p["name"], "morgan@example.org", admin=True,
+               to=f"/scheduler/run/{run_id}/grid?panel=section:eng9-1")
+
+
 @app.route("/demo/blackbaud")
 def demo_blackbaud():
     blackbaud_demo.seed(app, fake)

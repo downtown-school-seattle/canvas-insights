@@ -34,7 +34,7 @@ import io
 import re
 from datetime import datetime, timezone
 
-from flask import Blueprint, Response, current_app, jsonify, render_template, request, session
+from flask import Blueprint, Response, current_app, jsonify, redirect, render_template, request, session
 
 from . import schedule_solver, settings_store
 from .settings_store import school as school_settings
@@ -525,9 +525,25 @@ def page():
         return render_template("message.html", title="Scheduler",
                                message="The scheduler is for the people who build the school's schedule. "
                                        "An Insights admin can add you on the Settings page."), 403
+    from . import spa
     from .desk import csrf_token
 
-    return render_template("scheduler.html", school_name=school_settings().name, csrf=csrf_token())
+    return spa.page("scheduler", "Scheduler") or render_template(
+        "scheduler.html", school_name=school_settings().name, csrf=csrf_token())
+
+
+@bp.route("/scheduler/<path:rest>")
+def page_view(rest):
+    """A view's own address (/scheduler/courses, /scheduler/run/<id>/grid):
+    the new look draws it; the classic page has the same view after a #."""
+    from . import spa
+
+    if spa.look() == "new" and spa.assets():
+        return page()
+    from urllib.parse import urlencode
+
+    query = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "panel"])
+    return redirect("/scheduler" + ("?" + query if query else "") + "#" + rest)
 
 
 def _space_of(r: dict) -> str:
@@ -539,7 +555,7 @@ def _run_meta(r: dict) -> dict:
     return {"id": r["id"], "name": r.get("name", ""), "at": r.get("at", ""), "by": r.get("by", ""),
             "space": _space_of(r), "version": r.get("version", ""),
             "status": (r.get("result") or {}).get("status", ""), "stats": (r.get("result") or {}).get("stats") or {},
-            "chosen": bool(r.get("chosen"))}
+            "chosen": bool(r.get("chosen")), "adjusted": len(r.get("adjustments") or [])}
 
 
 def _payload(key: str) -> dict:
@@ -1125,7 +1141,11 @@ def build():
 def _run_view(r: dict) -> dict:
     if not r:
         raise Refusal(404, "That build has been deleted.")
-    return {**_run_meta(r), "year": r["year"], "result": r.get("result") or {}, "students": r.get("students") or {}}
+    return {**_run_meta(r), "year": r["year"], "result": r.get("result") or {}, "students": r.get("students") or {},
+            # Hand changes since the build (schedule_adjust.py), newest last, and
+            # the build's figures before them.
+            "adjustments": [{k: a.get(k) for k in ("at", "by", "what")} for a in r.get("adjustments") or []],
+            "original_stats": r.get("original_stats")}
 
 
 def _run(run_id: str) -> dict:

@@ -19,9 +19,18 @@ support commitment, and changes are reviewed when there's time.
 - **Tests:** `python -m pytest` runs against a fake Canvas (`tests/fake_canvas.py`).
   Add a test with each change. A new Canvas API call needs its scope in
   `docs/SETUP.md` and `deploy/env.example.yaml` (a test checks).
-- **Pages:** plain HTML, CSS and JavaScript, no build step, no outside
-  scripts, no inline scripts or styles (the pages run under a strict content
-  security policy). Check `node --check` on changed scripts.
+- **Pages:** pages are being rebuilt in the new look (`frontend/`: React
+  and TypeScript, built with Vite into `insights/static/app/`). A rebuilt
+  page is listed in `insights/spa.py` `PAGES` and `frontend/src/routes.tsx`,
+  and keeps its classic page: its route calls `spa.page(...)` first. Use the
+  shared pieces in `frontend/src/ui/` (DataTable, SidePanel, SaveBar,
+  dialogs, toasts) so pages look and behave alike; details open in the side
+  panel, not a page of their own. Read data with React Query (`useQuery`
+  with the API path as its key), and change it through `api()`. Run
+  `npm run build` and `npm test` in `frontend/`. Classic pages are plain
+  HTML, CSS and JavaScript with no build step; check `node --check` on
+  changed scripts. Both run under a strict content security policy: no
+  outside scripts, no inline scripts or styles.
 - **Asked of you, first:** when a page shows a record that someone is asked
   to add to or decide on (a plan, a request, a review), put what *that
   person* is asked to do at the top with `Insights.asked()` (common.js), then

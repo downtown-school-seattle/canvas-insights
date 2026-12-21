@@ -16,9 +16,12 @@ from .store import StoreError
 
 bp = Blueprint("prefs", __name__)
 
-DEFAULTS = {"theme": "light", "text": "normal", "density": "comfortable", "start": "/home"}
+DEFAULTS = {"theme": "light", "text": "normal", "density": "comfortable", "start": "/home", "look": "school"}
 CHOICES = {"theme": ("light", "dark", "system"), "text": ("normal", "large", "larger"),
-           "density": ("comfortable", "compact")}
+           "density": ("comfortable", "compact"),
+           # The new look (React pages) or the classic one; "school" follows
+           # the school's choice on Settings.
+           "look": ("school", "new", "classic")}
 
 
 def _pages() -> set[str]:

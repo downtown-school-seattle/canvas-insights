@@ -1,0 +1,24 @@
+// The pages with a new look, by address. Each loads only when first opened.
+// The server lists the same pages in spa.py PAGES.
+
+import { lazy, Suspense, type ReactNode } from "react";
+import type { RouteObject } from "react-router";
+import { Loading } from "./ui/basics";
+
+const Scheduler = lazy(() => import("./pages/scheduler/Scheduler"));
+
+const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
+
+export const routes: RouteObject[] = [
+  { path: "scheduler/*", element: wrap(<Scheduler />) },
+  // A page without a new look yet: the server draws it (a full load).
+  { path: "*", element: <Reload /> },
+];
+
+const first = typeof location !== "undefined" ? location.pathname : "";
+function Reload() {
+  // The page the server drew isn't one this knows: say so rather than loop.
+  if (location.pathname === first) return <p className="u-notice error">This page doesn't have a new look yet. <a href={location.pathname + "?look=classic"}>Open the classic page</a>.</p>;
+  location.reload();
+  return <Loading />;
+}

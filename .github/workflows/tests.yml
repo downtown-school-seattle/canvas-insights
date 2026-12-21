@@ -22,6 +22,23 @@ jobs:
       - name: Check the page scripts parse
         run: for f in insights/static/*.js; do node --check "$f"; done
 
+  # The new look (frontend/): types, its own tests, and that it builds.
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+
   # Every demo page at desktop and phone width: accessibility (axe-core),
   # console errors, and phone layout. Screenshots are kept with the run.
   quality:
@@ -32,6 +49,13 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the new look, so its pages are checked too
+        run: cd frontend && npm ci --no-audit --no-fund && npm run build
       - run: pip install -r requirements.txt playwright
       - run: python -m playwright install --with-deps chromium
       - run: npm install --no-save axe-core@4

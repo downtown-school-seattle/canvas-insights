@@ -622,6 +622,12 @@
         radio("digest", "Leave it to the next summary email", "(fewer messages; only while the summary is on)")]),
       saveBar(area, () => msgs),
     ]);
+    const lookV = { new_look: f.new_look ? f.new_look.value !== false : true };
+    const lookArea = section("The new look", "Pages rebuilt to keep themselves current and open details in a side panel without leaving the list. Each person can still choose the classic look on Your settings; this sets what everyone else sees.", [
+      el("label", { class: "check" }, [el("input", { type: "checkbox", checked: lookV.new_look, on: { change: (e) => { lookV.new_look = e.target.checked; } } }),
+        " Use the new look where a page has one"]),
+      saveBar(area, () => lookV),
+    ]);
     const link = { canvas_link: f.canvas_link ? f.canvas_link.value || "" : "" };
     const linkIn = el("input", { type: "url", value: link.canvas_link, placeholder: "https://…/accounts/1/external_tools/123?launch_type=global_navigation",
       "aria-label": "Insights' link in Canvas", on: { input: (e) => { link.canvas_link = e.target.value.trim(); } } });
@@ -634,7 +640,7 @@
       el("div", { class: "checks feature-checks" }, boxes),
       el("p", { class: "muted small" }, ["Not sure what's used? ", el("a", { href: "/usage", text: "See how often each part is opened" }), "."]),
       saveBar(area, () => ({ features_off: [...off] })),
-    ]), setupCheck(), aboutSchool(area), schoolLook(area), messages, sharing, formerBlock(),
+    ]), setupCheck(), aboutSchool(area), schoolLook(area), lookArea, messages, sharing, formerBlock(),
     peopleBlock("attendance", "Attendance alerts", "The people who watch class attendance (often the dean of students, counselors and student support): they see every student's absences and tardies in each class, set the lines on Class attendance, and hear when a student reaches one. Advisors always hear about their own advisees. Insights admins can too.", area.attendance || []),
     peopleBlock("canvas_tools", "Canvas tools", "The people who give teachers access to earlier courses and run the Canvas check-up (often whoever looks after Canvas). Their changes in Canvas need a Canvas admin role. Insights admins, and the Courses & rosters people, can too.", area.canvas_tools || []),
     peopleBlock("transitions", "Arrivals and exits", "The people who handle students joining or leaving partway through the year (often the registrar and the academic dean): they start a checklist for each student on Arrivals & exits. Making Canvas changes from it also needs a Canvas admin role. Insights admins can too.", area.transitions || [])];

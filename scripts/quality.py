@@ -9,7 +9,9 @@ each stop of the demo tour at desktop and phone width, then checks:
 * **Screenshots** of each page at both widths are saved, so a reviewer can see
   what changed (CI keeps them with the run).
 
-    python scripts/quality.py out/ [path/to/axe.min.js]
+    python scripts/quality.py out/ [path/to/axe.min.js] [--only scheduler]
+
+--only checks just the stops whose address has those words in it.
 
 axe-core is a test-only download (`npm install axe-core`), never served.
 """
@@ -32,7 +34,7 @@ FAIL_IMPACT = ("serious", "critical")
 SKIP_RULES = ["region", "landmark-one-main", "page-has-heading-one"]
 
 
-def check(base: str, out: Path, axe_path: Path) -> list[str]:
+def check(base: str, out: Path, axe_path: Path, only: str = "") -> list[str]:
     from playwright.sync_api import sync_playwright
 
     axe = axe_path.read_text(encoding="utf-8")
@@ -41,6 +43,8 @@ def check(base: str, out: Path, axe_path: Path) -> list[str]:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for stop in demo_tour.stops():
+            if only and only not in stop["route"]:
+                continue
             for size, (w, h) in SIZES.items():
                 ctx = browser.new_context(viewport={"width": w, "height": h})
                 page = ctx.new_page()
@@ -51,7 +55,9 @@ def check(base: str, out: Path, axe_path: Path) -> list[str]:
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(600)
                 # Guides open by themselves on first visits: close them, as a reader would.
-                page.evaluate("document.querySelectorAll('.guide-panel').forEach(p => p.remove())")
+                # (Stop it with its own button: the new look draws the panel itself.)
+                page.evaluate("document.querySelectorAll('.guide-panel [aria-label=\"Stop the guide\"]').forEach(b => b.click())")
+                page.wait_for_timeout(150)
                 name = stop["route"].strip("/").replace("/", "-") or "home"
                 page.screenshot(path=str(out / f"{name}-{size}.png"), full_page=True)
                 page.evaluate(axe)
@@ -76,12 +82,18 @@ def check(base: str, out: Path, axe_path: Path) -> list[str]:
 
 
 def main() -> int:
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else "quality")
-    axe = Path(sys.argv[2] if len(sys.argv) > 2 else "node_modules/axe-core/axe.min.js")
+    args = sys.argv[1:]
+    only = ""
+    if "--only" in args:
+        i = args.index("--only")
+        only = args[i + 1]
+        del args[i:i + 2]
+    out = Path(args[0] if args else "quality")
+    axe = Path(args[1] if len(args) > 1 else "node_modules/axe-core/axe.min.js")
     out.mkdir(parents=True, exist_ok=True)
     server, base = serve()
     try:
-        problems = check(base, out, axe)
+        problems = check(base, out, axe, only)
     finally:
         server.shutdown()
     for p in problems:

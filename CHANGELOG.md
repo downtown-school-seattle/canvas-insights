@@ -9,6 +9,31 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look, starting with the Scheduler.** The Scheduler is rebuilt in
+  React (with Radix for menus, dialogs and the side panel), the first page
+  of a rebuild of every page. Opening a course, teacher, student or section
+  shows it in a side panel beside the list, with ↑ ↓ to the next one; edits
+  collect in a bar with Save (Ctrl S) and Discard, and leaving with unsaved
+  changes asks; tables sort, find as you type and remember both; each view
+  has its own address, so Back and links work. The look follows the
+  school's choice (**Settings → Insights admins → The new look**, on by
+  default) or each person's (**Your settings → Pages**, or **Switch to the
+  classic look** under their initials). The classic pages stay, unchanged,
+  and pages without a new look yet are as before. *(Hudson)*
+- **Adjust a build by hand.** In a Scheduler build, drag a section to
+  another block (**By teacher**) or students to another section of the same
+  course (**Sections**), or move them from the side panel; **Not met** and a
+  student's panel can put a student into a section. Every place a move could
+  go says, while dragging, whether it can take it and why not; each move is
+  checked against the build's setup, saved, and can be undone (Ctrl Z) and
+  redone. The build's figures show what the changes did, and **Hand
+  changes** lists them with who and when. *(Hudson)*
+- **Upgrading:** the image now builds the new look with Node (in the
+  Dockerfile), so nothing changes for `setup.py update` or Cloud Build. To
+  run Insights from a checkout without Docker, run `npm ci && npm run build`
+  in `frontend/` once (and after each update), or the classic pages show.
+  *(Hudson)*
+
 ## v1.2.0 (2026-12-21)
 
 Changes by Hudson.

@@ -41,6 +41,8 @@
         p.text, (v) => save({ text: v }, msg).then(redraw)),
       choice("density", "Lists and tables", [["comfortable", "Comfortable", "More room around each row"], ["compact", "Compact", "More rows on the screen at once"]],
         p.density, (v) => save({ density: v }, msg).then(redraw)),
+      choice("look", "Pages", [["school", "The school's choice"], ["new", "The new look", "Details open beside the list; pages keep themselves current"], ["classic", "The classic look", "How Insights looked before"]],
+        p.look, (v) => save({ look: v }, msg).then(redraw)),
       msg,
     ]);
     const pagesHere = [...document.querySelectorAll(".app-nav a[href]")].filter((a) => !a.hidden && !a.classList.contains("nav-me") && a.getAttribute("href").startsWith("/"))
