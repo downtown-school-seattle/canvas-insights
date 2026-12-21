@@ -1195,9 +1195,13 @@ keeps.
 
 Tick students (or a whole class), choose what to delete (4-year plan and
 profile, absences and test bookings, work recovery, academic support, college
-counseling), **Download their records** as JSON if the school keeps them,
-then **Delete for good**. College counseling is unticked to start, so past
-classes stay in Results by college; delete it another year. Each deletion is
+counseling, class attendance counts, arrivals and exits checklists, schedule
+change requests, AI use disclosures, and the student's own notifications and
+personal settings), **Download their records** as JSON if the school keeps
+them, then **Delete for good**. Deleting the 4-year plan also deletes the
+last five of those: the student then leaves this list, so nothing else would
+be left where no one could find it. College counseling is unticked to start,
+so past classes stay in Results by college; delete it another year. Each deletion is
 logged in the settings history. Course evaluation answers are anonymous and
 aren't affected.
 

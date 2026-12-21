@@ -11,12 +11,23 @@ def test_former_students_are_listed_downloaded_and_deleted(papp, fake, admin, ad
     store.put("eap_cases", "old", {"student_id": ALUM, "student_name": "Alex Alum", "status": "closed"})
     store.put("counsel_students", str(ALUM), {"student_id": ALUM, "name": "Alex Alum", "class_of": 2020, "colleges": [{"name": "Reed"}]})
     store.put("absences", "now", {"student_id": DEVON, "student_name": "Devon", "courses": {}})
+    # The newer parts.
+    store.put("class_attendance", str(ALUM), {"student_id": ALUM, "classes": []})
+    store.put("transitions", "t1", {"kind": "exit", "student_id": ALUM, "status": "closed"})
+    store.put("transitions", "t2", {"kind": "staff", "student_id": DEVON, "status": "open"})
+    store.put("schedule_changes", "c1", {"student_id": ALUM, "status": "done"})
+    store.put("ai_disclosures", f"101-4-{ALUM}", {"student_id": ALUM, "no_ai": True})
+    store.put("ai_pending", f"101-5-{ALUM}", {"student_id": ALUM})
+    store.put("inbox", "n1", {"to_id": ALUM, "subject": "x"})
+    store.put("inbox", "n2", {"to_id": str(ALUM), "subject": "y"})
+    store.put("people_prefs", str(ALUM), {"theme": "dark"})
 
     assert advisor.get("/api/cleanup/former").status_code == 403
     d = admin.get("/api/cleanup/former").get_json()
     assert [s["id"] for s in d["students"]] == [ALUM]  # never a current student
     assert d["students"][0]["why"].startswith("Graduated") or d["students"][0]["why"] == "Not in any active course"
-    assert d["students"][0]["holds"] == {"planner": 1, "requests": 1, "recovery": 0, "eap": 1, "counseling": 1}
+    assert d["students"][0]["holds"] == {"planner": 1, "requests": 1, "recovery": 0, "eap": 1, "counseling": 1, "attendance": 1,
+                                         "transitions": 1, "changes": 1, "disclosures": 2, "personal": 3}
 
     # A current student can't be chosen.
     assert admin.post("/api/cleanup/former/delete", {"ids": [DEVON], "confirm": True}).status_code == 400
@@ -24,10 +35,15 @@ def test_former_students_are_listed_downloaded_and_deleted(papp, fake, admin, ad
     assert out["students"][0]["eap"][0]["status"] == "closed"
     assert admin.post("/api/cleanup/former/delete", {"ids": [ALUM]}).status_code == 400  # needs confirming
 
-    # Everything but counseling (kept for results by college).
+    # Everything but counseling (kept for results by college). The newer
+    # parts go with the plan, so nothing is left where no one can find it.
     r = admin.post("/api/cleanup/former/delete", {"ids": [ALUM], "confirm": True,
                                                   "parts": ["planner", "requests", "recovery", "eap"]})
-    assert r.status_code == 200 and r.get_json()["deleted"] == 3
+    assert r.status_code == 200 and r.get_json()["deleted"] == 11
+    for coll, doc in (("class_attendance", str(ALUM)), ("transitions", "t1"), ("schedule_changes", "c1"), ("ai_pending", f"101-5-{ALUM}"),
+                      ("inbox", "n1"), ("inbox", "n2"), ("people_prefs", str(ALUM))):
+        assert store.get(coll, doc) is None, (coll, doc)
+    assert store.get("transitions", "t2") is not None   # someone else's
     assert store.get("planner_students", str(ALUM)) is None and store.get("eap_cases", "old") is None
     assert store.get("counsel_students", str(ALUM)) is not None and store.get("absences", "now") is not None
     assert any("former student" in h["what"] for h in admin.get("/api/settings").get_json().get("history", []))
