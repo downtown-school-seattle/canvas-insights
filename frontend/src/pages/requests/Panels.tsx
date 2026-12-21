@@ -60,7 +60,7 @@ export function AbsencePanel({ id, onClose }: { id: string; onClose: () => void 
   );
 }
 
-function CanvasChanges({ ch, docId, courseId, canReview, after }: { ch: any; docId: string; courseId: number; canReview: boolean; after: () => void }) {
+export function CanvasChanges({ ch, docId, courseId, canReview, after, kind = "absence" }: { ch: any; docId: string; courseId: number; canReview: boolean; after: () => void; kind?: string }) {
   const [busy, setBusy] = useState(false);
   if (!ch) return null;
   const d = (x: string) => new Date(x).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -75,7 +75,7 @@ function CanvasChanges({ ch, docId, courseId, canReview, after }: { ch: any; doc
         <p className="u-small">{canReview ? "Update your part if it should change, or mark it reviewed if it's fine as it is." : "This class's teachers have been told."}</p>
         {canReview ? <Button size="small" busy={busy} onClick={async () => {
           setBusy(true);
-          try { await api("/api/watch/reviewed", { kind: "absence", id: docId, course_id: courseId }); after(); } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(false); }
+          try { await api("/api/watch/reviewed", { kind, id: docId, course_id: courseId }); after(); } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(false); }
         }}>Mark as reviewed</Button> : null}
       </div>
     </Notice>

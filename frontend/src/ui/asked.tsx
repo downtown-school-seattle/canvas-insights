@@ -21,8 +21,9 @@ export function Asked({ title = "Asked of you", lede, items, none = "Nothing is 
           ) : (
             <li key={x.key || i} className={"asked-item" + (x.done ? " is-done" : "")}>
               <div className="asked-title">
-                <span className="asked-mark" aria-hidden="true">{x.done ? "✓" : ""}</span><strong>{x.title}</strong>
-                {x.sub ? <span className="u-muted u-small">, {x.sub}</span> : null}
+                <span className="asked-mark" aria-hidden="true">{x.done ? "✓" : ""}</span>
+                {/* One piece, so the comma sits against the title rather than across the flex gap. */}
+                <span><strong>{x.title}</strong>{x.sub ? <span className="u-muted u-small">, {x.sub}</span> : null}</span>
                 {x.done ? <span className="u-hide"> (done)</span> : null}
               </div>
               {x.body}

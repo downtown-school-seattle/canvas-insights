@@ -1,0 +1,37 @@
+/* Student support in the new look. */
+.sp-lede { margin: 0 0 14px; font-size: var(--fs-lg); max-width: 80ch; }
+.sp-foot { margin-top: 28px; }
+.sp-filters { border-bottom: 0; padding-bottom: 0; }
+.sp-courses { display: grid; gap: 8px; margin-bottom: 16px; }
+.sp-course > summary { align-items: center; }
+.sp-course.flagged { border-left: 3px solid var(--red); }
+.sp-figs { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); color: var(--pencil); align-items: center; }
+.sp-figs b { color: var(--graphite); font-variant-numeric: tabular-nums; }
+.sp-grid th, .sp-grid td { text-align: center; vertical-align: middle; }
+.sp-grid th:first-child, .sp-grid tbody th { text-align: left; }
+.sp-grid thead th { white-space: normal; max-width: 120px; font-size: var(--fs-xs); }
+.sp-grid thead th.off { color: var(--rule-strong); }
+.sp-grid tr.sp-changed > * { background: var(--ink-wash); }
+.sp-grid td.sp-diff { box-shadow: inset 0 0 0 2px var(--ink); }
+.sp-results { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; font-size: var(--fs-md); }
+.sp-results .ok { color: var(--green); }
+.sp-results .ok::before { content: "✓ "; }
+.sp-results .error { color: var(--red); }
+.sp-note { margin: 0 0 14px; font-size: var(--fs-md); color: var(--graphite-soft); }
+.sp-note summary { cursor: pointer; }
+.sp-new > summary { cursor: pointer; padding-bottom: 14px; }
+.sp-tags { display: grid; }
+.sp-tag { border-top: 1px solid var(--rule); }
+.sp-tag:first-child { border-top: 0; }
+.sp-tag > summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 11px 18px; cursor: pointer; list-style: none; }
+.sp-tag > summary::-webkit-details-marker { display: none; }
+.sp-tag > summary::before { content: "›"; color: var(--pencil); width: 10px; display: inline-block; transition: transform .15s; }
+.sp-tag[open] > summary::before { transform: rotate(90deg); }
+.sp-tag.gaps { box-shadow: inset 3px 0 0 var(--amber); }
+.sp-tag-body { padding: 0 18px 16px 40px; }
+.sp-tag-students { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sp-tag-students li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.sp-missing { color: var(--amber); }
+.sp-manage summary { cursor: pointer; color: var(--ink); font-size: var(--fs-md); }
+.sp-rc summary { cursor: pointer; color: var(--ink); font-size: var(--fs-sm); }
+.sp-rc ul { margin: 4px 0 8px; padding-left: 18px; }

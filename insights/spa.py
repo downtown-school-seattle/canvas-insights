@@ -29,7 +29,11 @@ bp = Blueprint("spa", __name__)
 
 # The pages with a new look: their key, and the classic page's route. The
 # front end draws a page for each of these keys (frontend/src/routes.tsx).
-PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page"}
+PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page",
+         "support": "support.page", "recovery": "recovery.page",
+         "counseling": "counseling.page", "eap": "eap.page",
+         "transitions": "transitions.page", "records": "records.page",
+         "attendance": "class_attendance.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -194,12 +198,49 @@ def _deep(key: str, rest: str):
     panel = request.args.get("panel", "")
     query = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "panel"])
     target = panel.replace(":", "/", 1) if ":" in panel else rest
+    if key == "support" and panel.startswith("student:"):   # the classic page's own form
+        target = "student=" + panel.split(":", 1)[1]
     return redirect(url_for(PAGES[key]) + ("?" + query if query else "") + "#" + target)
 
 
 @bp.route("/requests/<path:rest>")
 def requests_view(rest):
     return _deep("requests", rest)
+
+
+@bp.route("/attendance/<path:rest>")
+def attendance_view(rest):
+    return _deep("attendance", rest)
+
+
+@bp.route("/records/<path:rest>")
+def records_view(rest):
+    return _deep("records", rest)
+
+
+@bp.route("/transitions/<path:rest>")
+def transitions_view(rest):
+    return _deep("transitions", rest)
+
+
+@bp.route("/eap/<path:rest>")
+def eap_view(rest):
+    return _deep("eap", rest)
+
+
+@bp.route("/counseling/<path:rest>")
+def counseling_view(rest):
+    return _deep("counseling", rest)
+
+
+@bp.route("/recovery/<path:rest>")
+def recovery_view(rest):
+    return _deep("recovery", rest)
+
+
+@bp.route("/support/<path:rest>")
+def support_view(rest):
+    return _deep("support", rest)
 
 
 @bp.route("/students/<path:rest>")

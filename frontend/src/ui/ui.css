@@ -47,6 +47,9 @@ html[data-density="compact"] { --u-field-h: 30px; }
 .u-sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); margin: 0 0 16px; }
 .u-sheet-body { padding: 16px 18px; }
 .u-sheet-h { margin: 0; padding: 15px 18px 0; font: 600 var(--fs-lg)/1.3 var(--serif); }
+/* Anything beside a sheet's title (a tag, a count) stays in the text face. */
+.u-sheet-h .u-tag, .u-sheet-h .u-muted, .u-sheet-h .u-fine { font-family: var(--sans); font-weight: 600; }
+.u-sheet-h .u-muted { font-weight: 400; }
 .u-sheet-hint { margin: 4px 18px 0; color: var(--pencil); font-size: var(--fs-md); max-width: 75ch; }
 .u-sheet-h + .u-sheet-body, .u-sheet-hint + .u-sheet-body { padding-top: 12px; }
 .u-sheet.flush .u-sheet-body { padding: 0; }
@@ -55,8 +58,10 @@ html[data-density="compact"] { --u-field-h: 30px; }
 html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 
 .u-section-h { margin: 22px 0 10px; font: 600 var(--fs-lg)/1.3 var(--serif); }
-.u-stack { display: grid; gap: 12px; }
-.u-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.u-stack { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }  /* a wide table scrolls inside its sheet instead of widening the page */
+.u-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; }
+/* app.css has its own .u-row (the usage table's rows); none of it applies here. */
+.u-row + .u-row { border-top: 0; }
 .u-row.end { justify-content: flex-end; }
 .u-row.between { justify-content: space-between; }
 .u-grow { flex: 1; min-width: 0; }
@@ -376,3 +381,27 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 
 .u-panel.docked.wide { width: var(--u-panel-wide); }
 @media (min-width: 900px) { .u-with-panel.open.wide { padding-right: calc(var(--u-panel-wide) - 8px); } }
+
+/* Segmented choice (pick.tsx) */
+.u-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule-strong); border-radius: 7px; overflow: hidden; background: var(--sheet); }
+.u-seg-opt { position: relative; display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; font-size: var(--fs-md); cursor: pointer; border-left: 1px solid var(--rule); color: var(--graphite-soft); }
+.u-seg-opt:first-child { border-left: 0; }
+.u-seg.small .u-seg-opt { min-height: 26px; padding: 0 9px; font-size: var(--fs-sm); }
+.u-seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.u-seg-opt:hover { background: var(--paper-deep); }
+.u-seg-opt.on { background: var(--ink-wash); color: var(--ink-strong); font-weight: 600; }
+.u-seg-opt:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Person finder (pick.tsx) */
+.u-person { position: relative; max-width: 420px; }
+.u-person-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--sheet);
+  border: 1px solid var(--rule); border-radius: 10px; box-shadow: var(--shadow), 0 10px 30px rgba(0, 0, 0, .12); max-height: 280px; overflow: auto; }
+.u-person-list li { padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.u-person-list li.on { background: var(--ink-wash); }
+.u-person-list li.none { cursor: default; }
+.u-person-chosen { padding: 6px 0; }
+
+/* A button that reads as a link, inside running text. */
+.u-link { border: 0; padding: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.u-link:hover { color: var(--ink-strong); }
+.u-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }

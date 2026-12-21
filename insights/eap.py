@@ -343,7 +343,9 @@ def page():
                                message="Open Insights from the left-hand menu in Canvas, then choose Academic support."), 401
     from .desk import csrf_token
 
-    return render_template("eap.html", school_name=school_settings().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("eap", "Academic support") or render_template("eap.html", school_name=school_settings().name, csrf=csrf_token())
 
 
 @bp.route("/api/eap")

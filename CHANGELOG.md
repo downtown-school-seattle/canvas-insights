@@ -9,6 +9,19 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: the support and records pages.** Student support, Work
+  recovery, College counseling, Academic support, Arrivals & exits, Academic
+  records and Class attendance are rebuilt in the new look. A student, a
+  plan or a checklist opens beside its list (with ↑ ↓ to the next), or on
+  its own page with the same address the classic page had. What you're
+  asked to do comes first: a teacher's part of a recovery plan, an
+  advisor's or teacher's input on a support plan, letters to answer. Ticks
+  (a student's to-dos, a plan's steps, a checklist) show at once and put
+  themselves back if they don't save; long forms warn before you leave with
+  changes unsaved, and a student's questionnaire saves as they go. Filters
+  are remembered, and Student support keeps its term. Every one keeps its
+  classic page. *(Hudson)*
+
 - **The new look: Home, Requests, Students and the course view.** Home's
   cards are put away from a menu, with Undo, and Home keeps itself current.
   In Requests each view has its own address, and a planned absence or a

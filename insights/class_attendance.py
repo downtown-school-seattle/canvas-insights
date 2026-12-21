@@ -568,7 +568,9 @@ def page():
                                message="Class attendance is for advisors, the people named for Attendance alerts, and Insights admins."), 403
     from .desk import csrf_token
 
-    return render_template("class_attendance.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("attendance", "Class attendance") or render_template("class_attendance.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 def _public(cfg: dict) -> dict:
