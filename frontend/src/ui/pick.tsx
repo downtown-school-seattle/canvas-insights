@@ -24,8 +24,10 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
 export type Person = { id: string | number; name: string; email?: string; [k: string]: unknown };
 
 /** Type a name, choose from what the endpoint finds (it answers {key: [...]}). */
-export function PersonSearch({ endpoint, listKey = "students", value, onChange, placeholder = "Type a student's name", none, label = "Student", autoFocus }: {
+export function PersonSearch({ endpoint, listKey = "students", value, onChange, placeholder = "Type a student's name", none, label = "Student", autoFocus, freeText }: {
   endpoint: string; listKey?: string; value: Person | null; onChange: (p: Person | null) => void; placeholder?: string; none?: string; label?: string; autoFocus?: boolean;
+  /** Also offer what was typed, for someone not in Canvas yet: the words for that choice. */
+  freeText?: (typed: string) => string;
 }) {
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Person[] | null>(null);
@@ -41,11 +43,13 @@ export function PersonSearch({ endpoint, listKey = "students", value, onChange, 
     const t = setTimeout(async () => {
       try {
         const out = await api<any>(`${endpoint}${endpoint.includes("?") ? "&" : "?"}q=${encodeURIComponent(term)}`);
-        if (mine === seq.current) { setFound(out[listKey] || []); setError(""); setActive(0); }
+        const list: Person[] = out[listKey] || [];
+        if (freeText && term.length > 3) list.push({ id: 0, name: term, free: true });
+        if (mine === seq.current) { setFound(list); setError(""); setActive(0); }
       } catch (e) { if (mine === seq.current) setError((e as Error).message); }
     }, 220);
     return () => clearTimeout(t);
-  }, [q, endpoint, listKey]);
+  }, [q, endpoint, listKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (value) {
     return (
       <div className="u-row u-person-chosen">
@@ -74,7 +78,7 @@ export function PersonSearch({ endpoint, listKey = "students", value, onChange, 
           {found.length ? found.map((p, i) => (
             <li key={p.id} id={`${list}-${i}`} role="option" aria-selected={i === active} className={cx(i === active && "on")}
               onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setActive(i)}>
-              <strong>{p.name}</strong>{p.email ? <span className="u-muted u-small"> {p.email}</span> : null}
+              {p.free && freeText ? <span className="u-muted">{freeText(p.name)}</span> : <><strong>{p.name}</strong>{p.email ? <span className="u-muted u-small"> {p.email}</span> : null}</>}
             </li>
           )) : <li className="u-muted u-small none">{none || "Nobody found."}</li>}
         </ul>

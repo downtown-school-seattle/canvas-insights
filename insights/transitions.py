@@ -388,7 +388,9 @@ def page():
                                message="Arrivals and exits are for the people named for them on the Settings page."), 403
     from .desk import csrf_token
 
-    return render_template("transitions.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("transitions", "Arrivals & exits") or render_template("transitions.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 @bp.route("/api/transitions")

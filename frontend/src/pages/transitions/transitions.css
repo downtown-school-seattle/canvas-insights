@@ -1,0 +1,27 @@
+/* Arrivals & exits in the new look. */
+.tr-lede { margin: 0 0 14px; font-size: var(--fs-lg); max-width: 80ch; }
+.tr-back { margin: -6px 0 16px; font-size: var(--fs-md); }
+.tr-case { gap: 16px; }
+.tr-sum { display: grid; gap: 10px; }
+.tr-sum .tr-lede { margin: 0; }
+.tr-note { margin: 0; padding: 10px 12px; background: var(--paper-deep); border-radius: 7px; white-space: pre-wrap; max-width: 75ch; }
+.tr-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.tr-step { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.tr-step:first-child { border-top: 0; }
+.tr-tick { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--rule-strong); font-size: var(--fs-sm); font-weight: 700; color: var(--graphite-soft); font-variant-numeric: tabular-nums; }
+.tr-step.done .tr-tick { background: var(--green); border-color: var(--green); color: #fff; }
+.tr-step.done .tr-title { color: var(--graphite-soft); }
+.tr-step.optional:not(.done) .tr-tick { border-style: dashed; }
+.tr-step-body { gap: 6px; }
+.tr-step-body p { margin: 0; }
+.tr-title { margin: 2px 0 0; font-size: var(--fs-base, 15px); font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tr-part { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; display: grid; gap: 8px; justify-items: start; }
+.tr-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tr-rows li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: var(--fs-md); }
+.tr-history > summary { cursor: pointer; color: var(--ink); font-size: var(--fs-md); }
+.tr-history ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--fs-sm); display: grid; gap: 3px; }
+.tr-new { max-width: 760px; }
+.tr-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tr-kind { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; cursor: pointer; }
+.tr-kind.on { border-color: var(--ink-line); background: var(--ink-wash); }
+.tr-kind input { margin-top: 4px; accent-color: var(--ink); }

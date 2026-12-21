@@ -31,7 +31,8 @@ bp = Blueprint("spa", __name__)
 # front end draws a page for each of these keys (frontend/src/routes.tsx).
 PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page",
          "support": "support.page", "recovery": "recovery.page",
-         "counseling": "counseling.page", "eap": "eap.page"}
+         "counseling": "counseling.page", "eap": "eap.page",
+         "transitions": "transitions.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -204,6 +205,11 @@ def _deep(key: str, rest: str):
 @bp.route("/requests/<path:rest>")
 def requests_view(rest):
     return _deep("requests", rest)
+
+
+@bp.route("/transitions/<path:rest>")
+def transitions_view(rest):
+    return _deep("transitions", rest)
 
 
 @bp.route("/eap/<path:rest>")
