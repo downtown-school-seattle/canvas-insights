@@ -38,7 +38,9 @@ def page():
             message="Open Student support from the left-hand menu in Canvas.",
         ), 401
     s = current_app.config["SETTINGS"]
-    return render_template("support.html", school_name=school_settings().name, csrf=_csrf_token())
+    from . import spa
+
+    return spa.page("support", "Student support") or render_template("support.html", school_name=school_settings().name, csrf=_csrf_token())
 
 
 def _csrf_token() -> str:

@@ -10,6 +10,7 @@ const Home = lazy(() => import("./pages/home/Home"));
 const Requests = lazy(() => import("./pages/requests/Requests"));
 const Course = lazy(() => import("./pages/course/Course"));
 const Students = lazy(() => import("./pages/students/Students"));
+const Support = lazy(() => import("./pages/support/Support"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
   { path: "requests/*", element: wrap(<Requests />) },
   { path: "courses/:id/:tab?", element: wrap(<Course />) },
   { path: "students/:id?", element: wrap(<Students />) },
+  { path: "support/*", element: wrap(<Support />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];

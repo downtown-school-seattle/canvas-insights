@@ -29,7 +29,8 @@ bp = Blueprint("spa", __name__)
 
 # The pages with a new look: their key, and the classic page's route. The
 # front end draws a page for each of these keys (frontend/src/routes.tsx).
-PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page"}
+PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page",
+         "support": "support.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -194,12 +195,19 @@ def _deep(key: str, rest: str):
     panel = request.args.get("panel", "")
     query = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "panel"])
     target = panel.replace(":", "/", 1) if ":" in panel else rest
+    if key == "support" and panel.startswith("student:"):   # the classic page's own form
+        target = "student=" + panel.split(":", 1)[1]
     return redirect(url_for(PAGES[key]) + ("?" + query if query else "") + "#" + target)
 
 
 @bp.route("/requests/<path:rest>")
 def requests_view(rest):
     return _deep("requests", rest)
+
+
+@bp.route("/support/<path:rest>")
+def support_view(rest):
+    return _deep("support", rest)
 
 
 @bp.route("/students/<path:rest>")
