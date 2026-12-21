@@ -1,0 +1,46 @@
+/* Academic support in the new look. */
+.ea-back { margin: -6px 0 16px; font-size: var(--fs-md); display: flex; gap: 8px; }
+.ea-hot { color: var(--red); font-weight: 600; }
+.ea-tools { border-bottom: 0; padding-bottom: 0; }
+.ea-case { gap: 14px; }
+.ea-case > .u-sheet { margin: 0; }
+.ea-head { gap: 8px; }
+.ea-why { margin: 0 0 8px; padding-left: 18px; }
+.ea-text { margin: 0; white-space: pre-wrap; max-width: 75ch; }
+.ea-sub { margin: 6px 0 0; font-size: var(--fs-md); font-weight: 600; color: var(--graphite-soft); }
+.ea-sub:first-child { margin-top: 0; }
+.ea-trend { font-variant-numeric: tabular-nums; }
+.ea-trend strong.down { color: var(--green); }
+.ea-trend strong.up { color: var(--red); }
+.ea-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.ea-steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--rule); }
+.ea-steps.edit li { grid-template-columns: 22px 1fr auto; }
+.ea-steps li:first-child { border-top: 0; }
+.ea-steps input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--ink); }
+.ea-steps li.done .ea-step-text { text-decoration: line-through; color: var(--pencil); }
+.ea-add .u-input:first-child { flex: 1 1 260px; }
+.ea-procs { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ea-procs-edit { display: grid; gap: 8px; }
+.ea-proc { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1.4fr); gap: 6px 12px; align-items: center; }
+.ea-times { list-style: none; margin: 0; padding: 0; display: grid; }
+.ea-times li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--rule); }
+.ea-times li:first-child { border-top: 0; }
+.ea-addtime > summary, .ea-more > summary { cursor: pointer; color: var(--ink); font-size: var(--fs-md); }
+.ea-checkins { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ea-checkins li { display: grid; gap: 3px; }
+.ea-checkins p { margin: 0; }
+.ea-snap { margin-top: 6px; font-size: var(--fs-sm); }
+.ea-notes { list-style: none; margin: 0; padding: 0; display: grid; }
+.ea-notes li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.ea-notes li:first-child { border-top: 0; }
+.ea-notes p { margin: 2px 0 0; white-space: pre-wrap; }
+.ea-input { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.ea-input:first-child { border-top: 0; padding-top: 0; }
+.ea-input-h { margin: 0; }
+.ea-ask { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.ea-log { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--fs-sm); display: grid; gap: 3px; }
+.ea-new { max-width: 760px; }
+.ea-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+@media (max-width: 720px) { .ea-proc { grid-template-columns: 1fr; } }
+.ea-case .u-sheet-body p { margin: 0; }
+.ea-case .u-sheet-body .ea-why + p, .ea-case .u-sheet-body p + p { margin-top: 6px; }
