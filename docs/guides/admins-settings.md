@@ -41,7 +41,9 @@ isn't, Insights says so and suggests the nearest darker shade.
   you roll out to students), the summary email to teachers, and whether a
   teacher's first ask goes out right away or waits for the summary.
   **The new look** chooses whether pages rebuilt in the new look (so far
-  Home, Requests, Students, the course view and the Scheduler) show that way for everyone; each person can still choose
+  Home, Requests, Students, the course view, the Scheduler, and the support and
+  records pages: Student support, Work recovery, College counseling, Academic
+  support, Arrivals & exits, Academic records and Class attendance) show that way for everyone; each person can still choose
   for themselves on Your settings.
 - **Student support and course views:** when students are flagged, which
   courses need differentiation tags (only active ones, and any to leave out

@@ -93,9 +93,11 @@ back and forth doesn't wait on Canvas again; any change clears it.
 
 **The new look.** Pages are being rebuilt (in React) in a new look, page by
 page: so far Home, Requests, Students (profiles), a course's own view inside
-Canvas, and the Scheduler. In the new look, something opened from a list (a
-planned absence or schedule change, a student, a course, a teacher, a
-section) opens in a **side panel** beside the list rather than a page of its
+Canvas, the Scheduler, Student support, Work recovery, College counseling,
+Academic support, Arrivals & exits, Academic records and Class attendance.
+In the new look, something opened from a list (a planned absence or schedule
+change, a student, a work recovery or support plan, a checklist, a course, a
+teacher, a section) opens in a **side panel** beside the list rather than a page of its
 own (a student's profile opens wider, for the term at a glance, with **Open
 the full profile** for more room), with
 ↑ ↓ (or j and k) to go to the next one; the panel is in the page's address,

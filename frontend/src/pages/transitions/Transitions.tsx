@@ -57,7 +57,7 @@ export default function Transitions() {
               empty={cur === "closed" ? "No closed checklists yet." : "No open checklists. Start one when a student is about to join or leave."}
               columns={[
                 { key: "n", label: "Who", rowHeader: true, sort: (c: any) => c.student_name, render: (c: any) => <Hl>{c.student_name}</Hl> },
-                { key: "k", label: "", sort: (c: any) => c.kind, render: (c: any) => <Tag tone={KIND[c.kind]?.[1]}>{KIND[c.kind]?.[0] || c.kind}</Tag> },
+                { key: "k", label: "Kind", sort: (c: any) => c.kind, render: (c: any) => <Tag tone={KIND[c.kind]?.[1]}>{KIND[c.kind]?.[0] || c.kind}</Tag> },
                 { key: "d", label: "Day", sort: (c: any) => c.date || "", render: (c: any) => <span className="u-small">{c.kind === "exit" ? "Last day" : "First day"} {day(c.date)}</span> },
                 { key: "p", label: "Done", sort: (c: any) => (c.of ? c.done / c.of : 0), render: (c: any) => c.of ? <Progress value={c.done} max={c.of} label={`${plural(c.done, "step")} of ${c.of} done`} /> : null },
               ]} />

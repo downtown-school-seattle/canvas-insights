@@ -51,7 +51,7 @@ def test_the_new_look_page_carries_what_every_page_needs(rapp, fake, admin, buil
     # Deep addresses are drawn by the same page.
     assert boot(admin.get("/scheduler/run/abc/grid").get_data(as_text=True))["page"] == "scheduler"
     # Classic pages keep the strict style policy.
-    assert "nonce" not in admin.get("/support").headers["Content-Security-Policy"]
+    assert "nonce" not in admin.get("/planner").headers["Content-Security-Policy"]
 
 
 def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F811
@@ -73,7 +73,7 @@ def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F
 
 
 def test_pages_without_a_new_look_are_unchanged(rapp, fake, admin, built):  # noqa: F811
-    html = admin.get("/support").get_data(as_text=True)
+    html = admin.get("/planner").get_data(as_text=True)
     assert 'data-look="new"' not in html and "common.js" in html
 
 
@@ -87,3 +87,25 @@ def test_the_daily_pages_have_a_new_look(rapp, fake, admin, built):  # noqa: F81
     r = admin.get("/requests/teaching?panel=absence:abc")
     assert r.status_code == 302 and r.headers["Location"].endswith("/requests#absence/abc")
     assert admin.get("/students/2003").headers["Location"].endswith("/students#2003")
+
+
+def test_the_support_pages_have_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    pages = (("/support", "support"), ("/support/tags", "support"), ("/recovery", "recovery"), ("/recovery/plan/abc", "recovery"),
+             ("/counseling", "counseling"), ("/counseling/student/2003", "counseling"), ("/eap", "eap"), ("/eap/case/abc", "eap"),
+             ("/transitions", "transitions"), ("/transitions/case/abc", "transitions"), ("/records", "records"), ("/records/setup", "records"),
+             ("/attendance", "attendance"), ("/attendance/setup", "attendance"))
+    for path, page in pages:
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == page, path
+    # The classic look goes to each classic page's own address for the view or panel.
+    admin.post("/api/prefs", {"look": "classic"})
+    for path, where in (("/recovery/plan/abc", "/recovery#plan/abc"), ("/eap/all?panel=case:abc", "/eap#case/abc"),
+                        ("/counseling/student/2003", "/counseling#student/2003"), ("/support?panel=student:2003", None),
+                        ("/support/tags?panel=student:2003", "/support#student=2003"), ("/records/setup", "/records#setup"),
+                        ("/attendance/setup", "/attendance#setup"), ("/transitions/case/abc", "/transitions#case/abc")):
+        r = admin.get(path)
+        if where is None:
+            assert r.status_code == 200 and 'data-look="new"' not in r.get_data(as_text=True)
+            continue
+        assert r.status_code == 302 and r.headers["Location"].endswith(where), path
