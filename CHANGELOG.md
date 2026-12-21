@@ -55,6 +55,15 @@ Everything below in one place; each entry also says what it needs.
 
 ### Changes
 
+- **Former students** (Settings → Insights admins) now also lists,
+  downloads and deletes class attendance counts, arrivals and exits
+  checklists, schedule change requests, AI use disclosures, and the
+  student's own notifications and personal settings. Deleting the 4-year
+  plan deletes these too, since the student then leaves the list. *(Hudson)*
+- **Documentation** brought up to date: the README, How Insights works
+  (with a section on the course view), and new guides for AI use
+  disclosures. *(Hudson)*
+
 - **AI use disclosures on assignments**: the school's AI use disclosure form
   inside Canvas. Teachers ask for it at the bottom of an assignment's Edit
   page (or several at once in Insights in the course); students fill it in at
