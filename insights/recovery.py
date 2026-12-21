@@ -387,7 +387,9 @@ def page():
                                message="Open Insights from the left-hand menu in Canvas, then choose Work recovery."), 401
     from .desk import csrf_token
 
-    return render_template("recovery.html", school_name=school_settings().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("recovery", "Work recovery") or render_template("recovery.html", school_name=school_settings().name, csrf=csrf_token())
 
 
 @bp.route("/api/recovery")

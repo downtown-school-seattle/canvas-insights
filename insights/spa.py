@@ -30,7 +30,7 @@ bp = Blueprint("spa", __name__)
 # The pages with a new look: their key, and the classic page's route. The
 # front end draws a page for each of these keys (frontend/src/routes.tsx).
 PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.page", "course": "web.course", "students": "profile.page",
-         "support": "support.page"}
+         "support": "support.page", "recovery": "recovery.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -203,6 +203,11 @@ def _deep(key: str, rest: str):
 @bp.route("/requests/<path:rest>")
 def requests_view(rest):
     return _deep("requests", rest)
+
+
+@bp.route("/recovery/<path:rest>")
+def recovery_view(rest):
+    return _deep("recovery", rest)
 
 
 @bp.route("/support/<path:rest>")
