@@ -192,8 +192,8 @@ html.u-vt .u-panel-title { view-transition-name: u-subject; }
 /* Next and Previous in a side panel turn the page sideways. */
 .u-panel-turn.next { animation: u-turn-next .2s var(--u-ease); }
 .u-panel-turn.prev { animation: u-turn-prev .2s var(--u-ease); }
-@keyframes u-turn-next { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
-@keyframes u-turn-prev { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes u-turn-next { from { transform: translateX(18px); } to { transform: none; } }
+@keyframes u-turn-prev { from { transform: translateX(-18px); } to { transform: none; } }
 /* A tab's content fades in; the underline slides to the tab chosen. */
 .u-tabs { position: relative; }
 .u-tabs.u-ti > [aria-current] { box-shadow: none !important; border-bottom-color: transparent !important; }
@@ -201,7 +201,8 @@ html.u-vt .u-panel-title { view-transition-name: u-subject; }
 .u-tabs.u-ti::after { content: ""; position: absolute; bottom: -1px; height: 2px; left: var(--ti-left, 0); width: var(--ti-w, 0); background: var(--graphite);
   border-radius: 2px; transition: left .22s var(--u-ease), width .22s var(--u-ease); }
 .u-fade-in { animation: u-fade .16s ease-out; }
-@keyframes u-fade { from { opacity: 0; } to { opacity: 1; } }
+/* A settle rather than a fade, so text is never drawn half-transparent (and checked that way). */
+@keyframes u-fade { from { transform: translateY(5px); } to { transform: none; } }
 /* Finishing something you were asked to do: a check, then it folds away. */
 .hm-card.leaving { animation: u-leave .42s var(--u-ease) .32s forwards; }
 .hm-card.leaving.done .hm-card-link { border-color: var(--green); }
