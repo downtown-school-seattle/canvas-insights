@@ -1,0 +1,10 @@
+.ct-body { padding-top: 16px; }
+.ct-page .checkup-list { margin: 0 0 10px; }
+.ct-page .checkup-list li { padding: 6px 0; border-top: 1px solid var(--paper-deep); }
+.ct-page .checkup-list li:first-child { border-top: 0; }
+.ct-save { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; background: var(--paper); border-top: 1px solid var(--rule); z-index: 1; }
+.ct-confirm { margin: 8px 0 0; padding-left: 18px; max-height: 40vh; overflow: auto; }
+.ct-year { border: 0; padding: 0; margin: 0 0 12px; }
+.ct-year legend { font-weight: 600; margin-bottom: 4px; }
+.ct-find { max-width: 460px; }
+.ct-foot { margin: 28px 0 0; max-width: 75ch; }

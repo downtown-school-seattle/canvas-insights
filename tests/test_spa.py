@@ -150,3 +150,14 @@ def test_scope_and_sequence_has_a_new_look(rapp, fake, admin, built):  # noqa: F
     admin.post("/api/prefs", {"look": "classic"})
     assert admin.get("/curriculum/course/E100").headers["Location"].endswith("/curriculum#course/E100")
     assert "curriculum.js" in admin.get("/curriculum").get_data(as_text=True)
+
+
+def test_your_settings_usage_and_canvas_tools_have_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path, key in (("/me", "me"), ("/usage", "usage"), ("/canvas", "canvas"), ("/canvas/access", "canvas")):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == key, path
+    assert "canvas_url" in boot(admin.get("/canvas").get_data(as_text=True))["canvas_tools"]
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/canvas/access").headers["Location"].endswith("/canvas#access")
+    assert "prefs.js" in admin.get("/me").get_data(as_text=True)
