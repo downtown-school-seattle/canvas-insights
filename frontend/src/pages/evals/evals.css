@@ -17,5 +17,11 @@
 .ev-page .esec > .u-sheet-body { clear: both; }
 .ev-page .field { display: grid; gap: 6px; margin-top: 12px; }
 .ev-page .field > label { font-weight: 600; }
+/* The classic two-up rule would also split the sheet itself, squeezing both lists into its first half. */
+.ev-page .u-sheet.two-up { display: block; }
 .ev-page .two-up > .u-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
 @media (max-width: 860px) { .ev-page .two-up > .u-sheet-body { grid-template-columns: minmax(0, 1fr); } }
+/* A statement takes the row; on a phone it gets a line of its own above its column name. */
+.ev-page .q-edit li > .u-input { flex: 1 1 240px; min-width: 0; }
+.ev-page .q-edit .key { min-width: 0; margin-right: auto; }
+@media (max-width: 600px) { .ev-page .q-edit li > .u-input { flex-basis: 100%; } }

@@ -243,11 +243,13 @@ function Setup({ base, tabs }: { base: any; tabs: React.ReactNode }) {
         <Button onClick={() => { const l = reqs.slice(); l.splice(l.length - 1, 0, { name: "", credits: 1, note: "", core: false }); setReqs(l); setDirty(true); }}>Add a requirement</Button>
       </Sheet>
       <Sheet title="Hours and class years">
+        <div className="u-stack">
         <div className="u-form-grid">
           <Labelled label="Service hours each year" hint="Counted for every year a student is enrolled.">{(i) => <TextInput id={i} type="number" value={String(rules.service_hours_per_year)} onChange={(v) => { setRules({ ...rules, service_hours_per_year: v }); setDirty(true); }} style={{ width: 110 }} />}</Labelled>
           <Labelled label="PE hours for half a credit" hint="Recorded PE hours become credit at this rate.">{(i) => <TextInput id={i} type="number" value={String(rules.pe_hours_per_half_credit)} onChange={(v) => { setRules({ ...rules, pe_hours_per_half_credit: v }); setDirty(true); }} style={{ width: 110 }} />}</Labelled>
         </div>
-        <Labelled label="Class year from the school email" hint="A pattern whose part in brackets is the class year: (\d{2})@ reads 28 from name28@school.org." wide>{(i) => <TextInput id={i} className="mono" value={rules.class_year_pattern || ""} onChange={(v) => { setRules({ ...rules, class_year_pattern: v }); setDirty(true); }} />}</Labelled>
+        <Labelled label="Class year from the school email" hint="A pattern whose part in brackets is the class year: (\d{2})@ reads 28 from name28@school.org." wide>{(i) => <TextInput id={i} className="mono" value={rules.class_year_pattern || ""} onChange={(v) => { setRules({ ...rules, class_year_pattern: v }); setDirty(true); }} style={{ maxWidth: 280 }} />}</Labelled>
+        </div>
       </Sheet>
       <Sheet title="Subjects from course codes" hint="For courses read from Canvas that aren't on the course list: the first pattern that matches a course's code says what it counts toward. Anything that matches none is an elective. For a language, a digit in brackets is the level: ^L(\d).">
         <div className="list-rows">
@@ -263,7 +265,7 @@ function Setup({ base, tabs }: { base: any; tabs: React.ReactNode }) {
         </div>
         <Button onClick={() => { setRules({ ...rules, subjects: [...rules.subjects, { pattern: "", subject: "electives", lab: false }] }); setDirty(true); }}>Add a pattern</Button>
       </Sheet>
-      <Sheet title="Course list" hint="Students plan from this year's courses on Scope & sequence plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200). Tick “Before joining” for a course students take before they come (Algebra 1, say) that you don't give credit for.">
+      <Sheet className="full-width" title="Course list" hint="Students plan from this year's courses on Scope & sequence plus the courses here. Add courses that aren't in Canvas yet, set credits and lab marks, or untick Offered to hide one. “Comes after” shapes the next-year view: a course shows as a next step for students who've taken one of those codes. Without it, the number in the code is used (M300 follows M200). Tick “Before joining” for a course students take before they come (Algebra 1, say) that you don't give credit for.">
         <div className="list-rows">
           <div className={cx("cat-row head", base.goa && "with-goa")} aria-hidden="true">{["Code", "Name", "Counts toward", "Credits", "Lab", "Level", "Comes after", "Offered", "Before joining", ...(base.goa ? ["GOA"] : []), ""].map((h, i) => <span key={i}>{h}</span>)}</div>
           {cat.map((c, i) => (
@@ -274,7 +276,7 @@ function Setup({ base, tabs }: { base: any; tabs: React.ReactNode }) {
               <input type="number" value={c.credits} step="0.25" min="0.25" aria-label="Credits" onChange={(e) => C.set(i, { credits: e.target.value })} />
               <input type="checkbox" checked={c.lab} aria-label="Lab science" onChange={(e) => C.set(i, { lab: e.target.checked })} />
               <input type="number" value={c.level} min="1" max="6" aria-label="Language level" onChange={(e) => C.set(i, { level: e.target.value })} />
-              <input type="text" value={c.after} maxLength={200} className="mono" placeholder="e.g. M200" aria-label="Comes after these course codes" onChange={(e) => C.set(i, { after: e.target.value })} />
+              <input type="text" value={c.after} maxLength={200} className="mono" placeholder="M200" aria-label="Comes after these course codes" onChange={(e) => C.set(i, { after: e.target.value })} />
               <input type="checkbox" checked={c.offered} aria-label="Offered" onChange={(e) => C.set(i, { offered: e.target.checked })} />
               <input type="checkbox" checked={c.before_entry} aria-label="Taken before joining, without credit here" title="Taken before joining, without credit here" onChange={(e) => C.set(i, { before_entry: e.target.checked })} />
               {base.goa ? <input type="checkbox" checked={c.provider === "goa"} aria-label="A Global Online Academy course" onChange={(e) => C.set(i, { provider: e.target.checked ? "goa" : "" })} /> : null}

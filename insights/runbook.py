@@ -40,14 +40,14 @@ STARTER = [
     (8, 25, "Set the course setup checklist and remind teachers", "/course-setup"),
     (9, 1, "Start a round of accommodations for teachers to read", "/accommodations"),
     (9, 5, "Bring in this year's advisors and advisees", "/settings/planner/advisees"),
-    (12, 1, "Check report card readiness for the first semester", "/support/reports"),
+    (12, 1, "Run the gradebook check before first-semester grades", "/support/reports"),
     (1, 10, "End of term: tidy Canvas and get next term's courses ready", "/blackbaud/term"),
     (1, 20, "Start a round of accommodations for the second semester", "/accommodations"),
     (2, 1, "Open the course request window for next year", "/records"),
     (3, 1, "Build next year's master schedule", "/scheduler"),
     (4, 15, "Open course evaluations", "/evals"),
     (5, 15, "Run the graduation audit", "/records"),
-    (6, 10, "Check report card readiness for the year", "/support/reports"),
+    (6, 10, "Run the gradebook check before end-of-year grades", "/support/reports"),
     (6, 20, "Download and clear former students' records", "/settings/admins/former"),
 ]
 

@@ -42,3 +42,4 @@
 .sp-c-tags .dtag { max-width: 30ch; }
 .sp-c-grade .u-fine { max-width: 22ch; margin-left: auto; white-space: normal; }
 th.sp-c-missing { max-width: 9ch; white-space: normal; }
+th.sp-c-missing * { white-space: normal; }

@@ -42,7 +42,7 @@ export function Students() {
         <DataTable id={`co-students`} rows={rows} rowKey={(s) => String(s.student_id)} selected={panel?.startsWith("student:") ? panel.slice(8) : null}
           onOpen={(s) => open(`student:${s.student_id}`)} noun={["student", "students"]}
           findText={(s) => [s.name, ...tagged(s).flatMap((r) => [r.name, ...r.comments.map((c) => c.text), ...r.rubric.map((m) => m.comments || "")])].join(" ")}
-          findLabel="Search names, assignments and comments"
+          findLabel="Find a student or assignment"
           tools={<div className="u-chips" role="group" aria-label="Show students">
             <button type="button" className="u-chip" aria-pressed={!flag} onClick={() => setFlag("")}>Everyone <span className="u-fine">{scope.length}</span></button>
             {Object.keys(sv.flag_labels).filter((k) => counts[k]).map((k) => (
@@ -57,7 +57,7 @@ export function Students() {
             { key: "avg", label: tag === "all" ? "Average" : `${tagLabel} avg`, num: true, sort: (s) => average(tagged(s)) ?? -1,
               render: (s) => <span className="co-avg"><Sparkline points={trendPoints(tagged(s))} low={t.low_grade} />{pct(average(tagged(s)))}</span> },
             { key: "comments", label: "Comments", num: true, sort: (s) => s.comment_count, render: (s) => <span className={s.comment_count ? "" : "u-muted"}>{s.comment_count}</span> },
-            { key: "flags", label: "Flags", sort: (s) => s.flags.length, render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className="flag" title={f.detail}>{f.label}</span>)}</span> : <span className="u-muted u-small">No flags</span> },
+            { key: "flags", label: "Flags", sort: (s) => s.flags.length, render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className="flag" title={f.detail}>{f.label}</span>)}</span> : <span className="u-zero"><span aria-hidden="true">–</span><span className="u-hide">No flags</span></span> },
           ]} />
       </Sheet>
       <details className="co-help">

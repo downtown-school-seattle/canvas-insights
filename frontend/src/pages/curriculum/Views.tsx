@@ -520,16 +520,17 @@ export function Graph({ arg }: { arg: string }) {
       const right = px >= cx - 1;
       const space = big ? W : right ? W - px - 16 : px - 16;
       const n2 = Math.max(6, Math.min(big ? 34 : small ? 14 : ring === 1 ? 24 : 20, Math.floor(space / 6.6)));
-      label = <text className={big ? "glabel center" : "glabel"} x={big ? px : px + (right ? 12 : -12)} y={big ? py + 28 : py + 4} textAnchor={big ? "middle" : right ? "start" : "end"}>{clip(n.label, n2)}</text>;
+      label = <text aria-hidden="true" className={big ? "glabel center" : "glabel"} x={big ? px : px + (right ? 12 : -12)} y={big ? py + 28 : py + 4} textAnchor={big ? "middle" : right ? "start" : "end"}>{clip(n.label, n2)}</text>;
     }
     const t = tip.on(lines);
+    // The label sits beside the link, not in it: cut short with "…", it would no longer match the link's name.
     return (
-      <a key={n.id} href={to(n.id)} className={`gnode ring${ring}`} aria-label={`${kindLabel(n)}: ${n.label}${lines[1] ? `. ${lines[1]}` : ""}`}
+      <g key={n.id} className="gnode-g"><a href={to(n.id)} className={`gnode ring${ring}`} aria-label={`${kindLabel(n)}: ${n.label}${lines[1] ? `. ${lines[1]}` : ""}`}
         onClick={(e) => { e.preventDefault(); tip.hide(); setLit(null); nav(to(n.id)); }}
         onMouseEnter={(e) => { t.onMouseEnter(e); setLit(n.id); }} onFocus={(e) => { t.onFocus(e); setLit(n.id); }}
         onMouseLeave={() => { t.onMouseLeave(); setLit(null); }} onBlur={() => { t.onBlur(); setLit(null); }}>
-        <circle className="hit" cx={px} cy={py} r={14} /><Shape kind={n.kind} x={px} y={py} r={big ? 11 : ring === 1 ? 7 : 6} />{label}
-      </a>
+        <circle className="hit" cx={px} cy={py} r={14} /><Shape kind={n.kind} x={px} y={py} r={big ? 11 : ring === 1 ? 7 : 6} />
+      </a>{label}</g>
     );
   };
   const through = (via: string[], max = 3) => `Through ${via.map((v) => g.nodes.get(v)!.label).slice(0, max).join(", ")}${via.length > max ? ` and ${via.length - max} more` : ""}`;

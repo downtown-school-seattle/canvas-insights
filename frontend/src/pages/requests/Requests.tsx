@@ -312,7 +312,7 @@ function All() {
       </p>
       <Sheet flush>
         <DataTable id="rq-all" rows={shown} rowKey={(r) => r.key} noun={["request", "requests"]}
-          findText={(r) => `${r.student} ${r.what} ${r.teachers} ${r.detail}`} findLabel="Search students, classes, teachers"
+          findText={(r) => `${r.student} ${r.what} ${r.teachers} ${r.detail}`} findLabel="Find a student, class or teacher"
           selected={panel?.startsWith("absence:") ? panel : null}
           onOpen={(r) => { if (r.type === "absence") open(`absence:${r.id}`); }}
           rowClass={(r) => (r.status === "cancelled" ? "rq-cancelled" : undefined)}
@@ -324,16 +324,14 @@ function All() {
             <Select auto value={since} onChange={setSince} aria-label="Going back" options={[["30", "From the last 30 days"], ["year", "This school year"], ["all", "Everything kept"]]} />
           </>}
           empty="Nothing matches. Try another filter or go back further."
+          pick={d.can_delete ? { has: (r: AllRow) => picked.has(r.key), label: (r: AllRow) => `Select ${r.student}, ${day(r.date)}`,
+            set: (rs: AllRow[], on: boolean) => { const n = new Set(picked); rs.forEach((r) => (on ? n.add(r.key) : n.delete(r.key))); setPicked(n); } } : undefined}
           columns={[
-            ...(d.can_delete ? [{ key: "pick", label: <input type="checkbox" aria-label="Select all shown" checked={!!shown.length && shown.every((r) => picked.has(r.key))}
-              onChange={(e) => setPicked(e.target.checked ? new Set([...picked, ...shown.map((r) => r.key)]) : new Set([...picked].filter((k) => !visibleKeys.has(k))))} />,
-              className: "pick", render: (r: AllRow) => <input type="checkbox" aria-label={`Select ${r.student}, ${day(r.date)}`} checked={picked.has(r.key)}
-                onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(r.key); else n.delete(r.key); setPicked(n); }} /> }] : []),
             { key: "when", label: "When", sort: (r: AllRow) => r.date + r.start, render: (r: AllRow) => <span className="u-nowrap"><Tag tone={r.type === "absence" ? "ink" : "amber"}>{r.type === "absence" ? "Absence" : "Test"}</Tag> {r.type === "absence" ? dates(r.date, r.end) : day(r.date)}</span> },
             { key: "student", label: "Student", rowHeader: true, sort: (r: AllRow) => r.student, render: (r: AllRow) => <Who name={r.student} tone={undefined}><Hl>{r.student}</Hl>{r.cls ? <span className="u-fine"> {r.cls}</span> : null}</Who> },
             { key: "what", label: "What", render: (r: AllRow) => <><Hl>{r.what}</Hl><span className="u-fine" style={{ display: "block" }}>{r.detail}</span></> },
             { key: "status", label: "Status", sort: (r: AllRow) => r.status, render: (r: AllRow) => <State kind={r.status}>{STATUS_WORDS[r.status] || r.status}</State> },
-            { key: "made", label: "Asked", sort: (r: AllRow) => r.created || "", render: (r: AllRow) => <span className="u-fine">{r.created ? day(localDue(r.created, tz)) : ""}</span> },
+            { key: "made", label: "Asked", sort: (r: AllRow) => r.created || "", render: (r: AllRow) => <span className="u-fine u-nowrap">{r.created ? day(localDue(r.created, tz)) : ""}</span> },
           ]} />
       </Sheet>
       {sel.length ? (

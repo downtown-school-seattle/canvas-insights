@@ -24,8 +24,8 @@ export function Who({ name, tone, toneLabel, children }: { name: string; tone?: 
   return <span className="u-who"><Mark name={name} tone={tone} /><span className="u-who-text">{children}{tone && toneLabel ? <span className="u-hide"> ({toneLabel})</span> : null}</span></span>;
 }
 
-/** The term so far, small: the running grade as a line, absences as dots. */
-/** `fit`: scale to this student's own range (at least 10 points tall) instead of 0–100%, so a change shows. */
+/** The term so far, small: the running grade as a line, absences as dots.
+ * `fit`: scale to this student's own range (at least 10 points tall) instead of 0–100%, so a change shows. */
 export function TermLine({ grades, absent, low, label, fit }: { grades: (number | null)[]; absent?: number[]; low?: number; label: string; fit?: boolean }) {
   const W = 96, H = 22, n = grades.length;
   if (n < 2) return null;

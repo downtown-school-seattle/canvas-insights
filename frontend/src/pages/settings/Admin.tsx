@@ -51,7 +51,7 @@ export function AdminsArea({ area }: { area: any }) {
       </Section>
       <SlackSection />
       <Section title="Links to pages" hint="Copy link, at the top of every page, copies a link to that page that opens inside Canvas, to send to a colleague. They see the page only if they could already open it.">
-        <Text label="Insights' link in Canvas (usually found on its own)" type="url" placeholder="https://…/accounts/1/external_tools/123?launch_type=global_navigation"
+        <Text label="Insights' link in Canvas (usually found on its own)" type="url" placeholder="https://…"
           hint="Insights learns this the first time someone opens it from Canvas's left-hand menu. If Copy link doesn't appear, open Insights from that menu, copy the address from the browser's address bar, and paste it here."
           value={link} onChange={(v) => setLink(v.trim())} />
         <AutoSave area={area.key} values={{ canvas_link: link }} />

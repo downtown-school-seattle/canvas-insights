@@ -100,7 +100,7 @@ export function Progress() {
           <h3 className="sheet-h">Canvas</h3>
           <p className="u-muted">{lastRead ? `Summatives last read ${ago(lastRead)}. They're read again automatically when teachers open Scope & sequence.` : "Not read yet."}</p>
           {editable(data) ? <>
-            <div className="form-foot">
+            <div className="form-foot left">
               <Button busy={busy === "refresh" && "Reading Canvas…"} disabled={!!busy} onClick={() => run("refresh", "/api/curriculum/refresh", (out) => `Read ${plural(out.courses, "course")} from Canvas.${skipped(out)}`)}>
                 {data.me.admin ? "Read every course from Canvas again" : "Read my courses from Canvas again"}</Button>
               <Button busy={busy === "older" && "Reading earlier years…"} disabled={!!busy} onClick={() => run("older", "/api/curriculum/earlier-years", (out) => `Read ${plural(out.courses, "earlier course")} with the same codes as this year's.${skipped(out)}`)}>Read earlier years of every course</Button>

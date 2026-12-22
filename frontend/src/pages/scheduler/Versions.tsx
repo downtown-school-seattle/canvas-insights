@@ -18,7 +18,7 @@ const STATUS: Record<string, string> = { open: "Open", merged: "Merged", set_asi
 function useWorkOn() {
   const { year } = useSched();
   const nav = useNavigate();
-  return (draft: string, view = "") => nav(`/scheduler/${view}?year=${encodeURIComponent(year)}${draft ? `&draft=${encodeURIComponent(draft)}` : ""}`);
+  return (draft: string, view = "") => nav(`/scheduler${view ? "/" + view : ""}?year=${encodeURIComponent(year)}${draft ? `&draft=${encodeURIComponent(draft)}` : ""}`);
 }
 
 function TimelineSvg({ T, onPick, picked }: { T: Timeline; onPick: (ref: string, label: string) => void; picked: string }) {
@@ -168,7 +168,7 @@ export function Versions() {
                     <Link className="u-btn quiet small" to={`/scheduler/compare/${encodeURIComponent("version:" + v.id)}/${encodeURIComponent(draft ? "draft:" + draft : "main")}${qs}`}>Compare with now</Link>
                     {!locked ? <Button variant="quiet" size="small" onClick={async () => {
                       if (!(await confirm({ title: "Restore this version?", body: "It becomes the current one. What's there now is kept as a version too, so this can be undone.", yes: "Restore" }))) return;
-                      try { const out = await send<{ message: string }>("/api/scheduler/versions/" + encodeURIComponent(v.id) + "/restore", {}); toast(out.message); await reload(); nav("/scheduler/" + qs); }
+                      try { const out = await send<{ message: string }>("/api/scheduler/versions/" + encodeURIComponent(v.id) + "/restore", {}); toast(out.message); await reload(); nav("/scheduler" + qs); }
                       catch (e) { toast((e as Error).message, { kind: "error" }); }
                     }}>Restore</Button> : null}
                   </div>

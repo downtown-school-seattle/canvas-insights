@@ -6,6 +6,8 @@
 .cs-edit-head { display: flex; gap: 6px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
 .cs-edit-head .u-input { flex: 1 1 auto; min-width: 0; font-weight: 600; }
 .cs-edit-head .cs-n { margin-right: 4px; }
+/* On a phone the title gets its own line, with the move and remove buttons under it. */
+@media (max-width: 600px) { .cs-edit-head { flex-wrap: wrap; justify-content: flex-end; } .cs-edit-head .u-input { flex-basis: calc(100% - 40px); } }
 .cs-edit .u-field textarea { width: 100%; box-sizing: border-box; }
 .cs-n { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--paper-deep); font-size: var(--fs-sm); font-weight: 700; }
 .cs-save { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 10px 0; background: var(--paper); border-top: 1px solid var(--rule); }

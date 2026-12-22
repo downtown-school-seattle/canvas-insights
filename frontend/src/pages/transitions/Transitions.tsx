@@ -48,7 +48,7 @@ export default function Transitions() {
       <PageHead kicker="Arrivals & exits" title={cur === "new" ? "Start a checklist" : cur === "years" ? "Over the years" : "Arrivals & exits"}
         actions={cur !== "new" ? <Button variant="primary" onClick={() => nav("/transitions/new")}>Start a checklist</Button> : null} />
       <nav className="u-tabs" aria-label="Arrivals & exits">
-        {[["open", "Open"], ["new", "Start a checklist"], ["closed", "Closed"], ["years", "Over the years"]].map(([k, t]) => <Link key={k} to={`/transitions/${k === "open" ? "" : k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}
+        {[["open", "Open"], ["new", "Start a checklist"], ["closed", "Closed"], ["years", "Over the years"]].map(([k, t]) => <Link key={k} to={k === "open" ? "/transitions" : `/transitions/${k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}
       </nav>
       {q.isPending ? <Loading /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : cur === "new" ? <NewChecklist reasons={q.data.reasons || {}} /> : cur === "years" ? <Years /> : (
         <>

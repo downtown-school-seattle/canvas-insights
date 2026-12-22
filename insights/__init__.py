@@ -37,6 +37,9 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     http.headers["User-Agent"] = "canvas-insights"
 
     app = Flask(__name__)
+    # /scheduler/ and /scheduler are the same page: a reload of an address the
+    # new look wrote with a trailing slash shouldn't land on Page not found.
+    app.url_map.strict_slashes = False
     # Cloud Run (and most hosts) terminate HTTPS in front of the app.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
     # Registered first, so it runs last: compression sees the final response.

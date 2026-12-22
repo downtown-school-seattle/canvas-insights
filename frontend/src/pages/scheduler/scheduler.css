@@ -9,6 +9,21 @@
 .sc-edit td { vertical-align: middle; }
 .sc-edit .u-input { min-width: 120px; }
 .sc-edit .u-input.narrow { min-width: 0; }
+/* Blocks: a name, a day and two buttons, as wide as they need rather than the page. */
+.sc-blocks { width: auto; }
+.sc-blocks .u-input { width: 280px; max-width: 100%; }
+.sc-blocks .u-input.narrow { width: 80px; }
+/* Rooms on a phone: name and seats on a line, features and blocks under them. */
+@media (max-width: 600px) {
+  .sc-blocks .u-input { width: 100%; min-width: 0; }
+  .sc-rooms, .sc-rooms tbody { display: block; }
+  .sc-rooms thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .sc-rooms tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+  .sc-rooms tbody td { display: block; padding: 0; border: 0; }
+  .sc-rooms tbody td:nth-child(n+3) { grid-column: 1 / -1; }
+  .sc-rooms tbody td:last-child { justify-self: end; }
+  .sc-rooms .u-input { min-width: 0; width: 100%; }
+}
 .sc-rename { width: 200px; }
 .sc-plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .sc-details > summary { cursor: pointer; padding-bottom: 14px; list-style: none; }
@@ -44,7 +59,7 @@
 .sc-hot { color: var(--red); font-weight: 600; }
 
 .sc-grid th[scope="row"] { white-space: nowrap; font-size: var(--fs-md); }
-.sc-grid td.sc-cell { min-width: 120px; padding: 6px; transition: background .12s, box-shadow .12s; position: relative; }
+.sc-grid td.sc-cell { min-width: 104px; padding: 6px; transition: background .12s, box-shadow .12s; position: relative; }
 .sc-sec { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 6px 8px; margin: 0 0 4px; border: 1px solid var(--rule); border-left: 3px solid var(--ink-line);
   border-radius: 6px; background: var(--sheet); font-size: var(--fs-sm); line-height: 1.3; cursor: pointer; }
 .sc-sec:hover { border-color: var(--pencil); border-left-color: var(--ink); }

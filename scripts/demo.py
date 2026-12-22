@@ -45,6 +45,37 @@ from tests.fake_canvas import SECOND_COURSE_ID  # noqa: E402
 from tests.fake_canvas import ACCOUNT_ID, API_CLIENT_ID, CANVAS, CLIENT_ID, COURSE_ID, TEACHER_ID, FakeCanvas, fake_session, make_key, pem  # noqa: E402
 
 fake = FakeCanvas()
+
+# Differentiation tags the length and shape of a real school's: long names that
+# share a start ("DTS Managed 1: Ac: ...") and wrap, so pages are seen with
+# real-world content, not just the short ones the tests use.
+DEMO_TAGS = {
+    "DTS Managed 1": ["Ac: 1 Day Test Delay", "Ac: Audiobooks/ Natural Readers", "Ac: Double time",
+                      "Ac: Headphones / Ear Filters Permitted", "Ac: Laptop Always Permitted for Notes / Writing",
+                      "Ac: Oral Instructions / Lock Screen allowed on Tests",
+                      "Ac: phone, food, or extra breaks permitted due to medical", "Ac: Time and a half"],
+    "DTS Managed 2": ["Ctx: Additional Context - Consult the learning specialist",
+                      "EF: Emotional Control (rejection-sensitive, reactivity out of scale for situation, blame shifting)",
+                      "EF: Organization (locating materials - physical or digital, sequencing ideas, double-booking)"],
+}
+
+
+def _demo_tags():
+    gid = 9100
+    for d in fake.courses.values():
+        ids = sorted(e["user_id"] for e in d["enrollments"] if e.get("type", "StudentEnrollment") == "StudentEnrollment")
+        for ci, (cat, names) in enumerate(DEMO_TAGS.items()):
+            cid = 8800 + ci
+            d["categories"].append({"id": cid, "name": cat, "non_collaborative": True})
+            groups = []
+            for gi, n in enumerate(names):
+                gid += 1
+                groups.append({"id": gid, "name": n})
+                d["group_users"][gid] = [{"id": u} for k, u in enumerate(ids) if (k * 7 + gi * 3 + ci) % 5 == 0]
+            d["cat_groups"][cid] = groups
+
+
+_demo_tags()
 app = create_app(
     Settings(
         tool_base_url="http://localhost:8000",
@@ -577,9 +608,11 @@ def _support_seed():
         "student_id": ids["Priya"], "name": "Priya Raman", "flags": {"hist": {"at": now}},
         "classes": [{"key": "hist", "course": "World History", "term": "Full Year", "level": "watch", "alert": 12, "watch": 8,
                      "absent": 6, "excused": 3, "tardy": 2}]})
-    st.put(at.COLLECTION, at.CATALOG, {"tags": [{"key": "ext", "label": "Extended time (1.5x)"}, {"key": "sep", "label": "Separate testing room"},
-                                                {"key": "notes", "label": "Copy of class notes"}, {"key": "seat", "label": "Preferential seating"},
-                                                {"key": "club", "label": "Robotics club"}], "read_at": time.time(), "read_by": "Avery Admin"})
+    st.put(at.COLLECTION, at.CATALOG, {"tags": [{"key": "ext", "label": "DTS Managed 1: Ac: Time and a half"}, {"key": "sep", "label": "DTS Managed 1: Ac: Oral Instructions / Lock Screen allowed on Tests"},
+                                                {"key": "notes", "label": "DTS Managed 1: Ac: Laptop Always Permitted for Notes / Writing"}, {"key": "seat", "label": "DTS Managed 1: Ac: Headphones / Ear Filters Permitted"},
+                                                {"key": "club", "label": "Robotics club"},
+                                                {"key": "ef-emo", "label": "DTS Managed 2: EF: Emotional Control (rejection-sensitive, reactivity out of scale for situation, blame shifting, extreme expressions of anxiety, anger, sadness, happiness)"},
+                                                {"key": "ctx", "label": "DTS Managed 2: Ctx: Additional Context - Consult the learning specialist"}], "read_at": time.time(), "read_by": "Avery Admin"})
     st.put(at.COLLECTION, at.HOLDERS, {"students": {str(ids["Maya"]): ["ext", "seat"], str(ids["Jordan"]): ["ext", "sep", "notes"],
                                                     str(ids["Sam"]): ["notes", "club"]}, "read_at": time.time(), "read_by": "Avery Admin"})
     blackbaud_demo.seed(app, fake)   # official notes come from a Blackbaud list

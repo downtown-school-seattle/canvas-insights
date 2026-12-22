@@ -168,6 +168,8 @@ html[data-density="compact"] .u-who .u-mark { width: 22px; height: 22px; }
     font-size: var(--fs-sm); line-height: 1.5; }
   .u-sheet:not(.flush) > .u-sheet-hint + .u-sheet-body { padding-top: 12px; overflow: hidden; }
   .u-sheet:not(.flush) > .u-sheet-foot { clear: both; }
+  /* A wide editor (many columns) keeps the full width; its help stays under the heading. */
+  .u-sheet.full-width > .u-sheet-hint { float: none; width: auto; margin: 4px 18px 0; padding-left: 0; border-left: 0; font-size: var(--fs-md); }
 }
 /* Settings: each part's help in the margin beside its fields on wide screens. */
 @media (min-width: 1440px) {

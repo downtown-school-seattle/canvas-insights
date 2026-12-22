@@ -9,5 +9,17 @@
 .wl-items li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .wl-try p { margin: 0; }
 .wl-limit > summary { cursor: pointer; padding-bottom: 14px; }
-@media (max-width: 640px) { .wl-table th:first-child { width: 110px; } }
+/* Only heavy days stand out: an ordinary count is just a number. */
+.wl-table .wl-cell.is-busy { background: transparent; }
+.wl-table .wl-cell.is-busy:hover { background: var(--paper-deep); }
+/* On a phone the five days fit across rather than scrolling sideways. */
+@media (max-width: 640px) {
+  .u-table.wl-table { min-width: 0; }  /* app.css's classic page asked for 600px and a sideways scroll */
+  .wl-table th:first-child { width: 74px; }
+  .wl-table tbody th { font-size: var(--fs-sm); }
+  .wl-table thead th { font-size: var(--fs-xs); white-space: normal; }
+  .wl-table td { padding: 3px 2px; }
+  .wl-table .wl-cell { min-height: 40px; padding: 4px; }
+  .wl-table .wl-heavy { font-size: var(--fs-xs); }
+}
 .wl-table .wl-cell { position: relative; }  /* keeps its hidden label inside the scrolling table */

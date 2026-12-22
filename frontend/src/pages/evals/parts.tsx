@@ -132,7 +132,7 @@ export function TrendChart({ points, label }: { points: { term: string; avg: num
   const grid = [];
   for (let v = Math.ceil(lo); v <= hi; v++) grid.push(v);
   return (
-    <div className="trend-wrap">
+    <div className="trend-wrap" tabIndex={0} role="region" aria-label={`${label}, over the years`}>
       <svg viewBox={`0 0 ${W} ${H}`} className="trend" role="img" aria-label={`${label}: ${pts.map((p) => `${p.term} ${p.avg.toFixed(1)}`).join(", ")}`}>
         {grid.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 10} y={y(v) + 4} className="axis" textAnchor="end">{v} {words[v]}</text></g>)}
         {pts.length > 1 ? <polyline points={pts.map((p, i) => `${x(i)},${y(p.avg)}`).join(" ")} className="trend-line" /> : null}

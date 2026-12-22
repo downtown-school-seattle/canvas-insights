@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { remember } from "../../shell/Find";
-import { Loading, Notice, PageHead, Sheet } from "../../ui/basics";
+import { Figure, Figures, Loading, Notice, PageHead, Sheet } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { appName } from "../../lib/boot";
 
@@ -49,12 +49,12 @@ export default function Usage() {
               </table></div>}
         </Sheet>
         <h2 className="u-section-h">Is it working? The last {d.window_days} days</h2>
-        <div className="pr-grid">{Object.keys(AREAS).filter((a) => groups[a]).map((a) => (
+        {Object.keys(AREAS).filter((a) => groups[a]).map((a) => (
           <Sheet key={a} title={AREAS[a]}>
-            <dl className="outcomes">{groups[a].flatMap((o: any) => [<dt key={`t${o.measure}`}>{o.measure}</dt>,
-              <dd key={`d${o.measure}`}><strong>{o.value === null || o.value === undefined ? "–" : String(o.value)}</strong>{o.note ? <span className="u-muted u-small"> {o.note}</span> : null}</dd>])}</dl>
+            <Figures>{groups[a].map((o: any) => <Figure key={o.measure} value={o.value === null || o.value === undefined ? "–" : o.value}
+              label={<>{o.measure}{o.note ? <span className="u-fine"> ({o.note})</span> : null}</>} />)}</Figures>
           </Sheet>
-        ))}</div>
+        ))}
         <p className="u-fine">Counts only, never who: each person becomes a code that changes every week, so nobody's activity can be looked up. Outcomes come from the records Insights already keeps, over the last few months.</p>
       </div>
     </div>
