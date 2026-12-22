@@ -761,6 +761,35 @@ def demo_history():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/history")
 
 
+def _years_seed():
+    """Closed arrival and exit checklists from past years, for Over the years."""
+    st = app.extensions["request_store"]
+    if [d for d in st.all("transitions") if d.get("demo_years")]:
+        return
+    past = [("exit", "2024-11-08", 10, "Moving away"), ("exit", "2025-01-17", 9, "Academic fit"), ("arrival", "2025-01-06", 9, "Moving here"),
+            ("exit", "2025-03-21", 11, "Cost"), ("arrival", "2025-10-13", 10, "From another school"), ("exit", "2025-11-14", 9, "Social or emotional fit"),
+            ("exit", "2026-02-06", 12, "Moving away"), ("arrival", "2026-01-05", 11, "Moving here"), ("exit", "2026-10-30", 10, "Another school"),
+            ("arrival", "2026-11-02", 9, "From another school"), ("exit", "2026-12-04", 11, "")]
+    for n, (kind, day, grade, reason) in enumerate(past):
+        st.create("transitions", {"kind": kind, "student_id": 9500 + n, "student_name": f"Former student {n + 1}", "date": day, "note": "",
+                                  "reason": reason, "grade": grade, "status": "closed", "ticks": {}, "history": [], "demo_years": True,
+                                  "created_at": "", "created_by": "Avery Admin", "closed_at": "", "closed_by": "Avery Admin"})
+
+
+@app.route("/demo/transitions/years")
+def demo_transitions_years():
+    _years_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/transitions/years")
+
+
+@app.route("/demo/planner/ahead")
+def demo_planner_ahead():
+    _seed_curriculum()
+    sign_in(TEACHER_ID, "Avery Admin", "head@example.org")
+    session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
+    return redirect("/planner/ahead")
+
+
 @app.route("/demo/onboarding")
 def demo_onboarding():
     """A new teacher's checklist in Arrivals & exits."""

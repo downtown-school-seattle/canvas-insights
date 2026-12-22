@@ -98,6 +98,8 @@ GROUPS = [
          "Every change Insights made outside itself, in one list: when, who, and from which part (where its undo is).", True),
         ("/demo/onboarding", "Avery, an administrator", "New staff onboarding",
          "A new teacher's checklist in Arrivals & exits: what Insights sees in Canvas, a mentor, and 30/60/90-day check-ins.", True),
+        ("/demo/transitions/years", "Avery, an administrator", "Arrivals and exits over the years",
+         "Students who joined or left partway through each year, by grade and reason.", True),
         ("/demo/catalog", "Avery, an administrator", "Course catalog",
          "The program of studies from the 4-year planner's course list and Scope & sequence: print it as a PDF or share a link.", True),
         ("/demo/calendar", "Taylor, a teacher", "Test & project calendar",
@@ -129,6 +131,9 @@ GROUPS = [
         ("/demo/planner/admin", "Avery, an administrator", "4-year plans",
          "Each student's credits and where their plan stands. Filter for plans waiting for approval or seniors "
          "with requirements not covered.", True),
+        ("/demo/planner/ahead", "Avery, an administrator", "Looking ahead",
+         "Next year's and the year after's sections and teachers, from students' plans, and the graduation "
+         "requirements plans don't cover yet.", True),
         ("/demo/evals/reviewer", "A reviewer", "Course evaluations",
          "Courses opened this term, response counts, and results ready to review. Teachers see results only "
          "after a reviewer shares them.", True),

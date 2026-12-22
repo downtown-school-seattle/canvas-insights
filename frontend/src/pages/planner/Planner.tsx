@@ -15,6 +15,7 @@ import { Button, Labelled, Loading, Notice, PageHead, Select, Sheet, TextInput, 
 import { useConfirm } from "../../ui/overlay";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
+import { Ahead } from "./Ahead";
 import { PlanView } from "./Plan";
 import { LIST, fmt, when } from "./util";
 import "./planner-classic.css";
@@ -36,12 +37,13 @@ export default function Planner() {
   const tabs: [string, string][] = [];
   if (base.plan) tabs.push(["mine", "My plan"]);
   if (me.advisor) tabs.push(["students", "Students"], ["samples", "Sample plans"]);
-  if (me.editor) tabs.push(["setup", "Setup"]);
+  if (me.editor) tabs.push(["ahead", "Looking ahead"], ["setup", "Setup"]);
   const cur = tab === "student" ? (id?.startsWith("-") ? "samples" : "students") : (tabs.find((t) => t[0] === tab) || tabs[0] || [""])[0];
   const nav2 = tabs.length > 1 ? <nav className="u-tabs" aria-label="4-year plan">{tabs.map(([k, t]) => <Link key={k} to={`/planner/${k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}</nav> : null;
   if (tab === "student" && id && me.advisor) return wrap(<PlanView key={id} base={base} id={id} tabs={nav2} />);
   if (cur === "students") return wrap(<Students base={base} tabs={nav2} />);
   if (cur === "samples") return wrap(<Samples base={base} tabs={nav2} />);
+  if (cur === "ahead") return wrap(<Ahead tabs={nav2} school={base.school} />);
   if (cur === "setup") return wrap(<Setup key={JSON.stringify(base.rules).length + base.requirements.length} base={base} tabs={nav2} />);
   if (base.plan) return wrap(<PlanView base={base} id={String(base.plan.student.id)} tabs={nav2} />);
   return wrap(<><PageHead kicker="4-year plan" title="4-year plan" />{nav2}<p className="u-muted">{me.student

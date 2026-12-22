@@ -8,13 +8,14 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../lib/api";
 import { useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
-import { Button, Check, Labelled, Loading, Notice, PageHead, Progress, Sheet, Tag, TextArea, TextInput, cx, plural } from "../../ui/basics";
+import { Button, Check, Labelled, Loading, Notice, PageHead, Progress, Select, Sheet, Tag, TextArea, TextInput, cx, plural } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, type Person } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import { day } from "../requests/util";
+import { Years } from "./Years";
 import "./transitions.css";
 
 const LIST = "/api/transitions";
@@ -29,7 +30,7 @@ export default function Transitions() {
   const [panel, open, close] = usePanel();
   useEffect(() => { document.title = "Arrivals & exits · Insights"; remember("Arrivals & exits"); }, []);
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/transitions/${h}`, { replace: true }); }, [loc.hash, nav]);
-  const cur = tab === "case" ? "" : tab === "new" ? "new" : tab === "closed" ? "closed" : "open";
+  const cur = tab === "case" ? "" : tab === "new" ? "new" : tab === "closed" ? "closed" : tab === "years" ? "years" : "open";
   const cid = panel?.startsWith("case:") ? panel.slice(5) : null;
   if (tab === "case" && id) {
     return (
@@ -43,12 +44,12 @@ export default function Transitions() {
   const rows = (q.data?.cases || []).filter((c: any) => (cur === "closed") === (c.status === "closed"));
   return (
     <WithPanel panel={cid ? <CasePanel key={cid} id={cid} onClose={close} /> : null}>
-      <PageHead kicker="Arrivals & exits" title={cur === "new" ? "Start a checklist" : "Arrivals & exits"}
+      <PageHead kicker="Arrivals & exits" title={cur === "new" ? "Start a checklist" : cur === "years" ? "Over the years" : "Arrivals & exits"}
         actions={cur !== "new" ? <Button variant="primary" onClick={() => nav("/transitions/new")}>Start a checklist</Button> : null} />
       <nav className="u-tabs" aria-label="Arrivals & exits">
-        {[["open", "Open"], ["new", "Start a checklist"], ["closed", "Closed"]].map(([k, t]) => <Link key={k} to={`/transitions/${k === "open" ? "" : k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}
+        {[["open", "Open"], ["new", "Start a checklist"], ["closed", "Closed"], ["years", "Over the years"]].map(([k, t]) => <Link key={k} to={`/transitions/${k === "open" ? "" : k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}
       </nav>
-      {q.isPending ? <Loading /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : cur === "new" ? <NewChecklist /> : (
+      {q.isPending ? <Loading /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : cur === "new" ? <NewChecklist reasons={q.data.reasons || {}} /> : cur === "years" ? <Years /> : (
         <>
           <p className="tr-lede">A checklist for each student who joins or leaves partway through the year: Canvas classes, their advisor, plans and requests, and who needs to know. Steps tick themselves off as they're done in Insights.</p>
           <Sheet flush>
@@ -121,6 +122,9 @@ function Checklist({ id }: { id: string }) {
         <Progress value={done} max={c.steps.length} label={`${done} of ${c.steps.length} steps done`} />
         {allDone ? <Notice tone="ok">Everything that needs doing is done. Close the checklist when you're ready.</Notice> : null}
         {c.note ? <p className="tr-note">{c.note}</p> : null}
+        {c.reasons?.length ? <label className="u-row u-small tr-reason">Why
+          <Select auto value={c.reason || ""} disabled={closed} onChange={(v) => post({ reason: v }, "Saved")}
+            options={[["", "Not given"], ...c.reasons.map((r: string) => [r, r] as const)] as const} /></label> : null}
       </div>
       <ol className="tr-steps">
         {c.steps.map((s: any, i: number) => {
@@ -226,13 +230,14 @@ function Enrollments({ c, set }: { c: any; set: (c: any) => void }) {
   );
 }
 
-function NewChecklist() {
+function NewChecklist({ reasons }: { reasons: Record<string, string[]> }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [kind, setKind] = useState("arrival");
   const [who, setWho] = useState<Person | null>(null);
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   useUnsavedGuard((!!who || !!note) && !busy);
@@ -243,7 +248,7 @@ function NewChecklist() {
       <div className="u-stack tr-new">
         <fieldset className="tr-kinds"><legend className="u-label">Who</legend>
           {KINDS.map(([v, t, h]) => (
-            <label key={v} className={cx("tr-kind", kind === v && "on")}><input type="radio" name="tr-kind" checked={kind === v} onChange={() => { setKind(v); setWho(null); }} />
+            <label key={v} className={cx("tr-kind", kind === v && "on")}><input type="radio" name="tr-kind" checked={kind === v} onChange={() => { setKind(v); setWho(null); setReason(""); }} />
               <span><strong>{t}</strong><span className="u-muted u-small" style={{ display: "block" }}>{h}</span></span></label>
           ))}
         </fieldset>
@@ -253,6 +258,8 @@ function NewChecklist() {
             freeText={kind !== "exit" ? (t) => `Not in Canvas yet: use “${t}”` : undefined} /></div>
         <div className="u-form-grid">
           <Labelled label={kind === "exit" ? "Last day" : "First day"}>{(i) => <TextInput id={i} type="date" value={date} onChange={setDate} />}</Labelled>
+          {reasons[kind] ? <Labelled label="Why" hint="Optional. Counted in Over the years.">{(i) => <Select id={i} value={reason} onChange={setReason}
+            options={[["", "Not given"], ...reasons[kind].map((r: string) => [r, r] as const)] as const} />}</Labelled> : null}
         </div>
         <Labelled label="Notes" hint="Seen by the people who handle arrivals and exits." wide>{(i) => <TextArea id={i} rows={3} value={note} onChange={setNote} placeholder="Anything the others handling this should know: their last school, a family contact, records requested…" />}</Labelled>
         {problem ? <Notice tone="error">{problem}</Notice> : null}
@@ -260,7 +267,7 @@ function NewChecklist() {
           if (!who) { setProblem(kind === "staff" ? "Choose the person first." : "Choose the student first."); return; }
           setBusy(true);
           try {
-            const out = await api<any>(LIST, { kind, student_id: who.id, student_name: who.name, date, note });
+            const out = await api<any>(LIST, { kind, student_id: who.id, student_name: who.name, date, note, reason: kind === "staff" ? "" : reason });
             await qc.invalidateQueries({ queryKey: [LIST] });
             setBusy(false);
             nav(`/transitions/case/${out.id}`);

@@ -25,3 +25,13 @@
 .tr-kind { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; cursor: pointer; }
 .tr-kind.on { border-color: var(--ink-line); background: var(--ink-wash); }
 .tr-kind input { margin-top: 4px; accent-color: var(--ink); }
+
+/* Over the years */
+.tr-years-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.tr-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tr-reasons li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; }
+.tr-reason-n { font-variant-numeric: tabular-nums; }
+.tr-reason-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.tr-reason-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--graphite-soft); }
+.tr-reason { margin-top: 8px; gap: 8px; }
+.tr-years-pick { display: flex; margin-top: 8px; }

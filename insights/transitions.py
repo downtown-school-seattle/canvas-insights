@@ -362,7 +362,8 @@ def _staff_steps(doc: dict, ticked, today: date) -> list[dict]:
 
 def _public(doc: dict, full: bool = False) -> dict:
     out = {k: doc.get(k) for k in ("id", "kind", "student_id", "student_name", "date", "note", "status", "mentor",
-                                   "created_at", "created_by", "closed_at", "closed_by")}
+                                   "created_at", "created_by", "closed_at", "closed_by", "reason", "grade")}
+    out["reasons"] = REASONS.get(doc.get("kind", ""), [])
     if full:
         out["steps"] = steps(doc)
         out["history"] = list(reversed(doc.get("history") or []))[:40]
@@ -406,7 +407,7 @@ def list_cases():
             row["done"] = sum(1 for s in st if s["state"] == "done")
             row["of"] = len(st)
         out.append(row)
-    return jsonify({"cases": out, "blackbaud": _safe(_bb_on, False)})
+    return jsonify({"cases": out, "blackbaud": _safe(_bb_on, False), "reasons": REASONS})
 
 
 def _bb_on() -> bool:
@@ -443,6 +444,34 @@ def find_students():
     return jsonify({"students": sorted(found.values(), key=lambda p: p["name"].lower())[:15]})
 
 
+# Why a student joins or leaves mid-year (optional), for Over the years.
+REASONS = {"exit": ["Moving away", "Another school", "Cost", "Academic fit", "Social or emotional fit", "Health", "Other"],
+           "arrival": ["Moving here", "From another school", "Academic fit", "Social or emotional fit", "Other"]}
+
+
+def _grade_on(sid: int, day: date) -> int | None:
+    """The student's grade on a day, from their class year (if Insights knows it)."""
+    from .planner import STUDENTS
+
+    try:
+        cls = (_store().get(STUDENTS, str(sid)) or {}).get("class_of")
+    except StoreError:
+        cls = None
+    if not cls:
+        return None
+    start_month = ss.school().year_start_month
+    spring = day.year + (1 if day.month >= start_month else 0)
+    g = 12 - (int(cls) - spring)
+    return g if 6 <= g <= 12 else None
+
+
+def _reason(kind: str, value) -> str:
+    v = _text(value, 60)
+    if v and v not in REASONS.get(kind, []):
+        raise Refusal(400, "Choose one of the reasons.")
+    return v
+
+
 @bp.route("/api/transitions", methods=["POST"])
 @_guard
 def create():
@@ -468,6 +497,7 @@ def create():
             raise Refusal(409, f"{name} already has an open {({'arrival': 'arrival', 'exit': 'exit'}).get(kind, 'onboarding')} checklist.")
     me = _me()
     doc = {"kind": kind, "student_id": sid, "student_name": name, "date": str(day), "note": _text(body.get("note")),
+           "reason": _reason(kind, body.get("reason")), "grade": _grade_on(sid, day) if sid and kind != "staff" else None,
            "status": "open", "ticks": {}, "created_at": _now(), "created_by": me["name"], "created_by_id": me["id"]}
     doc["history"] = _log(doc, "Started the " + ({"arrival": "arrival", "exit": "exit"}).get(kind, "new staff") + " checklist")
     cid = _store().create(CASES, doc)
@@ -479,6 +509,31 @@ def _case(cid: str) -> dict:
     if not doc:
         raise Refusal(404, "That checklist is gone.")
     return doc
+
+
+@bp.route("/api/transitions/years")
+@_guard
+def over_the_years():
+    """Students joining and leaving mid-year, by school year, grade and reason (not staff)."""
+    from .planner import year_label, year_of
+
+    years: dict[int, dict] = {}
+    for d in _store().all(CASES):
+        if d.get("kind") not in ("arrival", "exit") or not d.get("date"):
+            continue
+        try:
+            day = date.fromisoformat(d["date"])
+        except ValueError:
+            continue
+        y = year_of(day)
+        row = years.setdefault(y, {"year": year_label(y), "arrival": 0, "exit": 0, "grades": {}, "reasons": {"arrival": {}, "exit": {}}})
+        row[d["kind"]] += 1
+        g = d.get("grade") or (_grade_on(int(d.get("student_id") or 0), day) if d.get("student_id") else None)
+        key = str(g) if g else "?"
+        row["grades"].setdefault(key, {"arrival": 0, "exit": 0})[d["kind"]] += 1
+        r = d.get("reason") or "Not given"
+        row["reasons"][d["kind"]][r] = row["reasons"][d["kind"]].get(r, 0) + 1
+    return jsonify({"years": [years[y] for y in sorted(years, reverse=True)], "reasons": REASONS})
 
 
 @bp.route("/api/transitions/<cid>")
@@ -523,6 +578,9 @@ def update(cid):
         if "note" in body and "tick" not in body:
             d["note"] = _text(body.get("note"))
             what.append("Changed the notes")
+        if "reason" in body:
+            d["reason"] = _reason(d.get("kind", ""), body.get("reason"))
+            what.append(f"Reason: {d['reason'] or 'none'}")
         if body.get("date"):
             try:
                 d["date"] = str(date.fromisoformat(str(body["date"])))

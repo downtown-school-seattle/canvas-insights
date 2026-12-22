@@ -12,3 +12,13 @@
 .pl-page .records li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .pl-page .below { margin-bottom: 16px; }
 .pl-page .list-rows { margin-bottom: 10px; }
+
+/* Looking ahead */
+.pl-ahead .pl-ahead-pick { margin: 18px 0 16px; }
+.pl-ahead .u-figures { margin-bottom: 18px; }
+.pl-ahead .pl-ahead-set { margin-bottom: 12px; }
+.pl-ahead .pl-ahead-code { color: var(--graphite-soft); }
+.pl-ahead-gaps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.pl-ahead-gaps li { padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.pl-ahead-gaps li:last-child { border-bottom: 0; padding-bottom: 0; }
+.pl-ahead-reqs { margin: 4px 0 0; color: var(--graphite-soft); }
