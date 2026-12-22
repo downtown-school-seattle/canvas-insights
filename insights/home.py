@@ -333,10 +333,10 @@ def data():
     me = _me()
     today = _today()
     items: list[dict] = []
-    from . import accommodations, canvas_tools, class_attendance, counseling, course_setup, disclosures, meetings, rollover, curriculum, eap, getting_started, records, recovery, rosters, transitions
+    from . import accommodations, canvas_tools, class_attendance, counseling, course_setup, disclosures, meetings, rollover, runbook, curriculum, eap, getting_started, records, recovery, rosters, transitions
 
     for part in (lambda: _requests(me["id"], today), recovery.home_items, eap.home_items, counseling.home_items,
-                 curriculum.home_items, rosters.home_items, getting_started.home_items, transitions.home_items, records.home_items, canvas_tools.home_items, class_attendance.home_items, rollover.home_items, course_setup.home_items, disclosures.home_items, meetings.home_items, accommodations.home_items,
+                 curriculum.home_items, rosters.home_items, getting_started.home_items, transitions.home_items, records.home_items, canvas_tools.home_items, class_attendance.home_items, rollover.home_items, course_setup.home_items, disclosures.home_items, meetings.home_items, accommodations.home_items, runbook.home_items,
                  lambda: _evals(me["id"]), lambda: _planner(me["id"])):
         try:
             items += part()

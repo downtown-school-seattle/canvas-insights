@@ -82,6 +82,12 @@ GROUPS = [
          "Connecting Blackbaud step by step, then Courses & rosters: Canvas's courses and class lists compared with "
          "Blackbaud, changed only where you tick a change. Recording planned absences in Blackbaud's attendance is off unless an admin turns it on (Setup, step 10).",
          True),
+        ("/demo/runbook", "Avery, an administrator", "School-year runbook",
+         "The jobs that come round every year, with who owns them and when: on owners' Home as they come due, in their "
+         "summary email and on the year ribbon, marked done for this year and carried to the next.", True),
+        ("/demo/handover", "Avery, an administrator", "Hand over work",
+         "When a colleague leaves or changes roles: everything Insights has them down for (advisees, plans, letters, "
+         "asks, duties, Canvas courses), ticked to move to someone else, and undone in one click.", True),
         ("/demo/onboarding", "Avery, an administrator", "New staff onboarding",
          "A new teacher's checklist in Arrivals & exits: what Insights sees in Canvas, a mentor, and 30/60/90-day check-ins.", True),
         ("/demo/catalog", "Avery, an administrator", "Course catalog",

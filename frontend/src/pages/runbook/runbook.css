@@ -1,0 +1,26 @@
+/* School-year runbook */
+.rb-list { list-style: none; margin: 0; padding: 0; }
+.rb-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; }
+.rb-row + .rb-row { border-top: 1px solid var(--rule); }
+.rb-row.s-done .rb-title, .rb-row.s-done .rb-date { color: var(--pencil); }
+.rb-row.editing { display: block; }
+.rb-date { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--graphite); padding-top: 1px; }
+.rb-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-title { font: 600 var(--fs-md)/1.35 var(--serif); }
+.rb-title .u-tag { font-family: var(--sans); margin-left: 4px; vertical-align: 1px; }
+.rb-notes { font-size: var(--fs-sm); color: var(--graphite); max-width: var(--measure); }
+.rb-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.rb-month + .rb-month { margin-top: 14px; }
+.rb-month-h { margin: 0 0 2px; font: 650 var(--fs-sm)/1.3 var(--sans); color: var(--pencil); }
+.rb-starter { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; columns: 2 320px; }
+.rb-starter li { break-inside: avoid; }
+.rb-starter .rb-date { display: inline-block; width: 56px; }
+.rb-archived > summary { cursor: pointer; color: var(--pencil); font-size: var(--fs-sm); }
+.rb-form { display: grid; gap: 8px; max-width: 640px; padding: 4px 0; }
+.rb-form-row { display: flex; gap: 16px; flex-wrap: wrap; }
+.rb-when { display: flex; gap: 6px; }
+.rb-when .u-select { width: auto; }
+.rb-owners { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+.rb-form-actions { display: flex; gap: 8px; }
+@media (max-width: 560px) { .rb-row { grid-template-columns: minmax(0, 1fr); } .rb-actions { justify-content: flex-start; } }
+.rb-row.s-next_year .rb-title, .rb-row.s-next_year .rb-date { color: var(--pencil); }

@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **School-year runbook and handing over work.** The jobs that come round
+  every year, with owners and dates: on owners' Home as they come due, in
+  the summary email and on the year ribbon, done for this year and carried
+  to the next (with a starter list for Insights' own yearly jobs). Hand over
+  work moves what Insights has someone down for (advisees, Settings lists,
+  support and recovery plans, absences, tests, asks, duties, letters if
+  ticked, and Canvas courses) to a colleague, each ticked, with one-click
+  undo that leaves anything changed since. *(Hudson)*
 - **Support meetings and accommodations at the start of term.** The student
   support team's weekly agenda gathers itself (attendance lines reached,
   support check-ins due, new plans and accommodations, students added by
