@@ -378,7 +378,10 @@ def _profile(sid: int):
     if v["support"] and on.get("support"):
         links.append({"href": "/support#student=" + str(sid), "text": "Grades and missing work (Student support)"})
     last_seen = _seen(sid, sections)
-    return jsonify({"last_seen": last_seen, "student": {"id": sid, "name": name, "email": email if broad else "",
+    from . import periods
+
+    now = periods.where_now(email) if email and periods.on() else None
+    return jsonify({"last_seen": last_seen, "now": now, "student": {"id": sid, "name": name, "email": email if broad else "",
                                 "class_of": pdoc.get("class_of") or _class_year(email),
                                 "advisor": adv.get("name", ""), "advisors": len(adv.get("ids") or [])},
                     "you": "advisor" if advisor else ("staff" if _broad(v) else "teacher"),

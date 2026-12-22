@@ -96,6 +96,19 @@ function Full({ id }: { id: string }) {
   );
 }
 
+const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+
+/** Where the student is right now, from today's class times in Blackbaud. */
+function Now({ n }: { n: any }) {
+  const where = (x: any) => [x.block ? (/^block/i.test(x.block) ? x.block : `Block ${x.block}`) : "", x.room ? `Room ${x.room}` : ""].filter(Boolean).join(", ");
+  let text: React.ReactNode;
+  if (n.state === "in") text = <><strong>In {n.course}</strong> until {hm(n.until)}{where(n) ? <span className="u-muted">. {where(n)}{n.teachers?.length ? `, with ${n.teachers.join(" and ")}` : ""}</span> : null}</>;
+  else if (n.state === "free") text = <>{n.first ? "Classes haven't started." : <strong>Between classes.</strong>} {n.first ? "First" : "Next"}: {n.course} at {hm(n.until)}{where(n) ? <span className="u-muted">, {where(n)}</span> : null}</>;
+  else if (n.state === "done") text = <>Done with classes for today.</>;
+  else text = <>No classes today.</>;
+  return <p className="pr-now"><span className="pr-now-k">Now</span> {text}</p>;
+}
+
 function kicker(d: any) {
   const s = d.student;
   return [s.class_of ? `Class of ${s.class_of}` : "", s.advisor ? `${s.advisors > 1 ? "Advisors" : "Advisor"}: ${s.advisor}` : "", d.you === "advisor" ? "Your advisee" : ""].filter(Boolean).join(". ");
@@ -106,6 +119,7 @@ function Profile({ id, d }: { id: string; d: any }) {
   return (
     <div className="u-stack">
       {d.classes.length ? <div className="pr-classes"><span className="u-fine">Now taking</span>{d.classes.map((c: any) => <span key={c.name} className="u-chip">{c.name}</span>)}</div> : null}
+      {d.now ? <Now n={d.now} /> : null}
       {d.last_seen && fresh ? <p className="u-small"><Tag tone="mark">New</Tag> {plural(fresh, "thing")} since you last looked, {day(d.last_seen)}.</p> : null}
       {d.links.length ? <p className="pr-links">{d.links.map((l: any) => <AppLink key={l.href} className="u-btn" href={l.href}>{l.text}</AppLink>)}</p> : null}
       <TermStrip sid={id} />

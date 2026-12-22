@@ -457,6 +457,11 @@ def _year_seed(today):
              {"name": "Spring break", "kind": "break", "start": f"{y + 1}-03-23", "end": f"{y + 1}-03-27"},
              {"name": "Final exams", "kind": "exams", "start": f"{y + 1}-06-08", "end": f"{y + 1}-06-12"},
              {"name": "Family conferences", "kind": "event", "start": f"{y}-10-16", "end": f"{y}-10-16"}]
+    for m in marks:  # the demo's today is always a school day, so Home shows a full day sheet
+        if m["kind"] == "break" and m["start"] <= today.isoformat() <= m["end"]:
+            length = date.fromisoformat(m["end"]) - date.fromisoformat(m["start"])
+            m["start"] = (today + timedelta(days=3)).isoformat()
+            m["end"] = (today + timedelta(days=3) + length).isoformat()
     try:
         settings_store.save("admins", {"year_marks": marks}, "Demo")
     except Exception:  # noqa: BLE001
@@ -475,6 +480,50 @@ def _year_seed(today):
                                                  "teachers": [], "students": ids, "items": part})
     with app.test_request_context():  # as if read from Canvas just now, so Home doesn't read the fake Canvas over it
         st.put(*workload.META, {**workload.meta(), "limit": 3, "read_at": workload._now(), "by": "Avery Admin", "courses": 9})
+    _periods_seed(today)
+
+
+def _periods_seed(today):
+    """Class times from the fake Blackbaud: Taylor's three classes and a full day for the demo's students,
+    read once as Home would read them, so the day sheet and profiles show where everyone is."""
+    from datetime import timedelta
+
+    from insights import periods
+    from tests.fake_sky import person, section
+
+    blackbaud_demo.seed(app, fake)
+    sky = app.extensions["sky"]
+    kids = {"Maya": "mayao28", "Theo": "theol27", "Jordan": "jordane28", "Priya": "priyar29", "Sam": "samw30"}
+    others = [  # (id, course, block, teacher, students)
+        (801, "Algebra 2", "Block 1", ("Riley", "Advisor"), ["Jordan", "Maya"]),
+        (802, "American Literature", "Block 4", ("Sam", "Rivera"), ["Jordan", "Priya"]),
+        (803, "Biology", "Block 6", ("Morgan", "Lee"), ["Jordan", "Sam"]),
+        (804, "Intensive: Design for Good", "Block 7", ("Avery", "Admin"), ["Jordan", "Theo", "Maya"]),
+        (805, "Spanish 3", "Block 2", ("Ines", "Park"), ["Jordan", "Priya"]),
+    ]
+    have = {sec["section"]["id"] for sec in sky.sections}
+    for sid, course, block, (tf, tl), studs in others:
+        if sid not in have:
+            roster = [person(7100 + sid, tf, tl, f"{tf.lower()}@example.org", leader=True)]
+            roster += [person(5000 + i, k, "Student", kids[k] + "@example.org") for i, k in enumerate(studs)]
+            sky.sections.append(section(sid, sid, course[:4].upper(), course, f"{course[:4].upper()}-1", 11, "1st Semester", roster))
+        sky.blocks[sid] = block
+    times = {"Block 1": ("08:15", "09:05"), "Block 2": ("09:15", "10:05"), "Block 3": ("10:20", "11:10"), "Block 4": ("11:20", "12:10"),
+             "Block 5": ("13:00", "13:50"), "Block 6": ("14:00", "14:50"), "Block 7": ("15:00", "15:45")}
+    rooms = {"Block 1": "112", "Block 2": "204", "Block 3": "Lab 2", "Block 4": "118", "Block 5": "204", "Block 6": "Lab 1", "Block 7": "Studio"}
+    meetings = []
+    for n in range(periods.AHEAD):
+        day = today + timedelta(days=n)
+        if n and day.weekday() >= 5:
+            continue
+        for sid, block in sky.blocks.items():
+            a, b = times[block]
+            meetings.append({"section_id": sid, "block_name": block, "room_name": rooms[block],
+                             "meeting_date": day.isoformat() + "T00:00:00+00:00",
+                             "start_time": f"1900-01-01T{a}:00-08:00", "end_time": f"1900-01-01T{b}:00-08:00"})
+    sky.meetings = meetings
+    with app.test_request_context():
+        periods.read("Demo")
 
 
 def _calendar_seed():

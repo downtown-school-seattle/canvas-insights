@@ -62,3 +62,5 @@
 .st-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 12px; }
 .u-panel.wide .pr-grid { grid-template-columns: 1fr; }
 .st-list-meta { color: var(--pencil); font-size: var(--fs-sm); }
+.pr-now { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--sheet)); border-radius: 0 6px 6px 0; font-size: var(--fs-md); }
+.pr-now-k { font: 650 var(--fs-xs)/1 var(--sans); color: var(--brand); margin-right: 6px; }

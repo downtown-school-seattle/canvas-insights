@@ -49,6 +49,23 @@ part they can use. It reads only what Insights keeps, never Canvas, so it
 opens at once; Student support is one click away and reads Canvas only when
 opened.
 
+**Today**, beside what's waiting, is the day on one sheet: the dates marked
+on the year ribbon, who's away from the person's classes, accommodated tests
+at their times and summatives due. With Blackbaud connected it's laid out by
+the person's **classes** at their times (block and room), with each away
+student, test and summative set under the class it belongs to (matched by
+course name; anything that doesn't match stays in its own list). The class in
+progress is marked **Now**. Class times are read from Blackbaud's schedule
+for the next two weeks with the school's reading connection, at most every
+six hours, when someone opens Home (the page doesn't wait for it). A student
+sees their own classes.
+
+**The year ribbon**, under the menu bar, shows the school year's weeks:
+terms (from Canvas), the breaks, exam weeks and events an Insights admin marks
+on **Settings → Insights admins → Dates on the year ribbon**, today, and how
+many summatives fall in each week. Staff can open the Test & project calendar
+at a week.
+
 **The menu bar** has the pages the person can use (grouped into **Support**,
 **Courses** and **Records** for those with many; links that don't fit on one
 line move into a **More** menu), then **Find**, the **bell**, **Refresh**,
@@ -157,6 +174,19 @@ Everyone has **Your settings** (their initials, top right):
 * **Lists and tables**: comfortable or compact.
 * Whether they get the summary email, and whether step-by-step guides open
   on involved pages.
+* **Calendar link**: a private address to subscribe to in Google Calendar
+  (**Add to Google Calendar**) or any calendar app, with the person's
+  accommodated tests, students away from their classes, summatives due, the
+  school's dates and, if they choose, their class times from Blackbaud. A
+  student's has their own tests, absences, due dates and classes. Student
+  names are left out (the calendar says "a student" and the class) unless
+  the person turns them on, since calendars are often shared and the link
+  works for anyone who has it. **Make a new link** stops the old one;
+  **Turn the link off** stops it altogether. Only a hash of the link is kept
+  as its key. Calendar apps check the link every few hours. If the school
+  already sends accommodated tests as Google Calendar invitations, tests
+  start unticked. An Insights admin can switch calendar links off for the
+  school (Settings → What Insights does here).
 
 Kept per person (`people_prefs`) and copied into the session, so pages are
 drawn with them by the server. Across Insights: one set of named colours,
@@ -711,6 +741,10 @@ percentage of graded work so far, which is close to Canvas's grade but doesn't
 weight assignment groups. Up to the last 20 weeks are shown, from the start of
 the student's current Canvas terms.
 
+With Blackbaud connected, **Now** says where the student is from today's
+class times: in which class (block, room and teacher) until when, between
+classes and where next, or done for the day.
+
 Staff who can open profiles can also go straight to a student from **Find**
 (Ctrl+K) on any page; it searches the same list.
 
@@ -1030,6 +1064,10 @@ see [BLACKBAUD.md](BLACKBAUD.md). Name the people who keep Canvas's courses
 in step (often the registrar) on **Settings → Courses & rosters**; they need
 a Canvas admin role, since changes are made with their own Canvas sign-in.
 
+* **Class times.** Home's day sheet and students' profiles use the next two
+  weeks of class meetings (times, blocks and rooms) from Blackbaud's
+  schedule, read with the school's connection at most every six hours.
+  Nothing is written to Blackbaud.
 * **Courses & rosters.** **Compare** reads a school year's classes from
   Blackbaud and the courses in the Canvas terms chosen on Setup, and lists
   what differs: courses and sections to create, students and teachers to

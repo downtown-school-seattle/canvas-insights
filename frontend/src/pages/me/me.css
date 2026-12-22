@@ -1,1 +1,7 @@
 .me-page .me-pick { max-width: 420px; }
+
+.me-feed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.me-feed-url { flex: 1 1 320px; min-width: 0; font: var(--fs-sm)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.me-feed-parts { margin: 14px 0 8px; display: grid; gap: 6px; }
+.me-feed-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.me-feed-names { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }

@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Class times from Blackbaud, and calendar links.** With Blackbaud
+  connected, Home's day sheet is laid out by your classes at their times,
+  with who's away, accommodated tests and what's due set under each class,
+  and the class in progress marked Now. A student's profile says where they
+  are right now. Class times are read from Blackbaud's schedule for the next
+  two weeks, at most every six hours. Everyone can make a private calendar
+  link in Your settings and add it to Google Calendar: accommodated tests,
+  students away, summatives due, the school's dates and (if chosen) class
+  times. Student names stay out of the calendar unless you turn them on.
+  *(Hudson)*
 - **Fix: a page's row of views no longer covers its first line.** The
   sliding underline added in the last change knocked the row out of place
   on every page with views (Scope & sequence, Support, the Scheduler and

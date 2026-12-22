@@ -29,6 +29,7 @@ class FakeSky(requests.adapters.BaseAdapter):
         self.students: list[dict] = []      # /v1/users/extended for base role 14 (students)
         self.repeat_marker = False          # Blackbaud's habit of repeating the marker user on the next page
         self.blocks: dict[int, str] = {}
+        self.meetings: list[dict] = []     # /v1/schedules/meetings with times; blocks alone otherwise
         self.refreshes = 0
 
     def _resp(self, request, status=200, body=None, headers=None):
@@ -114,6 +115,10 @@ class FakeSky(requests.adapters.BaseAdapter):
             return self._resp(request, 200, self.changed if q.get("last_modified") else self.sections)
         if path == "/v1/advisories/rosters":
             return self._resp(request, 200, self.advisories)
+        if path == "/v1/schedules/meetings" and self.meetings:
+            lo, hi = q["start_date"][0], (q.get("end_date") or q["start_date"])[0]
+            got = [m for m in self.meetings if lo <= m["meeting_date"][:10] <= hi]
+            return self._resp(request, 200, {"count": len(got), "value": got})
         if path == "/v1/schedules/meetings":
             return self._resp(request, 200, {"count": len(self.blocks), "value": [
                 {"section_id": sid, "block_name": b} for sid, b in self.blocks.items()]})
