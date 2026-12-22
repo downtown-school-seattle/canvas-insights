@@ -21,7 +21,7 @@ export function Reports({ date }: { date: (iso?: string) => string }) {
     const groups: Record<string, any[]> = {};
     d.rows.filter((x: any) => !x.ready).forEach((x: any) => (x.teachers.length ? x.teachers : ["No teacher listed"]).forEach((t: string) => { (groups[t] ||= []).push(x); }));
     const text = Object.keys(groups).sort().map((t) => `${t}\n${groups[t].map((x) => `- ${x.name}: ${d.fix.filter((k: string) => x.counts[k]).map((k: string) => `${x.counts[k]} ${d.labels[k].toLowerCase()}`).join("; ")}`).join("\n")}`).join("\n\n");
-    try { await navigator.clipboard.writeText(`Report cards, ${d.period}: what's left in Canvas\n\n${text}`.trim()); toast("Copied: a list by teacher of what's left."); } catch { toast("Your browser blocked copying.", { kind: "error" }); }
+    try { await navigator.clipboard.writeText(`Gradebook check, ${d.period}: what's left to grade in Canvas\n\n${text}`.trim()); toast("Copied: a list by teacher of what's left."); } catch { toast("Your browser blocked copying.", { kind: "error" }); }
   };
   return (
     <>

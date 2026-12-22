@@ -54,7 +54,7 @@ function Bell() {
   }, [open, list.data?.unread]);
   const n = useTween(count.data?.unread || 0);
   return (
-    <Popover open={open} onOpenChange={setOpen} label="Notifications" trigger={
+    <Popover open={open} onOpenChange={setOpen} label="Notifications" className="u-pop-inbox" trigger={
       <Button variant="quiet" icon className="u-bell" aria-label={`Notifications${n ? `: ${n} unread` : ""}`} title="What Insights told you lately">
         <I.Bell />{n ? <span className="u-bell-count" aria-hidden="true">{n < 10 ? n : "9+"}</span> : null}
       </Button>

@@ -74,14 +74,14 @@ export function Menu({ trigger, items, align = "start" }: { trigger: ReactNode; 
   );
 }
 
-export function Popover({ trigger, children, open, onOpenChange, align = "end", label }: {
-  trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?: (v: boolean) => void; align?: "start" | "end" | "center"; label?: string;
+export function Popover({ trigger, children, open, onOpenChange, align = "end", label, className }: {
+  trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?: (v: boolean) => void; align?: "start" | "end" | "center"; label?: string; className?: string;
 }) {
   return (
     <RPopover.Root open={open} onOpenChange={onOpenChange}>
       <RPopover.Trigger asChild>{trigger}</RPopover.Trigger>
       <RPopover.Portal>
-        <RPopover.Content className="u-pop" align={align} sideOffset={6} aria-label={label} collisionPadding={10}>{children}</RPopover.Content>
+        <RPopover.Content className={"u-pop" + (className ? " " + className : "")} align={align} sideOffset={6} aria-label={label} collisionPadding={10}>{children}</RPopover.Content>
       </RPopover.Portal>
     </RPopover.Root>
   );

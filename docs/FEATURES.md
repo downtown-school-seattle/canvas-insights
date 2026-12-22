@@ -333,7 +333,7 @@ Teachers open Insights from a course's menu in Canvas. Its tabs:
   with the median marked, on one scale for the whole table.
 - **Missing work** and **Blind spots**: paper work nobody marks missing,
   graded work with no due date, unpublished work past due.
-- **Report cards**: whether the gradebook is finished for a grading period.
+- **Gradebook check**: whether each Canvas gradebook is finished for a grading period (nothing turned in but ungraded, past due without a score, and so on). It checks Canvas before grades go anywhere; it isn't report cards.
 - **AI disclosures**: see [AI use disclosures](#ai-use-disclosures-on-assignments).
 
 Any view narrows to a grading period, a section, a differentiation tag,

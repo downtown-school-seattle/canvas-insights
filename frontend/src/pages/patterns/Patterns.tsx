@@ -50,6 +50,27 @@ function useCanvasPart(part: string) {
   return { q, refresh, busy };
 }
 
+const seenGrades = (w: (number | null)[]) => (w || []).filter((v): v is number => v !== null && v !== undefined);
+const gradeNow = (w: (number | null)[]) => seenGrades(w).pop() ?? null;
+
+/** Where the running grade is now, how far it moved over the eight weeks, and its shape. */
+function GradeChange({ week, change: given }: { week: (number | null)[]; change?: number | null }) {
+  const seen = seenGrades(week);
+  if (!seen.length) return <span className="u-fine">No graded work yet</span>;
+  // The same window as "What changed": now against two weeks ago.
+  const w = week || [], end = w.length - 1 - [...w].reverse().findIndex((v) => v !== null && v !== undefined);
+  const earlier = w.slice(Math.max(0, end - 2), end).find((v) => v !== null && v !== undefined) as number | undefined;
+  const now = seen[seen.length - 1], then = earlier ?? now, change = given ?? Math.round(now - then);
+  return (
+    <span className="pt-grade">
+      <span className="pt-grade-now">{Math.round(now)}%</span>
+      {earlier !== undefined || given != null ? <span className={"pt-grade-change" + (change <= -3 ? " is-down" : change >= 3 ? " is-up" : "")}>
+        {change === 0 ? "no change" : `${change > 0 ? "+" : "−"}${Math.abs(change)} pts`}<span className="u-fine"> in two weeks</span></span> : null}
+      <TermLine fit grades={week} label={`Running grade over the last eight weeks: ${seen.map((v) => Math.round(v) + "%").join(", ")}`} />
+    </span>
+  );
+}
+
 function Waiting() {
   return <><Loading label="Reading every current course from Canvas…" /><p className="u-muted u-small">The same read as Student support. The first time can take up to a minute.</p></>;
 }
@@ -69,7 +90,7 @@ function Changes() {
           tools={<Segmented label="Which way" small value={way} onChange={setWay} options={[["down", `Slipping (${all.filter((r) => r.way === "down").length})`], ["up", `Turning a corner (${all.filter((r) => r.way === "up").length})`]]} />}
           columns={[
             { key: "name", label: "Student", rowHeader: true, sort: (r: any) => r.name, render: (r: any) => <Who name={r.name} tone={r.way === "down" ? "amber" : "green"}><AppLink href={`/students/${r.sid}`}><Hl>{r.name}</Hl></AppLink></Who> },
-            { key: "line", label: "Running grade, 8 weeks", render: (r: any) => <TermLine grades={r.week} label={`Running grade over eight weeks: ${r.week.filter((v: any) => v !== null).join(", ")}`} /> },
+            { key: "line", label: "Running grade", sort: (r: any) => gradeNow(r.week) ?? -1, render: (r: any) => <GradeChange week={r.week} change={r.change} /> },
             { key: "why", label: "What changed", render: (r: any) => <ul className="pt-why">{r.reasons.map((x: string, i: number) => <li key={i}>{x}</li>)}
               {r.also.length ? <li className="u-fine">Also: {r.also.join("; ")}</li> : null}</ul> },
             { key: "size", label: "How much", num: true, sort: (r: any) => r.size, render: (r: any) => <span className="u-small">{Math.round(r.size)}</span> },

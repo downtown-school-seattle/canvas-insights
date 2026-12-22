@@ -1,3 +1,11 @@
 /* Patterns */
 .pt-why { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--fs-sm); max-width: 56ch; }
 .pt-read { margin-top: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* Running grade on Who's changing: the number first, then how far it moved, then its shape. */
+.pt-grade { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 2px 10px; justify-content: start; }
+.pt-grade-now { font: 600 var(--fs-xl)/1.1 var(--sans); font-variant-numeric: tabular-nums; }
+.pt-grade-change { font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--graphite-soft); white-space: nowrap; }
+.pt-grade-change .u-fine { font-weight: 400; }
+.pt-grade-change.is-down { color: var(--red); }
+.pt-grade-change.is-up { color: var(--green); }
+.pt-grade .u-termline { grid-column: 1 / -1; margin-top: 2px; }

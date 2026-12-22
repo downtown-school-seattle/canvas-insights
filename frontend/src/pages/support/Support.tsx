@@ -64,14 +64,14 @@ export default function Support() {
 
   return (
     <WithPanel panel={sid && d ? <StudentPanel key={sid} id={sid} d={d} date={date} onClose={close} /> : null}>
-      <PageHead kicker="Student support" title={sub === "tags" ? "Differentiation tags" : sub === "reports" ? "Report cards" : "Students"} actions={<>
+      <PageHead kicker="Student support" title={sub === "tags" ? "Differentiation tags" : sub === "reports" ? "Gradebook check" : "Students"} actions={<>
         {d ? <span className="u-fine" aria-live="polite">{refreshing ? "Refreshing… this reads every course" : `Updated ${new Date(d.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz })}`}</span> : null}
         <Button onClick={refresh} busy={refreshing && "Refreshing…"}>Refresh</Button>
       </>} />
       <nav className="u-tabs" aria-label="Student support">
         <Link to="/support" aria-current={sub === "students" ? "page" : undefined}>Students</Link>
         <Link to="/support/tags" aria-current={sub === "tags" ? "page" : undefined}>Differentiation tags</Link>
-        <Link to="/support/reports" aria-current={sub === "reports" ? "page" : undefined}>Report cards</Link>
+        <Link to="/support/reports" aria-current={sub === "reports" ? "page" : undefined}>Gradebook check</Link>
       </nav>
       {q.isPending ? <><Loading /><p className="u-muted u-small">Reading every current course from Canvas. The first time can take up to a minute.</p></>
         : q.error && !d ? <Notice tone="error">{(q.error as Error).message}</Notice>
@@ -95,6 +95,7 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const s of d.students) for (const f of s.flags) c[f.key] = (c[f.key] || 0) + 1; return c; }, [d]);
   if (!d.course_count) return <p className="sp-lede">No Canvas term is in progress today, so there are no current courses to show. Student support reads courses in terms whose dates cover today (never the Default Term).</p>;
   const flagged = d.students.filter((s) => s.flags.length).length;
+  const tagPrefix = sharedTagStart(d.tags);
   const rows = d.students.filter((s) => (!tag || s.tags.includes(tag)) && (!flag || s.flags.some((f) => f.key === flag)));
   return (
     <div className={cx(busy && "co-busy")}>
@@ -117,9 +118,9 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
           findText={(s) => `${s.name} ${s.tags.join(" ")}`} findLabel="Search students or tags" noun={["student", "students"]} empty="No students match."
           columns={[
             { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.flags.length ? "red" : undefined} toneLabel="flagged"><Hl>{s.name}</Hl><span className="u-fine" style={{ display: "block" }}>{plural(s.course_count, "course")}</span></Who> },
-            { key: "tags", label: "Tags", render: (s) => <span className="dtags">{s.tags.slice(0, s.tags.length > 3 ? 2 : 3).map((x) => <button key={x} type="button" className="dtag" title={`${x}: show only these students`} onClick={(e) => { e.stopPropagation(); setTag(x); }}>{x}</button>)}{s.tags.length > 3 ? <span className="dtag more" title={s.tags.slice(2).join("\n")}>+{s.tags.length - 2} more</span> : null}</span> },
-            { key: "grade", label: "Lowest grade", num: true, sort: (s) => (s.lowest_grade === null ? 999 : s.lowest_grade), render: (s) => <><span className={s.lowest_grade !== null && s.lowest_grade < t.low_grade ? "co-hot" : ""}>{pct(s.lowest_grade)}</span>{s.lowest_course ? <span className="u-fine" style={{ display: "block" }}>{s.lowest_course}</span> : null}</> },
-            { key: "missing", label: `Missing, ${t.window_days} days`, num: true, sort: (s) => s.recent_missing * 1000 + s.missing, render: (s) => <span className={s.recent_missing >= t.missing ? "co-hot" : s.recent_missing ? "" : "u-muted"}>{s.recent_missing}</span> },
+            { key: "tags", label: "Tags", className: "sp-c-tags", render: (s) => <span className="dtags">{s.tags.slice(0, s.tags.length > 3 ? 2 : 3).map((x) => <button key={x} type="button" className="dtag" title={`${x}: show only these students`} onClick={(e) => { e.stopPropagation(); setTag(x); }}>{x.slice(tagPrefix.length)}</button>)}{s.tags.length > 3 ? <span className="dtag more" title={s.tags.slice(2).join("\n")}>+{s.tags.length - 2} more</span> : null}</span> },
+            { key: "grade", label: "Lowest grade", num: true, className: "sp-c-grade", sort: (s) => (s.lowest_grade === null ? 999 : s.lowest_grade), render: (s) => <><span className={s.lowest_grade !== null && s.lowest_grade < t.low_grade ? "co-hot" : ""}>{pct(s.lowest_grade)}</span>{s.lowest_course ? <span className="u-fine" style={{ display: "block" }}>{s.lowest_course}</span> : null}</> },
+            { key: "missing", label: `Missing (${t.window_days} days)`, num: true, className: "sp-c-missing", sort: (s) => s.recent_missing * 1000 + s.missing, render: (s) => <span className={s.recent_missing >= t.missing ? "co-hot" : s.recent_missing ? "" : "u-muted"}>{s.recent_missing}</span> },
             { key: "concern", label: "Concern", sort: (s) => s.concern * 1000 + (101 - (s.lowest_grade === null ? 101 : s.lowest_grade)),
               render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className="flag" title={`${f.label}: ${f.courses.join(", ")}`}>{f.label}{f.courses.length > 1 ? ` ×${f.courses.length}` : ""}</span>)}</span> : <span className="u-muted u-small">No flags</span> },
           ]} />
@@ -127,6 +128,16 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
       <p className="u-fine">Sorted by concern when you choose Concern: a low grade, low summative average, missing work or nothing turned in counts three times as much as scores dropping or late work, and more courses count more; ties go to the lower grade. Flags use the same rules as the course view, in each course's current grading period.</p>
     </div>
   );
+}
+
+/** The start every tag shares, up to a ": " ("DTS Managed 1: Ac: "), so chips show the part that differs.
+ * The full tag stays in each chip's tooltip and in the tag filter. */
+function sharedTagStart(tags: string[]): string {
+  if (tags.length < 2) return "";
+  let p = tags[0];
+  for (const t of tags) { while (p && !t.startsWith(p)) p = p.slice(0, -1); }
+  const cut = p.lastIndexOf(": ");
+  return cut > 0 ? p.slice(0, cut + 2) : "";
 }
 
 function StudentPanel({ id, d, date, onClose }: { id: string; d: SupportData; date: (iso?: string) => string; onClose: () => void }) {

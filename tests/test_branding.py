@@ -214,3 +214,24 @@ def test_the_schools_name_for_insights_names_pages(admin, cmap_app):
     with cmap_app.test_request_context():
         assert spa._app_name() == "Compass"
     assert "{{ app_name or 'Insights' }}</title>" in (Path(spa.__file__).parent / "templates" / "spa.html").read_text()
+
+
+def test_second_color_takes_any_color_and_is_shaded_to_stand_out():
+    assert branding.check_accent("") == ""
+    assert branding.check_accent("FC3") == "#ffcc33"   # light gold is fine: it's never text
+    with pytest.raises(settings_store.Invalid):
+        branding.check_accent("gold")
+    day, night = branding.accent_shades("#ffcc33")
+    assert branding._ratio(day, branding.LIGHT_SHEET) >= 3 and branding._ratio(night, branding.DARK_SHEET) >= 3
+    dark_navy = "#14213d"
+    d2, n2 = branding.accent_shades(dark_navy)
+    assert d2 == dark_navy and branding._ratio(n2, branding.DARK_SHEET) >= 3
+
+
+def test_second_color_reaches_the_theme(admin, cmap_app):
+    assert admin.post("/api/settings/admins", {"values": {"accent_color": "#ffcc33"}}).status_code == 200
+    css = admin.get("/school/theme.css").get_data(as_text=True)
+    day, night = branding.accent_shades("#ffcc33")
+    assert f"--accent: {day}" in css and f"--accent: {night}" in css and "--accent-wash" in css
+    assert admin.post("/api/settings/admins", {"values": {"accent_color": ""}}).status_code == 200
+    assert "--accent" not in admin.get("/school/theme.css").get_data(as_text=True)

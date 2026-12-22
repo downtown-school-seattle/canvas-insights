@@ -25,7 +25,7 @@ hours). More in [Trying the demo](docs/DEMO.md).
   each assignment.
 - **Missing work** and **blind spots** (paper work nobody marks missing,
   graded work with no due date, unpublished work past due).
-- **Report cards:** whether the gradebook is finished for a grading period.
+- **Gradebook check:** whether each Canvas gradebook is finished for a grading period.
 - **Setup:** the school's checklist for getting the course ready, with the
   items Canvas can show ticked by themselves.
 - **AI disclosures:** who has filled in the school's AI use disclosure for

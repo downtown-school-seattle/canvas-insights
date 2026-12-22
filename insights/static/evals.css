@@ -8,7 +8,7 @@
   --neg2: #a3241d;
   --neg1: #e2907f;
   --neutral: #d9d9d3;
-  --pos1: #8fb0da;
+  --pos1: color-mix(in srgb, var(--ink) 42%, var(--sheet)); /* a lighter step of the school colour, so agree reads as one hue */
   --pos2: var(--ink);
 }
 .evals .sw.neg2, .evals .seg.neg2 { background: var(--neg2); }

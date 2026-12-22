@@ -28,7 +28,7 @@
 .cc-answers dt:first-child { margin-top: 0; }
 .cc-answers dd { margin: 0; white-space: pre-wrap; max-width: 75ch; }
 .cc-recs { list-style: none; margin: 0; padding: 0; display: grid; }
-.cc-recs li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.cc-recs li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--rule); }
 .cc-recs li:first-child { border-top: 0; }
 .cc-recs li > div { flex: 1 1 220px; }
 .cc-note { flex-basis: 100%; margin: 0; padding: 8px 10px; background: var(--paper-deep); border-radius: 7px; font-size: var(--fs-md); }
@@ -54,7 +54,7 @@
 .cc-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cc-settings > summary { cursor: pointer; padding-bottom: 14px; }
 .cc-starts { list-style: none; margin: 0; padding: 0; display: grid; }
-.cc-starts li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
+.cc-starts li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
 .cc-starts li:first-child { border-top: 0; }
 .cc-bq-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 12px; }
 .cc-bq { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: 10px; }

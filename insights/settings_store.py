@@ -512,6 +512,12 @@ def _brand_color(v):
     return check_color(v)
 
 
+def _accent_color(v):
+    from .branding import check_accent
+
+    return check_accent(v)
+
+
 def _logo_link(v):
     from .branding import check_link
 
@@ -583,6 +589,7 @@ FIELDS: dict[str, Field] = {
     "menu_label": Field("admins", "What Insights is called", _required_text(40)),
     "year_start_month": Field("admins", "School year starts in", _int(1, 12)),
     "brand_color": Field("admins", "School color", lambda v: _brand_color(v)),
+    "accent_color": Field("admins", "Second color", lambda v: _accent_color(v)),
     "logo_source": Field("admins", "Logo", _choice("", "upload", "link")),
     "logo_link": Field("admins", "Logo's web address", lambda v: _logo_link(v)),
     "counseling_parts": Field("counseling", "Parts in use", lambda v: _parts(v), lambda v: tuple(_parts(v)), list),

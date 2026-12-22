@@ -106,6 +106,8 @@ class SchoolSettings:
     # edge of every page, printed document and email. Empty keeps Insights'
     # own blue. Must be dark enough to read white text on (4.5:1).
     brand_color: str = ""
+    # A second school color (optional): marks today, this week and what's new. Never text.
+    accent_color: str = ""
     # Where the logo comes from: "" (none), "upload" (a file uploaded on the
     # Settings page) or "link" (copied from logo_link, a web address).
     logo_source: str = ""

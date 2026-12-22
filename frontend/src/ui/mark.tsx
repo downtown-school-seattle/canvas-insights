@@ -25,17 +25,26 @@ export function Who({ name, tone, toneLabel, children }: { name: string; tone?: 
 }
 
 /** The term so far, small: the running grade as a line, absences as dots. */
-export function TermLine({ grades, absent, low, label }: { grades: (number | null)[]; absent?: number[]; low?: number; label: string }) {
+/** `fit`: scale to this student's own range (at least 10 points tall) instead of 0–100%, so a change shows. */
+export function TermLine({ grades, absent, low, label, fit }: { grades: (number | null)[]; absent?: number[]; low?: number; label: string; fit?: boolean }) {
   const W = 96, H = 22, n = grades.length;
   if (n < 2) return null;
+  const seen = grades.filter((v): v is number => v !== null && v !== undefined);
+  let lo = 0, hi = 100;
+  if (fit && seen.length) {
+    lo = Math.min(...seen); hi = Math.max(...seen);
+    const pad = Math.max(0, 10 - (hi - lo)) / 2;
+    lo = Math.max(0, lo - pad); hi = Math.min(100, hi + pad);
+    if (hi - lo < 10) { if (lo === 0) hi = 10; else lo = hi - 10; }
+  }
   const x = (i: number) => 2 + (i / (n - 1)) * (W - 4);
-  const y = (v: number) => 2 + (1 - Math.max(0, Math.min(100, v)) / 100) * (H - 9);
+  const y = (v: number) => 2 + (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (H - 9);
   let d = "";
   grades.forEach((v, i) => { if (v !== null && v !== undefined) d += `${d ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; });
   const last = [...grades].reverse().find((v) => v !== null && v !== undefined) as number | undefined;
   return (
     <svg className="u-termline" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
-      {low ? <line x1={0} x2={W} y1={y(low)} y2={y(low)} className="low" /> : null}
+      {low && low >= lo && low <= hi ? <line x1={0} x2={W} y1={y(low)} y2={y(low)} className="low" /> : null}
       <path d={d} className={last !== undefined && low && last < low ? "line low-now" : "line"} />
       {(absent || []).map((a, i) => (a ? <circle key={i} cx={x(i)} cy={H - 2.5} r={Math.min(2.5, 1.2 + a * 0.4)} className="abs" /> : null))}
     </svg>

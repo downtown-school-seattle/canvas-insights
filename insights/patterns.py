@@ -153,14 +153,17 @@ def changes(school, today: date) -> list[dict]:
         w = student_weeks(rec, n)
         down, up, why_down, why_up = 0.0, 0.0, [], []
         now_pct, then_pct = w["pct"][n - 1], w["pct"][n - 1 - RECENT] if n > RECENT else None
+        change = None
         if now_pct is not None and then_pct is not None:
             d = now_pct - then_pct
+            # Said in whole points from the grades as shown, so "81% to 84%" is "3 points".
+            change = round(now_pct) - round(then_pct)
             if d <= -2:
                 down += -d * 1.5
-                why_down.append(f"Running grade down {abs(d):.0f} points in two weeks ({then_pct:.0f}% to {now_pct:.0f}%)")
+                why_down.append(f"Running grade down {abs(change)} points in two weeks ({round(then_pct)}% to {round(now_pct)}%)")
             elif d >= 2:
                 up += d * 1.5
-                why_up.append(f"Running grade up {d:.0f} points in two weeks ({then_pct:.0f}% to {now_pct:.0f}%)")
+                why_up.append(f"Running grade up {change} points in two weeks ({round(then_pct)}% to {round(now_pct)}%)")
         r_wk, b_wk = _mean(w["week"][i] for i in recent), _mean(w["week"][i] for i in before)
         if r_wk is not None and b_wk is not None:
             d = r_wk - b_wk
@@ -188,7 +191,7 @@ def changes(school, today: date) -> list[dict]:
             way = "down" if down >= up else "up"
             out.append({"sid": sid, "name": rec.get("name", ""), "way": way, "size": round(max(down, up), 1),
                         "reasons": why_down if way == "down" else why_up, "also": why_up if way == "down" else why_down,
-                        "week": [None if v is None else round(v) for v in w["pct"][-8:]]})
+                        "week": [None if v is None else round(v) for v in w["pct"][-8:]], "change": change})
     return sorted(out, key=lambda r: -r["size"])
 
 
