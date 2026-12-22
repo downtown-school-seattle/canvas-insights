@@ -47,6 +47,7 @@ export function AdminsArea({ area }: { area: any }) {
         </fieldset>
         <AutoSave area={area.key} values={msgs} />
       </Section>
+      <SlackSection />
       <Section title="Links to pages" hint="Copy link, at the top of every page, copies a link to that page that opens inside Canvas, to send to a colleague. They see the page only if they could already open it.">
         <Text label="Insights' link in Canvas (usually found on its own)" type="url" placeholder="https://…/accounts/1/external_tools/123?launch_type=global_navigation"
           hint="Insights learns this the first time someone opens it from Canvas's left-hand menu. If Copy link doesn't appear, open Insights from that menu, copy the address from the browser's address bar, and paste it here."
@@ -323,5 +324,56 @@ function StillCurrent({ setD }: { setD: (d: any) => void }) {
         </li>) : <li className="muted">No current student by that name.</li>}</ul> : null}
       </div> : null}
     </details>
+  );
+}
+
+// Slack: connect the school's workspace with a bot token from an app made from Insights' manifest.
+function SlackSection() {
+  const qc = useQueryClient();
+  const q = useQuery<any>({ queryKey: ["/api/slack"] });
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState("");
+  const confirm = useConfirm();
+  const tokenId = useId();
+  const send = async (body: any, doing: string, said: string) => {
+    setBusy(doing);
+    try { qc.setQueryData(["/api/slack"], await api<any>("/api/slack", body)); toast(said); setToken(""); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); }
+    finally { setBusy(""); }
+  };
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); toast("Manifest copied."); } catch { toast("Select the text and copy it.", { kind: "error" }); }
+  };
+  if (q.isPending) return <Section title="Slack"><Loading /></Section>;
+  if (q.error) return null;
+  const s = q.data;
+  return (
+    <Section title="Slack" hint="Staff can get what reaches their notification bell as Slack messages too, or instead of email. Each person chooses on Your settings; students are never sent Slack messages. Insights finds people in Slack by the email Canvas has for them.">
+      {s.connected ? <>
+        {s.failing ? <Notice tone="error">Slack has stopped accepting messages from Insights: {s.failing} Connect it again with a new token.</Notice> : null}
+        <p>Connected to <strong>{s.team}</strong>{s.by ? <> by {s.by}</> : null}{s.at ? <>, {new Date(s.at).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</> : null}.</p>
+        <p className="slack-actions">
+          <Button busy={busy === "test"} onClick={() => send({ test: true }, "test", "Sent. Look for it in Slack.")}>Send me a test message</Button>
+          <Button variant="quiet" busy={busy === "off"} onClick={async () => {
+            if (await confirm({ title: "Disconnect Slack?", body: "Nobody gets Slack messages from Insights until it's connected again. Email and Canvas messages carry on.", yes: "Disconnect" }))
+              send({ disconnect: true }, "off", "Slack disconnected.");
+          }}>Disconnect</Button>
+        </p>
+      </> : null}
+      {!s.connected || s.failing ? <>
+        <ol className="slack-steps">
+          <li>In Slack, go to <a href="https://api.slack.com/apps?new_app=1" target="_blank" rel="noopener noreferrer">api.slack.com/apps</a>, choose <strong>Create New App</strong>, then <strong>From a manifest</strong>, and pick your workspace.</li>
+          <li>Paste this manifest (it asks only to send messages and to find people by email), then <strong>Create</strong>.
+            <pre className="slack-manifest" tabIndex={0}>{s.manifest}</pre>
+            <Button size="small" onClick={() => copy(s.manifest)}>Copy the manifest</Button></li>
+          <li>Choose <strong>Install to Workspace</strong> and allow it. A Slack admin may need to approve it.</li>
+          <li>Under <strong>OAuth &amp; Permissions</strong>, copy the <strong>Bot User OAuth Token</strong> (it starts with xoxb-) and paste it here.</li>
+        </ol>
+        <div className="field"><label htmlFor={tokenId}>Bot User OAuth Token</label>
+          <div className="slack-token"><input id={tokenId} type="password" autoComplete="off" spellCheck={false} placeholder="xoxb-…" value={token} onChange={(e) => setToken(e.target.value.trim())} />
+            <Button busy={busy === "connect"} disabled={!token} onClick={() => send({ token }, "connect", "Slack connected.")}>Connect Slack</Button></div>
+          <p className="hint">Kept encrypted. Insights only ever sends direct messages from the app.</p></div>
+      </> : null}
+    </Section>
   );
 }

@@ -174,6 +174,8 @@ Everyone has **Your settings** (their initials, top right):
 * **Lists and tables**: comfortable or compact.
 * Whether they get the summary email, and whether step-by-step guides open
   on involved pages.
+* **Slack** (once an admin connects it): notices in Slack and by email, in
+  Slack instead of email, or not in Slack.
 * **Calendar link**: a private address to subscribe to in Google Calendar
   (**Add to Google Calendar**) or any calendar app, with the person's
   accommodated tests, students away from their classes, summatives due, the
@@ -602,6 +604,19 @@ a daily summary email for staff (sent by the nightly job; see
   summary email, for fewer messages (only while the summary is on).
   Updates, cancellations and a coordinator's Remind button always go right
   away.
+
+**Slack.** An Insights admin can connect the school's Slack workspace under
+Settings → Insights admins → **Slack**: make a Slack app from the manifest
+Insights shows (it asks only to send messages and to look people up by
+email), install it, and paste its bot token (kept encrypted). Then staff get
+what reaches their notification bell as a direct message from the app too.
+Each person chooses on Your settings: **Slack and email** (the default),
+**Slack instead of email** (email only when Slack can't reach them), or **No
+Slack**. People are found in Slack by the email Canvas has for them; someone
+not found is told on Your settings and keeps getting email. Students are
+never sent Slack messages. If Slack stops accepting the token (the app was
+removed), Settings says so and messages go by email until it's connected
+again.
 
 Teachers can also set Canvas's own notification preferences for
 conversation messages (right away, daily, weekly) under Account →

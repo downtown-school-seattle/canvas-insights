@@ -20,6 +20,8 @@ get one message per request rather than one per class.
   right away, so nobody is left uninformed.
 - Updates, cancellations and a coordinator's Remind button always go right
   away: someone chose to send them.
+- Once an admin connects Slack (slack.py), staff can also get notices as
+  Slack messages, or get them in Slack instead of email.
 """
 
 from __future__ import annotations
@@ -49,8 +51,9 @@ def first_right_away() -> bool:
 INBOX = "inbox"          # what each person was told, for the bell in the menu bar
 
 
-def log(people, subject: str, body: str) -> None:
-    """Keep a copy of a notice for each person's notifications panel (best effort)."""
+def log(people, subject: str, body: str, slack: bool = True) -> None:
+    """Keep a copy of a notice for each person's notifications panel (best
+    effort), and send it in Slack to those who chose Slack and email."""
     import re
 
     from .mail import now_iso
@@ -64,6 +67,10 @@ def log(people, subject: str, body: str) -> None:
                                  "link": (link or "").rstrip(").,")[:500], "from": me, "at": now_iso(), "read": False})
     except (StoreError, RuntimeError, KeyError) as e:
         current_app.logger.info("couldn't keep a copy for the notifications panel: %s", e)
+    if slack:
+        from . import slack as slack_
+
+        slack_.also(people, subject, body)
 
 
 def send(client: CanvasClient, recipients, subject: str, body: str, course_id: int | None = None,
@@ -162,8 +169,18 @@ def deliver(client: CanvasClient, msgs: list[tuple[int, str, str, int | None]]) 
     """Tell staff: (person id, subject, body, course id) each. By email where
     possible, otherwise a Canvas message. Returns who was told."""
     msgs = [(int(p), sub, body, cid) for p, sub, body, cid in msgs if str(p or "").isdigit()]
+    # People who chose Slack instead of email hear there first; anyone Slack can't reach falls back as usual.
+    from . import slack
+
+    slacked: set[int] = set()
+    if slack.on():
+        slacked = slack.send_many([(p, sub, body) for p, sub, body, _ in msgs if slack.choice(p) == "slack"])
+        for p, sub, body, _ in msgs:
+            if p in slacked:
+                log([p], sub, body, slack=False)
+    msgs = [m for m in msgs if m[0] not in slacked]
     emailed = _queue_emails([(p, sub, body) for p, sub, body, _ in msgs])
-    told = [p for p, *_ in msgs if p in emailed]
+    told = [*slacked, *(p for p, *_ in msgs if p in emailed)]
     # The same words to several people is one Canvas call (each still gets their own copy).
     same: dict[tuple, list[int]] = {}
     for p, sub, body, cid in msgs:
