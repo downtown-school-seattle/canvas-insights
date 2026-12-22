@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../lib/api";
-import { Button, Check, Loading, Notice, Progress, Sheet, Tag, plural } from "../../ui/basics";
+import { Button, Check, Loading, Notice, Progress, Sheet, Tag, plural, Help } from "../../ui/basics";
 import { toast } from "../../ui/toast";
 
 type SetupData = { on: boolean; focus?: boolean; done: number; total: number; due?: string;
@@ -76,7 +76,7 @@ export function Disclosures({ id }: { id: string }) {
   };
   return (
     <>
-      <p className="co-lede">Students fill in the school's form at the bottom of the assignment in Canvas, and a copy goes into SpeedGrader as their comment. Choose who to remind; anyone who submits without one is ticked already.</p>
+      <p className="co-lede"><Help text={`Students fill in the school's form at the bottom of the assignment in Canvas, and a copy goes into SpeedGrader as their comment. Choose who to remind; anyone who submits without one is ticked already.`} /></p>
       <details className="u-sheet co-pick" open={!n}>
         <summary className="u-sheet-h">{n ? `Assignments that ask for one (${n})` : "Choose assignments that ask for one"}</summary>
         <div className="u-sheet-body u-stack">

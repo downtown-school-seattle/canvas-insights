@@ -47,7 +47,16 @@ export type Column<R> = {
   /** Row header (the thing each row is about). */
   rowHeader?: boolean;
   className?: string;
+  /** Leave out on phones (a column that repeats what the rows already say). */
+  phone?: false;
 };
+
+const labelText = (l: ReactNode) => (typeof l === "string" || typeof l === "number" ? String(l) : "");
+
+/** A number cell: a zero is a quiet dash (read as 0), so the real counts stand out. */
+function numCell(v: ReactNode): ReactNode {
+  return v === 0 || v === "0" ? <span className="u-zero"><span aria-hidden="true">–</span><span className="u-hide">0</span></span> : v;
+}
 
 const FindCtx = createContext("");
 /** Text with the current find words highlighted. */
@@ -80,6 +89,10 @@ export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, fi
   /** Load what opening this row needs, when the pointer rests on it. */
   prefetch?: (r: R) => void;
 }) {
+  // Wider tables become stacked rows on phones; a table of a few counts sizes to fit.
+  const stack = columns.length >= 4 || (columns.length === 3 && !columns.every((c) => c.rowHeader || c.num));
+  const fit = columns.length <= 4 && columns.every((c) => c.rowHeader || c.num);
+  const phoneCounts = columns.every((c) => c.rowHeader || c.num || c.phone === false);
   const [params, setParams] = useSearchParams();
   const [storedQ, setStoredQ] = useStored(`table:${id}:q`, "");
   const [storedSort, setStoredSort] = useStored<{ key: string; dir: 1 | -1 } | null>(`table:${id}:sort`, null);
@@ -175,19 +188,31 @@ export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, fi
           {findText ? <SearchBox value={q} onChange={setQ} label={findLabel} onKeyDown={onKey} /> : null}
           {tools}
           {waiting ? <button type="button" className="u-updates" onClick={() => take(waiting)}>Updates: show them</button> : null}
+          {stack && columns.some((c) => c.sort) ? (
+            <label className="u-phone-sort">
+              <span className="u-hide">Sort by</span>
+              <select value={sort ? `${sort.dir === -1 ? "-" : ""}${sort.key}` : ""} onChange={(e) => { const v = e.target.value; setSort(v ? { key: v.replace(/^-/, ""), dir: v.startsWith("-") ? -1 : 1 } : null); }}>
+                <option value="">Sort: as listed</option>
+                {columns.filter((c) => c.sort && labelText(c.label)).flatMap((c) => [
+                  <option key={c.key} value={c.key}>{`Sort: ${labelText(c.label)}${c.num ? ", low first" : ""}`}</option>,
+                  <option key={`-${c.key}`} value={`-${c.key}`}>{`Sort: ${labelText(c.label)}${c.num ? ", high first" : ", Z to A"}`}</option>,
+                ])}
+              </select>
+            </label>
+          ) : null}
           <span className="u-table-count">{filtered.length === rows.length ? plural(rows.length, noun[0], noun[1]) : `${filtered.length} of ${plural(rows.length, noun[0], noun[1])}`}</span>
         </div>
       ) : null}
       {filtered.length ? (
         <div className="u-table-wrap" onPointerEnter={() => { over.current = true; }} onPointerLeave={() => { over.current = false; if (waiting) take(waiting); }}>
           {waiting && !(findText || tools) ? <button type="button" className="u-updates floating" onClick={() => take(waiting)}>Updates: show them</button> : null}
-          <table className="u-table" tabIndex={onOpen ? 0 : undefined} onKeyDown={onKey} aria-label={caption}>
+          <table className={cx("u-table", stack && "u-stack-phone", fit && "u-table-fit", phoneCounts && "u-phone-counts")} tabIndex={onOpen ? 0 : undefined} onKeyDown={onKey} aria-label={caption}>
             <thead>
               <tr>
                 {columns.map((c) => {
                   const on = sort?.key === c.key;
                   return (
-                    <th key={c.key} scope="col" className={cx(c.num && "num", c.className)} aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}>
+                    <th key={c.key} scope="col" className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)} aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}>
                       {c.sort ? (
                         <button type="button" onClick={() => setSort(on ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })}>
                           {c.label}<span aria-hidden="true">{on ? (sort!.dir === 1 ? "↑" : "↓") : ""}</span>
@@ -213,8 +238,8 @@ export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, fi
                       if (selected) onOpen(r); else withSubjectMotion(head, () => onOpen(r));
                     } : undefined}>
                     {columns.map((c) => c.rowHeader
-                      ? <th key={c.key} scope="row" className={cx(c.num && "num", c.className)}>{c.render(r)}</th>
-                      : <td key={c.key} className={cx(c.num && "num", c.className)}>{c.render(r)}</td>)}
+                      ? <th key={c.key} scope="row" className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)}>{c.render(r)}</th>
+                      : <td key={c.key} data-label={labelText(c.label) || c.srLabel || ""} className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)}>{c.num ? numCell(c.render(r)) : c.render(r)}</td>)}
                   </tr>
                 );
               })}

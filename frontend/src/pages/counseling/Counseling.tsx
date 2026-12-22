@@ -159,7 +159,7 @@ function StudentBody({ base, s, id, full }: { base: any; s: any; id: string; ful
   return (
     <div className="u-stack cc-student">
       <Figures>
-        {on(base, "questionnaires") ? <Figure value={p.forms_open ? `${p.forms_done}/${p.forms_open}` : "–"} label="questionnaires sent" hot={p.forms_open > p.forms_done} /> : null}
+        {on(base, "questionnaires") ? <Figure value={p.forms_open ? `${p.forms_done} of ${p.forms_open}` : "–"} label="questionnaires sent" hot={p.forms_open > p.forms_done} /> : null}
         {on(base, "letters") ? <Figure value={p.recs_writing} label="teachers writing" hot={p.recs_writing < 2} /> : null}
         {on(base, "lists") ? <><Figure value={p.colleges} label="colleges" /><Figure value={p.submitted} label="applications sent" /><Figure value={p.next_deadline ? day(p.next_deadline) : "–"} label="next deadline" /></> : null}
       </Figures>

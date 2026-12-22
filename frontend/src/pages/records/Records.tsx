@@ -9,7 +9,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../lib/api";
 import { useStored, useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
-import { Button, Check, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, TextArea, TextInput, cx, plural } from "../../ui/basics";
+import { Button, Check, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
 import { PanelSection, SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { DataTable, Hl } from "../../ui/table";
@@ -72,7 +72,7 @@ function Audit({ base }: { base: any }) {
   return (
     <WithPanel panel={picked ? <AuditPanel s={picked} onClose={close} /> : null}>
       <div className="u-stack">
-        <p className="rd-lede">Every current student's 4-year plan counted with Blackbaud's transcript instead of Canvas enrollments: failed, withdrawn and no-credit courses stop counting, Blackbaud's credits are used, and credit Blackbaud has that Canvas doesn't is added.</p>
+        <p className="rd-lede"><Help text={`Every current student's 4-year plan counted with Blackbaud's transcript instead of Canvas enrollments: failed, withdrawn and no-credit courses stop counting, Blackbaud's credits are used, and credit Blackbaud has that Canvas doesn't is added.`} /></p>
         <NeedsList base={base} which="transcript" />
         <div className="u-row">
           <Button variant="primary" disabled={!base.config.transcript.list_id} busy={busy && "Reading the transcript list from Blackbaud…"} onClick={run}>{audit ? "Run it again" : "Run the audit"}</Button>
@@ -133,7 +133,7 @@ function Requests({ base }: { base: any }) {
   void base;
   return (
     <div className="u-stack">
-      <p className="rd-lede">Students request next year's courses by planning the year on their 4-year plan and sending it to their advisor. Set when requests are open: students see the deadline on their plan and Home.</p>
+      <p className="rd-lede"><Help text={`Students request next year's courses by planning the year on their 4-year plan and sending it to their advisor. Set when requests are open: students see the deadline on their plan and Home.`} /></p>
       <Sheet title="The window" hint={st.open ? "Open now." : "Not open now."}>
         <div className="u-stack">
           <div className="u-form-grid">
@@ -245,7 +245,7 @@ function Setup({ base }: { base: any }) {
     <div className="u-stack">
       {!base.blackbaud ? <Notice tone="warn">Connect Blackbaud first: <a href="/blackbaud#setup">Blackbaud, Setup</a>. Lists are read with that connection.</Notice> : null}
       {lists.error ? <Notice tone="error">{(lists.error as Error).message}</Notice> : null}
-      <p className="rd-lede">Blackbaud's API doesn't let staff read grades directly, so make two advanced lists in Blackbaud (Reporting, Manage lists) and choose them here. The account Insights connects to Blackbaud with needs access to them.</p>
+      <p className="rd-lede"><Help text={`Blackbaud's API doesn't let staff read grades directly, so make two advanced lists in Blackbaud (Reporting, Manage lists) and choose them here. The account Insights connects to Blackbaud with needs access to them.`} /></p>
       <ListPart which="transcript" title="Transcript list (graduation audit)" hint="One row per student per course: the student's email (or name), the course code and title, the final grade, the credits earned, and the school year."
         lists={lists.data?.lists || []} c={cfg.transcript} change={(fn) => change((c) => fn(c.transcript))} />
       <ListPart which="grades" title="Grades list (academic standing)" hint="One row per student per course for each grading period: the student's email (or name), the course, the grade, and the grading period."

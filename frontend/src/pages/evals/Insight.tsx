@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../../lib/api";
 import { useStored } from "../../lib/state";
-import { Button, Check, Labelled, Loading, Notice, SearchBox, Select, Sheet, TextArea, TextInput, cx, plural } from "../../ui/basics";
+import { Button, Check, Labelled, Loading, Notice, SearchBox, Select, Sheet, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
@@ -172,7 +172,7 @@ export function Faculty() {
   return (
     <>
       {head}
-      <p className="lede-quiet">How the faculty does, all together. Narrow it with the menus, or choose a row in the breakdown to look inside it. Earlier terms come from BigQuery; this year's from Insights. Comparisons by student groups (grade, learning support and so on) stay in BigQuery, which has the names.</p>
+      <p className="lede-quiet"><Help text={`How the faculty does, all together. Narrow it with the menus, or choose a row in the breakdown to look inside it. Earlier terms come from BigQuery; this year's from Insights. Comparisons by student groups (grade, learning support and so on) stay in BigQuery, which has the names.`} /></p>
       {filters}
       <Sheet className="fac-head">
         <p className="fac-scope">{active.length ? active.map(([k]) => f[k]).join(", ") : "Every teacher, course and term"}</p>
@@ -466,7 +466,7 @@ export function Earlier() {
     <>
       {head}
       <Names />
-      <p className="lede-quiet">Results from the form used before Insights, copied each night from BigQuery without names. Teachers already see these terms' averages next to their new results. Share a term to let its teacher read the full results and comments too.</p>
+      <p className="lede-quiet"><Help text={`Results from the form used before Insights, copied each night from BigQuery without names. Teachers already see these terms' averages next to their new results. Share a term to let its teacher read the full results and comments too.`} /></p>
       <div className="u-row ev-filters">
         <Select auto aria-label="Teacher" value={teacher} onChange={(v) => { setTeacher(v); setWho(""); }} options={[["", "Every teacher"], ...teachers.map((t) => [t, t] as [string, string])]} />
         {teacher && choices.length ? <>

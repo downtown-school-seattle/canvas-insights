@@ -3,7 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Empty, Figure, Figures, Loading, Notice, Sheet } from "../../ui/basics";
+import { Empty, Figure, Figures, Help, Loading, Notice, Sheet } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { DataTable } from "../../ui/table";
 
@@ -21,7 +21,7 @@ export function Years() {
     .map(([g, v]) => ({ g, ...v })).sort((a, b) => (a.g === "?" ? 99 : Number(a.g)) - (b.g === "?" ? 99 : Number(b.g)));
   return (
     <div className="u-stack tr-years">
-      <p className="tr-lede">Students who joined or left partway through a year, counted from the checklists. Give a reason when you start one (or on the checklist) and it's counted here.</p>
+      <p className="tr-lede"><Help text="Students who joined or left partway through a year, counted from the checklists. Give a reason when you start one, or on the checklist later, and it's counted here." /></p>
       <Sheet title="Each year" flush>
         <DataTable id="tr-years" rows={years} rowKey={(y: any) => y.year} noun={["year", "years"]}
           columns={[
@@ -59,7 +59,7 @@ function Reasons({ title, counts, total }: { title: string; counts: Record<strin
       {rows.length ? (
         <ul className="tr-reasons">
           {rows.map(([r, n]) => (
-            <li key={r}>
+            <li key={r} className={r === "Not given" ? "none" : undefined}>
               <span className="tr-reason-name">{r}</span>
               <span className="tr-reason-n">{n}</span>
               <span className="tr-reason-bar" aria-hidden="true"><span style={{ width: `${total ? (100 * n) / total : 0}%` }} /></span>

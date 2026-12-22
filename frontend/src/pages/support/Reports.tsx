@@ -3,7 +3,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useStored } from "../../lib/state";
-import { Button, Check, Loading, Notice, Select, Sheet, Tag, plural } from "../../ui/basics";
+import { Button, Check, Loading, Notice, Select, Sheet, Tag, plural, Help } from "../../ui/basics";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 
@@ -25,7 +25,7 @@ export function Reports({ date }: { date: (iso?: string) => string }) {
   };
   return (
     <>
-      <p className="sp-lede">Is each course's Canvas gradebook finished? Grades don't flow to Blackbaud, so this is what to fix before they're copied over. Only work that counts toward the grade, and only current students.</p>
+      <p className="sp-lede"><Help text={`Is each course's Canvas gradebook finished? Grades don't flow to Blackbaud, so this is what to fix before they're copied over. Only work that counts toward the grade, and only current students.`} /></p>
       <p className="u-small" role="status"><strong>{ready} of {plural(d.rows.length, "course")}</strong> ready for {d.period}.{d.not_in_period ? ` ${d.not_in_period === 1 ? "1 course doesn't" : `${d.not_in_period} courses don't`} use this grading period.` : ""}</p>
       <Sheet flush>
         <DataTable<any> id="sp-reports" rows={rows} rowKey={(x) => String(x.course_id ?? x.name)} noun={["course", "courses"]}

@@ -8,7 +8,7 @@ import { api } from "../../lib/api";
 import { useStored, useUnsavedGuard } from "../../lib/state";
 import { ago } from "../../lib/time";
 import { remember } from "../../shell/Find";
-import { Button, Check, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextArea, TextInput, cx, plural } from "../../ui/basics";
+import { Button, Check, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
 import { Down, Up } from "../../ui/icons";
 import { Dialog } from "../../ui/overlay";
 import { DataTable, Hl } from "../../ui/table";
@@ -52,7 +52,7 @@ function Checklist({ d, queryKey }: { d: any; queryKey: string }) {
   const checks = Object.entries(d.checks as Record<string, string>);
   return (
     <div className="u-stack">
-      <p className="cs-lede">What every course should have before students arrive. Teachers see it as Setup, the first tab of Insights in each course, with your help and a link to where in Canvas to do each one.</p>
+      <p className="cs-lede"><Help text={`What every course should have before students arrive. Teachers see it as Setup, the first tab of Insights in each course, with your help and a link to where in Canvas to do each one.`} /></p>
       <Sheet title="When">
         <div className="u-stack">
           <Check checked={on} onChange={(v) => { setOn(v); setDirty(true); }}>Show the checklist in courses</Check>

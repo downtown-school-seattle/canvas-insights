@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../lib/api";
 import { boot, appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
-import { Button, Field, Loading, Notice, PageHead, Select, Sheet, TextInput, plural } from "../../ui/basics";
+import { Button, Field, Loading, Notice, PageHead, Select, Sheet, TextInput, plural, Help } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
@@ -64,7 +64,7 @@ function Checkup() {
   const anyDone = Object.values<any>(applied).some((a) => a.ok && !a.undone);
   return (
     <div className="u-stack">
-      <p className="u-lede">One look over your whole Canvas account for what usually needs tidying. Each finding says why it matters; tick the fixes you want and Insights makes them, as you. Anything here can be undone.</p>
+      <p className="u-lede"><Help text={`One look over your whole Canvas account for what usually needs tidying. Each finding says why it matters; tick the fixes you want and Insights makes them, as you. Anything here can be undone.`} /></p>
       <div className="u-row">
         <Button variant="primary" busy={running && "Reading every course in Canvas…"} onClick={async () => {
           setRunning(true);
@@ -137,7 +137,7 @@ function Access() {
   const active = base.grants.filter((g: any) => g.status === "active");
   return (
     <div className="u-stack">
-      <p className="u-lede">A teacher new to the school, or new to a course, can look at and copy from earlier years' Canvas courses for it, even after those courses have ended. Find the teacher; Insights suggests earlier courses with the same codes as what they teach now.</p>
+      <p className="u-lede"><Help text={`A teacher new to the school, or new to a course, can look at and copy from earlier years' Canvas courses for it, even after those courses have ended. Find the teacher; Insights suggests earlier courses with the same codes as what they teach now.`} /></p>
       {base.requests.length ? <Sheet title={`Asked for (${base.requests.length})`} hint="Teachers asked from Scope & sequence.">
         <ul className="plain checkup-list">{base.requests.map((a: any) => <li key={a.id}>
           <strong>{a.teacher_name}</strong><span className="u-muted"> {a.names.length ? a.names.join(", ") : plural(a.courses.length, "course")}{a.note ? `, “${a.note}”` : ""} </span>
