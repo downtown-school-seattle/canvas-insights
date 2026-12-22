@@ -33,6 +33,7 @@ const Meetings = lazy(() => import("./pages/meetings/Meetings"));
 const Accommodations = lazy(() => import("./pages/accommodations/Accommodations"));
 const Runbook = lazy(() => import("./pages/runbook/Runbook"));
 const Handover = lazy(() => import("./pages/handover/Handover"));
+const Expected = lazy(() => import("./pages/expected/Expected"));
 const Accounts = lazy(() => import("./pages/accounts/Accounts"));
 const History = lazy(() => import("./pages/history/History"));
 const Patterns = lazy(() => import("./pages/patterns/Patterns"));
@@ -68,6 +69,7 @@ export const routes: RouteObject[] = [
   { path: "accommodations", element: wrap(<Accommodations />) },
   { path: "runbook", element: wrap(<Runbook />) },
   { path: "handover", element: wrap(<Handover />) },
+  { path: "expected", element: wrap(<Expected />) },
   { path: "accounts", element: wrap(<Accounts />) },
   { path: "history", element: wrap(<History />) },
   { path: "patterns/:tab?", element: wrap(<Patterns />) },

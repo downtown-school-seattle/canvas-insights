@@ -14,15 +14,9 @@
   const cid = root.dataset.cid, aid = root.dataset.aid;
   const path = "/api/ai-disclosure/" + cid + "/" + aid;
 
-  // Canvas listens for this to size the frame around its content.
-  let lastH = -1;
-  function resize() {
-    const h = root.childElementCount ? Math.ceil(root.getBoundingClientRect().height) + 24 : 0;
-    if (h === lastH || window.parent === window) return;
-    lastH = h;
-    window.parent.postMessage(JSON.stringify({ subject: "lti.frameResize", height: h }), "*");
-  }
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(root);
+  // Canvas listens for this to size the frame around its content (shared
+  // with What's expected, expected.js, above it on the same page).
+  const resize = I.placementResize || (() => {});
 
   if (root.dataset.off || (root.dataset.unsaved && !(root.dataset.role === "teacher" && root.dataset.edit))) { root.replaceChildren(); resize(); return; }
   if (root.dataset.unsaved) { resize(); return; }

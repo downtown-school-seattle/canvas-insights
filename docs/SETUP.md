@@ -100,6 +100,11 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    - `url:GET|/api/v1/courses/:course_id/assignment_groups`
    - `url:GET|/api/v1/courses/:course_id/grading_periods`
 
+   What's expected (an assignment's description, to match the school's
+   instruction words, and the course's teachers, to send students' questions to):
+   - `url:GET|/api/v1/courses/:course_id/assignments/:id`
+   - `url:GET|/api/v1/courses/:course_id/users`
+
    Differentiation tags (reading them; leave out to skip tags):
    - `url:GET|/api/v1/courses/:course_id/group_categories`
    - `url:GET|/api/v1/courses/:course_id/groups`

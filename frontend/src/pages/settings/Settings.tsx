@@ -9,7 +9,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { remember } from "../../shell/Find";
 import { Loading, Notice, PageHead } from "../../ui/basics";
 import { AdminsArea, GettingStarted } from "./Admin";
-import { CounselingArea, CurriculumArea, DisclosuresArea, EapArea, EvalsArea, PlannerArea, RequestsArea, RoleArea, SupportArea } from "./Areas";
+import { CounselingArea, CurriculumArea, DisclosuresArea, EapArea, ExpectedArea, EvalsArea, PlannerArea, RequestsArea, RoleArea, SupportArea } from "./Areas";
 import { KEY, PeopleBlock, SetCtx, slug, useSet as useSet2, when } from "./kit";
 import "./settings.css";
 import { appName } from "../../lib/boot";
@@ -57,7 +57,7 @@ export default function Settings() {
 const AREA_GROUPS: [string, string[]][] = [
   ["Insights", ["admins"]],
   ["Support", ["requests", "support", "recovery", "eap", "counseling"]],
-  ["Courses", ["curriculum", "evals", "disclosures"]],
+  ["Courses", ["curriculum", "evals", "disclosures", "expected"]],
   ["Records", ["planner", "scheduler", "rosters"]],
 ];
 
@@ -110,6 +110,7 @@ function AreaBody({ area }: { area: any }) {
     case "eap": return <EapArea area={area} />;
     case "counseling": return <CounselingArea area={area} />;
     case "disclosures": return <DisclosuresArea area={area} />;
+    case "expected": return <ExpectedArea area={area} />;
     case "recovery": return <RoleArea title="Work recovery" hint="Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part." href="/recovery" text="Open work recovery" />;
     case "rosters": return <RoleArea title="Courses & rosters" hint="Checks Canvas's courses, sections and class lists against Blackbaud. Nothing changes until someone ticks a change and applies it; removing a student only makes their enrollment inactive, and a run can be undone. Connecting Blackbaud, and the school's choices, are on the Blackbaud page's Setup." href="/blackbaud" text="Open Blackbaud" />;
     case "scheduler": return <RoleArea title="Scheduler" hint="Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports." href="/scheduler" text="Open the scheduler" />;
@@ -120,6 +121,7 @@ function AreaBody({ area }: { area: any }) {
 const EDITOR_NAMES: Record<string, string> = { requests: "Requests settings", support: "Student support settings", curriculum: "Scope & sequence's shared lists, and every course page",
   evals: "nothing here on their own: only the people below see course evaluation responses", recovery: "every work recovery plan", counseling: "every student's college counseling page",
   disclosures: "the AI use disclosure form's wording and the morning reminder",
+  expected: "What's expected: whether teachers and students have it, the school's instruction words and the words that get a second look",
   planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
 
 function editorsFor(area: any): [string, string] {
@@ -205,6 +207,8 @@ const INDEX: Record<string, [string, string][]> = {
   eap: [["Academic support (EAP)", "extra accountability procedures cutoff teachers see plans"]],
   counseling: [["College counseling", "questionnaires college lists letters notes grades scoir naviance feedback"]],
   disclosures: [["AI use disclosures", "form wording reminder speedgrader students"]],
+  expected: [["What's expected", "assignment card how long how much enough pragmatics literal switch"], ["Instruction words", "glossary annotate summarize meaning"],
+    ["Words that get a second look", "everything thoroughly literal nudge"], ["Tags that mean clear, explicit directions", "differentiation accommodations"]],
   evals: [["Course evaluations", "reviewers responses questions terms"]],
   admins: [["start|Getting started", "steps setup"], ["What Insights does here", "features switch off menu"], ["Setup check", "canvas storage nightly job"],
     ["About your school", "name time zone menu label school year month"], ["Dates on the year ribbon", "breaks exams events terms weeks calendar holidays"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"],

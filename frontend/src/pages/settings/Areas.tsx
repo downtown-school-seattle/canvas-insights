@@ -3,6 +3,7 @@
 // areas that are only a link and a list of people.
 
 import { useId, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button, plural } from "../../ui/basics";
 import { Advisees } from "./Advisees";
 import { AutoSave, NumberField, PeopleBlock, Section, Text, TextRows, Tick, copy } from "./kit";
@@ -301,4 +302,64 @@ export function DisclosuresArea({ area }: { area: any }) {
         : <input type="text" id={`aiF-${k}`} maxLength={max} value={form[k] || ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />}</div>)}</fieldset>
     <AutoSave area={area.key} values={{ ai_form: form, ai_reminders: remind }} />
   </Section>;
+}
+
+// --- What's expected --------------------------------------------------------------------------
+
+type WxWord = { word: string; also: string; meaning: string };
+
+export function ExpectedArea({ area }: { area: any }) {
+  const f = area.fields;
+  const [teachers, setTeachers] = useState<boolean>(!!f.expected_teachers.value);
+  const [students, setStudents] = useState<boolean>(!!f.expected_students.value);
+  const [words, setWords] = useState<WxWord[]>(() => (copy(f.expected_words.value) as any[]).map((w) => ({ word: w.word, also: (w.also || []).join(", "), meaning: w.meaning })));
+  const [checks, setChecks] = useState<string[]>(() => copy(f.expected_checks.value));
+  const [tags, setTags] = useState<string[]>(() => copy(f.expected_tags.value));
+  const use = useQuery<any>({ queryKey: ["/api/expected/words"], staleTime: 60_000 });
+  const counts: Record<string, number> = use.data?.counts || {};
+  const changed: any[] = use.data?.changed || [];
+  const catalog: any[] = use.data?.tags || [];
+  const set = (i: number, patch: Partial<WxWord>) => setWords(words.map((w, j) => (j === i ? { ...w, ...patch } : w)));
+  const values = {
+    expected_teachers: teachers, expected_students: students,
+    expected_words: words.filter((w) => w.word.trim()).map((w) => ({ word: w.word.trim(), also: w.also.split(",").map((x) => x.trim()).filter(Boolean), meaning: w.meaning.trim() })),
+    expected_checks: checks.map((c) => c.trim()).filter(Boolean), expected_tags: tags,
+  };
+  const missing = values.expected_words.find((w) => !w.meaning);
+  return (
+    <>
+      <Section title="What's expected" hint="A short card under an assignment, in Canvas, that says what's often left unsaid: about how long it should take, how much is enough, what done looks like, what to skip. Teachers write it at the bottom of the assignment's Edit page; students can ask their teacher privately how much is enough. Nothing is generated: every word comes from a teacher or from this page.">
+        <Tick checked={teachers} onChange={setTeachers} hint="The card's boxes and a second look at words like “everything” on the assignment's Edit page, the questions students ask on Home, and a list of what's coming up in the course.">Teachers can say what's expected on their assignments</Tick>
+        <Tick checked={students} onChange={setStudents} hint="The card under the assignment, the school's meaning of its instruction words, and the private “how much is enough?” question. Leave this off while teachers try the card out; their cards wait until it's on.">Students see What's expected</Tick>
+      </Section>
+
+      <Section title="Instruction words" hint="What the words teachers use in assignments mean at the school, said plainly, with a quantity where one helps. When an assignment's description uses one, or one of its other forms, students see its meaning on the card. Teachers can change a word's meaning for their own course; those changes are listed below.">
+        <div className="list-rows">{words.map((w, i) => {
+          const n = counts[w.word.trim().toLowerCase()] || 0;
+          return <div key={i} className="wx-word-row">
+            <input type="text" value={w.word} maxLength={40} aria-label={`Word ${i + 1}`} placeholder="e.g. Annotate" onChange={(e) => set(i, { word: e.target.value })} />
+            <input type="text" value={w.also} maxLength={300} aria-label={`Other forms of ${w.word || `word ${i + 1}`}`} placeholder="Other forms, e.g. annotating, annotations" onChange={(e) => set(i, { also: e.target.value })} />
+            <Button variant="quiet" onClick={() => setWords(words.filter((_w, j) => j !== i))}>Remove</Button>
+            <textarea rows={2} maxLength={300} value={w.meaning} aria-label={`What ${w.word || `word ${i + 1}`} means`} placeholder="What it means here, e.g. Short notes as you read: usually 1–2 a page" onChange={(e) => set(i, { meaning: e.target.value })} />
+            <p className="hint">{n ? `On ${plural(n, "assignment card")}.` : "Not on any card yet."}{changed.filter((c) => c.word.toLowerCase() === w.word.trim().toLowerCase()).length ? ` Changed in ${plural(changed.filter((c) => c.word.toLowerCase() === w.word.trim().toLowerCase()).length, "course")}.` : ""}</p>
+          </div>;
+        })}</div>
+        {missing ? <p className="status error" role="status">Say what “{missing.word}” means; it won't save until every word has a meaning.</p> : null}
+        <p><Button onClick={() => setWords([...words, { word: "", also: "", meaning: "" }])}>Add a word</Button></p>
+        {changed.length ? <fieldset className="field"><legend>Changed for a course</legend>
+          <ul className="plain wx-changed">{changed.map((c, i) => <li key={i}><strong>{c.word}</strong> in {c.course || `course ${c.course_id}`}{c.by ? `, by ${c.by}` : ""}: {c.meaning}</li>)}</ul></fieldset> : null}
+      </Section>
+
+      <Section title="Words that get a second look" hint="When a teacher's saved assignment uses one of these, the Edit page asks only them whether they meant it literally, and can add what they meant to the card. Nothing is counted or shown to anyone else. Phrases work too.">
+        <TextRows label="Words and phrases" list={checks} onChange={setChecks} placeholder="e.g. everything" />
+      </Section>
+
+      <Section title="Tags that mean clear, explicit directions" hint="On the Edit page, teachers see how many of their class have one of these differentiation tags (a number only), so they know the card matters. Tags come from the last time Student support read them.">
+        {catalog.length ? <div className="checks wx-tags">{catalog.map((t) => <label key={t.key} className="check">
+          <input type="checkbox" checked={tags.includes(t.key)} onChange={(e) => setTags(e.target.checked ? [...tags, t.key] : tags.filter((k) => k !== t.key))} /> {t.label} <span className="hint">({plural(t.students, "student")})</span></label>)}</div>
+          : <p className="hint">{use.isPending ? "Reading tags…" : "No tags read yet. Open Student support once and they appear here."}</p>}
+      </Section>
+      {missing ? null : <AutoSave area={area.key} values={values} />}
+    </>
+  );
 }

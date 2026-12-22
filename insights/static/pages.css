@@ -332,7 +332,7 @@ ul.procs > li { margin: 4px 0; }
 
 /* --- AI use disclosure, inside Canvas's assignment page (ai_disclosure.js) ---------------
    It sits under Canvas's own content, so it's a plain card on a transparent page. */
-body:has(> .aid) { background: transparent; margin: 0; }
+body:has(> .aid), body:has(.placement) { background: transparent; margin: 0; }
 .aid { max-width: 760px; padding: 4px 2px 2px; }
 .aid:empty { display: none; }
 .aid-card { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); padding: 16px 18px; }
@@ -363,3 +363,65 @@ body:has(> .aid) { background: transparent; margin: 0; }
 .aid-sum, .aid-note { margin: 0; color: var(--graphite-soft); font-size: var(--fs-md); }
 @media (max-width: 640px) { .aid-row { grid-template-columns: 1fr; } .aid-used { margin-left: 0; } }
 .aid .status:empty, .aidt-actions .status:empty { display: none; }
+
+/* --- What's expected, above the disclosure on the same page (expected.js) ------------------ */
+.placement { display: grid; gap: 14px; max-width: 760px; }
+.placement > .aid { max-width: none; }
+.wx { padding: 4px 2px 2px; display: grid; gap: 10px; }
+.wx:empty { display: none; }
+.wx-card { border: 1px solid var(--ink-line); border-radius: var(--radius); background: var(--sheet); overflow: hidden; }
+.wx-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; padding: 12px 18px; background: var(--ink-wash); }
+.wx-h { margin: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--ink-strong); }
+.wx-h3 { margin: 0 0 4px; font-size: var(--fs-base); font-weight: 700; }
+.wx-by { font-size: var(--fs-sm); color: var(--graphite-soft); }
+.wx-l { font-size: var(--fs-sm); color: var(--pencil); font-weight: 600; margin: 0; }
+.wx-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); border-bottom: 1px solid var(--rule); }
+.wx-fig { display: grid; gap: 2px; padding: 14px 18px; align-content: start; }
+.wx-fig + .wx-fig { border-left: 1px solid var(--rule); }
+.wx-v { font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; }
+.wx-s { font-size: var(--fs-sm); color: var(--graphite-soft); }
+.wx-rows { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 14px 18px; }
+.wx-rows dt { font-size: var(--fs-sm); font-weight: 600; color: var(--pencil); padding-top: 2px; }
+.wx-rows dd { margin: 0; line-height: 1.5; }
+.wx-words, .wx-answers { margin: 0 18px 14px; padding: 12px 14px; border-radius: 8px; background: var(--paper-deep); display: grid; gap: 6px; }
+.wx-answers { background: none; padding: 0; }
+.wx-words p, .wx-answers p { margin: 0; line-height: 1.5; }
+.wx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 18px; border-top: 1px solid var(--rule); margin: 0; }
+.wx-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wx-quiet .wx-foot { border-top: 0; padding: 0; }
+.wx-form { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); padding: 14px 18px; display: grid; gap: 10px; }
+.wx-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wx-kinds legend { font-weight: 600; margin-bottom: 6px; }
+.wx-kind { min-height: 36px; align-items: center; }
+.wx-form textarea, .wx-edit textarea, .wx-word textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-md); }
+.wx-mine { display: grid; gap: 8px; }
+.wx-q { border-left: 3px solid var(--rule); padding-left: 12px; }
+.wx-q p { margin: 0 0 2px; }
+.wx-a .wx-l { display: inline; }
+.wx-teacher { padding-bottom: 6px; }
+.wx-teacher > :not(.wx-head) { margin-left: 18px; margin-right: 18px; }
+.wx-teacher > .hint, .wx-teacher > .aid-note { margin-top: 10px; }
+.wx-edit { display: grid; gap: 10px; margin-top: 12px; }
+.wx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 18px; }
+.wx-edit .field { display: grid; gap: 4px; margin: 0; padding: 0; align-content: start; }
+.wx-edit .field input, .wx-edit .field textarea { width: 100%; box-sizing: border-box; }
+.wx-edit .field input.wx-num { width: 96px; }
+.wx-edit .field label { font-weight: 600; font-size: var(--fs-md); }
+.wx-looks { margin-top: 16px; padding: 12px 14px; border-radius: 8px; background: var(--amber-wash); display: grid; gap: 10px; }
+.wx-look p { margin: 0 0 6px; line-height: 1.5; }
+.wx-look mark { background: var(--mark); padding: 0 2px; }
+.wx-look-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wx-look-act input { flex: 1 1 240px; min-width: 0; }
+.wx-wordlist, .wx-coming { margin-top: 16px; display: grid; gap: 8px; }
+.wx-word { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.wx-word p { margin: 0; line-height: 1.5; }
+.wx-word .control { justify-self: start; }
+.wx-support { margin: 14px 18px 0; padding-left: 12px; border-left: 3px solid var(--ink-line); line-height: 1.5; }
+.wx-coming li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-md); }
+.wx-state { font-weight: 600; white-space: nowrap; }
+.wx-state.ready { color: var(--green); }
+.wx-state.no_time { color: var(--amber); }
+.wx-state.none { color: var(--pencil); font-weight: 400; }
+.wx-preview { margin-top: 16px; margin-bottom: 10px; }
+.wx-preview summary { cursor: pointer; font-weight: 600; }
+.wx-preview-body { margin-top: 10px; }

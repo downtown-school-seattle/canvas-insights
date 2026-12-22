@@ -44,6 +44,7 @@ AREAS = {
     "scheduler": "Scheduler",
     "rosters": "Courses & rosters",
     "disclosures": "AI use disclosures",
+    "expected": "What's expected",
 }
 # The parts of Insights an admin can switch off for the whole school.
 FEATURES = {
@@ -506,6 +507,52 @@ def _departments(v):
     return out
 
 
+def _words(v):
+    """The school's instruction words: a word, its other forms and what it means."""
+    if not isinstance(v, list):
+        raise Invalid("should be a list of words")
+    out, seen = [], set()
+    for row in v[:80]:
+        if not isinstance(row, dict):
+            raise Invalid("should be a list of words")
+        word = _text(row.get("word"), 40)
+        if not word or word.lower() in seen:
+            continue
+        seen.add(word.lower())
+        also = row.get("also") or []
+        if isinstance(also, str):
+            also = also.split(",")
+        forms = []
+        for a in also[:12]:
+            a = " ".join(str(a).split())[:40]
+            if a and a.lower() != word.lower() and a.lower() not in (f.lower() for f in forms):
+                forms.append(a)
+        meaning = _text(row.get("meaning"), 300)
+        if not meaning:
+            raise Invalid(f"say what “{word}” means")
+        out.append({"word": word, "also": forms, "meaning": meaning})
+    return out
+
+
+def _phrases(v):
+    if isinstance(v, str):
+        v = v.split(",")
+    if not isinstance(v, list):
+        raise Invalid("should be a list of words")
+    out = []
+    for x in v[:60]:
+        x = " ".join(str(x).lower().split())[:40]
+        if x and x not in out:
+            out.append(x)
+    return out
+
+
+def _tag_keys(v):
+    if not isinstance(v, list):
+        raise Invalid("should be a list of tags")
+    return sorted({" ".join(str(x).split())[:300] for x in v[:40] if str(x).strip()})
+
+
 def _brand_color(v):
     from .branding import check_color
 
@@ -599,6 +646,14 @@ FIELDS: dict[str, Field] = {
     "ai_form": Field("disclosures", "The form", lambda v: _ai_form(v), lambda v: json.dumps(_ai_form(v), sort_keys=True),
                      lambda v: _ai_form_shown(v)),
     "ai_reminders": Field("disclosures", "Remind students the next morning", _bool),
+    "expected_teachers": Field("expected", "Teachers' tools", _bool),
+    "expected_students": Field("expected", "What students see", _bool),
+    "expected_words": Field("expected", "Instruction words", _words,
+                            lambda v: tuple((r["word"], tuple(r["also"]), r["meaning"]) for r in _words(v)),
+                            lambda v: [{"word": w, "also": list(a), "meaning": m} for w, a, m in v]),
+    "expected_checks": Field("expected", "Words that get a second look", _phrases, lambda v: tuple(_phrases(v)), list),
+    "expected_tags": Field("expected", "Tags that mean clear, explicit directions", _tag_keys,
+                           lambda v: tuple(_tag_keys(v)), list),
     "eap_low_cutoff": Field("eap", "C- or lower means below", _num(0, 100)),
     "eap_teachers_see": Field("eap", "Teachers see their students' plans", _bool),
     "advisors_see_all": Field("planner", "Advisors see every student", _bool),
