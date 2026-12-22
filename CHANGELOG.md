@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: the 4-year planner.** The wall of courses, the next-year
+  view (with its lines and drag to add), requirements, records, notes and
+  setup are rebuilt, and they look as before. The plan view you choose
+  (four years or next year) is remembered. The students list sorts,
+  searches and remembers its filters, and approving several plans at once
+  asks first in a dialog. Setup warns before you leave with changes
+  unsaved. The classic page is kept. *(Hudson)*
+
 - **The new look: Course evaluations.** Every view is rebuilt: answering
   (which warns before you leave a half-finished evaluation), a teacher's
   courses and results, and every reviewer view. A course to review opens

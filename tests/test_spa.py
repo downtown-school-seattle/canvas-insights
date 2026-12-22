@@ -51,7 +51,7 @@ def test_the_new_look_page_carries_what_every_page_needs(rapp, fake, admin, buil
     # Deep addresses are drawn by the same page.
     assert boot(admin.get("/scheduler/run/abc/grid").get_data(as_text=True))["page"] == "scheduler"
     # Classic pages keep the strict style policy.
-    assert "nonce" not in admin.get("/planner").headers["Content-Security-Policy"]
+    assert "nonce" not in admin.get("/settings").headers["Content-Security-Policy"]
 
 
 def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F811
@@ -73,7 +73,7 @@ def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F
 
 
 def test_pages_without_a_new_look_are_unchanged(rapp, fake, admin, built):  # noqa: F811
-    html = admin.get("/planner").get_data(as_text=True)
+    html = admin.get("/settings").get_data(as_text=True)
     assert 'data-look="new"' not in html and "common.js" in html
 
 
@@ -130,3 +130,12 @@ def test_course_evaluations_have_a_new_look(rapp, fake, admin, built):  # noqa: 
     admin.post("/api/prefs", {"look": "classic"})
     assert admin.get("/evals/review/abc").headers["Location"].endswith("/evals#review/abc")
     assert admin.get("/evals/review?panel=review:abc").headers["Location"].endswith("/evals#review/abc")
+
+
+def test_the_planner_has_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path in ("/planner", "/planner/students", "/planner/student/2003", "/planner/samples", "/planner/setup"):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == "planner", path
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/planner/student/2003").headers["Location"].endswith("/planner#student/2003")
