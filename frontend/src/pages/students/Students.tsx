@@ -62,9 +62,8 @@ function List() {
             {list.advising ? <Check checked={mine} onChange={setMine}>My advisees</Check> : null}
           </>}
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.name, render: (s) => <Who name={s.name || ""} tone={undefined}><Hl>{s.name || `Student ${s.id}`}</Hl>{s.mine ? <> <Tag tone="ink">Advisee</Tag></> : null}</Who> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.name, render: (s) => <Who name={s.name || ""} tone={undefined}><Hl>{s.name || `Student ${s.id}`}</Hl>{s.mine ? <> <Tag tone="ink">Advisee</Tag></> : null}{s.email ? <span className="u-fine" style={{ display: "block" }}><Hl>{s.email}</Hl></span> : null}</Who> },
             { key: "year", label: "Class of", num: true, sort: (s) => s.class_of || 0, render: (s) => s.class_of || "" },
-            { key: "email", label: "Email", render: (s) => <span className="u-small u-muted"><Hl>{s.email || ""}</Hl></span> },
           ]} />
       </Sheet>
       <p className="u-fine">Everything here comes from what Insights keeps, so it opens at once; each part shows only what you'd see in that part of Insights. Term at a glance reads grades and missing work from Canvas as you, each time, and keeps none of it.</p>

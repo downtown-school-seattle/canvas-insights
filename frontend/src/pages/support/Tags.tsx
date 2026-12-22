@@ -82,7 +82,7 @@ function NewTag({ n, central, setLines }: { n: number; central: (p: string, b: u
       <div className="u-sheet-body u-stack">
         <p className="u-muted u-small">Made in every course that needs tags, so teachers see the same tag everywhere. Leave the set empty for a tag on its own.</p>
         <div className="u-row" style={{ alignItems: "flex-end" }}>
-          <Labelled label="Tag set">{(i) => <TextInput id={i} value={set} onChange={setSet} maxLength={255} placeholder="Optional, e.g. Reading support" />}</Labelled>
+          <Labelled label="Tag set">{(i) => <TextInput id={i} value={set} onChange={setSet} maxLength={255} placeholder="Optional: Reading support" />}</Labelled>
           <Labelled label="Tag">{(i) => <TextInput id={i} value={name} onChange={setName} maxLength={255} placeholder="e.g. Extended time" />}</Labelled>
           <Button variant="primary" busy={busy && "Creating…"} onClick={async () => {
             if (!name.trim()) { setLines([{ ok: false, text: "Give the tag a name." }]); return; }

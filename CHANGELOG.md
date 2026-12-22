@@ -9,6 +9,27 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- A look at every page on a computer, a phone and in dark mode, with what it found fixed: rows of figures
+  side by side again (College counseling results, Usage's "Is it working?"); evaluations' "Most room to
+  grow" and "Strongest" use the whole width; only heavy days stand out on the test & project calendar, and
+  its five days fit across a phone; the Canvas card's buttons on Scope & sequence wrap instead of running
+  into the next card; Hand over work reads as one line; Who's changing opens on the list that has people;
+  whole-school requests and AI disclosures use the shared tick column (with tick all); class chips in
+  Requests line up; the blocks table is as wide as it needs; rooms, the checklist editor and the
+  evaluation statements fit a phone; stacked phone rows keep a value and its note together, with the tick
+  box beside the name; long buttons wrap on a phone; file boxes, selects and older boxes match the rest;
+  quiet dashes instead of "No flags" on every row; the Asked of you dot stays beside its title.
+  *(Hudson)*
+- Fixes: Arrivals & exits and the scheduler's Overview no longer show "Page not found" when reloaded; the
+  build views' tab underline no longer floats down the page; Student support's "Missing (14 days)" header
+  wraps instead of being cut off; the runbook's duties say "gradebook check"; in dark mode, the 4-year
+  plan's course tags and the vertical alignment table's matches are readable. *(Hudson)*
+- The automated quality check now looks at every tab of every page, in dark mode as well, and catches
+  what the eye found: tables that scroll sideways, squeezed boxes and text, tick boxes centred on wrapped
+  labels, flat charts, figures stacked in one column, buttons outside their card, cut-off search hints, a
+  stray tab underline and "Page not found". Its dark pass now really is in dark mode. The demo has DTS-length tag and accommodation names to test
+  against. *(Hudson)*
+
 - Scope & sequence timeline by grade or department: one column per week, taller when busier and split by
   type, on one scale across rows; point at a week to see what's due. Course-by-course keeps its dots.
   *(Hudson)*

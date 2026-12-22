@@ -77,10 +77,12 @@ function Waiting() {
 
 function Changes() {
   const { q, refresh, busy } = useCanvasPart("changes");
-  const [way, setWay] = useState<"down" | "up">("down");
+  const [picked, setWay] = useState<"down" | "up" | null>(null);
   if (q.isPending) return <Waiting />;
   if (q.error) return <Notice tone="error">{(q.error as Error).message}</Notice>;
   const all: any[] = q.data.students;
+  // Open on Slipping, unless no one is and someone is turning a corner.
+  const way = picked ?? (!all.some((r) => r.way === "down") && all.some((r) => r.way === "up") ? "up" : "down");
   const rows = all.filter((r) => r.way === way);
   return (
     <>

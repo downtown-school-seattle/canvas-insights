@@ -16,11 +16,20 @@ function yScale(points: Pt[], top: number, bottom: number) {
   return (v: number) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
 }
 
+/** Scaled to this student's own scores (at least 12 points tall), so a change shows in a small space. */
+function fitScale(points: Pt[], top: number, bottom: number) {
+  let lo = Math.min(...points.map((p) => p.pct)), hi = Math.max(...points.map((p) => p.pct));
+  const pad = Math.max(0, 12 - (hi - lo)) / 2;
+  lo = Math.max(0, lo - pad); hi = Math.min(110, hi + pad);
+  if (hi - lo < 12) { if (lo === 0) hi = 12; else lo = hi - 12; }
+  return (v: number) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
+}
+
 export function Sparkline({ points, low }: { points: Pt[]; low: number }) {
   if (points.length < 2) return null;
   const w = 64, h = 20, pad = 3;
   const x = (i: number) => pad + (i * (w - 2 * pad)) / (points.length - 1);
-  const y = yScale(points, pad, h - pad);
+  const y = fitScale(points, pad, h - pad);
   const last = points[points.length - 1];
   return (
     <svg className="spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Score trend, last ${pct(last.pct)}`}>

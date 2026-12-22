@@ -554,7 +554,7 @@ a.req-row:hover strong { text-decoration: underline; text-underline-offset: 3px;
 .checks .check { font-size: var(--fs-base); }
 .notes { margin: 8px 0 0; padding-left: 18px; color: var(--amber); font-size: var(--fs-md); }
 .notes:empty { display: none; }
-.form-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; }
+.form-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px; }
 .req-form .status { margin: 0 16px 12px; }
 .work { padding: 4px 16px 0; }
 .work .pad { padding: 0; }
@@ -696,7 +696,7 @@ table.align thead th a:hover { text-decoration: underline; }
 table.align tbody th[scope="row"] { font-weight: 600; font-size: var(--fs-md); }
 table.align tr.group th { background: var(--paper-deep); font-size: var(--fs-sm); color: var(--graphite-soft); padding-top: 7px; padding-bottom: 7px; }
 table.align td { border-left: 1px solid var(--rule); padding: 8px 10px; }
-table.align td.hit { background: #f5f8fc; }
+table.align td.hit { background: var(--ink-wash); }
 .hit-item + .hit-item { margin-top: 6px; }
 .hit-unit { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .hit-note { display: block; font-size: var(--fs-sm); color: var(--graphite-soft); line-height: 1.35; }
@@ -1117,6 +1117,9 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .asked-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin-bottom: 6px; }
 .asked-mark { display: inline-block; width: 1.1em; color: var(--green); font-weight: 700; }
 .asked-item:not(.is-done) .asked-mark::before { content: "●"; color: var(--ink); font-size: var(--fs-xs); }
+/* The dot stays beside a title long enough to wrap, not on a line of its own. */
+.asked-title > span:not(.asked-mark):not(.u-hide) { flex: 1 1 0; min-width: 0; }
+.asked-mark { flex: none; }
 .asked-item textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); }
 .asked-item .form-foot { margin-top: 6px; }
 .asked-item ul.plain { margin: 0; }
@@ -1200,10 +1203,10 @@ th.num .sort-btn { flex-direction: row-reverse; }
 .viz .k-doc, .g-swatch .k-doc { fill: var(--k-doc); }
 .g-swatch .shape { stroke: none; }
 .viz .gnode.ring2 .shape { opacity: .7; }
-.viz .gnode.ring2 .glabel { fill: var(--pencil); font-size: var(--fs-xs); }
-.viz .gnode .glabel.center { font-weight: 650; font-size: var(--fs-md); }
+.viz .gnode.ring2 .glabel, .viz .gnode.ring2 + .glabel { fill: var(--pencil); font-size: var(--fs-xs); }
+.viz .gnode .glabel.center, .viz .gnode + .glabel.center { font-weight: 650; font-size: var(--fs-md); }
 .viz .gnode:hover .shape, .viz .gnode:focus .shape { stroke: var(--graphite); }
-.viz .gnode:hover .glabel, .viz .gnode:focus .glabel { fill: var(--ink); text-decoration: underline; }
+.viz .gnode:hover .glabel, .viz .gnode:focus .glabel, .viz .gnode:is(:hover, :focus) + .glabel { fill: var(--ink); text-decoration: underline; }
 .trail { font-size: var(--fs-md); color: var(--pencil); margin: -4px 0 10px; }
 .graph-side .sheet-h { margin: 0 0 2px; }
 .graph-h { margin: 14px 0 4px; font-size: var(--fs-md); color: var(--pencil); font-weight: 650; }

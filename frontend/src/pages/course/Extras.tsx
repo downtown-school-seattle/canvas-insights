@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api } from "../../lib/api";
 import { Button, Check, Loading, Notice, Progress, Sheet, Tag, plural, Help } from "../../ui/basics";
 import { toast } from "../../ui/toast";
+import { DataTable } from "../../ui/table";
 
 type SetupData = { on: boolean; focus?: boolean; done: number; total: number; due?: string;
   items: { id: string; title: string; help?: string; auto?: boolean; done: boolean; check?: string; ticked?: { by: string }; link?: string; required?: boolean }[] };
@@ -112,22 +113,17 @@ function DisclosureCard({ a, d, base, onAuto }: { a: any; d: any; base: string; 
         <Tag tone="green">{c.disclosed} filled in</Tag>{c.disclosed ? <Tag>{c.used_ai} used AI</Tag> : null}
         {c.missing ? <Tag tone="amber">{c.missing} submitted without</Tag> : null}{c.not_submitted ? <Tag>{c.not_submitted} not submitted</Tag> : null}
       </div>
-      <div className="u-table-wrap"><table className="u-table">
-        <thead><tr><th scope="col" className="pick"><span className="u-hide">Choose</span></th><th scope="col">Student</th><th scope="col">Disclosure</th><th scope="col">What they wrote</th><th scope="col">When</th></tr></thead>
-        <tbody>{a.rows.map((r: any) => (
-          <tr key={r.id}>
-            <td className="pick">{r.state === "disclosed" ? null : <input type="checkbox" aria-label={`Remind ${r.name}`} checked={chosen.has(r.id)}
-              onChange={(e) => { const s = new Set(chosen); if (e.target.checked) s.add(r.id); else s.delete(r.id); setChosen(s); setPreview(null); }} />}</td>
-            <th scope="row">{r.name}</th>
-            <td><Tag tone={r.state === "disclosed" ? "green" : r.state === "missing" ? "amber" : undefined}>{STATE[r.state]}</Tag></td>
-            <td className="u-small">{!r.disclosure ? <span className="u-muted">{r.state === "missing" ? "–" : ""}</span> : r.disclosure.no_ai ? "No AI used" : (
-              <details><summary>{r.disclosure.tools.map((t: any) => t.tool).join(", ")}</summary>
-                <ul className="co-tools">{r.disclosure.tools.map((t: any, i: number) => <li key={i}><strong>{t.tool}:</strong> {t.use}{t.link ? <> (<a href={t.link} target="_blank" rel="noopener noreferrer">link</a>)</> : null}</li>)}</ul></details>
-            )}</td>
-            <td className="u-fine">{r.disclosure ? `${day(r.disclosure.at)}${r.disclosure.versions > 1 ? " (changed)" : ""}` : r.reminded_at ? `Reminded ${day(r.reminded_at)}` : ""}</td>
-          </tr>
-        ))}</tbody>
-      </table></div>
+      <DataTable id={`ai-${a.id}`} rows={a.rows} rowKey={(r: any) => String(r.id)} noun={["student", "students"]}
+        pick={{ has: (r: any) => chosen.has(r.id), disabled: (r: any) => r.state === "disclosed", label: (r: any) => `Remind ${r.name}`,
+          set: (rs: any[], on: boolean) => { const s = new Set(chosen); rs.forEach((r) => (on ? s.add(r.id) : s.delete(r.id))); setChosen(s); setPreview(null); } }}
+        columns={[
+          { key: "name", label: "Student", rowHeader: true, sort: (r: any) => r.name, render: (r: any) => r.name },
+          { key: "state", label: "Disclosure", sort: (r: any) => r.state, render: (r: any) => <Tag tone={r.state === "disclosed" ? "green" : r.state === "missing" ? "amber" : undefined}>{STATE[r.state]}</Tag> },
+          { key: "wrote", label: "What they wrote", className: "u-small", render: (r: any) => !r.disclosure ? <span className="u-muted">{r.state === "missing" ? "–" : ""}</span> : r.disclosure.no_ai ? "No AI used" : (
+            <details><summary>{r.disclosure.tools.map((t: any) => t.tool).join(", ")}</summary>
+              <ul className="co-tools">{r.disclosure.tools.map((t: any, i: number) => <li key={i}><strong>{t.tool}:</strong> {t.use}{t.link ? <> (<a href={t.link} target="_blank" rel="noopener noreferrer">link</a>)</> : null}</li>)}</ul></details>) },
+          { key: "when", label: "When", sort: (r: any) => r.disclosure?.at || r.reminded_at || "", render: (r: any) => <span className="u-fine">{r.disclosure ? `${day(r.disclosure.at)}${r.disclosure.versions > 1 ? " (changed)" : ""}` : r.reminded_at ? `Reminded ${day(r.reminded_at)}` : ""}</span> },
+        ]} />
       <div className="u-sheet-foot">
         <Button disabled={!chosen.size} busy={busy && !preview} onClick={() => remind(false)}>{chosen.size ? `Remind ${plural(chosen.size, "student")}` : "Remind"}</Button>
         <Check checked={a.auto_remind} onChange={onAuto}>Remind automatically the morning after someone submits without one{d.auto_reminders ? "" : " (switched off for the school)"}</Check>

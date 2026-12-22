@@ -163,14 +163,15 @@ def seed_requests(store, teacher_id: int, today: date, now: datetime) -> None:
                       "course:0": {"label": "Spanish 3", "ids": [990402], "names": "Lucia Flores", "status": "approved",
                                    "by": "Lucia Flores", "at": _iso(now - timedelta(hours=5)), "note": "Fine by me"}},
         "created_at": _iso(now - timedelta(days=2)), "updated_at": _iso(now - timedelta(hours=5))})
-    people = [("Maya Okafor", "mayao28"), ("Theo Lindqvist", "theol27"), ("Rosa Delgado", "rosad27"),
-              ("Ben Okoro", "beno27"), ("Priya Raman", "priyar29"), ("Sam Whitaker", "samw30")]
+    # The same ids the planner and counseling demos use, so one student is one row everywhere.
+    people = [("Maya Okafor", "mayao28", 2001), ("Theo Lindqvist", "theol27", 2002), ("Rosa Delgado", "rosad27", 2101),
+              ("Ben Okoro", "beno27", 2102), ("Priya Raman", "priyar29", 2004), ("Sam Whitaker", "samw30", 2005)]
     reasons = ["College visit", "Family obligation", "Extracurricular (e.g. sports competition)", "Religious / spiritual observance"]
-    for i, (name, login) in enumerate(people):
+    for i, (name, login, sid) in enumerate(people):
         start = today + timedelta(days=[-20, -3, 2, 6, 9, 15][i])
         status = ["approved", "pending", "pending", "changes", "approved", "pending"][i]
         store.put("absences", f"demo-a{i}", {
-            "student_id": 3000 + i, "student_name": name, "student_email": f"{login}@example.org",
+            "student_id": sid, "student_name": name, "student_email": f"{login}@example.org",
             "start": str(start), "end": str(start + timedelta(days=1 + i % 3)), "reasons": [reasons[i % 4]], "note": "",
             "status": "active", "created_at": _iso(now - timedelta(days=10 - i)), "course_ids": [101],
             "teacher_ids": [teacher_id],
@@ -180,7 +181,7 @@ def seed_requests(store, teacher_id: int, today: date, now: datetime) -> None:
         })
         if i < 4:
             store.put("bookings", f"demo-b{i}", {
-                "student_id": 3000 + i, "student_name": name, "student_email": f"{login}@example.org", "course_id": 102,
+                "student_id": sid, "student_name": name, "student_email": f"{login}@example.org", "course_id": 102,
                 "course_name": "Chemistry", "teacher_names": ["Taylor Teacher"], "teacher_ids": [teacher_id],
                 "assessment": {"name": ["Unit 3 test", "Lab practical", "Quiz 4", "Unit 4 test"][i]},
                 "date": str(today + timedelta(days=i * 2 + 1)), "start": "08:25" if i != 2 else "", "second_start": "",

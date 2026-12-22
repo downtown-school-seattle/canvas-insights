@@ -41,7 +41,9 @@ html[data-density="compact"] { --u-field-h: 30px; }
 .u-tabs [aria-current="page"]::after, .u-tabs [aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px;
   height: 2px; background: var(--ink); border-radius: 2px; }
 .u-tabs .u-count { margin-left: 6px; font-size: var(--fs-xs); color: var(--pencil); font-variant-numeric: tabular-nums; }
-.u-subtabs { position: static; margin-bottom: 14px; }
+/* Not sticky, but still the box the sliding underline (design.css) is placed in:
+   static would hang that underline on whatever positioned box is above it. */
+.u-subtabs { position: relative; top: auto; margin-bottom: 14px; }
 
 /* --- Sheets: the white page a section sits on ------------------------------------ */
 .u-sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); margin: 0 0 16px; }
@@ -73,6 +75,12 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-hide { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* --- Buttons ------------------------------------------------------------------------ */
+/* A file box's button looks like the rest of the buttons, with the chosen file's name beside it. */
+input[type="file"] { font: inherit; font-size: var(--fs-sm); color: var(--pencil); max-width: 100%; }
+input[type="file"]::file-selector-button { min-height: var(--u-field-h); margin-right: 10px; padding: 0 13px; border: 1px solid var(--rule-strong);
+  border-radius: 7px; background: var(--sheet); color: var(--graphite); font: inherit; font-size: var(--fs-md); font-weight: 500; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { background: var(--paper-deep); }
+input[type="file"]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 7px; }
 .u-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--u-field-h);
   padding: 0 13px; border: 1px solid var(--rule-strong); border-radius: 7px; background: var(--sheet); color: var(--graphite);
   font-size: var(--fs-md); font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer;
@@ -110,7 +118,16 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-select { padding-right: 28px; appearance: none; cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--pencil) 50%), linear-gradient(135deg, var(--pencil) 50%, transparent 50%);
   background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
-.u-select.auto { width: auto; }
+.u-select.auto { width: auto; max-width: 100%; text-overflow: ellipsis; }
+/* Boxes drawn without the kit's classes (older pages, small inline pickers) get the same look,
+   at low weight so a page's own sizing rules still win. */
+:where(#main) :is(select, textarea, input:is([type="text"], [type="number"], [type="email"], [type="search"], [type="date"], [type="time"], [type="url"])):not(.u-input, .u-select, .u-textarea) {
+  min-height: var(--u-field-h); padding: 5px 10px; border: 1px solid var(--rule-strong); border-radius: 7px; background-color: var(--sheet);
+  color: var(--graphite); font: inherit; font-size: var(--fs-md); }
+:where(#main) select:not(.u-select) { padding-right: 28px; appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--pencil) 50%), linear-gradient(135deg, var(--pencil) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+:where(#main) :is(select, textarea, input):not(.u-input, .u-select, .u-textarea):focus-visible { outline: none; border-color: var(--ink); box-shadow: var(--u-ring); }
 .u-textarea { min-height: 80px; resize: vertical; line-height: 1.45; }
 .u-search { position: relative; }
 .u-search .u-input { padding-left: 32px; }
@@ -171,7 +188,9 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-issues .warn::before { content: ""; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--amber); align-self: center; }
 
 /* --- Figures: a strip of numbers divided by rules ---------------------------------- */
-.u-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); border-block: 1px solid var(--rule); margin: 0 0 18px; }
+.u-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); border-block: 1px solid var(--rule); margin: 0 0 18px; }
+/* Beside a page's tools, the figures take the room left rather than shrinking to one column. */
+.u-row > .u-figures { flex: 1 1 520px; min-width: 0; margin-bottom: 0; }
 .u-figure { padding: 12px 14px 12px 0; display: grid; gap: 2px; }
 .u-figure + .u-figure { padding-left: 14px; border-left: 1px solid var(--rule); }
 .u-figure .v { font-size: 24px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -189,7 +208,7 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 
 /* --- Tables ------------------------------------------------------------------------- */
 .u-table-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
-.u-table-tools .u-search { flex: 1 1 220px; max-width: 360px; }
+.u-table-tools .u-search { flex: 1 1 270px; max-width: 360px; }
 .u-table-count { color: var(--pencil); font-size: var(--fs-sm); margin-left: auto; font-variant-numeric: tabular-nums; }
 .u-table-wrap { overflow-x: auto; position: relative; }
 /* A table of a few counts: as wide as it needs, so numbers sit near their row. */
@@ -197,10 +216,12 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-table.u-table-fit :is(th, td).num { padding-left: 36px; }
 .u-zero { color: var(--pencil); }
 .u-phone-sort { display: none; }
+/* A long button label wraps on a phone rather than running off the screen. */
+@media (max-width: 600px) { .u-btn { white-space: normal; max-width: 100%; line-height: 1.25; padding-block: 6px; text-align: center; } }
 @media (max-width: 600px) {
   .u-table .u-no-phone { display: none; }
   .u-phone-sort { display: inline-flex; }
-  .u-phone-sort select { font: inherit; font-size: var(--fs-sm); padding: 6px 8px; border: 1px solid var(--rule-strong, var(--rule)); border-radius: 8px; background: var(--sheet); color: var(--graphite); }
+  .u-phone-sort select { font-size: var(--fs-sm); }
   /* Wide tables become stacked rows: the row's subject, then label and value lines. */
   .u-table.u-stack-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .u-table.u-stack-phone, .u-table.u-stack-phone tbody { display: block; width: 100%; }
@@ -210,6 +231,13 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
   .u-table.u-stack-phone tbody tr > th[scope="row"] { display: block; padding-bottom: 4px; }
   .u-table.u-stack-phone tbody tr > td[data-label]:not([data-label=""])::before { content: attr(data-label); color: var(--pencil); font-size: var(--fs-sm); font-weight: 400; }
   .u-table.u-stack-phone tbody tr > td.num { text-align: right; }
+  /* A value and its note stay together at the right, with the label alone on the left. */
+  .u-table.u-stack-phone tbody tr > td[data-label]:not([data-label=""]) { justify-content: flex-end; flex-wrap: wrap; column-gap: 6px; text-align: right; }
+  .u-table.u-stack-phone tbody tr > td[data-label]:not([data-label=""])::before { margin-right: auto; padding-right: 12px; text-align: left; }
+  /* The tick box sits beside the row's name rather than on a line of its own. */
+  .u-table.u-stack-phone tbody tr:has(> td.u-pick) { position: relative; padding-right: 44px; }
+  .u-table.u-stack-phone tbody tr > td.u-pick { position: absolute; top: 10px; right: 14px; width: auto; padding: 0; }
+  .u-table.u-stack-phone tbody tr > td.u-pick::before { display: none; }
   .u-table.u-stack-phone tbody tr > td:empty, .u-table.u-stack-phone tbody tr > .u-no-phone { display: none; }
   /* A stacked table of counts: the subject, then its counts side by side on one wrapping line. */
   .u-table.u-stack-phone { min-width: 0; }
@@ -220,6 +248,9 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }
 .u-table th, .u-table td { padding: 8px 12px; text-align: left; vertical-align: top; border-top: 0; border-bottom: 1px solid var(--rule); }
 .u-table tbody td:first-child { min-width: 0; }
+/* A row's name never shrinks to a word a line beside long text columns. */
+/* u-w-m: a short column (names, a status) that shouldn't wrap word by word either. */
+@media (min-width: 601px) { .u-table tbody th[scope="row"], .u-table .u-w-m { min-width: 14ch; } }
 html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table td { padding-top: 5px; padding-bottom: 5px; }
 .u-table thead th { position: sticky; top: 0; z-index: 1; background: var(--sheet); font-size: var(--fs-sm); font-weight: 600; color: var(--pencil);
   white-space: nowrap; vertical-align: bottom; }

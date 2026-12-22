@@ -75,7 +75,7 @@ function Frame() {
       <DraftBar />
       <nav className="u-tabs" aria-label="Scheduler">
         {TABS.map(([k, t]) => (
-          <Link key={k || "o"} to={"/scheduler/" + k + qs} aria-current={k === tab ? "page" : undefined}>
+          <Link key={k || "o"} to={"/scheduler" + (k ? "/" + k : "") + qs} aria-current={k === tab ? "page" : undefined}>
             {t}{count[k] ? <span className="u-count">{count[k]}</span> : null}
           </Link>
         ))}

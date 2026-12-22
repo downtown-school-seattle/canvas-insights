@@ -16,7 +16,7 @@ export function Blocks() {
     <Locked>
       <Sheet flush title="Blocks" hint="The blocks in the rotation, in order. Blocks on the same day share a day name (A and B days, say): a teacher's “most a day” counts within a day.">
         <div className="u-table-wrap">
-          <table className="u-table sc-edit">
+          <table className="u-table sc-edit sc-blocks">
             <thead><tr><th scope="col">Block</th><th scope="col">Day</th><th scope="col"><span className="u-hide">Order and remove</span></th></tr></thead>
             <tbody>
               {blocks.draft.map((b, i) => (
@@ -41,7 +41,7 @@ export function Blocks() {
 
       <Sheet flush title="Rooms" hint="Every room classes can meet in, with its seats. Features are words a course can ask for, like lab. A room kept for study hall is set on Rules & study hall.">
         <div className="u-table-wrap">
-          <table className="u-table sc-edit">
+          <table className="u-table sc-edit sc-rooms">
             <thead><tr><th scope="col">Room</th><th scope="col">Seats</th><th scope="col">Features</th><th scope="col">Not available in</th><th scope="col"><span className="u-hide">Remove</span></th></tr></thead>
             <tbody>
               {rooms.draft.map((r, i) => (
