@@ -13,6 +13,7 @@ import { TermLine, Who } from "../../ui/mark";
 import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import "./patterns.css";
+import { appName } from "../../lib/boot";
 
 const TABS = [["", "Who's changing"], ["support", "Did the support work?"], ["courses", "Courses and support"], ["accommodations", "Accommodations used"]] as const;
 const day = (d: string) => (d ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
@@ -20,7 +21,7 @@ const signed = (v: number | null | undefined, unit = "") => (v === null || v ===
 
 export default function Patterns() {
   const { tab = "" } = useParams();
-  useEffect(() => { document.title = "Patterns · Insights"; remember("Patterns"); }, []);
+  useEffect(() => { document.title = `Patterns · ${appName()}`; remember("Patterns"); }, []);
   return (
     <>
       <PageHead kicker="Student support" title="Patterns" />

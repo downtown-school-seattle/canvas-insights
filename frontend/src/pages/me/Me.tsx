@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { api } from "../../lib/api";
-import { boot } from "../../lib/boot";
+import { boot, appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Button, Field, Loading, Notice, PageHead, Select, Sheet } from "../../ui/basics";
 import { toast } from "../../ui/toast";
@@ -30,7 +30,7 @@ function Choice({ name, label, options, value, onPick }: { name: string; label: 
 export default function Me() {
   const qc = useQueryClient();
   const q = useQuery<any>({ queryKey: ["/api/prefs"] });
-  useEffect(() => { document.title = "Your settings · Insights"; remember("Your settings"); }, []);
+  useEffect(() => { document.title = `Your settings · ${appName()}`; remember("Your settings"); }, []);
   const b = boot();
   if (q.isPending) return <><PageHead title="Your settings" /><Loading /></>;
   if (q.error) return <><PageHead title="Your settings" /><Notice tone="error">{(q.error as Error).message}</Notice></>;

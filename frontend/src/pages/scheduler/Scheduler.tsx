@@ -19,6 +19,7 @@ import { Rules } from "./Rules";
 import { Students } from "./Students";
 import { Teachers } from "./Teachers";
 import "./scheduler.css";
+import { appName } from "../../lib/boot";
 
 export const TABS: [string, string][] = [["", "Overview"], ["blocks", "Blocks & rooms"], ["teachers", "Teachers"], ["courses", "Courses"],
   ["rules", "Rules & study hall"], ["students", "Students"], ["build", "Build"], ["export", "Export"], ["versions", "Versions"]];
@@ -67,7 +68,7 @@ function Frame() {
   const sub = loc.pathname.replace(/^\/scheduler\/?/, "").split("/")[0];
   const tab = sub === "run" ? "build" : sub === "compare" || sub === "merge" ? "versions" : sub;
   const title = (TABS.find((t) => t[0] === tab) || TABS[0])[1];
-  useEffect(() => { document.title = `${title === "Overview" ? "Scheduler" : title} · Insights`; remember(title === "Overview" ? "Scheduler" : `Scheduler: ${title}`); }, [title]);
+  useEffect(() => { document.title = `${title === "Overview" ? "Scheduler" : title} · ${appName()}`; remember(title === "Overview" ? "Scheduler" : `Scheduler: ${title}`); }, [title]);
   return (
     <>
       <PageHead kicker={`Schedule for ${D.year}`} title={title === "Overview" ? "Scheduler" : title} actions={<><GuideMenu /><YearPicker /></>} />

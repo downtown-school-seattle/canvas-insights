@@ -11,6 +11,7 @@ import { Button, Empty, Loading, Notice, PageHead, Select, Sheet, Tag, TextArea,
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import "./runbook.css";
+import { appName } from "../../lib/boot";
 
 const KEY = ["/api/runbook"];
 type Duty = { id: string; title: string; notes: string; month: number; day: number; owners: { id: number; name: string }[]; lead_days: number; link: string;
@@ -21,7 +22,7 @@ const day = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefine
 export default function Runbook() {
   const q = useQuery<any>({ queryKey: KEY });
   const [adding, setAdding] = useState(false);
-  useEffect(() => { document.title = "School-year runbook · Insights"; remember("School-year runbook"); }, []);
+  useEffect(() => { document.title = `School-year runbook · ${appName()}`; remember("School-year runbook"); }, []);
   if (q.isPending) return <><PageHead kicker="Records" title="School-year runbook" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Records" title="School-year runbook" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;

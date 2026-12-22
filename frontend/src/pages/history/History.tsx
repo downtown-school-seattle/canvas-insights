@@ -8,13 +8,14 @@ import { AppLink } from "../../shell/Shell";
 import { Loading, Notice, PageHead, Sheet, Tag } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
+import { appName } from "../../lib/boot";
 
 const when = (s: string) => new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 export default function History() {
   const q = useQuery<any>({ queryKey: ["/api/history"], refetchInterval: 60_000 });
   const [sys, setSys] = useState<string>("all");
-  useEffect(() => { document.title = "Changes in Canvas and Blackbaud · Insights"; remember("Changes in Canvas and Blackbaud"); }, []);
+  useEffect(() => { document.title = `Changes in Canvas and Blackbaud · ${appName()}`; remember("Changes in Canvas and Blackbaud"); }, []);
   if (q.isPending) return <><PageHead kicker="Records" title="Changes in Canvas and Blackbaud" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Records" title="Changes in Canvas and Blackbaud" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const rows = q.data.changes.filter((r: any) => sys === "all" || r.system === sys);

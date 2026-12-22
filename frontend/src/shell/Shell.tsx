@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api, queryClient } from "../lib/api";
-import { boot, type NavLink } from "../lib/boot";
+import { boot, type NavLink, appName } from "../lib/boot";
 import { ago, MAC } from "../lib/time";
 import { Button, useTween } from "../ui/basics";
 import * as I from "../ui/icons";
@@ -167,8 +167,8 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="u-app">
       <a className="u-hide" href="#main" onFocus={(e) => e.currentTarget.classList.remove("u-hide")} onBlur={(e) => e.currentTarget.classList.add("u-hide")}>Skip to the page</a>
-      <nav className="u-nav" aria-label="Insights">
-        <AppLink href="/home" className="u-nav-brand" aria-label="Insights home">
+      <nav className="u-nav" aria-label={appName()}>
+        <AppLink href="/home" className="u-nav-brand" aria-label={`${appName()} home`}>
           {b.brand.logo ? <img src={b.brand.logo} alt="" /> : null}<span>{b.brand.name || "Insights"}</span>
         </AppLink>
         <div className="u-nav-links" ref={box}>

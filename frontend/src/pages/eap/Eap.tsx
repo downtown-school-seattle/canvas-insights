@@ -20,6 +20,7 @@ import { addDays, day } from "../requests/util";
 import { Case, KindTag, StatusTag, Trend } from "./Case";
 import { LIST, todayIso } from "./util";
 import "./eap.css";
+import { appName } from "../../lib/boot";
 
 
 export default function Eap() {
@@ -28,7 +29,7 @@ export default function Eap() {
   const loc = useLocation();
   const nav = useNavigate();
   const [panel, , close] = usePanel();
-  useEffect(() => { document.title = "Academic support · Insights"; remember("Academic support"); }, []);
+  useEffect(() => { document.title = `Academic support · ${appName()}`; remember("Academic support"); }, []);
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/eap/${h}`, { replace: true }); }, [loc.hash, nav]);
   if (q.isPending) return <><PageHead kicker="Academic support" title="Academic support" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Academic support" title="Academic support" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
@@ -130,7 +131,7 @@ function CasePage({ base, id }: { base: any; id: string }) {
   const q = useCase(id);
   const c = q.data;
   const stu = c?.relation === "student";
-  useEffect(() => { if (c) document.title = `${stu ? "Your support plan" : c.student_name} · Insights`; }, [c, stu]);
+  useEffect(() => { if (c) document.title = `${stu ? "Your support plan" : c.student_name} · ${appName()}`; }, [c, stu]);
   const back = c ? { team: "/eap/all", advisor: "/eap/advising", teacher: (base.input || []).some((x: any) => x.id === c.id) ? "/eap/input" : "/eap/teaching" }[c.relation as string] : null;
   return (
     <>

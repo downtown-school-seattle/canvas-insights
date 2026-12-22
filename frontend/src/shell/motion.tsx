@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { boot } from "../lib/boot";
+import { boot, appName } from "../lib/boot";
 
 /** Slide each tab row's underline to its current tab. */
 export function useTabIndicator() {
@@ -46,7 +46,7 @@ export function useRememberPlace() {
   useEffect(() => {
     if (loc.pathname === "/home" || loc.pathname === "/") return;
     const t = setTimeout(() => {
-      const title = (document.title || "").replace(/ · Insights$/, "");
+      const title = (document.title || "").replace(new RegExp(` · ${appName().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "");
       try { localStorage.setItem(LAST(), JSON.stringify({ href: loc.pathname + loc.search, title, at: Date.now() })); } catch { /* blocked */ }
     }, 1200);  // after the page has set its title
     return () => clearTimeout(t);

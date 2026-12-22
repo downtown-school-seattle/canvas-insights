@@ -8,7 +8,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../../lib/api";
-import { boot } from "../../lib/boot";
+import { boot, appName } from "../../lib/boot";
 import { Button, Loading, Notice, PageHead, Select, cx } from "../../ui/basics";
 import { usePanel, WithPanel } from "../../ui/panel";
 import { CourseCtx, type CourseData } from "./data";
@@ -45,7 +45,7 @@ export default function Course() {
     if (to) { focused.current = true; nav({ pathname: `/courses/${id}/${to}`, search: loc.search }, { replace: true }); }
   }, [tab, loc.hash, setup.data, id, nav, loc.search]);
   const cur = tab && TABS.some((t) => t[0] === tab) ? tab : "students";
-  useEffect(() => { document.title = `${q.data?.course.name || extra.title || "Course"} · Insights`; }, [q.data, extra.title]);
+  useEffect(() => { document.title = `${q.data?.course.name || extra.title || "Course"} · ${appName()}`; }, [q.data, extra.title]);
 
   const d = q.data;
   const set = (k: string, v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v && v !== "all") n.set(k, v); else n.delete(k); return n; });
@@ -67,7 +67,7 @@ export default function Course() {
 
   return (
     <WithPanel panel={panel?.startsWith("student:") && ctx ? <CourseCtx.Provider value={ctx}><StudentPanel key={panel} id={Number(panel.slice(8))} onClose={close} /></CourseCtx.Provider> : null}>
-      <PageHead kicker={`${boot().school} Insights`} title={d?.course.name || extra.title || "Course"} actions={<>
+      <PageHead kicker={`${boot().school} ${appName()}`} title={d?.course.name || extra.title || "Course"} actions={<>
         {d && d.groups.length > 1 && !OWN_DATA.includes(cur) ? <GroupPicker d={d} value={group} onChange={(k) => set("group", k)} /> : null}
         {d ? <span className="u-fine" aria-live="polite">{refreshing ? "Refreshing…" : `Updated ${new Date(d.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: d.school?.timezone })}`}</span> : null}
         <Button onClick={refresh} busy={refreshing && "Refreshing…"} title="Read this course from Canvas again">Refresh</Button>

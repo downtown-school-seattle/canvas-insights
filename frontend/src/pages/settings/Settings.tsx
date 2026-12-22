@@ -12,13 +12,14 @@ import { AdminsArea, GettingStarted } from "./Admin";
 import { CounselingArea, CurriculumArea, DisclosuresArea, EapArea, EvalsArea, PlannerArea, RequestsArea, RoleArea, SupportArea } from "./Areas";
 import { KEY, PeopleBlock, SetCtx, slug, useSet as useSet2, when } from "./kit";
 import "./settings.css";
+import { appName } from "../../lib/boot";
 
 export default function Settings() {
   const q = useQuery<any>({ queryKey: [KEY], staleTime: Infinity, refetchOnWindowFocus: false });
   const { area: areaKey, anchor } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  useEffect(() => { document.title = "Settings · Insights"; remember("Settings"); }, []);
+  useEffect(() => { document.title = `Settings · ${appName()}`; remember("Settings"); }, []);
   // Links from before: /settings#planner, /settings#curriculum/sec-...
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/settings/${h}`, { replace: true }); }, [loc.hash, nav]);
   useLayoutEffect(() => {

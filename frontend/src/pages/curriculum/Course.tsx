@@ -9,6 +9,7 @@ import { useUnsavedGuard } from "../../lib/state";
 import { Button, Loading, Notice, plural } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
+import { appName } from "../../lib/boot";
 import {
   CLink, DocKind, DocLink, Pill, accessNote, ago, anyChecks, byKey, checkCount, checksOf, courseHref, editable, fullDate,
   gradeLabel, groupsFor, itemName, kinds, pageState, placeText, shortDate, uid, unitDoc, unitWritten, useCur,
@@ -24,7 +25,7 @@ export function CoursePage({ courseKey }: { courseKey: string }) {
   const c = byKey(data, courseKey);
   const q = useQuery<any>({ queryKey: [courseApi(courseKey, `?year=${enc(data.year)}`)], enabled: !!c });
   const [editing, setEditing] = useState(false);
-  useEffect(() => { if (c) document.title = `${c.name} · Scope & sequence · Insights`; }, [c]);
+  useEffect(() => { if (c) document.title = `${c.name} · Scope & sequence · ${appName()}`; }, [c]);
   if (!c) return <><Back /><Notice tone="error">That course isn't in {data.year}'s scope &amp; sequence.</Notice></>;
   if (q.isPending) return <><Back /><Loading label={`Loading ${c.name}…`} /></>;
   if (q.error) return <><Back /><Notice tone="error">{(q.error as Error).message}</Notice></>;

@@ -11,6 +11,7 @@ import { useConfirm } from "../../ui/overlay";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import "./handover.css";
+import { appName } from "../../lib/boot";
 
 type Item = { key: string; group: string; text: string; detail: string; ticked: boolean };
 type P = { id: number; name: string } | null;
@@ -31,7 +32,7 @@ export default function Handover() {
   const [inactivate, setInactivate] = useState(false);
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState<any>(null);
-  useEffect(() => { document.title = "Hand over work · Insights"; remember("Hand over work"); }, []);
+  useEffect(() => { document.title = `Hand over work · ${appName()}`; remember("Hand over work"); }, []);
   useEffect(() => {
     setItems(null); setResult(null);
     if (!from) return;

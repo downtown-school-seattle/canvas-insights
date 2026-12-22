@@ -13,13 +13,14 @@ import { Who } from "../../ui/mark";
 import { toast } from "../../ui/toast";
 import { useConfirm } from "../../ui/overlay";
 import "./accommodations.css";
+import { appName } from "../../lib/boot";
 
 const KEY = ["/api/accommodations"];
 const shortDate = (d: string) => d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 
 export default function Accommodations() {
   const q = useQuery<any>({ queryKey: KEY });
-  useEffect(() => { document.title = "Accommodations · Insights"; remember("Accommodations"); }, []);
+  useEffect(() => { document.title = `Accommodations · ${appName()}`; remember("Accommodations"); }, []);
   if (q.isPending) return <><PageHead kicker="Student support" title="Accommodations" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Student support" title="Accommodations" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;

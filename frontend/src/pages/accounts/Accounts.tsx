@@ -10,6 +10,7 @@ import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./accounts.css";
+import { appName } from "../../lib/boot";
 
 const KEY = ["/api/accounts?setup=1"];
 const when = (s: string) => new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -20,7 +21,7 @@ export default function Accounts() {
   const [busy, setBusy] = useState("");
   const [show, setShow] = useState<string>("all");
   const [unit, setUnit] = useState("");
-  useEffect(() => { document.title = "Accounts check · Insights"; remember("Accounts check"); }, []);
+  useEffect(() => { document.title = `Accounts check · ${appName()}`; remember("Accounts check"); }, []);
   const rows: any[] = q.data?.last?.rows || [];
   const units = useMemo(() => [...new Set(rows.map((r) => r.unit).filter(Boolean))].sort(), [rows]);
   if (q.isPending) return <><PageHead kicker="Records" title="Accounts check" /><Loading /></>;

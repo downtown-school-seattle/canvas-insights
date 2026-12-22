@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The school's colour reaches every shade.** Selected toggles, initials,
+  counts and the lines around them now follow the school colour instead of
+  staying Insights blue, in light and dark. *(Hudson)*
+- **The school's name for Insights is used in the wordmark and page titles,**
+  not only in messages and calendar links. *(Hudson)*
 - **Looking ahead, on the 4-year planner.** Next year's and the year after's
   sections and teachers by course and department, from students' plans (with
   students who haven't planned yet and expected new students estimated from

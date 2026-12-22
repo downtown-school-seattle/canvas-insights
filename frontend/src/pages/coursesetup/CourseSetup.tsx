@@ -15,13 +15,14 @@ import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import { safeUrl } from "../requests/util";
 import "./coursesetup.css";
+import { appName } from "../../lib/boot";
 
 export default function CourseSetup() {
   const { tab } = useParams();
   const [year, setYear] = useStored("cs-year", "");
   const key = `/api/course-setup${year ? `?year=${encodeURIComponent(year)}` : ""}`;
   const q = useQuery<any>({ queryKey: [key], placeholderData: keepPreviousData });
-  useEffect(() => { document.title = "Course setup · Insights"; remember("Course setup"); }, []);
+  useEffect(() => { document.title = `Course setup · ${appName()}`; remember("Course setup"); }, []);
   const list = tab === "list";
   const d = q.data;
   return (

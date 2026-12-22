@@ -17,6 +17,7 @@ import { toast } from "../../ui/toast";
 import { day } from "../requests/util";
 import { Years } from "./Years";
 import "./transitions.css";
+import { appName } from "../../lib/boot";
 
 const LIST = "/api/transitions";
 const KIND: Record<string, [string, "green" | "amber" | "ink"]> = { arrival: ["Arriving", "green"], exit: ["Leaving", "amber"], staff: ["New staff", "ink"] };
@@ -28,7 +29,7 @@ export default function Transitions() {
   const loc = useLocation();
   const nav = useNavigate();
   const [panel, open, close] = usePanel();
-  useEffect(() => { document.title = "Arrivals & exits · Insights"; remember("Arrivals & exits"); }, []);
+  useEffect(() => { document.title = `Arrivals & exits · ${appName()}`; remember("Arrivals & exits"); }, []);
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/transitions/${h}`, { replace: true }); }, [loc.hash, nav]);
   const cur = tab === "case" ? "" : tab === "new" ? "new" : tab === "closed" ? "closed" : tab === "years" ? "years" : "open";
   const cid = panel?.startsWith("case:") ? panel.slice(5) : null;
@@ -74,7 +75,7 @@ function useCase(id: string) { return useQuery<any>({ queryKey: [`/api/transitio
 function CaseHead({ id }: { id: string }) {
   const q = useCase(id);
   const c = q.data;
-  useEffect(() => { if (c) document.title = `${c.student_name} · Insights`; }, [c]);
+  useEffect(() => { if (c) document.title = `${c.student_name} · ${appName()}`; }, [c]);
   return <PageHead kicker={c ? KIND[c.kind]?.[0] : "Arrivals & exits"} title={c?.student_name || "Loading…"} />;
 }
 

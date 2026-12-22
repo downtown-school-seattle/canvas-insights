@@ -17,6 +17,7 @@ import { Lists, Progress } from "./Lead";
 import { Align, Across, Graph, Timeline } from "./Views";
 import { CurCtx, Pill, TypeBar, TypeLegend, courseHref, editable, gradeLabel, listKey, pageState, useCur } from "./shared";
 import "./curriculum.css";
+import { appName } from "../../lib/boot";
 
 const VIEWS: [string, string][] = [["map", "Overview"], ["align", "Vertical alignment"], ["across", "Across departments"], ["timeline", "Timeline"], ["graph", "Connections"]];
 
@@ -27,7 +28,7 @@ export default function Curriculum() {
   const { view = "map", "*": rest = "" } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  useEffect(() => { document.title = "Scope & sequence · Insights"; remember("Scope & sequence"); }, []);
+  useEffect(() => { document.title = `Scope & sequence · ${appName()}`; remember("Scope & sequence"); }, []);
   // Links from before: #course/KEY, #align/Science, #timeline.
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/curriculum/${h}`, { replace: true }); }, [loc.hash, nav]);
   const data = useMemo(() => (q.data ? { ...q.data, allCourses: q.data.courses, courses: q.data.courses.filter((c: any) => !c.hidden) } : null), [q.data]);

@@ -14,6 +14,7 @@ import { DataTable } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./blackbaud-classic.css";
 import "./blackbaud.css";
+import { appName } from "../../lib/boot";
 
 const OVERVIEW = "/api/blackbaud";
 const KINDS: Record<string, string> = {
@@ -55,7 +56,7 @@ export default function Blackbaud() {
   else if (cur === "attendance" && !D.can_record) cur = "rosters";
   else if (!["rosters", "term", "attendance", "setup"].includes(cur)) cur = !D.connection && (D.can_run || D.admin) ? "setup" : D.can_run ? "rosters" : "attendance";
   const title = { setup: "Connect Blackbaud", attendance: "Record planned absences", term: "End of term", rosters: "Courses & rosters" }[cur]!;
-  document.title = `${title} · Insights`;
+  document.title = `${title} · ${appName()}`;
   return (
     <div className="bb-page">
       <PageHead kicker="Blackbaud" title={title} />

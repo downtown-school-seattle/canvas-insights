@@ -77,6 +77,16 @@ LINKS = [
 GROUPS = {"support": "Support", "courses": "Courses", "academics": "Records"}
 
 
+def _app_name() -> str:
+    """What the school calls Insights (the link's name in Canvas's menu)."""
+    from . import settings_store
+
+    try:
+        return settings_store.school().menu_label or "Insights"
+    except Exception:  # noqa: BLE001
+        return "Insights"
+
+
 def _manifest_path() -> Path:
     return Path(current_app.config.get("SPA_MANIFEST") or
                 Path(current_app.static_folder) / "app" / ".vite" / "manifest.json")
@@ -182,7 +192,7 @@ def boot(current: str, title: str, extra: dict | None = None) -> dict:
         "nav": {"links": _links(nav, current), "groups": GROUPS, "unread": nav.get("unread") or 0,
                 "students": bool(nav.get("students")), "settings": bool(nav.get("settings")),
                 "share": nav.get("share"), "requests": bool(nav.get("requests"))},
-        "ui": ui, "brand": {"logo": brand.get("logo") or "", "name": brand.get("name") or ""},
+        "ui": ui, "brand": {"logo": brand.get("logo") or "", "name": brand.get("name") or _app_name()},
         "pages": pages,
         **(extra or {}),
     }
@@ -197,7 +207,7 @@ def page(current: str, title: str, extra: dict | None = None):
         return None
     data = boot(current, title, extra)
     return render_template("spa.html", boot=json.dumps(data).replace("</", "<\\/"), assets=built,
-                           title=title, nonce=nonce(), school_name=data["school"])
+                           title=title, nonce=nonce(), school_name=data["school"], app_name=data["brand"]["name"])
 
 
 # --- A view's own address (/requests/teaching) ---------------------------------------------

@@ -1423,8 +1423,8 @@ button:focus-visible, .control:focus-visible, a:focus-visible { box-shadow: 0 0 
 .pref-option input { margin-top: 3px; }
 .pref-swatch { display: grid; grid-template-rows: 8px 6px 6px; gap: 3px; width: 34px; padding: 5px; border-radius: 5px; border: 1px solid var(--rule-strong); flex: none; }
 .pref-swatch span { border-radius: 2px; }
-.pref-light { background: #fbfbf9; } .pref-light span { background: #d9dce0; } .pref-light span:first-child { background: #1f4e8c; }
-.pref-dark { background: #141619; } .pref-dark span { background: #3e434a; } .pref-dark span:first-child { background: #93b6ec; }
+.pref-light { background: #fbfbf9; } .pref-light span { background: #d9dce0; } .pref-light span:first-child { background: var(--brand-day, #1f4e8c); }
+.pref-dark { background: #141619; } .pref-dark span { background: #3e434a; } .pref-dark span:first-child { background: var(--brand-night, #93b6ec); }
 .pref-system { background: linear-gradient(135deg, #fbfbf9 50%, #141619 50%); } .pref-system span { background: #8c939b; } .pref-system span:first-child { background: #5d84c0; }
 .avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
   background: var(--ink-wash); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }

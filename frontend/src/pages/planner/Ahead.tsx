@@ -9,13 +9,14 @@ import { Button, Empty, Figure, Figures, Labelled, Loading, Notice, NumberInput,
 import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
+import { appName } from "../../lib/boot";
 
 const KEY = "/api/planner/ahead";
 
 export function Ahead({ tabs, school }: { tabs: React.ReactNode; school?: string }) {
   const q = useQuery<any>({ queryKey: [KEY] });
   const [pick, setPick] = useState("");
-  useEffect(() => { document.title = "Looking ahead · Insights"; }, []);
+  useEffect(() => { document.title = `Looking ahead · ${appName()}`; }, []);
   const head = <><PageHead kicker={school || "4-year plan"} title="Looking ahead" />{tabs}</>;
   if (q.isPending) return <>{head}<Loading /></>;
   if (q.error) return <>{head}<Notice tone="error">{(q.error as Error).message}</Notice></>;
