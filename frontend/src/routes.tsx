@@ -29,6 +29,8 @@ const Blackbaud = lazy(() => import("./pages/blackbaud/Blackbaud"));
 const Settings = lazy(() => import("./pages/settings/Settings"));
 const Usage = lazy(() => import("./pages/usage/Usage"));
 const Curriculum = lazy(() => import("./pages/curriculum/Curriculum"));
+const Meetings = lazy(() => import("./pages/meetings/Meetings"));
+const Accommodations = lazy(() => import("./pages/accommodations/Accommodations"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -57,6 +59,8 @@ export const routes: RouteObject[] = [
   { path: "canvas/:tab?", element: wrap(<CanvasTools />) },
   { path: "blackbaud/:tab?", element: wrap(<Blackbaud />) },
   { path: "settings/:area?/:anchor?", element: wrap(<Settings />) },
+  { path: "meetings", element: wrap(<Meetings />) },
+  { path: "accommodations", element: wrap(<Accommodations />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];

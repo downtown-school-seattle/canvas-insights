@@ -37,7 +37,10 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "rollover": "rollover.page", "course_setup": "course_setup.page",
          "evals": "evals.page", "planner": "planner.page", "curriculum": "curriculum.page",
          "me": "prefs.page", "usage": "usage.page", "canvas": "canvas_tools.page",
-         "blackbaud": "rosters.page", "settings": "settings.page"}
+         "blackbaud": "rosters.page", "settings": "settings.page",
+         "meetings": "meetings.page", "accommodations": "accommodations.page"}
+# Pages made after the classic look was frozen: drawn in the new look for everyone.
+NEW_ONLY = {"meetings", "accommodations"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -48,6 +51,8 @@ LINKS = [
     ("recovery", "support", "recovery.page", "Work recovery", "recovery"),
     ("attendance", "support", "class_attendance.page", "Class attendance", "attendance"),
     ("eap", "support", "eap.page", "Academic support", "eap"),
+    ("meetings", "support", "meetings.page", "Support meetings", "meetings"),
+    ("accommodations", "support", "accommodations.page", "Accommodations", "accommodations"),
     ("planner", "academics", "planner.page", "4-year plan", "planner"),
     ("curriculum", "courses", "curriculum.page", "Scope & sequence", "staff"),
     ("scheduler", "academics", "scheduler.page", "Scheduler", "scheduler"),
@@ -178,7 +183,7 @@ def boot(current: str, title: str, extra: dict | None = None) -> dict:
 
 def page(current: str, title: str, extra: dict | None = None):
     """The new-look page for `current`, or None to draw the classic one."""
-    if current not in PAGES or look() != "new":
+    if current not in PAGES or (look() != "new" and current not in NEW_ONLY):
         return None
     built = assets()
     if not built:

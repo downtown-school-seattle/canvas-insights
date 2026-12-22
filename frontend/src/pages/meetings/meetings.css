@@ -1,0 +1,37 @@
+/* Support meetings */
+.mt-asks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.mt-ask { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; }
+.mt-ask + .mt-ask { border-top: 1px solid var(--rule); }
+.mt-ask.done .mt-ask-text { color: var(--pencil); }
+.mt-ask-main { flex: 1 1 320px; min-width: 0; }
+.mt-ask-text { margin: 4px 0 2px; max-width: var(--measure); }
+.mt-ask-done { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mt-ask-done .u-input { width: 240px; max-width: 100%; }
+.mt-done { margin: 0 0 8px; }
+.mt-done > summary { cursor: pointer; color: var(--pencil); font-size: var(--fs-sm); }
+.mt-reasons { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.mt-reasons .u-tag { margin-right: 2px; }
+.mt-preview { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 0; }
+.mt-preview > li { padding: 10px 0; border-top: 1px solid var(--rule); }
+.mt-preview > li:first-child { border-top: 0; }
+.mt-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+.mt-add > :first-child { flex: 1 1 260px; min-width: 0; }
+.mt-add > .u-input { flex: 1 1 220px; min-width: 0; }
+.mt-start { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.mt-date { width: auto; }
+.mt-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.mt-foot .u-fine { margin-right: auto; }
+.mt-student { border-left: 3px solid var(--brand); }
+.mt-student.discussed { border-left-color: var(--rule-strong); }
+.mt-student-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mt-name { font: 600 var(--fs-lg)/1.25 var(--serif); }
+.mt-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
+.mt-askform { margin-top: 12px; padding: 12px; background: var(--paper-deep); border-radius: 8px; display: grid; gap: 8px; }
+.mt-people { display: flex; gap: 6px; flex-wrap: wrap; }
+.mt-askform-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mt-past { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mt-past-item { padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.mt-decision { margin: 6px 0; padding-left: 10px; border-left: 2px solid var(--rule-strong); }
+.mt-student { padding: 14px 18px; }
+.mt-asks-in { margin-top: 10px; border-top: 1px solid var(--rule); }
+.mt-ask-k { font-weight: 650; }

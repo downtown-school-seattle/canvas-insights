@@ -64,3 +64,5 @@
 .st-list-meta { color: var(--pencil); font-size: var(--fs-sm); }
 .pr-now { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--sheet)); border-radius: 0 6px 6px 0; font-size: var(--fs-md); }
 .pr-now-k { font: 650 var(--fs-xs)/1 var(--sans); color: var(--brand); margin-right: 6px; }
+.pr-meeting { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pr-meeting .u-input { width: 240px; max-width: 100%; }

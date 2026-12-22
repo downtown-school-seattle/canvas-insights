@@ -2,15 +2,16 @@
 // profile opens beside the list (Open full page for more room), as the
 // classic page's (students.js), with the term at a glance.
 
-import { queryClient } from "../../lib/api";
+import { api, queryClient } from "../../lib/api";
 import { Mark, Who } from "../../ui/mark";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStored } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { AppLink } from "../../shell/Shell";
-import { Check, Loading, Notice, PageHead, Select, Sheet, Tag, plural } from "../../ui/basics";
+import { Button, Check, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput, plural } from "../../ui/basics";
+import { toast } from "../../ui/toast";
 import { SidePanel, WithPanel, usePanel } from "../../ui/panel";
 import { DataTable, Hl } from "../../ui/table";
 import { TermStrip } from "./TermStrip";
@@ -96,6 +97,22 @@ function Full({ id }: { id: string }) {
   );
 }
 
+/** For the student support team: put this student on the support meeting's agenda, with a reason. */
+function ToMeeting({ sid, name }: { sid: number; name: string }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (note === null) return <button type="button" className="u-btn" onClick={() => setNote("")}>Add to the support meeting</button>;
+  const add = async () => {
+    setBusy(true);
+    try { const o = await api<any>("/api/meetings/add", { sid, name, note }); toast(o.added === "meeting" ? "Added to the open meeting's agenda." : "Added to the next support meeting."); setNote(null); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); }
+    finally { setBusy(false); }
+  };
+  return <span className="pr-meeting"><TextInput aria-label={`Why add ${name} (optional)`} placeholder="Why (optional)" value={note} onChange={setNote} maxLength={500} autoFocus
+    onKeyDown={(e) => { if (e.key === "Enter") add(); if (e.key === "Escape") setNote(null); }} />
+    <Button busy={busy} onClick={add}>Add</Button><Button variant="quiet" onClick={() => setNote(null)}>Cancel</Button></span>;
+}
+
 const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
 
 /** Where the student is right now, from today's class times in Blackbaud. */
@@ -121,7 +138,8 @@ function Profile({ id, d }: { id: string; d: any }) {
       {d.classes.length ? <div className="pr-classes"><span className="u-fine">Now taking</span>{d.classes.map((c: any) => <span key={c.name} className="u-chip">{c.name}</span>)}</div> : null}
       {d.now ? <Now n={d.now} /> : null}
       {d.last_seen && fresh ? <p className="u-small"><Tag tone="mark">New</Tag> {plural(fresh, "thing")} since you last looked, {day(d.last_seen)}.</p> : null}
-      {d.links.length ? <p className="pr-links">{d.links.map((l: any) => <AppLink key={l.href} className="u-btn" href={l.href}>{l.text}</AppLink>)}</p> : null}
+      {d.links.length || d.meeting ? <p className="pr-links">{d.links.map((l: any) => <AppLink key={l.href} className="u-btn" href={l.href}>{l.text}</AppLink>)}
+        {d.meeting ? <ToMeeting sid={d.student.id} name={d.student.name} /> : null}</p> : null}
       <TermStrip sid={id} />
       <div className="pr-grid">
         {d.sections.map((sec: any) => (
