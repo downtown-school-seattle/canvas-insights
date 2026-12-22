@@ -34,7 +34,8 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "counseling": "counseling.page", "eap": "eap.page",
          "transitions": "transitions.page", "records": "records.page",
          "attendance": "class_attendance.page", "catalog": "catalog.editor", "workload": "workload.page",
-         "rollover": "rollover.page", "course_setup": "course_setup.page"}
+         "rollover": "rollover.page", "course_setup": "course_setup.page",
+         "evals": "evals.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -207,6 +208,11 @@ def _deep(key: str, rest: str):
 @bp.route("/requests/<path:rest>")
 def requests_view(rest):
     return _deep("requests", rest)
+
+
+@bp.route("/evals/<path:rest>")
+def evals_view(rest):
+    return _deep("evals", rest)
 
 
 @bp.route("/rollover/<path:rest>")

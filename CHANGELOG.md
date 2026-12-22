@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Course evaluations.** Every view is rebuilt: answering
+  (which warns before you leave a half-finished evaluation), a teacher's
+  courses and results, and every reviewer view. A course to review opens
+  beside the term's list, with what's waiting for you first. Faculty,
+  Not done yet, Comments and Earlier terms remember their filters, and
+  deleting a term needs DELETE typed on the page rather than in a pop-up.
+  The charts and colors are the same as before. The classic page is kept.
+  *(Hudson)*
+
 - **The new look: Course catalog, the Test & project calendar, Course
   rollover and Course setup.** A day on the calendar opens beside it (with
   ↑ ↓ to the next day), and the weeks shown are in the address. Rollover's
