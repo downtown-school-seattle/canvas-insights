@@ -223,3 +223,11 @@ html.u-vt .u-panel-title { view-transition-name: u-subject; }
 /* A runbook duty that week: a small mark under the week (hollow once done). */
 .u-yr-duty { position: absolute; left: 50%; bottom: -6px; width: 6px; height: 3px; margin-left: -3px; border-radius: 1px; background: var(--brand); }
 .u-yr-duty.done { background: transparent; box-shadow: inset 0 0 0 1px var(--pencil); }
+
+/* Little surprises */
+.u-yr-mile { position: absolute; left: 50%; bottom: -6px; width: 5px; height: 5px; margin-left: -2.5px; background: var(--brand); transform: rotate(45deg); border-radius: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  .u-nav-brand.u-spin > :is(img, span) { display: inline-block; animation: u-spin .8s var(--u-ease); }
+  @keyframes u-spin { from { transform: rotate(0); } 60% { transform: rotate(370deg); } to { transform: rotate(360deg); } }
+}
+@media print { .u-yr-mile { display: none; } }

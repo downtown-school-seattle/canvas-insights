@@ -14,6 +14,7 @@ import { Button, Loading, Notice, PageHead, Tag, plural } from "../../ui/basics"
 import { Menu } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
 import "./home.css";
+import { OnceLine } from "../../ui/surprise";
 
 const AREA: Record<string, string> = { setup_course: "Course setup", rollover: "Course rollover", attendance: "Class attendance", setup: "Setup", canvas: "Canvas tools",
   transitions: "Arrivals & exits", requests: "Requests", recovery: "Work recovery", counseling: "College counseling", eap: "Academic support", evals: "Course evaluations",
@@ -114,7 +115,7 @@ export default function Home() {
         <span className="hm-date">{date}</span>
         {dueToday ? <Tag tone="amber">{dueToday} due today{items.some((i) => i.due && i.due < d.today) ? " or before" : ""}</Tag> : null}
         {urgent ? <Tag tone="ink">{urgent} need you soon</Tag> : null}
-        {!dueToday && !urgent ? <span className="u-muted u-small">{items.length ? `${plural(items.length, "thing")} waiting, nothing due today` : "Nothing waiting"}</span> : null}
+        {!dueToday && !urgent ? <span className="u-muted u-small">{items.length ? `${plural(items.length, "thing")} waiting, nothing due today` : <OnceLine id={`clear-${d.today}`} text="Nothing waiting. Enjoy it while it lasts." plain="Nothing waiting" />}</span> : null}
       </div>
 
       {place ? <p className="hm-resume"><span className="u-fine">Pick up where you left off</span> <AppLink href={place.href} className="hm-pin">{place.title}</AppLink></p> : null}

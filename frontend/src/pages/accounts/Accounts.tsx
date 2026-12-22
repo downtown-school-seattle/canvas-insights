@@ -24,8 +24,8 @@ export default function Accounts() {
   useEffect(() => { document.title = `Accounts check · ${appName()}`; remember("Accounts check"); }, []);
   const rows: any[] = q.data?.last?.rows || [];
   const units = useMemo(() => [...new Set(rows.map((r) => r.unit).filter(Boolean))].sort(), [rows]);
-  if (q.isPending) return <><PageHead kicker="Records" title="Accounts check" /><Loading /></>;
-  if (q.error) return <><PageHead kicker="Records" title="Accounts check" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
+  if (q.isPending) return <><PageHead kicker="Admin" title="Accounts check" /><Loading /></>;
+  if (q.error) return <><PageHead kicker="Admin" title="Accounts check" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;
   const F: Record<string, string> = d.findings;
   const last = d.last;
@@ -38,7 +38,7 @@ export default function Accounts() {
   const shown = rows.filter((r) => (show === "all" || r.findings.includes(show)) && (!unit || r.unit === unit));
   return (
     <div className="ac-accounts">
-      <PageHead kicker="Records" title="Accounts check" actions={<Button variant="primary" busy={busy === "check"} onClick={() => run()}>{last ? "Check again" : "Check now"}</Button>} />
+      <PageHead kicker="Admin" title="Accounts check" actions={<Button variant="primary" busy={busy === "check"} onClick={() => run()}>{last ? "Check again" : "Check now"}</Button>} />
       <div className="u-stack">
         {last ? <Sheet title={`Checked ${when(last.at)}${last.by ? ` by ${last.by}` : ""}`} hint={`Blackbaud's ${last.people} current students and staff, against ${last.canvas} Canvas accounts${last.google !== null ? ` and ${last.google} Google accounts` : ""}. This only reports; change accounts in Canvas, Google Admin or Patronum.`}>
           <Figures>{Object.entries(F).filter(([k]) => last.google !== null || !k.includes("google")).map(([k, label]) =>

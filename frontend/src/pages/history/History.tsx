@@ -16,12 +16,12 @@ export default function History() {
   const q = useQuery<any>({ queryKey: ["/api/history"], refetchInterval: 60_000 });
   const [sys, setSys] = useState<string>("all");
   useEffect(() => { document.title = `Changes in Canvas and Blackbaud · ${appName()}`; remember("Changes in Canvas and Blackbaud"); }, []);
-  if (q.isPending) return <><PageHead kicker="Records" title="Changes in Canvas and Blackbaud" /><Loading /></>;
-  if (q.error) return <><PageHead kicker="Records" title="Changes in Canvas and Blackbaud" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
+  if (q.isPending) return <><PageHead kicker="Admin" title="Changes in Canvas and Blackbaud" /><Loading /></>;
+  if (q.error) return <><PageHead kicker="Admin" title="Changes in Canvas and Blackbaud" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const rows = q.data.changes.filter((r: any) => sys === "all" || r.system === sys);
   return (
     <>
-      <PageHead kicker="Records" title="Changes in Canvas and Blackbaud" />
+      <PageHead kicker="Admin" title="Changes in Canvas and Blackbaud" />
       <Sheet flush hint="Every change Insights made outside itself, by whoever made it, as soon as Canvas or Blackbaud accepted it. Messages aren't listed. Undo, where a part has one, is on that part's own page.">
         <DataTable id="hist" rows={rows} rowKey={(r: any) => r.id} findText={(r: any) => `${r.what} ${r.by} ${r.area}`} findLabel="Find a change, person or part"
           noun={["change", "changes"]} empty="No changes yet."

@@ -5,10 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { api, queryClient } from "../lib/api";
-import { boot } from "../lib/boot";
+import { appName, boot } from "../lib/boot";
 import { MAC } from "../lib/time";
 import * as I from "../ui/icons";
 import { toast } from "../ui/toast";
+import { recess, surprisesOn } from "../lib/surprise";
 
 type Item = { group: string; text: string; hint?: string; href?: string; run?: () => void | Promise<void> };
 
@@ -68,6 +69,12 @@ export function Find({ open, onClose }: { open: boolean; onClose: () => void }) 
     const here = loc.pathname + loc.search;
     const pins = prefs.data?.pins || [];
     const pinned = pins.some((p) => p.href === here);
+    // Two words that do something nobody asked for (unless little surprises are off).
+    if (surprisesOn() && t === "credits") out.push({ group: "Found it", text: "Who made this", hint: `Version ${b.version || ""}`.trim(), run: () => {
+      toast(`${appName()} ${b.version || ""}: made at The Downtown School in Seattle, with Claude, for teachers, advisors and everyone who keeps a school running.`.replace("  ", " "),
+        { action: { label: "Settings", run: () => go("/me#surprises") } });
+    } });
+    if (surprisesOn() && t === "recess") out.push({ group: "Found it", text: "Recess", hint: "A new colour for this tab", run: () => { toast(recess()); } });
     if (!t && prefs.data) out.push({ group: "This page", text: pinned ? "Unpin this page" : "Pin this page to Home", hint: document.title.split(" · ")[0], run: async () => {
       const next = pinned ? pins.filter((p) => p.href !== here) : [...pins, { href: here, text: document.title.split(" · ")[0] }];
       try { await api("/api/prefs", { pins: next }); queryClient.invalidateQueries({ queryKey: ["/api/prefs"] }); toast(pinned ? "Unpinned." : "Pinned to Home."); }

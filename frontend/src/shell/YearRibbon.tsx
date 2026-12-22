@@ -9,6 +9,7 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { boot } from "../lib/boot";
 import { plural } from "../ui/basics";
+import { milestones, surprisesOn } from "../lib/surprise";
 
 type Mark = { name: string; kind: "break" | "exams" | "event"; start: string; end: string };
 type Duty = { name: string; date: string; state: string };
@@ -47,8 +48,11 @@ export function YearRibbon() {
     const lo = Math.max(0, out.findIndex(used)), hi = out.length - 1 - [...out].reverse().findIndex(used);
     return hi >= lo && out.some(used) ? out.slice(Math.max(0, lo - 1), Math.min(out.length, hi + 2)) : out;
   }, [q.data]);
+  const miles = useMemo(() => (q.data && surprisesOn() ? milestones(q.data.terms, q.data.marks.filter((m) => m.kind === "break")) : []), [q.data]);
   if (!q.data || !weeks.length) return null;
   const y = q.data;
+  const mileIn = (w: { start: string; end: string }) => miles.find((m) => m.day >= w.start && m.day <= w.end);
+  const todayMile = miles.find((m) => m.day === y.today);
   const max = Math.max(4, ...weeks.map((w) => w.n));
   const level = (n: number) => (n === 0 ? 0 : Math.min(4, Math.ceil((n / max) * 4)));
   const nowIdx = weeks.findIndex((w) => w.today);
@@ -61,7 +65,7 @@ export function YearRibbon() {
   const say = (w: (typeof weeks)[number]) => [
     `Week of ${short(w.start)}`,
     y.scope === "mine" ? `${plural(w.n, "summative")} in your classes` : plural(w.n, "summative"),
-    ...w.marks.map((m) => m.name), w.term && !w.marks.some((m) => m.kind === "break") ? w.term : "",
+    ...w.marks.map((m) => m.name), mileIn(w)?.text || "", w.term && !w.marks.some((m) => m.kind === "break") ? w.term : "",
     ...w.duties.map((x) => `Runbook: ${x.name}${x.state === "done" ? " (done)" : ""}`),
   ].filter(Boolean).join(", ");
   const open = (i: number) => { if (staff) nav(`/calendar?start=${weeks[i].start}`); };
@@ -76,7 +80,7 @@ export function YearRibbon() {
     <div className="u-yr" aria-label={`The ${yearLabel} school year`} role="group">
       <div className="u-yr-side">
         <strong>{yearLabel}</strong>
-        <span>{shown ? say(shown) : term ? `${term.name}${weekNo && teaching ? `, week ${weekNo} of ${teaching}` : ""}` : nextMark ? `${nextMark.name} ${nextMark.start <= y.today ? "now" : `from ${short(nextMark.start)}`}` : "Today"}</span>
+        <span>{shown ? say(shown) : todayMile ? todayMile.text : term ? `${term.name}${weekNo && teaching ? `, week ${weekNo} of ${teaching}` : ""}` : nextMark ? `${nextMark.name} ${nextMark.start <= y.today ? "now" : `from ${short(nextMark.start)}`}` : "Today"}</span>
       </div>
       <div className="u-yr-track" ref={box} onMouseLeave={() => setAt(null)}>
         {weeks.map((w, i) => {
@@ -97,6 +101,7 @@ export function YearRibbon() {
                 if (e.key === "End") { e.preventDefault(); move(weeks.length - 1); }
               }}>
               {event ? <span className="u-yr-dot" aria-hidden="true" /> : null}
+              {mileIn(w) ? <span className="u-yr-mile" aria-hidden="true" /> : null}
               {w.duties.length ? <span className={`u-yr-duty${w.duties.every((x) => x.state === "done") ? " done" : ""}`} aria-hidden="true" /> : null}
             </button>
             </span>

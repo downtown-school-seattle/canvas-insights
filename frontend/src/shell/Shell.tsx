@@ -8,7 +8,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { api, queryClient } from "../lib/api";
 import { boot, type NavLink, appName } from "../lib/boot";
 import { ago, MAC } from "../lib/time";
-import { Button, useTween } from "../ui/basics";
+import { Button, cx, useTween } from "../ui/basics";
 import * as I from "../ui/icons";
 import { Menu, Popover, Tip, type MenuItem } from "../ui/overlay";
 import { toast } from "../ui/toast";
@@ -16,6 +16,7 @@ import { YearRibbon } from "./YearRibbon";
 import { Offline, useRememberPlace, useTabIndicator } from "./motion";
 import { Find } from "./Find";
 import { GuidePanel } from "./guides";
+import { applyAccent, colourOfTheDay, surprisesOn } from "../lib/surprise";
 
 const isSpa = (href: string) => Object.values(boot().pages).some((p) => href === p || href.startsWith(p + "/"));
 
@@ -123,6 +124,21 @@ export function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const navigate = useNavigate();
   const [finding, setFinding] = useState(false);
+  // Five quick clicks on the wordmark: a little turn and a colour of the day.
+  const clicks = useRef<number[]>([]);
+  const [spin, setSpin] = useState(false);
+  useEffect(() => { applyAccent(); }, []);
+  const brandClick = () => {
+    if (!surprisesOn()) return;
+    const now = Date.now();
+    clicks.current = [...clicks.current.filter((t) => now - t < 2500), now];
+    if (clicks.current.length >= 5) {
+      clicks.current = [];
+      colourOfTheDay();
+      setSpin(true);
+      window.setTimeout(() => setSpin(false), 900);
+    }
+  };
   const list = entries(b.nav.links, b.nav.groups);
   const { box, shown } = useFit(list.length);
   const current = b.nav.links.find((l) => loc.pathname === l.href || loc.pathname.startsWith(l.href + "/"))?.key || b.page;
@@ -168,7 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="u-app">
       <a className="u-hide" href="#main" onFocus={(e) => e.currentTarget.classList.remove("u-hide")} onBlur={(e) => e.currentTarget.classList.add("u-hide")}>Skip to the page</a>
       <nav className="u-nav" aria-label={appName()}>
-        <AppLink href="/home" className="u-nav-brand" aria-label={`${appName()} home`}>
+        <AppLink href="/home" className={cx("u-nav-brand", spin && "u-spin")} aria-label={`${appName()} home`} onClick={brandClick}>
           {b.brand.logo ? <img src={b.brand.logo} alt="" /> : null}<span>{b.brand.name || "Insights"}</span>
         </AppLink>
         <div className="u-nav-links" ref={box}>

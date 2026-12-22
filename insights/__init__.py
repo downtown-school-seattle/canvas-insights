@@ -12,7 +12,7 @@ __version__ = "1.2.0"  # keep in step with CHANGELOG.md
 from datetime import timedelta
 
 import requests
-from flask import Flask, g, request
+from flask import Flask, g, render_template, request, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, workload, catalog, prefs, inbox, term_strip, disclosures, schedule_adjust, spa, year, periods, feed, slack, meetings, accommodations, runbook, handover, accounts, outside, notes, patterns, ahead, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
@@ -365,5 +365,20 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                                      "/lti/launch", "/oauth/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
+
+    @app.errorhandler(404)
+    def not_found(e):
+        """A page that isn't there: a friendly word and the way home (an API
+        call or a file still gets a plain 404)."""
+        path = request.path
+        if path.startswith(("/api/", "/static/", "/school/", "/feed/")) or not request.accept_mimetypes.accept_html:
+            return e
+        try:
+            fun = (prefs.ui().get("surprises") != "off") and not session.get("student")
+        except Exception:  # noqa: BLE001 - the 404 must never fail
+            fun = False
+        title = "This page is out sick today" if fun else "Page not found"
+        message = "There's nothing at this address. It may have moved, or the link may be missing a part."
+        return render_template("message.html", title=title, message=message, action_url="/home", action_text="Back to Home"), 404
 
     return app

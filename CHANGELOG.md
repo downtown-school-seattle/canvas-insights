@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Menus grouped by the work people come to do.** Support (now with College
+  counseling), Courses, Records (the year's plans and the registrar's pages) and
+  a new Admin menu for the runbook, handing over work, the accounts check and
+  the history of changes. Each person still sees only what they can open.
+  *(Hudson)*
+- **Little surprises.** Milestones on the year strip, two words in Find, a
+  line when you finish something, a turn of the wordmark and a gentler "page
+  not found". Quiet, rare, never on students' pages, and switched off in Your
+  settings. *(Hudson)*
 - **Tables on phones.** Wider tables become stacked rows (the student or
   course, then each value with its label), with a Sort menu; tables of counts
   wrap onto one line per row; columns that repeat what the rows say are left

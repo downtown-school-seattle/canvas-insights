@@ -12,6 +12,7 @@ import { useConfirm } from "../../ui/overlay";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import "./canvas.css";
+import { undone } from "../../lib/surprise";
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const day = (iso?: string) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
@@ -113,7 +114,7 @@ function Checkup() {
         }}>{chosen!.size ? `Make ${plural(chosen!.size, "fix", "fixes")}` : "Tick the fixes to make"}</Button>
         {anyDone ? <Button variant="quiet" onClick={async () => {
           if (!(await confirm({ title: "Undo every fix made from this check-up?", body: "Insights puts each course back as it was, as you.", yes: "Undo them", no: "Keep them" }))) return;
-          try { const out = await api<any>(`/api/canvas/checkup/${run.id}/undo`, {}); set({ run: { ...run, applied: out.applied } }); toast("Undone in Canvas."); }
+          try { const out = await api<any>(`/api/canvas/checkup/${run.id}/undo`, {}); set({ run: { ...run, applied: out.applied } }); toast(undone("Undone in Canvas.")); }
           catch (e) { toast((e as Error).message, { kind: "error" }); }
         }}>Undo this check-up's fixes</Button> : null}
       </div> : null}
