@@ -49,12 +49,9 @@ def today() -> date:
 
 
 def on() -> bool:
-    from . import blackbaud
+    from . import sis
 
-    try:
-        return blackbaud.on() and blackbaud.connection() is not None
-    except StoreError:
-        return False
+    return sis.connected() and sis.supports("meetings")
 
 
 def meta() -> dict:
@@ -92,37 +89,32 @@ def hhmm(value) -> str:
 
 def read(by: str = "") -> dict:
     """Read the next two weeks of class meetings and the year's rosters."""
-    from . import blackbaud as bb
+    from . import sis
     from .planner import year_of
     from .rosters import config as rosters_config
 
     store = _store()
     store.put(*META, {**meta(), "reading_at": _now()})
     try:
-        r = bb.reader()
+        p = sis.provider()
         start = today()
         y = year_of(start)
-        label = bb.year_label(r, f"{y}-{str(y + 1)[-2:]}")
+        label = p.year_label(f"{y}-{str(y + 1)[-2:]}")
         sections = {}
-        for s in bb.academic_rosters(r, label, rosters_config().get("levels") or []):
+        for s in p.academic_rosters(label, rosters_config().get("levels") or []):
             sections[s["id"]] = {"id": s["id"], "course": s["course"], "code": s["code"],
                                  "teachers": sorted({t["email"] for t in s["teachers"] if t["email"]}),
                                  "teacher_names": [t["name"] for t in s["teachers"]],
-                                 "students": sorted({p["email"] for p in s["students"] if p["email"]
-                                                     and not (p["left"] and p["left"] < start.isoformat())})}
+                                 "students": sorted({x["email"] for x in s["students"] if x["email"]
+                                                     and not (x["left"] and x["left"] < start.isoformat())})}
         days: dict[str, list[dict]] = {}
-        for m in r.values("/v1/schedules/meetings", {"start_date": start.isoformat(),
-                                                     "end_date": (start + timedelta(days=AHEAD - 1)).isoformat(),
-                                                     "offering_types": "1"}):
-            sid, day = m.get("section_id"), str(m.get("meeting_date") or "")[:10]
-            if not sid or not day:
-                continue
-            sid = int(sid)
-            if sid in sections and m.get("block_name"):
-                sections[sid].setdefault("block", str(m["block_name"]))
-            days.setdefault(day, []).append({"section": sid, "start": hhmm(m.get("start_time")), "end": hhmm(m.get("end_time")),
-                                             "block": str(m.get("block_name") or ""), "room": str(m.get("room_name") or "")})
-    except bb.BlackbaudError as e:
+        for m in p.meetings(start.isoformat(), (start + timedelta(days=AHEAD - 1)).isoformat()):
+            sid, day = m["section"], m["day"]
+            if sid in sections and m["block"]:
+                sections[sid].setdefault("block", m["block"])
+            days.setdefault(day, []).append({"section": sid, "start": hhmm(m["start"]), "end": hhmm(m["end"]),
+                                             "block": m["block"], "room": m["room"]})
+    except sis.SisError as e:
         out = {**meta(), "reading_at": "", "error": e.message, "tried_at": _now()}
         store.put(*META, out)
         return out

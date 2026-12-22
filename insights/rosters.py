@@ -56,7 +56,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, current_app, jsonify, render_template, request, session
 
 from . import blackbaud as bb
-from . import settings_store
+from . import settings_store, sis
 from .canvas import CanvasAuthError, CanvasClient, CanvasError, CanvasPermissionError
 from .store import StoreError
 
@@ -326,8 +326,13 @@ def course_sis_id(year: str, code: str, span: str) -> str:
     return base if span == "Full year" else f"{base}-{_slug(span)}"
 
 
+def section_prefix() -> str:
+    """Canvas section SIS IDs Insights makes start with this ("bb-" for Blackbaud)."""
+    return sis.provider().section_prefix
+
+
 def section_sis_id(lead: int) -> str:
-    return f"bb-{lead}"
+    return f"{section_prefix()}{lead}"
 
 
 def _row_id(*parts) -> str:
@@ -337,21 +342,22 @@ def _row_id(*parts) -> str:
 # --- Reading both sides ------------------------------------------------------------------------------
 
 
-def _blackbaud_classes(r: bb.Reader, year: str, cfg: dict, today: date) -> dict:
-    """Blackbaud's classes for a year, each with the students and teachers
+def _blackbaud_classes(r, year: str, cfg: dict, today: date) -> dict:
+    """The school records' classes for a year, each with the students and teachers
     of the term that's on now (or the next one, before the year starts)."""
-    label = bb.year_label(r, year)
-    terms = {t["id"]: t for t in bb.terms(r, label) if t.get("id") is not None}
-    sections = bb.academic_rosters(r, label, cfg["levels"])
+    p = sis.as_provider(r)
+    label = p.year_label(year)
+    terms = {t["id"]: t for t in p.terms(label) if t.get("id") is not None}
+    sections = p.academic_rosters(label, cfg["levels"])
     try:
         skip = settings_store.safe_regex(cfg["skip"]) if cfg["skip"] else None
     except settings_store.Invalid:
         skip = None
     blocks: dict[int, str] = {}
-    if "{label}" in cfg["section_name"] or "{block}" in cfg["section_name"]:
+    if ("{label}" in cfg["section_name"] or "{block}" in cfg["section_name"]) and "blocks" in p.features:
         for begin in sorted({t["begin"] for t in terms.values() if t["begin"]}):
             start = date.fromisoformat(begin)
-            blocks.update(bb.blocks(r, str(start), str(start + timedelta(days=20))))
+            blocks.update(p.blocks(str(start), str(start + timedelta(days=20))))
     groups: dict[int, list] = {}
     skipped = []
     for s in sections:
@@ -494,12 +500,12 @@ def id_key(value) -> str:
     return (s.lstrip("0") or "0") if s.isdigit() else s
 
 
-def external_ids(r: bb.Reader, field: str) -> dict[int, str]:
-    """{Blackbaud user id: its host ID or student ID}."""
-    return {i: v[field] for i, v in bb.students(r).items() if v.get(field)}
+def external_ids(r, field: str) -> dict[int, str]:
+    """{school records' person id: its host ID or student ID}."""
+    return {i: v[field] for i, v in sis.as_provider(r).students().items() if v.get(field)}
 
 
-def detect_student_id(classes: list[dict], people: dict, r: bb.Reader | None) -> tuple[str, dict]:
+def detect_student_id(classes: list[dict], people: dict, r) -> tuple[str, dict]:
     """Which Blackbaud ID Canvas's SIS user IDs hold: the user ID (on every
     roster), or the host ID or student ID (read from the students' records,
     only if user IDs don't match)."""
@@ -511,7 +517,7 @@ def detect_student_id(classes: list[dict], people: dict, r: bb.Reader | None) ->
         return "user_id", {}
     if r is None:
         return "", {}
-    found = bb.students(r)
+    found = sis.as_provider(r).students()
     best, best_n, best_map = ("user_id" if by_user else ""), by_user, {}
     for field in ("host_id", "student_id"):
         m = {i: v[field] for i, v in found.items() if v.get(field)}
@@ -524,7 +530,8 @@ def detect_student_id(classes: list[dict], people: dict, r: bb.Reader | None) ->
 # --- The plan --------------------------------------------------------------------------------------
 
 
-def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
+def build_plan(year: str, client: CanvasClient, r) -> dict:
+    r = sis.as_provider(r)
     cfg = config()
     today = _today()
     side = _blackbaud_classes(r, year, cfg, today)
@@ -569,7 +576,7 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
     by_sis_section = {s["sis_id"]: s for s in cv["sections"].values() if s["sis_id"]}
     by_sis_course = {c["sis_id"]: c for c in cv["courses"].values() if c["sis_id"]}
     linked_sections = {int(v["section"]) for v in links.values() if v.get("section")}
-    claimed = set(linked_sections) | {s["id"] for s in cv["sections"].values() if s["sis_id"].startswith("bb-")}
+    claimed = set(linked_sections) | {s["id"] for s in cv["sections"].values() if s["sis_id"].startswith(section_prefix())}
 
     rows, classes = [], []
 
@@ -619,9 +626,9 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
     # Classes already in Canvas first, so their courses are known to siblings.
     for c in side["classes"]:
         c["key"] = f"{c['code'] or c['course']}|{c['span']}"
-        sis = section_sis_id(c["lead"])
+        sis_id = section_sis_id(c["lead"])
         link = links.get(str(c["lead"])) or {}
-        sec = by_sis_section.get(sis)
+        sec = by_sis_section.get(sis_id)
         if not sec and link.get("section") and int(link["section"]) in cv["sections"]:
             sec = cv["sections"][int(link["section"])]
         c["canvas_section"] = sec
@@ -795,7 +802,7 @@ def build_plan(year: str, client: CanvasClient, r: bb.Reader) -> dict:
     for r_ in rows:
         counts[r_["kind"]] = counts.get(r_["kind"], 0) + 1
     unlinked = [{"id": s["id"], "name": s["name"], "course": (cv["courses"].get(s["course_id"]) or {}).get("name", "")}
-                for s in cv["sections"].values() if s["id"] not in claimed and not s["sis_id"].startswith("bb-")
+                for s in cv["sections"].values() if s["id"] not in claimed and not s["sis_id"].startswith(section_prefix())
                 and any(e["type"] == "StudentEnrollment" for e in cv["enrollments"].get(s["id"], []))]
     return {"year": year, "blackbaud_year": side["label"], "student_id": field, "rows": rows, "classes": classes,
             "problems": sorted(set(problems)), "skipped": side["skipped"], "counts": counts,
@@ -1165,8 +1172,8 @@ def choices():
 def compare():
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
-    bb.forget_cache()  # always what Blackbaud has now, never a cached read
-    plan = build_plan(year, _client(), bb.reader())
+    sis.forget_cache()  # always what the school's records have now, never a cached read
+    plan = build_plan(year, _client(), sis.provider())
     me = _me()
     plan.update(at=_now(), stamp=time.time(), by=me["name"], by_id=me["id"], applied={})
     # What's new since the last compare of this year: rows are named by what
@@ -1438,7 +1445,7 @@ def check():
     Blackbaud which class rosters changed since the last compare."""
     from .desk import _csrf_ok
 
-    if not (session.get("user") and session.get("desk")) or session.get("student") or not bb.on() or not can_run():
+    if not (session.get("user") and session.get("desk")) or session.get("student") or not sis.on() or not can_run():
         return jsonify({"flagged": False})
     if not _csrf_ok():
         return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
@@ -1446,17 +1453,10 @@ def check():
     if not w.get("compared_at") or time.time() - float(w.get("checked_at") or 0) < RECHECK:
         return jsonify({"flagged": False})
     try:
-        bb.forget_cache()
-        r = bb.reader()
-        label = bb.year_label(r, w["year"])
-        since = w["compared_at"]
-        changed = 0
-        for lv in config()["levels"] or [None]:
-            params = {"school_year": label, "last_modified": since}
-            if lv is not None:
-                params["school_level"] = lv
-            changed += len(r.values("/v1/academics/rosters", params))
-    except bb.BlackbaudError as e:
+        sis.forget_cache()
+        p = sis.provider()
+        changed = p.changed_since(p.year_label(w["year"]), w["compared_at"], config()["levels"])
+    except sis.SisError as e:
         current_app.logger.info("rosters check: %s", e.message)
         return jsonify({"flagged": False})
     _store().put(bb.COLLECTION, WATCH, {**w, "checked_at": time.time(), "changed": changed})
@@ -1465,7 +1465,7 @@ def check():
 
 def home_items() -> list[dict]:
     """Store reads only, for Home."""
-    if not bb.on() or session.get("student") or not can_run():
+    if not sis.on() or session.get("student") or not can_run():
         return []
     w = _store().get(bb.COLLECTION, WATCH) or {}
     if not w.get("changed"):

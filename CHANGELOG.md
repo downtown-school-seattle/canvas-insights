@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Behind the scenes: Insights now reads years, classes, rosters, students and class times through one
+  student-records interface (`insights/sis.py`), with Blackbaud behind it. Nothing changes for anyone;
+  it's the groundwork for Veracross. *(Hudson)*
+
 - **Security fixes from a review.** Calendar links are kept only as a hash,
   pause after 60 days without opening Insights, and are turned off when
   someone's work is handed over or the accounts check finds they've left.

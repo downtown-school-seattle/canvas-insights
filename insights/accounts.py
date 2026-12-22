@@ -61,23 +61,18 @@ def config() -> dict:
 def _blackbaud() -> dict[str, dict]:
     from . import blackbaud as bb
 
-    if not bb.on() or bb.connection() is None:
-        raise CheckError("Connect Blackbaud first (Blackbaud → Setup): it's the list of who should have accounts.")
-    r = bb.reader()
+    from . import sis
+
+    if not sis.connected():
+        raise CheckError(f"Connect {sis.name()} first ({sis.name()} → Setup): it's the list of who should have accounts.")
+    p = sis.provider()
     people: dict[str, dict] = {}
-    for uid, s in bb.students(r).items():
+    for uid, s in p.students().items():
         key = s["email"] or f"bb:{uid}"
         people[key] = {"name": s["name"], "email": s["email"], "kind": "student", "ids": {x for x in (str(uid), s["host_id"], s["student_id"]) if x}}
-    wanted = {x.lower() for x in config()["staff_roles"]}
-    base = sorted({str(x["base_role_id"]) for x in r.values("/v1/roles")
-                   if str(x.get("name") or "").strip().lower() in wanted and x.get("base_role_id")})
-    if base:
-        for u in r.users_extended(",".join(base)):
-            email = str(u.get("email") or "").lower()
-            first = u.get("preferred_name") or u.get("first_name") or ""
-            key = email or f"bb:{u.get('id')}"
-            people.setdefault(key, {"name": f"{first} {u.get('last_name') or ''}".strip(), "email": email, "kind": "staff",
-                                    "ids": {str(u.get("id"))}})
+    for u in p.staff(config()["staff_roles"]):
+        key = u["email"] or f"bb:{u['id']}"
+        people.setdefault(key, {"name": u["name"], "email": u["email"], "kind": "staff", "ids": {u["id"]}})
     return people
 
 
