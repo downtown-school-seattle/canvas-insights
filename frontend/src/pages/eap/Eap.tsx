@@ -7,7 +7,7 @@ import { Who } from "../../ui/mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
-import { api } from "../../lib/api";
+import { api, queryClient } from "../../lib/api";
 import { useStored, useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { Asked, FullHeading } from "../../ui/asked";
@@ -63,7 +63,7 @@ function CaseTable({ base, id, rows, empty }: { base: any; id: string; rows: any
   const [panel, open] = usePanel();
   const today = todayIso();
   return (
-    <DataTable id={id} rows={rows} rowKey={(c: any) => c.id} selected={panel?.startsWith("case:") ? panel.slice(5) : null} onOpen={(c: any) => open(`case:${c.id}`)}
+    <DataTable id={id} rows={rows} rowKey={(c: any) => c.id} selected={panel?.startsWith("case:") ? panel.slice(5) : null} onOpen={(c: any) => open(`case:${c.id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/eap/cases/${encodeURIComponent(r.id)}`], staleTime: 60_000 })}
       findText={(c: any) => c.student_name} findLabel="Find a student" noun={["plan", "plans"]} empty={empty}
       columns={[
         { key: "s", label: "Student", rowHeader: true, sort: (c: any) => c.student_name, render: (c: any) => <Who name={c.student_name} tone={c.status === "closed" ? undefined : c.kind === "warning" ? "red" : "amber"} toneLabel={c.kind === "warning" ? "on Academic Warning" : "on a plan"}><Hl>{c.student_name}</Hl>{c.class_of ? <span className="u-fine" style={{ display: "block" }}>Class of {c.class_of}</span> : null}</Who> },

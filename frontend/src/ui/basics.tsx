@@ -2,7 +2,7 @@
 // Each owns its look (ui.css), so pages only arrange them.
 
 import { Switch as RSwitch } from "radix-ui";
-import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import * as I from "./icons";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -61,9 +61,39 @@ export function NumberInput({ value, onChange, min, max, className, ...rest }: O
   );
 }
 
-export function TextArea({ value, onChange, className, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange" | "value"> & { value: string; onChange: (v: string) => void }) {
+/** A long text box. With `keep`, what's typed is kept in this browser as it's typed, and an
+ * empty box that had words in it (a closed tab, Canvas reloading the frame) gets them back. */
+export function TextArea({ value, onChange, className, keep, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange" | "value"> & {
+  value: string; onChange: (v: string) => void; keep?: string;
+}) {
+  const slot = keep ? `insights:kept:${keep}` : "";
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!slot || restored.current) return;
+    restored.current = true;
+    if (value) return;
+    try {
+      const k = JSON.parse(localStorage.getItem(slot) || "null") as { text: string; at: number } | null;
+      if (k?.text && Date.now() - k.at < 3 * 86400000) {
+        onChange(k.text);
+        import("./toast").then(({ toast }) => toast("Put back what you were typing.", { undo: () => { onChange(""); try { localStorage.removeItem(slot); } catch { /* blocked */ } } }));
+      }
+    } catch { /* blocked */ }
+    // Only on first draw: restoring later would undo someone clearing the box.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slot]);
+  useEffect(() => {
+    if (!slot || !restored.current) return;
+    const t = setTimeout(() => {
+      try { if (value) localStorage.setItem(slot, JSON.stringify({ text: value, at: Date.now() })); else localStorage.removeItem(slot); } catch { /* full or blocked */ }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [slot, value]);
   return <textarea className={cx("u-textarea", className)} value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...rest} />;
 }
+
+/** Forget a kept text box's words, once they're sent. */
+export function forgetKept(keep: string) { try { localStorage.removeItem(`insights:kept:${keep}`); } catch { /* blocked */ } }
 
 export function Select<T extends string>({ value, onChange, options, className, auto, ...rest }: Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange" | "value"> & {
   value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; auto?: boolean;
@@ -148,10 +178,33 @@ export function Issues({ items }: { items: { level: string; text: string }[] }) 
 export function Figures({ children }: { children: ReactNode }) {
   return <div className="u-figures">{children}</div>;
 }
+/** A number that counts to its new value when it changes (not on first draw). */
+export function useTween(n: number, ms = 360) {
+  const [shown, setShown] = useState(n);
+  const from = useRef(n);
+  useEffect(() => {
+    const a = from.current;
+    from.current = n;
+    if (a === n || typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(n); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      setShown(Math.round(a + (n - a) * e));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [n, ms]);
+  return shown;
+}
+
+function Counted({ n }: { n: number }) { return <>{useTween(n)}</>; }
+
 export function Figure({ value, label, hot, delta }: { value: ReactNode; label: ReactNode; hot?: boolean; delta?: number | null }) {
   return (
     <div className={cx("u-figure", hot && "hot")}>
-      <span className="v">{value}</span>
+      <span className="v">{typeof value === "number" && Number.isInteger(value) ? <Counted n={value} /> : value}</span>
       <span className="l">{label}</span>
       {delta ? <span className={cx("d", delta > 0 ? "up" : "down")}>{delta > 0 ? "+" : ""}{delta} since the build</span> : null}
     </div>

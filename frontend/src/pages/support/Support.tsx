@@ -8,7 +8,7 @@ import { StudentLead, Who } from "../../ui/mark";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
-import { api } from "../../lib/api";
+import { api, queryClient } from "../../lib/api";
 import { useStored } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { Button, Loading, Notice, PageHead, Select, Sheet, TextInput, cx, plural } from "../../ui/basics";
@@ -112,7 +112,7 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
           <datalist id="spTags">{d.tags.map((x) => <option key={x} value={x} />)}</datalist>
           {tag ? <Button variant="quiet" size="small" onClick={() => setTag("")}>Clear tag</Button> : null}
         </div>
-        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => (s.flags.length ? "u-edge-red" : undefined)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)}
+        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => (s.flags.length ? "u-edge-red" : undefined)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/support/students/${encodeURIComponent(String(r.student_id))}`], staleTime: 60_000 })}
           findText={(s) => `${s.name} ${s.tags.join(" ")}`} findLabel="Search students or tags" noun={["student", "students"]} empty="No students match."
           columns={[
             { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.flags.length ? "red" : undefined} toneLabel="flagged"><Hl>{s.name}</Hl><span className="u-fine" style={{ display: "block" }}>{plural(s.course_count, "course")}</span></Who> },

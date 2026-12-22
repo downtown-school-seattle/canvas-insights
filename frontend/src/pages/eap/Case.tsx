@@ -96,7 +96,7 @@ function WriteBox({ value, placeholder, label, save, url, c }: { value: string; 
   useUnsavedGuard(text !== (value || ""));
   return (
     <div className="u-stack">
-      <TextArea rows={4} maxLength={4000} aria-label={label} placeholder={placeholder} value={text} onChange={setText} />
+      <TextArea rows={4} maxLength={4000} aria-label={label} placeholder={placeholder} value={text} onChange={setText} keep={`eap:${url}`} />
       <div className="u-row end"><Button variant="primary" disabled={text === (value || "")} busy={busy && "Saving…"} onClick={async () => { setBusy(true); await call(url, { text }, "Saved."); setBusy(false); }}>{value ? "Save changes" : save}</Button></div>
     </div>
   );
@@ -370,7 +370,7 @@ function Checkins({ base, c }: { base: any; c: any }) {
       <div className="u-stack">
         {cis.length > 1 ? <p className="u-small">Late and missing work at each check-in: <Trend points={cis.slice().reverse().map((x: any) => x.snapshot).filter(Boolean).slice(-8)} /></p> : null}
         {canAdd ? <>
-          <TextArea rows={2} maxLength={4000} value={note} onChange={setNote} aria-label="Check-in note" placeholder="How it's going: what changed, what's next. Not shown to the student." />
+          <TextArea rows={2} maxLength={4000} value={note} onChange={setNote} keep={`eap-checkin:${c.id}`} aria-label="Check-in note" placeholder="How it's going: what changed, what's next. Not shown to the student." />
           <TextInput maxLength={1000} value={forStudent} onChange={setForStudent} aria-label="Note for the student" placeholder="Optional note the student sees, e.g. Great week: both labs in." />
           <div className="u-row">
             <Check checked={snap} onChange={setSnap}>Read grades and missing work from Canvas</Check>

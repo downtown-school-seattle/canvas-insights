@@ -9,6 +9,26 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Design: pages that remember and show what changed.** A list's find and
+  sort are in the page's address, so Copy link opens exactly what you were
+  looking at; Home offers to pick up where you left off. A change made
+  anywhere updates Home, the notification bell and the year ribbon
+  straight away. When new data arrives while you're pointing at a list,
+  rows don't move under you: a pill offers the updates, and rows that
+  changed glow briefly when they come in. Notes, check-ins and decisions
+  you're typing are kept in your browser, and an empty box gets them back
+  after a closed tab or a reload; a Scope & sequence course page's unsaved
+  changes are offered back too. Ticked advisees stay ticked when a filter
+  hides them, and the page says how many. Pointing at a student or plan
+  loads its side panel before you click. While you're offline, changes
+  wait and are sent when you're back. Motion answers what you did: a row's
+  name carries into the side panel, Next and Previous turn the panel's
+  page, tab underlines slide, numbers count to their new values, and
+  finishing something on Home shows a check before the card folds away.
+  None of it moves for people who've asked their device for less motion.
+  Fixed along the way: on Home, putting away "absence plans to approve"
+  also put away "accommodated tests need a time". *(Hudson)*
+
 - **Design: Home as a day sheet, and margin notes.** Home opens with today:
   what's marked on the year (a break, exams, an event), who's away from
   your classes and until when, accommodated tests at their times (earlier

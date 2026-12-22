@@ -4,7 +4,7 @@
 // Wide windows dock it to the right; phones bring it up from the bottom.
 
 import { Dialog as RDialog } from "radix-ui";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Button, cx } from "./basics";
 import * as I from "./icons";
@@ -19,6 +19,10 @@ export function useMedia(query: string) {
   }, [query]);
   return on;
 }
+
+// Which way the last Next or Previous went, so the panel's page turns that way.
+let turn: "next" | "prev" | "" = "";
+export function setTurn(dir: "next" | "prev") { turn = dir; }
 
 /** [what's open, open(it), close()]: e.g. open("student:123"). */
 export function usePanel(): [string | null, (v: string) => void, () => void] {
@@ -59,6 +63,19 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
     return () => document.removeEventListener("keydown", h);
   }, [docked, onClose]);
 
+  // A new subject (a new title) turns the page, the way Next or Previous went.
+  // Only Next and Previous turn it: a title that changes for another reason (a save) redraws nothing.
+  const subject = typeof title === "string" ? title : "";
+  // (A panel drawn fresh for the next subject still turns, if Next or Previous brought it.)
+  const seen = useRef({ subject, n: turn ? 1 : 0, dir: turn });
+  useEffect(() => { turn = ""; }, []);
+  if (subject !== seen.current.subject && subject !== "Loading…") {
+    if (turn) seen.current = { subject, n: seen.current.n + 1, dir: turn };
+    else seen.current = { ...seen.current, subject };
+    turn = "";
+  }
+  const body = <div key={seen.current.n} className={cx("u-panel-turn", seen.current.n ? seen.current.dir : "")}>{children}</div>;
+
   const head = (Title: (p: { children: ReactNode }) => ReactNode) => (
     <div className="u-panel-head">
       {lead ? <div className="u-panel-lead">{lead}</div> : null}
@@ -68,8 +85,8 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
       </div>
       {onPrev || onNext ? (
         <div className="u-panel-nav">
-          <Button variant="quiet" icon size="small" aria-label="Previous" title="Previous (k)" disabled={!onPrev} onClick={onPrev}><I.Up /></Button>
-          <Button variant="quiet" icon size="small" aria-label="Next" title="Next (j)" disabled={!onNext} onClick={onNext}><I.Down /></Button>
+          <Button variant="quiet" icon size="small" aria-label="Previous" title="Previous (k)" disabled={!onPrev} onClick={() => { setTurn("prev"); onPrev?.(); }}><I.Up /></Button>
+          <Button variant="quiet" icon size="small" aria-label="Next" title="Next (j)" disabled={!onNext} onClick={() => { setTurn("next"); onNext?.(); }}><I.Down /></Button>
         </div>
       ) : null}
       <Button variant="quiet" icon size="small" aria-label="Close" title="Close (Esc)" onClick={onClose}><I.Close /></Button>
@@ -80,7 +97,7 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
     return (
       <aside className={cx("u-panel docked", wide && "wide")} aria-label={label || (typeof title === "string" ? title : "Details")}>
         {head(({ children }) => <h2 className="u-panel-title">{children}</h2>)}
-        <div className="u-panel-body">{children}</div>
+        <div className="u-panel-body">{body}</div>
         {foot ? <div className="u-panel-foot">{foot}</div> : null}
       </aside>
     );
@@ -91,7 +108,7 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
         <RDialog.Overlay className="u-overlay" />
         <RDialog.Content className={cx("u-panel sheet", wide && "wide")} aria-describedby={undefined}>
           {head(({ children }) => <RDialog.Title className="u-panel-title">{children}</RDialog.Title>)}
-          <div className="u-panel-body">{children}</div>
+          <div className="u-panel-body">{body}</div>
           {foot ? <div className="u-panel-foot">{foot}</div> : null}
         </RDialog.Content>
       </RDialog.Portal>

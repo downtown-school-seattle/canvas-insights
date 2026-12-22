@@ -34,7 +34,9 @@ export function Advisees() {
   const years = [...new Set<number>(d.students.map((s: any) => s.class_of).filter(Boolean))].sort();
   const list = d.students.filter((s: any) => (!f.q || s.name.toLowerCase().includes(f.q.toLowerCase())) && (!f.cls || String(s.class_of) === f.cls)
     && (!f.adv || (f.adv === "none" ? !s.advisor_ids.length : s.advisor_ids.includes(Number(f.adv)))));
-  const sel = new Set([...picked].filter((id) => list.some((s: any) => s.id === id)));
+  // Ticks survive filtering: the bulk actions act on every ticked student, and say how many aren't shown.
+  const sel = picked;
+  const hidden = [...picked].filter((id) => !list.some((s: any) => s.id === id)).length;
   const each = (v: any) => Object.fromEntries([...sel].map((id) => [id, v]));
   const run = async (apply: boolean) => {
     setBusy(apply ? "save" : "check");
@@ -58,7 +60,7 @@ export function Advisees() {
           <option value="">Every class</option>{years.map((y) => <option key={y} value={String(y)}>Class of {y}</option>)}</select>
       </div>
       <div className="row wrap bulk-advisees">
-        <span className="picked">{sel.size ? `${plural(sel.size, "student")} selected:` : "Tick students to assign several at once."}</span>
+        <span className="picked">{sel.size ? `${plural(sel.size, "student")} selected${hidden ? `, ${hidden} not shown by these filters` : ""}:` : "Tick students to assign several at once."}</span>
         <select aria-label="Advisor for the selected students" data-filter="" value={bulkAdv} onChange={(e) => setBulkAdv(e.target.value)}>
           <option value="">Choose an advisor</option>{d.advisors.map((a: any) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}</select>
         <Button variant="primary" disabled={!bulkAdv || !sel.size} onClick={() => save({ add: each(Number(bulkAdv)) }, `${advName(Number(bulkAdv))} now advises ${plural(sel.size, "more student")}.`)}>Add</Button>
@@ -67,7 +69,7 @@ export function Advisees() {
       </div>
       <div className="table-wrap advisee-table"><table>
         <thead><tr><th className="pick-cell"><input type="checkbox" aria-label="Select every student shown" data-filter="" checked={allOn}
-          onChange={(e) => { const s = new Set(picked); list.forEach((x: any) => (e.target.checked ? s.add(x.id) : s.delete(x.id))); setPicked(s); }} /></th>
+          onChange={(e) => { const s = new Set(picked); list.forEach((x: any) => (e.target.checked ? s.add(x.id) : s.delete(x.id))); setPicked(s); }} />{hidden ? <button type="button" className="u-link u-small" onClick={() => setPicked(new Set())}> Clear</button> : null}</th>
           <th>Student</th><th>Class</th><th>Advisors</th></tr></thead>
         <tbody>{list.length ? list.map((s: any) => {
           const others = d.advisors.filter((a: any) => !s.advisor_ids.includes(a.id));

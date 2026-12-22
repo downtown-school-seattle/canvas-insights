@@ -1,10 +1,39 @@
 // A table that sorts by any column, finds as you type (highlighting what
 // matched), remembers both for the tab, and opens a row beside the list:
 // click a row, or move with ↑ ↓ (or j k) and press Enter.
+//
+// Its find and sort are in the address too, so a copied link opens the same
+// view. When the page brings new data while the pointer is over the table,
+// rows don't move under it: a pill offers the updates instead, and rows that
+// changed glow briefly when they arrive. Pointing at a row can load what
+// opening it needs (`prefetch`), and opening a row carries its name across
+// to the side panel's title where the browser can animate that.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { useSearchParams } from "react-router";
 import { SearchBox, cx, plural } from "./basics";
 import { useStored } from "../lib/state";
+import { setTurn } from "./panel";
+
+// When someone last clicked or typed: data that changes right after that is their own doing, not news.
+let lastTouch = 0;
+if (typeof window !== "undefined") ["pointerdown", "keydown", "input", "change"].forEach((t) => window.addEventListener(t, () => { lastTouch = Date.now(); }, true));
+
+const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Run a change that opens or moves a side panel, carrying `from`'s look into the panel's title. */
+export function withSubjectMotion(from: HTMLElement | null, change: () => void) {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+  if (!from || !doc.startViewTransition || reduced()) { change(); return; }
+  from.style.setProperty("view-transition-name", "u-subject");
+  const t = doc.startViewTransition(() => {
+    from.style.removeProperty("view-transition-name");
+    document.documentElement.classList.add("u-vt");
+    flushSync(change);
+  });
+  t.finished.finally(() => document.documentElement.classList.remove("u-vt"));
+}
 
 export type Column<R> = {
   key: string;
@@ -32,7 +61,7 @@ export function Hl({ children }: { children: string | number | null | undefined 
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + q.length)}</mark>{text.slice(at + q.length)}</>;
 }
 
-export function DataTable<R>({ id, rows, columns, rowKey, findText, findLabel = "Find", tools, selected, onOpen, rowClass, empty, noun = ["row", "rows"], limit = 400, caption }: {
+export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, findLabel = "Find", tools, selected, onOpen, rowClass, empty, noun = ["row", "rows"], limit = 400, caption, prefetch }: {
   /** Names the table for remembering its sort and find for the tab. */
   id: string;
   rows: R[];
@@ -48,9 +77,51 @@ export function DataTable<R>({ id, rows, columns, rowKey, findText, findLabel = 
   noun?: [string, string];
   limit?: number;
   caption?: string;
+  /** Load what opening this row needs, when the pointer rests on it. */
+  prefetch?: (r: R) => void;
 }) {
-  const [q, setQ] = useStored(`table:${id}:q`, "");
-  const [sort, setSort] = useStored<{ key: string; dir: 1 | -1 } | null>(`table:${id}:sort`, null);
+  const [params, setParams] = useSearchParams();
+  const [storedQ, setStoredQ] = useStored(`table:${id}:q`, "");
+  const [storedSort, setStoredSort] = useStored<{ key: string; dir: 1 | -1 } | null>(`table:${id}:sort`, null);
+  // The address wins over what the tab remembered, so a link opens the view it was copied from.
+  const urlSort = params.get(`${id}.sort`);
+  const q = params.has(`${id}.q`) ? params.get(`${id}.q`) || "" : storedQ;
+  const sort: { key: string; dir: 1 | -1 } | null = urlSort ? { key: urlSort.replace(/^-/, ""), dir: urlSort.startsWith("-") ? -1 : 1 } : params.has(`${id}.sort`) ? null : storedSort;
+  const toUrl = (name: string, v: string | null) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(`${id}.${name}`, v); else n.delete(`${id}.${name}`); return n; }, { replace: true });
+  const setQ = (v: string) => { setStoredQ(v); toUrl("q", v); };
+  const setSort = (v: { key: string; dir: 1 | -1 } | null) => { setStoredSort(v); toUrl("sort", v ? `${v.dir === -1 ? "-" : ""}${v.key}` : null); };
+
+  // Updates that arrive while the pointer is over the table wait for a pill.
+  const over = useRef(false);
+  const [rows, setRows] = useState(incoming);
+  const [waiting, setWaiting] = useState<R[] | null>(null);
+  const [glow, setGlow] = useState<Set<string>>(new Set());
+  const sigs = useRef(new Map<string, string>());
+  const sigOf = (r: R) => { try { return JSON.stringify(r); } catch { return ""; } };
+  const changedIn = (next: R[]) => {
+    const out = new Set<string>();
+    for (const r of next) { const k = rowKey(r), s = sigOf(r); if (sigs.current.size && sigs.current.get(k) !== s) out.add(k); }
+    return out;
+  };
+  const take = (next: R[]) => {
+    const ch = changedIn(next);
+    sigs.current = new Map(next.map((r) => [rowKey(r), sigOf(r)]));
+    setRows(next); setWaiting(null);
+    if (ch.size && ch.size < next.length) { setGlow(ch); setTimeout(() => setGlow(new Set()), 1800); }
+  };
+  // Compare by content: pages often build a new array each time they draw.
+  const incomingSig = incoming.map((r) => `${rowKey(r)}\u0001${sigOf(r)}`).join("\u0002");
+  const shownSig = useRef(incomingSig);
+  useEffect(() => {
+    if (incomingSig === shownSig.current) { if (incoming !== rows) setRows(incoming); return; }
+    shownSig.current = incomingSig;
+    const theirs = Date.now() - lastTouch < 1500;
+    if (over.current && !theirs && rows.length) setWaiting(incoming);
+    else take(incoming);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingSig]);
+  if (!sigs.current.size && rows.length) sigs.current = new Map(rows.map((r) => [rowKey(r), sigOf(r)]));
+  const prefetchTimer = useRef(0);
   const [shown, setShown] = useState(limit);
   const [focus, setFocus] = useState<string | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
@@ -78,6 +149,7 @@ export function DataTable<R>({ id, rows, columns, rowKey, findText, findLabel = 
     const n = keys[Math.max(0, Math.min(keys.length - 1, i + d))];
     if (!n) return;
     setFocus(n);
+    setTurn(d > 0 ? "next" : "prev");
     [...(body.current?.querySelectorAll<HTMLElement>("tr[data-key]") || [])].find((r) => r.dataset.key === n)?.scrollIntoView?.({ block: "nearest" });
     if (onOpen && selected) {
       const r = filtered.find((x) => rowKey(x) === n);
@@ -102,11 +174,13 @@ export function DataTable<R>({ id, rows, columns, rowKey, findText, findLabel = 
         <div className="u-table-tools">
           {findText ? <SearchBox value={q} onChange={setQ} label={findLabel} onKeyDown={onKey} /> : null}
           {tools}
+          {waiting ? <button type="button" className="u-updates" onClick={() => take(waiting)}>Updates: show them</button> : null}
           <span className="u-table-count">{filtered.length === rows.length ? plural(rows.length, noun[0], noun[1]) : `${filtered.length} of ${plural(rows.length, noun[0], noun[1])}`}</span>
         </div>
       ) : null}
       {filtered.length ? (
-        <div className="u-table-wrap">
+        <div className="u-table-wrap" onPointerEnter={() => { over.current = true; }} onPointerLeave={() => { over.current = false; if (waiting) take(waiting); }}>
+          {waiting && !(findText || tools) ? <button type="button" className="u-updates floating" onClick={() => take(waiting)}>Updates: show them</button> : null}
           <table className="u-table" tabIndex={onOpen ? 0 : undefined} onKeyDown={onKey} aria-label={caption}>
             <thead>
               <tr>
@@ -129,8 +203,15 @@ export function DataTable<R>({ id, rows, columns, rowKey, findText, findLabel = 
               {filtered.slice(0, shown).map((r) => {
                 const k = rowKey(r);
                 return (
-                  <tr key={k} data-key={k} className={cx(onOpen && "clickable", focus === k && "u-row-focus", rowClass?.(r))} aria-selected={onOpen ? selected === k : undefined}
-                    onClick={onOpen ? (e) => { if ((e.target as HTMLElement).closest("a,button,input,select,label")) return; setFocus(k); onOpen(r); } : undefined}>
+                  <tr key={k} data-key={k} className={cx(onOpen && "clickable", focus === k && "u-row-focus", glow.has(k) && "u-row-changed", rowClass?.(r))} aria-selected={onOpen ? selected === k : undefined}
+                    onPointerEnter={prefetch ? () => { clearTimeout(prefetchTimer.current); prefetchTimer.current = window.setTimeout(() => prefetch(r), 120); } : undefined}
+                    onPointerLeave={prefetch ? () => clearTimeout(prefetchTimer.current) : undefined}
+                    onClick={onOpen ? (e) => {
+                      if ((e.target as HTMLElement).closest("a,button,input,select,label")) return;
+                      setFocus(k);
+                      const head = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("th[scope=row]");
+                      if (selected) onOpen(r); else withSubjectMotion(head, () => onOpen(r));
+                    } : undefined}>
                     {columns.map((c) => c.rowHeader
                       ? <th key={c.key} scope="row" className={cx(c.num && "num", c.className)}>{c.render(r)}</th>
                       : <td key={c.key} className={cx(c.num && "num", c.className)}>{c.render(r)}</td>)}

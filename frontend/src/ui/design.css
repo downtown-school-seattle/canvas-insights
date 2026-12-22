@@ -174,3 +174,48 @@ html[data-density="compact"] .u-who .u-mark { width: 22px; height: 22px; }
   .settings .set-main > section.sheet:has(> h2 + p.muted) > h2 + p.muted { grid-column: 2; grid-row: 1 / span 30; margin: 4px 0 0; padding-left: 14px;
     border-left: 2px solid var(--rule); font-size: var(--fs-sm); line-height: 1.5; }
 }
+
+/* --- Motion that answers what someone did ------------------------------------------ */
+/* Updates held while the pointer was over a list. */
+.u-updates { border: 0; border-radius: 99px; padding: 4px 12px; background: var(--brand); color: var(--sheet); font: 600 var(--fs-sm)/1.2 var(--sans); cursor: pointer;
+  animation: u-pop .22s var(--u-ease); }
+.u-updates.floating { position: sticky; top: 8px; left: 50%; z-index: 3; display: block; margin: 8px auto 0; }
+.u-updates:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@keyframes u-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } to { opacity: 1; transform: none; } }
+/* Rows that changed when updates arrived. */
+.u-table tbody tr.u-row-changed > * { animation: u-glow 1.8s var(--u-ease); }
+@keyframes u-glow { 0%, 30% { background: var(--mark); } 100% { background: transparent; } }
+/* Opening a row: its name carries into the side panel's title. */
+html.u-vt .u-panel-title { view-transition-name: u-subject; }
+::view-transition-group(u-subject) { animation-duration: .22s; animation-timing-function: var(--u-ease); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+/* Next and Previous in a side panel turn the page sideways. */
+.u-panel-turn.next { animation: u-turn-next .2s var(--u-ease); }
+.u-panel-turn.prev { animation: u-turn-prev .2s var(--u-ease); }
+@keyframes u-turn-next { from { transform: translateX(18px); } to { transform: none; } }
+@keyframes u-turn-prev { from { transform: translateX(-18px); } to { transform: none; } }
+/* A tab's content fades in; the underline slides to the tab chosen. */
+.u-tabs { position: relative; }
+.u-tabs.u-ti > [aria-current] { box-shadow: none !important; border-bottom-color: transparent !important; }
+.u-tabs.u-ti > [aria-current]::after { display: none; }
+.u-tabs.u-ti::after { content: ""; position: absolute; bottom: -1px; height: 2px; left: var(--ti-left, 0); width: var(--ti-w, 0); background: var(--graphite);
+  border-radius: 2px; transition: left .22s var(--u-ease), width .22s var(--u-ease); }
+.u-fade-in { animation: u-fade .16s ease-out; }
+/* A settle rather than a fade, so text is never drawn half-transparent (and checked that way). */
+@keyframes u-fade { from { transform: translateY(5px); } to { transform: none; } }
+/* Finishing something you were asked to do: a check, then it folds away. */
+.hm-card.leaving { animation: u-leave .42s var(--u-ease) .32s forwards; }
+.hm-card.leaving.done .hm-card-link { border-color: var(--green); }
+.hm-card.leaving:not(.done) { animation-delay: 0s; }
+.hm-card.leaving.done::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 28px/1 var(--sans); color: var(--green);
+  background: color-mix(in srgb, var(--green-wash) 85%, transparent); border-radius: var(--radius); animation: u-check .3s var(--u-ease); }
+@keyframes u-check { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes u-leave { to { opacity: 0; transform: scale(.97); } }
+/* Waiting for the connection. */
+.u-offline { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; padding: 8px 14px; border-radius: 99px; background: var(--graphite);
+  color: var(--sheet); font-size: var(--fs-sm); box-shadow: var(--shadow); }
+@media (max-width: 899px) { .u-offline { bottom: 76px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-look="new"] *, [data-look="new"] *::before, [data-look="new"] *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}
