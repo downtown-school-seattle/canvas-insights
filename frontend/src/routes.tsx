@@ -35,6 +35,7 @@ const Runbook = lazy(() => import("./pages/runbook/Runbook"));
 const Handover = lazy(() => import("./pages/handover/Handover"));
 const Accounts = lazy(() => import("./pages/accounts/Accounts"));
 const History = lazy(() => import("./pages/history/History"));
+const Patterns = lazy(() => import("./pages/patterns/Patterns"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -69,6 +70,7 @@ export const routes: RouteObject[] = [
   { path: "handover", element: wrap(<Handover />) },
   { path: "accounts", element: wrap(<Accounts />) },
   { path: "history", element: wrap(<History />) },
+  { path: "patterns/:tab?", element: wrap(<Patterns />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];

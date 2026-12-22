@@ -64,6 +64,9 @@ GROUPS = [
          "new plans and accommodations, students added by hand. Decisions are kept, and asks go to a teacher's or advisor's Home.", True),
         ("/demo/meetings/advisor", "Riley, an advisor", "Asked by the support meeting",
          "What the support meeting asked of you, to mark done when it is.", False),
+        ("/demo/patterns", "Morgan, a dean", "Patterns",
+         "Who's changing over the last two weeks, and why; whether academic support, work recovery and support meetings "
+         "were followed by better weeks; which courses generate the most support; who has accommodations but doesn't use them.", True),
         ("/demo/accommodations", "Morgan, a dean", "Accommodations",
          "Choose which differentiation tags are accommodations and start a round: each teacher reads their classes' "
          "accommodations and ticks them as read, and you see who has.", True),

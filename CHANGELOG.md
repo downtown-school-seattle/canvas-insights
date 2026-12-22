@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Patterns, for the student support team.** Who's changing over the last
+  two weeks (slipping or turning a corner, with the reasons, not a risk
+  score); whether academic support, work recovery and support meetings were
+  followed by better weeks; which courses generate the most support per ten
+  students; and who has test accommodations but doesn't book them. Grades are
+  worked out from Student support's read of Canvas and never kept.
+  *(Hudson)*
 - **Official notes from Blackbaud in support meetings (pilot).** Read from a
   Blackbaud advanced list, never stored: beside each student on the support
   meeting's agenda and on profiles, by kind (academic, behavior, learning
