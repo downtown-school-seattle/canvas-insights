@@ -35,3 +35,6 @@
 .mt-student { padding: 14px 18px; }
 .mt-asks-in { margin-top: 10px; border-top: 1px solid var(--rule); }
 .mt-ask-k { font-weight: 650; }
+.mt-notes-wrap { margin: 4px 0 12px; }
+.mt-notes-setup { display: grid; gap: 8px; max-width: 720px; }
+.mt-types .u-select { width: auto; }

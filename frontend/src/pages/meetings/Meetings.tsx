@@ -13,15 +13,17 @@ import { SidePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import { useConfirm } from "../../ui/overlay";
+import { NoteList, type Note } from "../../ui/notes";
 import "./meetings.css";
 
 const KEY = ["/api/meetings"];
 type Reason = { source: string; text: string; ref: string };
 type Ask = { id: string; sid: number; student: string; to: string; to_id: number; text: string; due: string; status: string; done_note: string; by: string; meeting_date: string; mine: boolean };
 type Item = { sid: number; name: string; reasons: Reason[]; decision: string; discussed: boolean; asks: Ask[]; people: { id: number; name: string; role: string }[] };
-type Meeting = { id: string; date: string; status: string; items: Item[]; started_by: string; closed_by: string };
+type Meeting = { id: string; date: string; status: string; items: Item[]; started_by: string; closed_by: string; since?: string };
 
-const SOURCE: Record<string, string> = { attendance: "Attendance", eap: "Academic support", recovery: "Work recovery", tags: "Accommodations", added: "Added", carried: "From last time" };
+
+const SOURCE: Record<string, string> = { notes: "Official notes", attendance: "Attendance", eap: "Academic support", recovery: "Work recovery", tags: "Accommodations", added: "Added", carried: "From last time" };
 const longDate = (d: string) => d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
 const shortDate = (d: string) => d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 
@@ -40,6 +42,7 @@ export default function Meetings() {
         {d.team ? <>
           {d.meeting ? <Open m={d.meeting} /> : <Next preview={d.preview} today={d.today} />}
           <OpenAsks asks={d.asks} />
+          <NotesSetup />
           {d.past.length ? <Sheet title="Earlier meetings" tone="plain">
             <ul className="mt-past">{d.past.map((p: any) => <li key={p.id}><button type="button" className="u-link" onClick={() => setPastId(p.id)}>{longDate(p.date)}</button>
               <span className="u-fine"> {plural(p.students, "student")}, {p.discussed} discussed</span></li>)}</ul>
@@ -141,8 +144,14 @@ function Next({ preview, today }: { preview: Item[]; today: string }) {
   );
 }
 
+/** Official notes from Blackbaud since the last meeting, for every student on the agenda (read, never kept). */
+function useAgendaNotes(since: string) {
+  return useQuery<{ notes: Record<string, Note[]>; on: boolean }>({ queryKey: [`/api/notes/agenda${since ? `?since=${since}` : ""}`], retry: false, staleTime: 5 * 60_000 });
+}
+
 function Open({ m }: { m: Meeting }) {
   const qc = useQueryClient();
+  const notesQ = useAgendaNotes(m.since || "");
   const confirm = useConfirm();
   const [busy, setBusy] = useState("");
   const left = m.items.filter((it) => !it.discussed).length;
@@ -164,12 +173,13 @@ function Open({ m }: { m: Meeting }) {
           }}>Close the meeting</Button></div>}>
         <AddStudent meeting />
       </Sheet>
-      {m.items.map((it) => <Student key={it.sid} m={m} it={it} />)}
+      {notesQ.error ? <Notice tone="warn">{(notesQ.error as Error).message}</Notice> : null}
+      {m.items.map((it) => <Student key={it.sid} m={m} it={it} notes={notesQ.data?.on ? notesQ.data.notes[String(it.sid)] || [] : null} />)}
     </>
   );
 }
 
-function Student({ m, it }: { m: Meeting; it: Item }) {
+function Student({ m, it, notes }: { m: Meeting; it: Item; notes: Note[] | null }) {
   const qc = useQueryClient();
   const [decision, setDecision] = useState(it.decision);
   const [asking, setAsking] = useState(false);
@@ -185,6 +195,7 @@ function Student({ m, it }: { m: Meeting; it: Item }) {
         <Check checked={it.discussed} onChange={(v) => save({ discussed: v })}>Discussed</Check>
       </div>
       <Reasons reasons={it.reasons} />
+      {notes && notes.length ? <div className="mt-notes-wrap"><span className="u-label">Official notes {m.since ? `since ${shortDate(m.since)}` : "lately"} ({notes.length})</span><NoteList notes={notes} /></div> : null}
       <label className="u-label" htmlFor={`dec-${it.sid}`}>What we decided</label>
       <TextArea id={`dec-${it.sid}`} rows={2} value={decision} onChange={setDecision} keep={`mt-${m.id}-${it.sid}`}
         onBlur={async () => { if (decision !== it.decision) { await save({ decision }, "Saved."); forgetKept(`mt-${m.id}-${it.sid}`); } }} />
@@ -249,5 +260,72 @@ function Past({ id, onClose }: { id: string; onClose: () => void }) {
         {m!.closed_by ? <p className="u-fine">Closed by {m!.closed_by}.</p> : null}
       </div>}
     </SidePanel>
+  );
+}
+
+const GROUP_ORDER = ["academic", "behavioral", "learning", "kudos", "medical", "ignore"];
+
+/** The team chooses Blackbaud's official notes list and sorts its note types. */
+function NotesSetup() {
+  const qc = useQueryClient();
+  const q = useQuery<any>({ queryKey: ["/api/notes/setup"], retry: false });
+  const [open, setOpen] = useState(false);
+  const [lists, setLists] = useState<any[] | null>(null);
+  const [pick, setPick] = useState<string>("");
+  const [cols, setCols] = useState<any>(null);
+  const [groups, setGroups] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState("");
+  if (q.isPending || q.error) return null;
+  const d = q.data;
+  const cfg = d.config;
+  const load = async (id: string) => {
+    setPick(id); setCols(null);
+    if (!id) return;
+    setBusy("cols");
+    try { const o = await api<any>(`/api/notes/setup/columns/${id}`); setCols(o); setGroups(Object.fromEntries(o.types.map((t: any) => [t.value, t.group]))); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); }
+    finally { setBusy(""); }
+  };
+  const start = async () => {
+    setOpen(true);
+    if (!lists) {
+      try { const o = await api<any>("/api/notes/setup?lists=1"); setLists(o.lists); } catch (e) { toast((e as Error).message, { kind: "error" }); }
+    }
+    if (cfg.list_id) load(String(cfg.list_id));
+  };
+  const save = async () => {
+    setBusy("save");
+    try {
+      const name = (lists || []).find((l: any) => String(l.id) === pick)?.name || cfg.name;
+      await api("/api/notes/setup", { list_id: Number(pick), name, columns: cols.found, groups });
+      toast("Saved. Official notes now show beside each student."); setOpen(false);
+      qc.invalidateQueries({ queryKey: ["/api/notes/setup"] }); qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) { toast((e as Error).message, { kind: "error" }); }
+    finally { setBusy(""); }
+  };
+  if (!d.ready) return null;
+  return (
+    <Sheet tone="plain" title="Official notes from Blackbaud" hint="Read from a Blackbaud advanced list each time, never kept: beside each student on the agenda and on students' profiles. A student joins the agenda when two or more teachers raise concerns within two weeks. Medical notes are always left out. Notes are still written, and kudos sent, in Blackbaud.">
+      {!open ? <p>{cfg.list_id ? <>Reading <strong>{cfg.name || `list ${cfg.list_id}`}</strong>. </> : "Not set up yet. "}
+        <Button size="small" onClick={start}>{cfg.list_id ? "Change" : "Choose the list"}</Button></p> : <div className="mt-notes-setup">
+        {lists === null ? <Loading label="Reading Blackbaud's lists…" /> : <>
+          <label className="u-label" htmlFor="ntList">The advanced list with official notes</label>
+          <select id="ntList" className="u-select" value={pick} onChange={(e) => load(e.target.value)}>
+            <option value="">Choose a list</option>{lists.map((l: any) => <option key={l.id} value={String(l.id)}>{l.name}{l.category ? ` (${l.category})` : ""}</option>)}</select>
+        </>}
+        {busy === "cols" ? <Loading label="Reading the list…" /> : null}
+        {cols ? <>
+          <p className="u-small">{cols.rows} notes. Found: {Object.entries(cols.found).map(([k, v]) => `${k} = ${v}`).join(", ") || "nothing"}.</p>
+          {!(cols.found.email || cols.found.name || cols.found.last) ? <Notice tone="warn">The list needs a column with the student's email (or name).</Notice> : null}
+          {cols.types.length ? <table className="u-table mt-types"><thead><tr><th scope="col">Note type in Blackbaud</th><th scope="col">In Insights</th></tr></thead>
+            <tbody>{cols.types.map((t: any) => <tr key={t.value}><th scope="row">{t.value || "(none)"}</th><td>
+              <select className="u-select" aria-label={`What ${t.value} notes are`} value={groups[t.value] || "ignore"} onChange={(e) => setGroups({ ...groups, [t.value]: e.target.value })}>
+                {GROUP_ORDER.map((g) => <option key={g} value={g}>{d.groups[g]}</option>)}</select></td></tr>)}</tbody></table>
+            : <Notice tone="warn">No note type column was found, so every note is left out. Add the note type to the list in Blackbaud.</Notice>}
+          <p className="mt-actions"><Button variant="primary" busy={busy === "save"} disabled={!(cols.found.email || cols.found.name || cols.found.last)} onClick={save}>Save</Button>
+            <Button variant="quiet" onClick={() => setOpen(false)}>Cancel</Button></p>
+        </> : null}
+      </div>}
+    </Sheet>
   );
 }

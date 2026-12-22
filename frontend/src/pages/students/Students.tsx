@@ -14,7 +14,8 @@ import { Button, Check, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput
 import { toast } from "../../ui/toast";
 import { SidePanel, WithPanel, usePanel } from "../../ui/panel";
 import { DataTable, Hl } from "../../ui/table";
-import { TermStrip } from "./TermStrip";
+import { TermStrip, useNotes } from "./TermStrip";
+import { NoteList } from "../../ui/notes";
 import "./students.css";
 
 type ListData = { all: boolean; advising: boolean; students: { id: number; name: string; email?: string; class_of?: number; mine?: boolean }[] };
@@ -113,6 +114,19 @@ function ToMeeting({ sid, name }: { sid: number; name: string }) {
     <Button busy={busy} onClick={add}>Add</Button><Button variant="quiet" onClick={() => setNote(null)}>Cancel</Button></span>;
 }
 
+/** The student's official notes from Blackbaud that this person may see, newest first. */
+function OfficialNotes({ sid }: { sid: string }) {
+  const q = useNotes(sid);
+  const notes = q.data?.notes || [];
+  if (!notes.length) return null;
+  return (
+    <Sheet title={`Official notes (${notes.length})`} hint="From Blackbaud, read just now and not kept. Write notes and send kudos in Blackbaud.">
+      <NoteList notes={notes.slice(0, 12)} />
+      {notes.length > 12 ? <p className="u-fine">The latest 12 of {notes.length}; the rest are in Blackbaud.</p> : null}
+    </Sheet>
+  );
+}
+
 const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
 
 /** Where the student is right now, from today's class times in Blackbaud. */
@@ -141,6 +155,7 @@ function Profile({ id, d }: { id: string; d: any }) {
       {d.links.length || d.meeting ? <p className="pr-links">{d.links.map((l: any) => <AppLink key={l.href} className="u-btn" href={l.href}>{l.text}</AppLink>)}
         {d.meeting ? <ToMeeting sid={d.student.id} name={d.student.name} /> : null}</p> : null}
       <TermStrip sid={id} />
+      <OfficialNotes sid={id} />
       <div className="pr-grid">
         {d.sections.map((sec: any) => (
           <section key={sec.key} className={`u-sheet pr-sec pr-${sec.key}`} style={{ margin: 0 }}>

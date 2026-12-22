@@ -564,6 +564,7 @@ def _support_seed():
     from insights import accommodation_tags as at, meetings, settings_store
     from scripts.planner_demo import STUDENTS
 
+    _seed_curriculum()   # the demo's students first, so notes and tags find them
     _calendar_seed()
     st = app.extensions["request_store"]
     ids = {s["name"].split()[0]: s["id"] for s in STUDENTS}
@@ -581,7 +582,30 @@ def _support_seed():
                                                 {"key": "club", "label": "Robotics club"}], "read_at": time.time(), "read_by": "Avery Admin"})
     st.put(at.COLLECTION, at.HOLDERS, {"students": {str(ids["Maya"]): ["ext", "seat"], str(ids["Jordan"]): ["ext", "sep", "notes"],
                                                     str(ids["Sam"]): ["notes", "club"]}, "read_at": time.time(), "read_by": "Avery Admin"})
+    blackbaud_demo.seed(app, fake)   # official notes come from a Blackbaud list
+    sky = app.extensions["sky"]
+    when = lambda n: (date.today() - timedelta(days=n)).strftime("%m/%d/%Y 10:15 AM")  # noqa: E731
+    note = lambda who, kind, by, n, subj, text: {"Student Email": f"{who}@example.org", "Note Type": kind, "Author": by,  # noqa: E731
+                                                 "Note Date": when(n), "Subject": subj, "Note": text}
+    sky.lists = {**getattr(sky, "lists", {}), 702: {"name": "Official notes (this year)", "rows": [
+        note("jordane28", "Academic Concern", "Taylor Teacher", 3, "Algebra 1: quiz retakes", "Jordan has missed two quiz retakes and hasn't come to office hours. Asked him to sign up for Thursday."),
+        note("jordane28", "Behavioral Concern", "Sam Rivera", 6, "American Literature: phone in class", "Third reminder this week about the phone during discussion. Spoke with him after class."),
+        note("jordane28", "Learning Support Update", "Morgan Dean", 9, "Extended time confirmed", "Updated plan from the evaluation: 1.5x time on tests and a copy of class notes."),
+        note("jordane28", "Kudos", "Ines Park", 4, "Spanish 3 presentation", "Jordan's presentation on Oaxaca was the best in the class."),
+        note("jordane28", "Medical Update", "Nurse Nora", 2, "Medical", "Left out of Insights."),
+        note("mayao28", "Academic Concern", "Taylor Teacher", 5, "Chemistry: missing labs", "Two lab reports missing since the absence."),
+        note("priyar29", "Kudos", "Sam Ortiz", 8, "History debate", "Led her team brilliantly."),
+    ]}}
+    st.put("app_meta", "official_notes", {"list_id": 702, "name": "Official notes (this year)", "columns": {},
+                                          "groups": {"Academic Concern": "academic", "Behavioral Concern": "behavioral",
+                                                     "Learning Support Update": "learning", "Kudos": "kudos", "Medical Update": "medical"}})
     with app.test_request_context():
+        from insights import notes
+
+        try:
+            notes.read()
+        except Exception:  # noqa: BLE001
+            pass
         if not st.query(meetings.MEETINGS, "status", "==", "open"):
             st.put(*meetings.META, {"queue": [{"sid": ids["Theo"], "name": "Theo Lindqvist", "note": "Seemed withdrawn in advisory this week",
                                                "by": "Riley Advisor", "at": now}], "carry": [], "last_closed_at": "", "tags": {}})
@@ -867,6 +891,7 @@ def _term_seed():
 @app.route("/demo/students")
 def demo_students():
     _term_seed()
+    _support_seed()
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", admin=True, to="/students#2003")
 
 

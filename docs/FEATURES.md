@@ -786,6 +786,8 @@ from what Insights already keeps, without reading Canvas:
 * work recovery plans started since the last meeting;
 * accommodations (differentiation tags) a student gained since the last
   meeting, from the last read of Student support;
+* students two or more teachers raised academic or behavioral concerns
+  about in Blackbaud official notes in the last two weeks (see below);
 * students a team member added by hand, with why (on the page, or **Add to
   the support meeting** on a student's profile), and anyone not reached last
   time.
@@ -799,6 +801,26 @@ what they did, and whoever asked hears. **Close the meeting** to keep it with
 its decisions and asks (Earlier meetings); students not discussed come back
 on the next agenda. Meeting notes are only shown to the team; the person
 asked sees their ask and the student's name.
+
+### Official notes from Blackbaud
+
+A read-only pilot: official notes are still written, and kudos still sent to
+families, in Blackbaud. The support team chooses the Blackbaud advanced list
+with official notes (at the bottom of Support meetings); Insights finds its
+columns (student, author, date, note type, subject, text), and the team sorts
+Blackbaud's note types into academic concerns, behavior, learning support and
+kudos, or leaves a type out. Medical notes are always left out: never shown,
+never counted.
+
+Notes since the last meeting show beside each student on the agenda, and a
+student's notes show on their profile (a Notes row on Term at a glance, and
+a list). Who sees which: the support team all of them; the student's advisor
+academic, behavior, learning support and kudos; the student's current
+teachers academic, behavior and kudos. Note text is never stored: it's read
+from Blackbaud when someone looks (Blackbaud reads are cached for ten
+minutes). Insights keeps only the date and author of each academic or
+behavioral concern from the last month, so it can add a student to the
+agenda when two or more teachers raise concerns within two weeks.
 
 ## Accommodations at the start of term
 
