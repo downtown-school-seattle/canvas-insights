@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Settings.** Every area is rebuilt, and each has its own
+  address (`/settings/planner`), so links and search results open the
+  right part. Settings still save themselves a moment after a change, and
+  when you leave the page; people lists save at once with Undo. Deleting
+  former students' records asks first in a dialog. With Settings, every
+  page Insights has now has a new look; the classic pages are kept.
+  *(Hudson)*
+
 - **The new look: Blackbaud.** The setup guide, Courses & rosters (compare,
   the list of changes with its filters, earlier compares, telling teachers,
   what can't be matched, and classes), End of term and Attendance are
