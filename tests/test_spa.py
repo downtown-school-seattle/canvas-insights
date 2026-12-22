@@ -120,3 +120,13 @@ def test_the_course_admin_pages_have_a_new_look(rapp, fake, admin, built):  # no
     admin.post("/api/prefs", {"look": "classic"})
     assert admin.get("/course-setup/list").headers["Location"].endswith("/course-setup#list")
     assert 'data-look="new"' not in admin.get("/catalog").get_data(as_text=True)
+
+
+def test_course_evaluations_have_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path in ("/evals", "/evals/review", "/evals/review/abc", "/evals/faculty", "/evals/teacher/Morgan", "/evals/answer/abc"):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == "evals", path
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/evals/review/abc").headers["Location"].endswith("/evals#review/abc")
+    assert admin.get("/evals/review?panel=review:abc").headers["Location"].endswith("/evals#review/abc")

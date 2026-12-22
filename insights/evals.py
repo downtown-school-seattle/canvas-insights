@@ -629,7 +629,9 @@ def page():
                                message="Open Insights from the left-hand menu in Canvas, then choose Course evaluations."), 401
     from .desk import csrf_token
 
-    return render_template("evals.html", school_name=school_settings().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("evals", "Course evaluations") or render_template("evals.html", school_name=school_settings().name, csrf=csrf_token())
 
 
 @bp.route("/api/evals")

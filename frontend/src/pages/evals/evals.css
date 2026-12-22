@@ -1,0 +1,21 @@
+/* Course evaluations in the new look: the classic widgets (evals-classic.css) in the new kit's sheets. */
+.ev-page .ev-tabs { margin-bottom: 4px; }
+.ev-page .ev-back { margin: -6px 0 14px; font-size: var(--fs-md); }
+.ev-page .ev-plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ev-page .ev-h-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; width: 100%; }
+.ev-page .ev-h-row .scale-key { font-family: var(--sans); font-weight: 400; }
+.ev-page .ev-h-row .sec-mean { font-family: var(--sans); font-size: var(--fs-md); font-weight: 600; color: var(--graphite-soft); }
+.ev-page .u-sheet { margin: 0 0 16px; }
+.ev-page .ev-details > summary { cursor: pointer; padding-bottom: 14px; }
+.ev-page .ev-filters { margin: 0 0 12px; }
+.ev-page .ev-inline-h { padding: 0; margin: 0 0 4px; }
+.ev-page .ev-save { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 10px 0; background: var(--paper); border-top: 1px solid var(--rule); }
+.ev-page .ce-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ev-page .ce-act:empty { display: none; }
+.ev-page .esec { margin-bottom: 16px; }
+.ev-page .esec > legend { float: left; width: 100%; }
+.ev-page .esec > .u-sheet-body { clear: both; }
+.ev-page .field { display: grid; gap: 6px; margin-top: 12px; }
+.ev-page .field > label { font-weight: 600; }
+.ev-page .two-up > .u-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+@media (max-width: 860px) { .ev-page .two-up > .u-sheet-body { grid-template-columns: minmax(0, 1fr); } }
