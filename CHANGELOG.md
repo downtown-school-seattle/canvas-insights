@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Looking ahead, on the 4-year planner.** Next year's and the year after's
+  sections and teachers by course and department, from students' plans (with
+  students who haven't planned yet and expected new students estimated from
+  their grade), using the Scheduler's section sizes where set; and, by class
+  year, which graduation requirements plans don't cover yet. *(Hudson)*
+- **Arrivals & exits over the years.** Mid-year arrivals and exits by school
+  year, grade and reason. Checklists now take an optional reason. *(Hudson)*
 - **Patterns, for the student support team.** Who's changing over the last
   two weeks (slipping or turning a corner, with the reasons, not a risk
   score); whether academic support, work recovery and support meetings were

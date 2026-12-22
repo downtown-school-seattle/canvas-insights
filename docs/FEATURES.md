@@ -574,6 +574,14 @@ day.
   Canvas; a check-in counts as due from a week before, and its mentor sees
   it on Home until it's ticked.
 
+### Over the years
+
+An **Over the years** tab counts students who joined or left partway through
+each year, by grade and reason (staff aren't counted). Starting a checklist asks
+why (optional, from a short list), and the reason can be set or changed on the
+checklist later. The grade comes from the student's class year when Insights
+knows it.
+
 ## School-year runbook
 
 **School-year runbook** (in the Records menu) is the list of jobs that come
@@ -1103,6 +1111,20 @@ Advisors' student list then opens on "My advisees", a sent plan goes to
 each of the student's advisors as a Canvas message and onto their Home page, and
 advisors can read their advisees' work recovery plans. Untick "Advisors can
 open every student's plan" to limit advisors to their own advisees.
+
+### Looking ahead
+
+For the people who keep the planner (and admins), a **Looking ahead** tab
+works out next year's and the year after's sections and teachers from what
+students have planned. For each year it counts the current students who will
+still be enrolled, plus the new students you expect (entered on the tab, counted
+in grade 9). Students who haven't planned that year yet, and the new students,
+are counted the way planned students in their grade chose; if no one in a grade
+has planned, the tab says so. Sections come from the course's size in that
+year's Scheduler setup, or a size set here; a department's teachers' worth is its
+sections over the sections a teacher takes. Below that, by class year: how many
+students' plans leave a graduation requirement short, and which. An estimate to
+start from, not a schedule; nothing is changed.
 
 ## Scheduler
 
