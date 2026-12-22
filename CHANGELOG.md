@@ -9,6 +9,25 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Second school color (optional, Settings → Insights admins → Logo and color): marks time and what's new
+  (today on the year strip, this week on term strips, the class on now, "New" tags, unread notifications,
+  a thin band at the top). Never text; Insights shades it to stand out in light and dark. *(Hudson)*
+- Dark mode is lighter (slate rather than near-black) and drops the school-color strip on the menu bar.
+  *(Hudson)*
+- Settings: areas are a grouped list beside the page (a dropdown on narrow screens) instead of one long
+  tab row. *(Hudson)*
+- Patterns → Who's changing shows the running grade and its two-week change as numbers, with a line
+  scaled to the student's own range; the change matches "What changed". *(Hudson)*
+- "Report cards" is now "Gradebook check", which is what it is. *(Hudson)*
+- Fixes: the notifications panel no longer overflows; course evaluations' "Agree" is a lighter step of the
+  school color; Student support's table fits the page (long tags cut short, the part every tag shares
+  trimmed); side-by-side form fields line up when a label wraps; the course setup checklist editor's layout;
+  tick-boxes and list rows line up on the first line; dialogs no longer slide in from the side. *(Hudson)*
+
+- Student profiles: the course list under the term strip is tidier. Every course has the same two
+  lines, grades line up on the right, and missing work stands out in amber while "Nothing missing" stays
+  quiet. *(Hudson)*
+
 - Veracross, read-only: Insights admins can choose Veracross instead of Blackbaud for student records
   (Settings → Insights admins → Student records), connect it with an OAuth application's client ID and
   secret, and check the connection. Courses & rosters, the roster watch, the accounts check, advisors and

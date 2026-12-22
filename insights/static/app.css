@@ -490,7 +490,9 @@ a.row:hover .name { text-decoration: underline; text-decoration-thickness: 1px; 
 .results .ok-line::before { content: "✓ "; color: var(--green); }
 .results .error { color: var(--red); }
 .course-body .results { padding: 8px 0 0; }
-.check { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-md); color: var(--graphite); }
+.check { display: inline-flex; gap: 6px; align-items: flex-start; font-size: var(--fs-md); line-height: 1.35; color: var(--graphite); }
+/* The box sits on the first line of a label that wraps. */
+.check > input[type="checkbox"], .check > input[type="radio"] { flex: none; margin: .18em 0 0; }
 .tag-list > .tag-card + .tag-card { border-top: 1px solid var(--rule); }
 .tag-card.has-gaps { box-shadow: inset 3px 0 0 var(--amber); }
 .tag-head { list-style: none; cursor: pointer; padding: 11px 16px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
@@ -1368,10 +1370,10 @@ table.audit td, table.audit th { vertical-align: top; }
 
 /* ---- Appearance: dark, larger text, compact (Your settings) ---------------------- */
 html[data-theme="dark"] {
-  --paper: #141619; --sheet: #1c1f23; --paper-deep: #22262b;
+  --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
   --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
-  --rule: #2f3339; --rule-strong: #3e434a;
-  --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #1e2939; --ink-line: #34465f;
+  --rule: #3a454c; --rule-strong: #4b575f;
+  --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #263548; --ink-line: #3c5272;
   --red: #f0a29c; --red-wash: #3a1f1d; --amber: #e8c070; --amber-wash: #362b14;
   --green: #92d3a1; --green-wash: #1b3122; --plum: #cdb0ec; --plum-wash: #2c2236; --mark: #5a4b00;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .35);
@@ -1379,10 +1381,10 @@ html[data-theme="dark"] {
 }
 @media (prefers-color-scheme: dark) {
   html[data-theme="system"] {
-    --paper: #141619; --sheet: #1c1f23; --paper-deep: #22262b;
+    --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
     --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
-    --rule: #2f3339; --rule-strong: #3e434a;
-    --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #1e2939; --ink-line: #34465f;
+    --rule: #3a454c; --rule-strong: #4b575f;
+    --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #263548; --ink-line: #3c5272;
     --red: #f0a29c; --red-wash: #3a1f1d; --amber: #e8c070; --amber-wash: #362b14;
     --green: #92d3a1; --green-wash: #1b3122; --plum: #cdb0ec; --plum-wash: #2c2236; --mark: #5a4b00;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .35);
@@ -1424,8 +1426,8 @@ button:focus-visible, .control:focus-visible, a:focus-visible { box-shadow: 0 0 
 .pref-swatch { display: grid; grid-template-rows: 8px 6px 6px; gap: 3px; width: 34px; padding: 5px; border-radius: 5px; border: 1px solid var(--rule-strong); flex: none; }
 .pref-swatch span { border-radius: 2px; }
 .pref-light { background: #fbfbf9; } .pref-light span { background: #d9dce0; } .pref-light span:first-child { background: var(--brand-day, #1f4e8c); }
-.pref-dark { background: #141619; } .pref-dark span { background: #3e434a; } .pref-dark span:first-child { background: var(--brand-night, #93b6ec); }
-.pref-system { background: linear-gradient(135deg, #fbfbf9 50%, #141619 50%); } .pref-system span { background: #8c939b; } .pref-system span:first-child { background: #5d84c0; }
+.pref-dark { background: #1d2428; } .pref-dark span { background: #4b575f; } .pref-dark span:first-child { background: var(--brand-night, #93b6ec); }
+.pref-system { background: linear-gradient(135deg, #fbfbf9 50%, #1d2428 50%); } .pref-system span { background: #8c939b; } .pref-system span:first-child { background: #5d84c0; }
 .avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
   background: var(--ink-wash); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
 .nav-me { text-decoration: none; display: inline-flex; align-items: center; }

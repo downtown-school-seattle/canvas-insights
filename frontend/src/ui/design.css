@@ -42,7 +42,10 @@
 [data-look="new"] .u-lede, [data-look="new"] .lede { font-size: var(--fs-lg); line-height: 1.5; color: var(--graphite-soft); }
 
 /* --- The school's colour across the top --------------------------------------------- */
-[data-look="new"] .u-nav { box-shadow: inset 0 3px 0 var(--brand); border-bottom-color: var(--rule); }
+[data-look="new"] .u-nav { box-shadow: inset 0 3px 0 var(--brand), inset 0 5px 0 var(--accent, var(--brand)); border-bottom-color: var(--rule); }
+/* In dark mode the strip turns pale and fights the dark bar (and Canvas's own header above it). */
+html[data-theme="dark"][data-look="new"] .u-nav { box-shadow: none; }
+@media (prefers-color-scheme: dark) { html[data-theme="system"][data-look="new"] .u-nav { box-shadow: none; } }
 
 /* --- Surfaces: asked of you, the work, and what's for reference ---------------------- */
 [data-look="new"] .u-sheet { margin-bottom: var(--gap-sheet); border-color: var(--rule); box-shadow: 0 1px 0 rgba(20, 24, 28, .02); }
@@ -123,7 +126,7 @@
 .u-yr-week.exams { box-shadow: inset 0 -3px 0 var(--amber); }
 .u-yr-cell.tstart { margin-left: 5px; }
 .u-yr-cell.tstart::before { content: ""; position: absolute; left: -5px; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--rule-strong); }
-.u-yr-week.today { outline: 2px solid var(--graphite); outline-offset: 1px; }
+.u-yr-week.today { outline: 2px solid var(--accent, var(--graphite)); outline-offset: 1px; }
 .u-yr-week:hover, .u-yr-week:focus-visible { transform: scaleY(1.35); z-index: 1; }
 .u-yr-week:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .u-yr-month { position: absolute; left: 0; bottom: calc(100% + 2px); z-index: 0; font-size: var(--fs-xs); line-height: 1; color: var(--pencil); white-space: nowrap; pointer-events: none; }
@@ -178,10 +181,10 @@ html[data-density="compact"] .u-who .u-mark { width: 22px; height: 22px; }
 /* --- Motion that answers what someone did ------------------------------------------ */
 /* Updates held while the pointer was over a list. */
 .u-updates { border: 0; border-radius: 99px; padding: 4px 12px; background: var(--brand); color: var(--sheet); font: 600 var(--fs-sm)/1.2 var(--sans); cursor: pointer;
-  animation: u-pop .22s var(--u-ease); }
+  animation: u-pill-in .22s var(--u-ease); }
 .u-updates.floating { position: sticky; top: 8px; left: 50%; z-index: 3; display: block; margin: 8px auto 0; }
 .u-updates:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-@keyframes u-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes u-pill-in { from { opacity: 0; transform: translateY(-4px) scale(.96); } to { opacity: 1; transform: none; } }
 /* Rows that changed when updates arrived. */
 .u-table tbody tr.u-row-changed > * { animation: u-glow 1.8s var(--u-ease); }
 @keyframes u-glow { 0%, 30% { background: var(--mark); } 100% { background: transparent; } }

@@ -116,7 +116,8 @@ function SchoolLook({ area }: { area: any }) {
   const [link, setLink] = useState<string>(val("logo_link", ""));
   const [busy, setBusy] = useState("");
   const [color, setColor] = useState<string>(val("brand_color", ""));
-  const fileId = useId(), linkId = useId(), colorId = useId();
+  const [accent, setAccent] = useState<string>(val("accent_color", ""));
+  const fileId = useId(), linkId = useId(), colorId = useId(), accentId = useId();
   const send = async (body: any, doing: string) => {
     setBusy(doing);
     try {
@@ -152,7 +153,15 @@ function SchoolLook({ area }: { area: any }) {
           <input type="text" id={colorId} className="short" placeholder="#1f4e8c" spellCheck={false} maxLength={7} value={color} onChange={(e) => setColor(e.target.value.trim())} />
           <Button variant="quiet" onClick={() => setColor("")}>Use Insights' blue</Button>
         </div></div>
-      <AutoSave area={area.key} values={{ brand_color: color }} />
+      <div className="field"><label htmlFor={accentId}>Second color (optional)</label>
+        <p className="hint">Marks time and what's new: today on the year strip, this week on a student's term, the class on now, "New" tags, unread notifications and a thin band under the school color at the top. It's never used for text, so a light color such as gold works; Insights shades it where it needs to stand out.</p>
+        <div className="inline-row">
+          <input type="color" aria-label="Pick the second color" value={/^#[0-9a-f]{6}$/i.test(accent) ? accent : "#c99700"} onChange={(e) => setAccent(e.target.value)} />
+          <input type="text" id={accentId} className="short" placeholder="none" spellCheck={false} maxLength={7} value={accent} onChange={(e) => setAccent(e.target.value.trim())} />
+          {accent ? <Button variant="quiet" onClick={() => setAccent("")}>No second color</Button> : null}
+          {/^#[0-9a-f]{6}$/i.test(accent) ? <span className="accent-sample" aria-hidden="true"><span style={{ background: /^#[0-9a-f]{6}$/i.test(color) ? color : "#1f4e8c" }} /><span style={{ background: accent }} /></span> : null}
+        </div></div>
+      <AutoSave area={area.key} values={{ brand_color: color, accent_color: accent }} />
     </Section>
   );
 }

@@ -17,7 +17,7 @@ import { StudentPanel, Students } from "./Students";
 import { Disclosures, Setup, useSetup } from "./Extras";
 import "./course.css";
 
-const TABS: [string, string][] = [["setup", "Setup"], ["students", "Students"], ["grading", "Grading"], ["missing", "Missing work"], ["blind", "Blind spots"], ["reports", "Report cards"], ["disclosures", "AI disclosures"]];
+const TABS: [string, string][] = [["setup", "Setup"], ["students", "Students"], ["grading", "Grading"], ["missing", "Missing work"], ["blind", "Blind spots"], ["reports", "Gradebook check"], ["disclosures", "AI disclosures"]];
 const OWN_DATA = ["setup", "disclosures"];
 
 export default function Course() {

@@ -34,11 +34,11 @@ export default function Settings() {
   return (
     <SetCtx.Provider value={{ data }}>
       <PageHead kicker="Settings" title={area.label} />
-      <nav className="u-tabs set-tabs" aria-label="Settings">{data.areas.map((a: any) => <Link key={a.key} to={`/settings/${a.key}`} aria-current={a.key === area.key ? "page" : undefined}>{a.label}</Link>)}</nav>
+      <AreaPicker areas={data.areas} current={area.key} />
       <div className="settings set-body">
         {data.admin && !data.admins_listed ? <p className="status error" role="alert">Every Canvas admin, including custom admin roles such as Advisor, can change these settings and choose people. <Link to="/settings/admins">Name the Insights admins</Link> to limit it to them.</p> : null}
         <div className="u-split left">
-          <aside className="u-split-aside sticky"><Toc key={area.key} areaKey={area.key} /></aside>
+          <aside className="u-split-aside sticky"><AreaList areas={data.areas} current={area.key} /></aside>
           <div className="set-main u-form-measure" id="set-main">
             <Search />
             {area.key === "admins" ? <GettingStarted /> : null}
@@ -50,6 +50,53 @@ export default function Settings() {
         </div>
       </div>
     </SetCtx.Provider>
+  );
+}
+
+// The areas, grouped by the same jobs as the menus. Areas not listed here go under "Other".
+const AREA_GROUPS: [string, string[]][] = [
+  ["Insights", ["admins"]],
+  ["Support", ["requests", "support", "recovery", "eap", "counseling"]],
+  ["Courses", ["curriculum", "evals", "disclosures"]],
+  ["Records", ["planner", "scheduler", "rosters"]],
+];
+
+function groupedAreas(areas: any[]): [string, any[]][] {
+  const byKey = Object.fromEntries(areas.map((a) => [a.key, a]));
+  const listed = new Set(AREA_GROUPS.flatMap(([, keys]) => keys));
+  const out: [string, any[]][] = AREA_GROUPS.map(([g, keys]) => [g, keys.map((k) => byKey[k]).filter(Boolean)]);
+  const rest = areas.filter((a) => !listed.has(a.key));
+  if (rest.length) out.push(["Other", rest]);
+  return out.filter(([, list]) => list.length);
+}
+
+/** Wide screens: every area in the left column, the open one showing its parts. */
+function AreaList({ areas, current }: { areas: any[]; current: string }) {
+  return (
+    <nav className="set-areas" aria-label="Settings">
+      {groupedAreas(areas).map(([g, list]) => (
+        <div key={g} className="set-areas-group">
+          <p className="set-areas-h">{g}</p>
+          <ul>{list.map((a) => <li key={a.key}>
+            <Link to={`/settings/${a.key}`} aria-current={a.key === current ? "page" : undefined}>{a.label}</Link>
+            {a.key === current ? <Toc key={a.key} areaKey={a.key} skip={a.label} /> : null}
+          </li>)}</ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** Narrow screens: one dropdown instead of the column. */
+function AreaPicker({ areas, current }: { areas: any[]; current: string }) {
+  const nav = useNavigate();
+  return (
+    <label className="set-area-pick">
+      <span className="visually-hidden">Settings area</span>
+      <select value={current} onChange={(e) => nav(`/settings/${e.target.value}`)}>
+        {groupedAreas(areas).map(([g, list]) => <optgroup key={g} label={g}>{list.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</optgroup>)}
+      </select>
+    </label>
   );
 }
 
@@ -116,7 +163,7 @@ function AllHistory() {
 
 
 /** This area's parts, beside them on wide screens; the one in view is marked. */
-function Toc({ areaKey }: { areaKey: string }) {
+function Toc({ areaKey, skip }: { areaKey: string; skip?: string }) {
   const [parts, setParts] = useState<{ id: string; title: string }[]>([]);
   const [current, setCurrent] = useState("");
   useEffect(() => {
@@ -139,7 +186,7 @@ function Toc({ areaKey }: { areaKey: string }) {
   }, [areaKey]);
   return (
     <nav className="u-toc" aria-label="On this page">
-      {parts.map((p) => <a key={p.id} href={`/settings/${areaKey}/${p.id}`} aria-current={p.id === current ? "true" : undefined} onClick={(e) => {
+      {parts.filter((p) => p.title !== skip).map((p) => <a key={p.id} href={`/settings/${areaKey}/${p.id}`} aria-current={p.id === current ? "true" : undefined} onClick={(e) => {
         e.preventDefault(); document.getElementById(p.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); history.replaceState(null, "", `/settings/${areaKey}/${p.id}`);
       }}>{p.title}</a>)}
     </nav>

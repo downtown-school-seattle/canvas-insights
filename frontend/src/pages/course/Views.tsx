@@ -142,7 +142,7 @@ export function Reports({ onPeriod }: { onPeriod: (v: string) => void }) {
           <Select auto value={r.period.key} onChange={onPeriod} aria-label="Grading period"
             options={r.periods.map((p: any) => [p.key, p.label + (p.current ? " (in progress)" : p.ended ? " (ended)" : "")] as [string, string])} /></label>
       </div>
-      <Notice tone={r.ready ? "ok" : "warn"}>{r.ready ? `Ready for report cards: nothing to fix in ${r.period.label} (${r.checked} assignments that count checked).`
+      <Notice tone={r.ready ? "ok" : "warn"}>{r.ready ? `Gradebook finished: nothing to fix in ${r.period.label} (${r.checked} assignments that count checked).`
         : `${plural(fixN, "thing")} to fix before ${r.period.label} grades are copied to report cards.`}</Notice>
       {r.fix.map(kind)}
       {r.look.some((k: string) => r.counts[k]) ? <h3 className="u-section-h">Worth a look</h3> : null}

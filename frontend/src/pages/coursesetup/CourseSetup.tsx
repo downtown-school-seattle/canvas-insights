@@ -60,9 +60,9 @@ function Checklist({ d, queryKey }: { d: any; queryKey: string }) {
         </div>
       </Sheet>
       <Sheet title="Items">
-        <ol className="cs-items">{items.map((it, i) => (
-          <li key={it.id || `n${i}`} className="cs-item">
-            <div className="cs-item-head">
+        <ol className="cs-edit-list">{items.map((it, i) => (
+          <li key={it.id || `n${i}`} className="cs-edit">
+            <div className="cs-edit-head">
               <span className="cs-n">{i + 1}</span>
               <TextInput value={it.title} maxLength={140} aria-label={`Item ${i + 1}`} placeholder="What the course needs" onChange={(v) => set(i, { title: v })} />
               <Button variant="quiet" size="small" aria-label="Move up" disabled={!i} onClick={() => move(i, -1)}><Up /></Button>
@@ -73,7 +73,7 @@ function Checklist({ d, queryKey }: { d: any; queryKey: string }) {
               <Labelled label="Done when">{(id) => <Select id={id} value={it.auto || ""} onChange={(v) => set(i, { auto: v })} options={[["", "The teacher ticks it"], ...checks.map(([k, t]) => [k, `Insights checks: ${t.toLowerCase()}`] as [string, string])]} />}</Labelled>
               <Labelled label="Where to do it (optional)" hint="A path in the course (like /settings) or a web address, such as your handbook's page.">{(id) => <TextInput id={id} value={it.link || ""} placeholder="/settings, or https://…" onChange={(v) => set(i, { link: v })} />}</Labelled>
             </div>
-            <Labelled label="Help for teachers" wide>{(id) => <TextArea id={id} rows={2} maxLength={400} value={it.help || ""} onChange={(v) => set(i, { help: v })} />}</Labelled>
+            <Labelled label="Help for teachers" hint="Shown under the item in each course.">{(id) => <TextArea id={id} rows={3} maxLength={400} value={it.help || ""} onChange={(v) => set(i, { help: v })} />}</Labelled>
             <Check checked={it.required !== false} onChange={(v) => set(i, { required: v })}>Counts toward done</Check>
           </li>
         ))}</ol>

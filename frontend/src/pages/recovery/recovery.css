@@ -7,7 +7,7 @@
 .rc-strip { padding: 14px 18px; }
 .rc-strip-head { margin: 0 0 10px; }
 .rc-strip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.rc-strip-list li { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 10px; align-items: center; }
+.rc-strip-list li { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 10px; align-items: baseline; }
 .rc-msg.no { color: var(--amber); }
 .rc-msg.yes { color: var(--green); }
 .rc-part-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

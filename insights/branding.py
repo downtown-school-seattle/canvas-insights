@@ -94,6 +94,46 @@ def check_color(v) -> str:
     return v
 
 
+def check_accent(v) -> str:
+    """The second color: any color. It marks things and is never text, so Insights
+    shades it as needed (see accent_shades) instead of refusing a light one."""
+    v = str(v or "").strip().lower()
+    if not v:
+        return ""
+    if re.fullmatch(r"#?[0-9a-f]{3}", v):
+        v = "#" + "".join(ch * 2 for ch in v.lstrip("#"))
+    if re.fullmatch(r"[0-9a-f]{6}", v):
+        v = "#" + v
+    if not re.fullmatch(r"#[0-9a-f]{6}", v):
+        raise ss.Invalid("should be a color like #c99700")
+    return v
+
+
+def _ratio(a: str, b: str) -> float:
+    la, lb = _luminance(_rgb(a)), _luminance(_rgb(b))
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+LIGHT_SHEET, DARK_SHEET = "#ffffff", "#252d32"
+
+
+def accent_shades(c: str) -> tuple[str, str]:
+    """(for light pages, for dark pages): the same hue, moved just far enough to
+    stand out 3:1 from the page, the contrast marks and outlines need."""
+    day = c
+    for i in range(1, 21):
+        if _ratio(day, LIGHT_SHEET) >= 3:
+            break
+        day = deepen(c, i * 0.05)
+    night = c
+    for i in range(1, 21):
+        if _ratio(night, DARK_SHEET) >= 3:
+            break
+        night = lighten(c, i * 0.05)
+    return day, night
+
+
 def wash(hex_color: str, amount: float = 0.1) -> str:
     """A pale tint of the color, for backgrounds behind its text."""
     r, g, b = _rgb(hex_color)
@@ -109,7 +149,7 @@ def lighten(hex_color: str, amount: float) -> str:
 def darken(hex_color: str, amount: float) -> str:
     """Towards the dark page, for a wash behind the light colour."""
     r, g, b = _rgb(hex_color)
-    base = (28, 31, 35)
+    base = (37, 45, 50)  # the dark sheet, #252d32
     return _hex((r + (base[0] - r) * amount, g + (base[1] - g) * amount, b + (base[2] - b) * amount))
 
 
@@ -123,6 +163,13 @@ def color() -> str:
     try:
         return ss.school().brand_color or ""
     except Exception:  # noqa: BLE001 - the look must never take a page down
+        return ""
+
+
+def accent() -> str:
+    try:
+        return getattr(ss.school(), "accent_color", "") or ""
+    except Exception:  # noqa: BLE001
         return ""
 
 
@@ -302,9 +349,10 @@ def logo_data_uri() -> str:
 
 def context() -> dict:
     """What every page template gets as `brand`."""
-    c = color()
+    c, a = color(), accent()
+    key = f"{c}|{a}"
     return {"logo": logo_path(), "color": c,
-            "theme": "/school/theme.css?v=" + hashlib.sha256(c.encode()).hexdigest()[:10] if c else ""}
+            "theme": "/school/theme.css?v=" + hashlib.sha256(key.encode()).hexdigest()[:10] if (c or a) else ""}
 
 
 # --- Emails -----------------------------------------------------------------------
@@ -368,7 +416,7 @@ def theme():
     if c:
         light = lighten(c, 0.55)
         # Every shade of the ink, so nothing stays Insights blue beside the school's colour.
-        dark = (f"--ink: {light}; --ink-strong: {lighten(c, 0.7)}; --ink-wash: {darken(c, 0.72)}; "
+        dark = (f"--ink: {light}; --ink-strong: {lighten(c, 0.7)}; --ink-wash: {darken(c, 0.68)}; "
                 f"--ink-line: {darken(light, 0.62)}; --brand: {light};")
         css = (f":root, .app, .cmap {{ --ink: {c}; --ink-strong: {deepen(c, 0.3)}; --ink-wash: {wash(c)}; "
                f"--ink-line: {wash(c, 0.28)}; --brand: {c}; --brand-day: {c}; --brand-night: {light}; }}\n"
@@ -376,6 +424,13 @@ def theme():
                f"html[data-theme=\"dark\"], html[data-theme=\"dark\"] .app, html[data-theme=\"dark\"] .cmap {{ {dark} }}\n"
                f"@media (prefers-color-scheme: dark) {{ html[data-theme=\"system\"], html[data-theme=\"system\"] .app,"
                f" html[data-theme=\"system\"] .cmap {{ {dark} }} }}\n")
+    a = accent()
+    if a:
+        day, night = accent_shades(a)
+        css += (f":root {{ --accent: {day}; --accent-day: {day}; --accent-night: {night}; "
+                "--accent-wash: color-mix(in srgb, var(--accent) 26%, var(--sheet)); }\n"
+                f"html[data-theme=\"dark\"] {{ --accent: {night}; }}\n"
+                f"@media (prefers-color-scheme: dark) {{ html[data-theme=\"system\"] {{ --accent: {night}; }} }}\n")
     resp = Response(css, mimetype="text/css")
     resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp
