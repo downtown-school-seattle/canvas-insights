@@ -46,7 +46,7 @@ isn't, Insights says so and suggests the nearest darker shade.
   support, Arrivals & exits, Academic records and Class attendance; the Course
   catalog, the Test & project calendar, Course rollover, Course setup, Course
   evaluations, the 4-year planner, Scope & sequence, Canvas tools, Blackbaud,
-  Usage and Your settings) show that way for everyone; each person can still choose
+  Usage, Settings and Your settings) show that way for everyone; each person can still choose
   for themselves on Your settings.
 - **Student support and course views:** when students are flagged, which
   courses need differentiation tags (only active ones, and any to leave out

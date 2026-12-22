@@ -92,12 +92,12 @@ Pages keep what they've read for a minute or two in the browser tab, so going
 back and forth doesn't wait on Canvas again; any change clears it.
 
 **The new look.** Pages are being rebuilt (in React) in a new look, page by
-page: so far Home, Requests, Students (profiles), a course's own view inside
+page: Home, Requests, Students (profiles), a course's own view inside
 Canvas, the Scheduler, Student support, Work recovery, College counseling,
 Academic support, Arrivals & exits, Academic records, Class attendance, the
 Course catalog, the Test & project calendar, Course rollover, Course setup,
 Course evaluations, the 4-year planner, Scope & sequence, Canvas tools, Blackbaud,
-Usage and Your settings. In the new look, something opened from a list (a planned absence or schedule
+Usage, Settings and Your settings: every page. In the new look, something opened from a list (a planned absence or schedule
 change, a student, a work recovery or support plan, a checklist, a course, a
 teacher, a section) opens in a **side panel** beside the list rather than a page of its
 own (a student's profile opens wider, for the term at a glance, with **Open

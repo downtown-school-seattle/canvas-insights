@@ -51,7 +51,7 @@ def test_the_new_look_page_carries_what_every_page_needs(rapp, fake, admin, buil
     # Deep addresses are drawn by the same page.
     assert boot(admin.get("/scheduler/run/abc/grid").get_data(as_text=True))["page"] == "scheduler"
     # Classic pages keep the strict style policy.
-    assert "nonce" not in admin.get("/settings").headers["Content-Security-Policy"]
+    assert "nonce" not in admin.get("/settings?look=classic").headers["Content-Security-Policy"]
 
 
 def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F811
@@ -72,9 +72,18 @@ def test_each_person_and_the_school_choose(rapp, fake, admin, built):  # noqa: F
     assert 'data-look="new"' in admin.get("/scheduler").get_data(as_text=True)
 
 
-def test_pages_without_a_new_look_are_unchanged(rapp, fake, admin, built):  # noqa: F811
-    html = admin.get("/settings").get_data(as_text=True)
+def test_classic_pages_are_unchanged(rapp, fake, admin, built):  # noqa: F811
+    html = admin.get("/settings?look=classic").get_data(as_text=True)
     assert 'data-look="new"' not in html and "common.js" in html
+
+
+def test_settings_have_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path in ("/settings", "/settings/requests", "/settings/planner/advisees", "/settings/admins"):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == "settings", path
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/settings/planner/advisees").headers["Location"].endswith("/settings#planner/advisees")
 
 
 def test_the_daily_pages_have_a_new_look(rapp, fake, admin, built):  # noqa: F811

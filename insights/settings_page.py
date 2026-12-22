@@ -82,6 +82,11 @@ def page():
                                message="You don't have any settings to change. An Insights admin can add you." + extra), 403
     from .desk import csrf_token
 
+    from . import spa
+
+    shown = spa.page("settings", "Settings")
+    if shown:
+        return shown
     return render_template("settings.html", school_name=current_app.config["SETTINGS"].school.name,
                            csrf=csrf_token(), admin=ss.is_admin())
 

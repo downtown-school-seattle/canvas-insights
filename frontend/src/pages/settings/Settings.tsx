@@ -1,0 +1,155 @@
+// Settings: day-to-day school settings, changed without a redeploy. Each
+// area has its own address (/settings/requests); each part saves itself as
+// it's changed. As the classic page (settings.js), whose styles (app.css's
+// .settings rules) are reused.
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { remember } from "../../shell/Find";
+import { Loading, Notice, PageHead } from "../../ui/basics";
+import { AdminsArea, GettingStarted } from "./Admin";
+import { CounselingArea, CurriculumArea, DisclosuresArea, EapArea, EvalsArea, PlannerArea, RequestsArea, RoleArea, SupportArea } from "./Areas";
+import { KEY, PeopleBlock, SetCtx, slug, useSet as useSet2, when } from "./kit";
+import "./settings.css";
+
+export default function Settings() {
+  const q = useQuery<any>({ queryKey: [KEY], staleTime: Infinity, refetchOnWindowFocus: false });
+  const { area: areaKey, anchor } = useParams();
+  const loc = useLocation();
+  const nav = useNavigate();
+  useEffect(() => { document.title = "Settings · Insights"; remember("Settings"); }, []);
+  // Links from before: /settings#planner, /settings#curriculum/sec-...
+  useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/settings/${h}`, { replace: true }); }, [loc.hash, nav]);
+  useLayoutEffect(() => {
+    if (!anchor) return;
+    const t = document.getElementById(anchor);
+    if (t) { t.scrollIntoView({ block: "start" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1600); }
+  }, [anchor, areaKey, q.isSuccess]);
+  if (q.isPending) return <><PageHead title="Settings" /><Loading /></>;
+  if (q.error) return <><PageHead title="Settings" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
+  const data = q.data;
+  const area = data.areas.find((a: any) => a.key === areaKey) || data.areas[0];
+  return (
+    <SetCtx.Provider value={{ data }}>
+      <PageHead kicker="Settings" title={area.label} />
+      <nav className="u-tabs set-tabs" aria-label="Settings">{data.areas.map((a: any) => <Link key={a.key} to={`/settings/${a.key}`} aria-current={a.key === area.key ? "page" : undefined}>{a.label}</Link>)}</nav>
+      <div className="settings set-body">
+        {data.admin && !data.admins_listed ? <p className="status error" role="alert">Every Canvas admin, including custom admin roles such as Advisor, can change these settings and choose people. <Link to="/settings/admins">Name the Insights admins</Link> to limit it to them.</p> : null}
+        <Search />
+        {area.key === "admins" ? <GettingStarted /> : null}
+        <AreaBody key={area.key} area={area} />
+        <Editors key={`e:${area.key}`} area={area} />
+        <History areaKey={area.key} />
+        {area.key === "admins" ? <AllHistory /> : null}
+      </div>
+    </SetCtx.Provider>
+  );
+}
+
+function AreaBody({ area }: { area: any }) {
+  switch (area.key) {
+    case "requests": return <RequestsArea area={area} />;
+    case "support": return <SupportArea area={area} />;
+    case "planner": return <PlannerArea area={area} />;
+    case "evals": return <EvalsArea />;
+    case "admins": return <AdminsArea area={area} />;
+    case "eap": return <EapArea area={area} />;
+    case "counseling": return <CounselingArea area={area} />;
+    case "disclosures": return <DisclosuresArea area={area} />;
+    case "recovery": return <RoleArea title="Work recovery" hint="Coordinators start work recovery plans for a student after a long absence or a mid-year transfer, see every plan, and nudge teachers who haven't filled in their part." href="/recovery" text="Open work recovery" />;
+    case "rosters": return <RoleArea title="Courses & rosters" hint="Checks Canvas's courses, sections and class lists against Blackbaud. Nothing changes until someone ticks a change and applies it; removing a student only makes their enrollment inactive, and a run can be undone. Connecting Blackbaud, and the school's choices, are on the Blackbaud page's Setup." href="/blackbaud" text="Open Blackbaud" />;
+    case "scheduler": return <RoleArea title="Scheduler" hint="Builds next year's master schedule from students' course requests: approved 4-year plans, a list exported from the school's information system, or requests typed in. Sections, teachers, students and rooms are placed together, and the result exports as files the information system imports." href="/scheduler" text="Open the scheduler" />;
+    default: return <CurriculumArea area={area} />;
+  }
+}
+
+const EDITOR_NAMES: Record<string, string> = { requests: "Requests settings", support: "Student support settings", curriculum: "Scope & sequence's shared lists, and every course page",
+  evals: "nothing here on their own: only the people below see course evaluation responses", recovery: "every work recovery plan", counseling: "every student's college counseling page",
+  disclosures: "the AI use disclosure form's wording and the morning reminder",
+  planner: "the planner's requirements and course list, record transfer credit, PE and service hours, and change how a course counts. They can also see every plan" };
+
+function editorsFor(area: any): [string, string] {
+  switch (area.key) {
+    case "admins": return ["Insights admins", `Insights admins name the people for every other area here, change every setting, see every student's requests and run school-wide reads from Canvas. Once anyone is named, a Canvas admin role on its own (such as Advisor) isn't enough.${(area.owners || []).length ? "" : " Keep at least one."}`];
+    case "recovery": return ["Coordinators", "Coordinators start work recovery plans, see every plan and remind teachers. Insights admins can too. Teachers see only their own students' plans; students see their own."];
+    case "eap": return ["Academic support team", "Only these people (for example the Academic Dean and the Director of Student Support) start plans, see every plan and the team's notes, and log contact with families. Insights admins can too. Advisors read their advisees' plans; teachers see a plan only when asked for input."];
+    case "scheduler": return ["Schedulers", "The people who build next year's master schedule (often the Academic Dean). They set up blocks, rooms, teachers and courses, bring in students' requests, build schedules and export them for the school's information system. Insights admins can too. Nobody else sees the scheduler."];
+    case "rosters": return ["Courses & rosters", "The people who keep Canvas's courses and class lists in step with Blackbaud (often the registrar or whoever uploads courses to Canvas now). They compare Canvas with Blackbaud, choose which changes to make, and make them with their own Canvas sign-in, which needs a Canvas admin role. Insights admins can too."];
+    case "counseling": return ["Counselors", "Counselors see every student's college counseling page: questionnaire answers, college lists and recommendation letters. Insights admins can too."];
+    case "evals": return ["Reviewers", "Reviewers see every response, choose when results go to each teacher, can reveal a student's name (logged), and change the questions for future terms. Canvas admins choose them, but don't see responses unless they're named here."];
+    default: return ["Who can change these", `Insights admins can always change ${EDITOR_NAMES[area.key]}. These people can too.${area.key === "curriculum" ? " They're the curriculum leads." : ""}`];
+  }
+}
+
+function Editors({ area }: { area: any }) {
+  const [title, hint] = editorsFor(area);
+  return <PeopleBlock k={area.key} title={title} hint={hint} current={area.editors || []} />;
+}
+
+function History({ areaKey }: { areaKey: string }) {
+  const { data } = useSet2();
+  const lists = ({ planner: ["advisors"], requests: ["absence_viewers", "booking_viewers"] } as Record<string, string[]>)[areaKey] || [];
+  const rows = (data.history || []).filter((h: any) => h.area === areaKey || lists.includes(h.area)).slice(0, 15);
+  if (!rows.length) return null;
+  return <details className="sheet pad history"><summary>Recent changes</summary>
+    <ul className="plain">{rows.map((h: any, i: number) => <li key={i}><span className="when">{when(h.at)}</span> {h.by}: {h.what}</li>)}</ul></details>;
+}
+
+function AllHistory() {
+  const { data } = useSet2();
+  const [t, setT] = useState("");
+  const rows = data.history || [];
+  if (!rows.length) return null;
+  const label: Record<string, string> = Object.fromEntries(data.areas.map((a: any) => [a.key, a.label]));
+  const shown = rows.filter((h: any) => !t || `${h.by} ${h.what} ${label[h.area] || h.area}`.toLowerCase().includes(t.toLowerCase())).slice(0, 200);
+  return <details className="sheet pad history" id="sec-activity"><summary>Everything that changed ({rows.length})</summary>
+    <input type="search" placeholder="Find a change, a person or an area" aria-label="Find a change" data-filter="" value={t} onChange={(e) => setT(e.target.value)} />
+    <ul className="plain">{shown.map((h: any, i: number) => <li key={i}><span className="when">{when(h.at)}</span> <strong>{h.by || "Insights"}</strong>: {h.what} <span className="kind-tag">{label[h.area] || h.area}</span></li>)}</ul></details>;
+}
+
+
+// Search every area's settings, by the titles and help of each part.
+const INDEX: Record<string, [string, string][]> = {
+  requests: [["Test accommodations", "sittings extended time minutes students ask summative"], ["Accommodations from differentiation tags", "tags canvas counts as"],
+    ["Test times", "start times booking notice gap minutes note"], ["Planned absences", "reasons absence lookahead days"], ["Records", "deleted keep days"],
+    ["people-absence_viewers|Can see every planned absence", "attendance learning support"], ["people-booking_viewers|Can see every accommodation booking", "learning support"]],
+  support: [["Flags in Student support and course views", "low grade summative missing late recent window decline"], ["Differentiation tags", "active courses skip pattern advisory"],
+    ["sec-advanced-how-insights-reads-assignment-titles|Advanced: how Insights reads assignment titles", "summative formative pattern regular expression section label block"]],
+  curriculum: [["Departments from course codes", "pattern course code department other"]],
+  planner: [["4-year planner", "graduation requirements course list service PE"], ["people-advisors|Advisors", "approve plans notes"], ["advisees|Advisees", "advisor paste import blackbaud advisory"], ["What advisors see", "every student's plan"]],
+  eap: [["Academic support (EAP)", "extra accountability procedures cutoff teachers see plans"]],
+  counseling: [["College counseling", "questionnaires college lists letters notes grades scoir naviance feedback"]],
+  disclosures: [["AI use disclosures", "form wording reminder speedgrader students"]],
+  evals: [["Course evaluations", "reviewers responses questions terms"]],
+  admins: [["start|Getting started", "steps setup"], ["What Insights does here", "features switch off menu"], ["Setup check", "canvas storage nightly job"],
+    ["About your school", "name time zone menu label school year month"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"],
+    ["Messages and emails", "students messages calendar invites summary email digest reminders"], ["Links to pages", "copy link canvas link"],
+    ["former|Former students", "graduated left delete download records still current"], ["people-attendance|Attendance alerts", "dean absences tardies"],
+    ["people-canvas_tools|Canvas tools", "earlier courses check-up"], ["people-transitions|Arrivals and exits", "registrar joining leaving"], ["sec-activity|Everything that changed", "history"]],
+};
+
+function Search() {
+  const { data } = useSet2();
+  const nav = useNavigate();
+  const [q, setQ] = useState("");
+  const entries = data.areas.flatMap((a: any) => [
+    { area: a.key, areaLabel: a.label, id: "", title: a.label, text: a.label.toLowerCase() },
+    ...(INDEX[a.key] || []).map(([t, words]) => { const [id, title] = t.includes("|") ? t.split("|") : [slug(t), t]; return { area: a.key, areaLabel: a.label, id, title, text: `${title} ${words}`.toLowerCase() }; }),
+    { area: a.key, areaLabel: a.label, id: `people-${a.key}`, title: editorsFor(a)[0], text: editorsFor(a).join(" ").toLowerCase() },
+  ]);
+  const t = q.trim().toLowerCase();
+  const words = t.split(/\s+/);
+  const hits = t.length < 2 ? [] : entries.filter((x: any) => words.every((w) => x.text.includes(w)))
+    .sort((a: any, b: any) => (Number(b.title.toLowerCase().includes(t)) - Number(a.title.toLowerCase().includes(t))) || (Number(!!b.id) - Number(!!a.id))).slice(0, 10);
+  const go = (x: any) => { setQ(""); nav(`/settings/${x.area}${x.id ? `/${x.id}` : ""}`); };
+  return (
+    <div className="set-search">
+      <input type="search" className="set-search-in" data-filter="" placeholder="Search settings: a setting, a list of people, a word…" aria-label="Search settings" autoComplete="off" value={q}
+        onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); if (e.key === "Enter" && hits[0]) go(hits[0]); }} />
+      {t.length >= 2 ? <ul className="plain set-search-list">{hits.length ? hits.map((x: any) => <li key={`${x.area}:${x.id}`}>
+        <a href={`/settings/${x.area}${x.id ? `/${x.id}` : ""}`} onClick={(e) => { e.preventDefault(); go(x); }}><span className="muted">{x.areaLabel}{x.id ? ", " : ""}</span>{x.id ? x.title : ""}</a>
+      </li>) : <li className="muted">Nothing matches.</li>}</ul> : null}
+    </div>
+  );
+}
