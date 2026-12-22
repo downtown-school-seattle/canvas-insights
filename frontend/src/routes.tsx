@@ -25,6 +25,7 @@ const Evals = lazy(() => import("./pages/evals/Evals"));
 const Planner = lazy(() => import("./pages/planner/Planner"));
 const Me = lazy(() => import("./pages/me/Me"));
 const CanvasTools = lazy(() => import("./pages/canvas/CanvasTools"));
+const Blackbaud = lazy(() => import("./pages/blackbaud/Blackbaud"));
 const Usage = lazy(() => import("./pages/usage/Usage"));
 const Curriculum = lazy(() => import("./pages/curriculum/Curriculum"));
 
@@ -53,6 +54,7 @@ export const routes: RouteObject[] = [
   { path: "me", element: wrap(<Me />) },
   { path: "usage", element: wrap(<Usage />) },
   { path: "canvas/:tab?", element: wrap(<CanvasTools />) },
+  { path: "blackbaud/:tab?", element: wrap(<Blackbaud />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];

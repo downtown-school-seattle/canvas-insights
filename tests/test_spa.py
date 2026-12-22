@@ -161,3 +161,13 @@ def test_your_settings_usage_and_canvas_tools_have_a_new_look(rapp, fake, admin,
     admin.post("/api/prefs", {"look": "classic"})
     assert admin.get("/canvas/access").headers["Location"].endswith("/canvas#access")
     assert "prefs.js" in admin.get("/me").get_data(as_text=True)
+
+
+def test_blackbaud_has_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path in ("/blackbaud", "/blackbaud/rosters", "/blackbaud/term", "/blackbaud/setup"):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == "blackbaud", path
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/blackbaud/term").headers["Location"].endswith("/blackbaud#term")
+    assert "blackbaud.js" in admin.get("/blackbaud").get_data(as_text=True)
