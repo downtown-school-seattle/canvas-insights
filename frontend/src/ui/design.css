@@ -104,3 +104,54 @@
 .u-form-measure { max-width: 880px; }
 
 @media (prefers-reduced-motion: reduce) { [data-look="new"] * { scroll-behavior: auto !important; } }
+
+/* --- The year ribbon ---------------------------------------------------------------- */
+.u-yr { display: flex; align-items: flex-end; gap: 14px; padding: 4px 14px 7px; background: var(--sheet); border-bottom: 1px solid var(--rule); }
+.u-yr-side { flex: 0 0 clamp(180px, 27vw, 380px); display: flex; gap: 8px; align-items: baseline; min-width: 0; font-size: var(--fs-sm); color: var(--pencil); line-height: 1.2; padding-bottom: 1px; }
+.u-yr-side strong { color: var(--graphite); font-weight: 650; flex: none; }
+.u-yr-side span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-yr-track { flex: 1; display: flex; gap: 2px; padding-top: 15px; min-width: 0; }
+.u-yr-cell { position: relative; flex: 1 1 0; min-width: 4px; display: flex; }
+.u-yr-week { position: relative; flex: 1 1 auto; min-width: 4px; height: 14px; padding: 0; border: 0; border-radius: 3px; cursor: pointer;
+  background: var(--paper-deep); transition: transform .12s var(--u-ease), box-shadow .12s var(--u-ease); }
+.u-yr-week.still { cursor: default; }
+.u-yr-week.l1 { background: color-mix(in srgb, var(--brand) 20%, var(--sheet)); }
+.u-yr-week.l2 { background: color-mix(in srgb, var(--brand) 40%, var(--sheet)); }
+.u-yr-week.l3 { background: color-mix(in srgb, var(--brand) 62%, var(--sheet)); }
+.u-yr-week.l4 { background: color-mix(in srgb, var(--brand) 85%, var(--sheet)); }
+.u-yr-week.brk { background: repeating-linear-gradient(135deg, var(--paper-deep) 0 3px, var(--rule-strong) 3px 4px); }
+.u-yr-week.exams { box-shadow: inset 0 -3px 0 var(--amber); }
+.u-yr-cell.tstart { margin-left: 5px; }
+.u-yr-cell.tstart::before { content: ""; position: absolute; left: -5px; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--rule-strong); }
+.u-yr-week.today { outline: 2px solid var(--graphite); outline-offset: 1px; }
+.u-yr-week:hover, .u-yr-week:focus-visible { transform: scaleY(1.35); z-index: 1; }
+.u-yr-week:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.u-yr-month { position: absolute; left: 0; bottom: calc(100% + 2px); z-index: 0; font-size: var(--fs-xs); line-height: 1; color: var(--pencil); white-space: nowrap; pointer-events: none; }
+.u-yr-dot { position: absolute; left: 50%; top: -6px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--plum); }
+@media (max-width: 700px) {
+  /* On a phone: where we are in the year, in words. */
+  .u-yr { padding: 5px 12px 6px; }
+  .u-yr-side { flex: 1 1 auto; }
+  .u-yr-track { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .u-yr-week { transition: none; } .u-yr-week:hover, .u-yr-week:focus-visible { transform: none; } }
+
+/* --- A student's mark --------------------------------------------------------------- */
+.u-mark { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--ink-wash); color: var(--ink-strong);
+  font: 650 var(--fs-xs)/1 var(--sans); letter-spacing: .02em; box-shadow: 0 0 0 1px var(--ink-line); }
+.u-mark.lg { width: 40px; height: 40px; font-size: var(--fs-md); }
+.u-mark.t-red { box-shadow: 0 0 0 2px var(--red); background: var(--red-wash); color: var(--red); }
+.u-mark.t-amber { box-shadow: 0 0 0 2px var(--amber); background: var(--amber-wash); color: var(--amber); }
+.u-mark.t-green { box-shadow: 0 0 0 2px var(--green); background: var(--green-wash); color: var(--green); }
+.u-who { display: inline-flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.u-who .u-mark { margin-top: 1px; }
+.u-who-text { min-width: 0; }
+html[data-density="compact"] .u-who .u-mark { width: 22px; height: 22px; }
+.u-termline { display: block; overflow: visible; }
+.u-termline .line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.u-termline .line.low-now { stroke: var(--red); }
+.u-termline .low { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+.u-termline .abs { fill: var(--amber); }
+.u-panel-lead { flex: none; padding-top: 2px; }
+.u-lead { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.u-lead .u-termline { width: 64px; height: 18px; }

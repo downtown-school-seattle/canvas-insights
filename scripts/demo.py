@@ -226,6 +226,7 @@ def _seed_curriculum():
                                     {COURSE_ID: "Algebra 1", SECOND_COURSE_ID: "Chemistry"}, today, now)
             flows_demo.seed_counseling(app.extensions["request_store"], TEACHER_ID, "Taylor Teacher",
                                        planner.year_of(today) + 1, today, now, fake)
+            _year_seed(today)  # after the rest, which rewrites settings
             from insights import settings_store
 
             settings_store.forget()  # the seed wrote settings behind its back
@@ -420,6 +421,60 @@ def _rollover_seed():
         st = app.extensions["request_store"]
         rollover.record_copy(9103, 8803, "Spanish 2 (2025-26)", 1, "dates moved from 2025-08-25 to 2026-08-31",
                              "Avery Admin", "rosters")
+
+
+_year_seeded = []
+
+
+@app.before_request
+def _year_once():
+    """Every demo page shows the year ribbon, so its dates are there from the first visit."""
+    if _year_seeded:
+        return
+    _year_seeded.append(True)
+    from datetime import datetime, timezone
+
+    from insights import settings_store
+
+    with app.app_context():
+        _year_seed(datetime.now(timezone.utc).astimezone(planner_demo_tz()).date())
+        settings_store.forget()
+
+
+def _year_seed(today):
+    """The year ribbon: terms as an admin's read keeps them, a few marked dates, and summatives across the year."""
+    from datetime import date, timedelta
+
+    from insights import settings_store, workload, year
+    from scripts.planner_demo import STUDENTS
+
+    y = today.year if today.month >= 8 else today.year - 1
+    year.keep_terms([{"name": f"{y}-{str(y + 1)[2:]} Fall Semester", "start": f"{y}-08-26", "end": f"{y + 1}-01-23"},
+                     {"name": f"{y}-{str(y + 1)[2:]} Spring Semester", "start": f"{y + 1}-01-26", "end": f"{y + 1}-06-12"}])
+    marks = [{"name": "Thanksgiving break", "kind": "break", "start": f"{y}-11-23", "end": f"{y}-11-27"},
+             {"name": "Winter break", "kind": "break", "start": f"{y}-12-21", "end": f"{y + 1}-01-01"},
+             {"name": "Midterm exams", "kind": "exams", "start": f"{y + 1}-01-19", "end": f"{y + 1}-01-23"},
+             {"name": "Spring break", "kind": "break", "start": f"{y + 1}-03-23", "end": f"{y + 1}-03-27"},
+             {"name": "Final exams", "kind": "exams", "start": f"{y + 1}-06-08", "end": f"{y + 1}-06-12"},
+             {"name": "Family conferences", "kind": "event", "start": f"{y}-10-16", "end": f"{y}-10-16"}]
+    try:
+        settings_store.save("admins", {"year_marks": marks}, "Demo")
+    except Exception:  # noqa: BLE001
+        pass
+    st = app.extensions["request_store"]
+    ids = [s["id"] for s in STUDENTS]
+    first = date(y, 8, 31)
+    items = []
+    for w in range(40):
+        monday = first + timedelta(weeks=w)
+        n = (w * 7 + 3) % 5 + (3 if w in (7, 8, 19, 20, 33, 39) else 0)
+        items += [{"id": 900 + w * 10 + i, "name": f"Week {w + 1} summative {i + 1}", "due": str(monday + timedelta(days=i % 5)), "group": ""} for i in range(n)]
+    for q in range(4):  # a document a quarter, as courses would be
+        part = [it for it in items if q * 100 <= it["id"] - 900 < (q + 1) * 100]
+        st.put(workload.COURSES, str(7900 + q), {"course_id": 7900 + q, "name": f"Across the school, part {q + 1}", "code": "", "teacher_ids": [],
+                                                 "teachers": [], "students": ids, "items": part})
+    with app.test_request_context():  # as if read from Canvas just now, so Home doesn't read the fake Canvas over it
+        st.put(*workload.META, {**workload.meta(), "limit": 3, "read_at": workload._now(), "by": "Avery Admin", "courses": 9})
 
 
 def _calendar_seed():

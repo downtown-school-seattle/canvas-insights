@@ -3,6 +3,7 @@
 // sample plans show a family what the years could look like. As the classic
 // page (planner.js), whose look it keeps.
 
+import { Who } from "../../ui/mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -136,7 +137,7 @@ function Students({ base, tabs }: { base: any; tabs: React.ReactNode }) {
           columns={[
             ...(canBulk ? [{ key: "pick", label: "Approve", render: (r: any) => pickable(r) ? <input type="checkbox" aria-label={`Select ${r.name || "student"}'s plan to approve`} checked={picked.has(r.id)} onClick={(e) => e.stopPropagation()}
               onChange={(e) => { const s = new Set(picked); if (e.target.checked) s.add(r.id); else s.delete(r.id); setPicked(s); }} /> : null }] : []),
-            { key: "n", label: "Student", rowHeader: true, sort: (r: any) => r.name || "", render: (r: any) => <Link to={`/planner/student/${r.id}`} onClick={(e) => e.stopPropagation()}><Hl>{r.name || `Student ${r.id}`}</Hl></Link> },
+            { key: "n", label: "Student", rowHeader: true, sort: (r: any) => r.name || "", render: (r: any) => <Who name={r.name || ""}><Link to={`/planner/student/${r.id}`} onClick={(e) => e.stopPropagation()}><Hl>{r.name || `Student ${r.id}`}</Hl></Link></Who> },
             { key: "c", label: "Class", num: true, sort: (r: any) => r.class_of || 0, render: (r: any) => r.class_of || "" },
             { key: "cr", label: "Credits earned", sort: (r: any) => r.totals.earned, render: (r: any) => <div className="credits-cell"><MiniBar t={r.totals} /><span className="num">{fmt(r.totals.earned)} of {fmt(r.totals.required)}{r.totals.current ? `, ${fmt(r.totals.current)} now` : ""}</span></div> },
             { key: "s", label: "Service", num: true, sort: (r: any) => r.service.done, render: (r: any) => `${fmt(r.service.done)} of ${fmt(r.service.needed)} h` },

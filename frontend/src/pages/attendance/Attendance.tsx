@@ -2,6 +2,7 @@
 // from a Blackbaud list, with watch and alert lines for each term or class.
 // A student opens beside the list. As the classic page (class_attendance.js).
 
+import { Who } from "../../ui/mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -104,7 +105,7 @@ function Students({ base }: { base: any }) {
           findText={(s: any) => `${s.name} ${s.classes.map((c: any) => c.course).join(" ")}`} findLabel="Find a student or class" noun={["student", "students"]}
           empty={all.length ? "Nobody matches." : "Nobody has absences or tardies in the list yet."}
           columns={[
-            { key: "n", label: "Student", rowHeader: true, sort: (s: any) => s.name, render: (s: any) => <><Hl>{s.name}</Hl>{s.new ? <> <Tag tone="mark">New this week</Tag></> : null}</> },
+            { key: "n", label: "Student", rowHeader: true, sort: (s: any) => s.name, render: (s: any) => <Who name={s.name} tone={undefined}><Hl>{s.name}</Hl>{s.new ? <> <Tag tone="mark">New this week</Tag></> : null}</Who> },
             { key: "y", label: "Class of", sort: (s: any) => s.class_of || 0, render: (s: any) => s.class_of || "" },
             { key: "a", label: "Advisor", sort: (s: any) => s.advisor || "", render: (s: any) => <Hl>{s.advisor || ""}</Hl> },
             { key: "l", label: "Classes at a line", sort: (s: any) => (s.level === "alert" ? 2 : s.level === "watch" ? 1 : 0) * 1000 + s.absences, render: (s: any) => {

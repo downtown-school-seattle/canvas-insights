@@ -2,6 +2,7 @@
 // profile opens beside the list (Open full page for more room), as the
 // classic page's (students.js), with the term at a glance.
 
+import { Mark, Who } from "../../ui/mark";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -57,7 +58,7 @@ function List() {
             {list.advising ? <Check checked={mine} onChange={setMine}>My advisees</Check> : null}
           </>}
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.name, render: (s) => <><Hl>{s.name || `Student ${s.id}`}</Hl>{s.mine ? <> <Tag tone="ink">Advisee</Tag></> : null}</> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.name, render: (s) => <Who name={s.name || ""} tone={undefined}><Hl>{s.name || `Student ${s.id}`}</Hl>{s.mine ? <> <Tag tone="ink">Advisee</Tag></> : null}</Who> },
             { key: "year", label: "Class of", num: true, sort: (s) => s.class_of || 0, render: (s) => s.class_of || "" },
             { key: "email", label: "Email", render: (s) => <span className="u-small u-muted"><Hl>{s.email || ""}</Hl></span> },
           ]} />
@@ -75,7 +76,7 @@ function ProfilePanel({ id, onClose, onFull, onPrev, onNext }: { id: string; onC
   const q = useProfile(id);
   const s = q.data?.student;
   return (
-    <SidePanel wide kicker={s ? kicker(q.data) : "Student"} title={s ? s.name || `Student ${s.id}` : "Loading…"} onClose={onClose} onPrev={onPrev} onNext={onNext}
+    <SidePanel wide lead={s ? <Mark name={s.name || ""} size="lg" /> : null} kicker={s ? kicker(q.data) : "Student"} title={s ? s.name || `Student ${s.id}` : "Loading…"} onClose={onClose} onPrev={onPrev} onNext={onNext}
       foot={<button type="button" className="u-btn quiet" onClick={onFull}>Open the full profile</button>}>
       {q.isPending ? <Loading /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : <Profile id={id} d={q.data} />}
     </SidePanel>

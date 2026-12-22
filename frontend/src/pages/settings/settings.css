@@ -11,3 +11,5 @@
 .settings .save-bar.autosave { display: flex; }
 .settings .set-main > .sheet, .settings .set-main > section.sheet { scroll-margin-top: calc(var(--u-nav-h) + 52px); }
 .settings .u-split-aside { padding-top: 4px; }
+.settings .mark-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 110px 150px 150px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+@media (max-width: 760px) { .settings .mark-row { grid-template-columns: 1fr 1fr; } }

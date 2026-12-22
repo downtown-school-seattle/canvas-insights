@@ -159,7 +159,7 @@ const INDEX: Record<string, [string, string][]> = {
   disclosures: [["AI use disclosures", "form wording reminder speedgrader students"]],
   evals: [["Course evaluations", "reviewers responses questions terms"]],
   admins: [["start|Getting started", "steps setup"], ["What Insights does here", "features switch off menu"], ["Setup check", "canvas storage nightly job"],
-    ["About your school", "name time zone menu label school year month"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"],
+    ["About your school", "name time zone menu label school year month"], ["Dates on the year ribbon", "breaks exams events terms weeks calendar holidays"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"],
     ["Messages and emails", "students messages calendar invites summary email digest reminders"], ["Links to pages", "copy link canvas link"],
     ["former|Former students", "graduated left delete download records still current"], ["people-attendance|Attendance alerts", "dean absences tardies"],
     ["people-canvas_tools|Canvas tools", "earlier courses check-up"], ["people-transitions|Arrivals and exits", "registrar joining leaving"], ["sec-activity|Everything that changed", "history"]],

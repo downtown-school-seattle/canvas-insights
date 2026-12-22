@@ -2,6 +2,7 @@
 // changes. The same as the classic page (requests.js), with each view at its
 // own address and an absence or a change opening beside the list.
 
+import { Who } from "../../ui/mark";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -328,7 +329,7 @@ function All() {
               className: "pick", render: (r: AllRow) => <input type="checkbox" aria-label={`Select ${r.student}, ${day(r.date)}`} checked={picked.has(r.key)}
                 onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(r.key); else n.delete(r.key); setPicked(n); }} /> }] : []),
             { key: "when", label: "When", sort: (r: AllRow) => r.date + r.start, render: (r: AllRow) => <span className="u-nowrap"><Tag tone={r.type === "absence" ? "ink" : "amber"}>{r.type === "absence" ? "Absence" : "Test"}</Tag> {r.type === "absence" ? dates(r.date, r.end) : day(r.date)}</span> },
-            { key: "student", label: "Student", rowHeader: true, sort: (r: AllRow) => r.student, render: (r: AllRow) => <><Hl>{r.student}</Hl>{r.cls ? <span className="u-fine"> {r.cls}</span> : null}</> },
+            { key: "student", label: "Student", rowHeader: true, sort: (r: AllRow) => r.student, render: (r: AllRow) => <Who name={r.student} tone={undefined}><Hl>{r.student}</Hl>{r.cls ? <span className="u-fine"> {r.cls}</span> : null}</Who> },
             { key: "what", label: "What", render: (r: AllRow) => <><Hl>{r.what}</Hl><span className="u-fine" style={{ display: "block" }}>{r.detail}</span></> },
             { key: "status", label: "Status", sort: (r: AllRow) => r.status, render: (r: AllRow) => <State kind={r.status}>{STATUS_WORDS[r.status] || r.status}</State> },
             { key: "made", label: "Asked", sort: (r: AllRow) => r.created || "", render: (r: AllRow) => <span className="u-fine">{r.created ? day(localDue(r.created, tz)) : ""}</span> },

@@ -29,6 +29,7 @@ export function AdminsArea({ area }: { area: any }) {
       </Section>
       <SetupCheck />
       <AboutSchool area={area} />
+      <YearMarks area={area} />
       <SchoolLook area={area} />
       <Section title="The new look" hint="Pages rebuilt to keep themselves current and open details in a side panel without leaving the list. Each person can still choose the classic look on Your settings; this sets what everyone else sees.">
         <Tick checked={look} onChange={setLook}>Use the new look where a page has one</Tick>
@@ -75,6 +76,29 @@ function AboutSchool({ area }: { area: any }) {
       <div className="field"><label htmlFor={id}>School year starts in</label>
         <select id={id} value={String(v.year_start_month)} onChange={(e) => setV({ ...v, year_start_month: Number(e.target.value) })}>{months.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}</select></div>
       <AutoSave area={area.key} values={v} />
+    </Section>
+  );
+}
+
+// Breaks, exam weeks and events, marked on the year ribbon at the top of every page.
+function YearMarks({ area }: { area: any }) {
+  const qc = useQueryClient();
+  const [rows, setRows] = useState<any[]>(() => (area.fields.year_marks?.value || []).map((r: any) => ({ ...r })));
+  const set = (i: number, patch: any) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // Only finished rows are saved; the ribbon picks them up at once.
+  const done = rows.filter((r) => r.name.trim() && r.start).map((r) => ({ ...r, end: r.end || r.start }));
+  return (
+    <Section title="Dates on the year ribbon" hint="Breaks, exam weeks and school events, marked on the strip of weeks under the menu bar. Terms come from Canvas on their own; weeks are shaded by how many summatives fall in them.">
+      <div className="list-rows">{rows.map((r, i) => <div key={i} className="mark-row">
+        <input type="text" aria-label="What it is" placeholder="e.g. Winter break" maxLength={80} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+        <select aria-label="Kind" value={r.kind} onChange={(e) => set(i, { kind: e.target.value })}>
+          <option value="break">Break</option><option value="exams">Exams</option><option value="event">Event</option></select>
+        <input type="date" aria-label="From" value={r.start} onChange={(e) => set(i, { start: e.target.value, end: !r.end || r.end < e.target.value ? e.target.value : r.end })} />
+        <input type="date" aria-label="To" value={r.end} min={r.start || undefined} onChange={(e) => set(i, { end: e.target.value })} />
+        <Button variant="quiet" onClick={() => setRows(rows.filter((_r, j) => j !== i))}>Remove</Button>
+      </div>)}</div>
+      <p><Button onClick={() => setRows([...rows, { name: "", kind: "break", start: "", end: "" }])}>Add a date</Button></p>
+      <AutoSave area={area.key} values={{ year_marks: done }} onSaved={() => qc.invalidateQueries({ queryKey: ["/api/year"] })} />
     </Section>
   );
 }
