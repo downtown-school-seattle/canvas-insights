@@ -10,7 +10,7 @@ import { api } from "../../lib/api";
 import { useStored, useUnsavedGuard } from "../../lib/state";
 import { ago } from "../../lib/time";
 import { remember } from "../../shell/Find";
-import { Button, Check, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Tag, cx, plural } from "../../ui/basics";
+import { Button, Check, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Tag, cx, plural, Help } from "../../ui/basics";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
@@ -190,7 +190,7 @@ function Setup({ base }: { base: any }) {
     <div className="u-stack">
       {!base.blackbaud ? <Notice tone="warn">Connect Blackbaud first: <a href="/blackbaud#setup">Blackbaud, Setup</a>. The list is read with that connection.</Notice> : null}
       {lists.error ? <Notice tone="error">{(lists.error as Error).message}</Notice> : null}
-      <p className="at-lede">Blackbaud's API gives absences one day at a time and not by class, so make an advanced list in Blackbaud (Reporting, Manage lists) with one row per absence or tardy in a class, and choose it here. The account Insights connects to Blackbaud with needs access to it.</p>
+      <p className="at-lede"><Help text={`Blackbaud's API gives absences one day at a time and not by class, so make an advanced list in Blackbaud (Reporting, Manage lists) with one row per absence or tardy in a class, and choose it here. The account Insights connects to Blackbaud with needs access to it.`} /></p>
       <Sheet title="The attendance list" hint="Columns: the student's email (or name), the class (section), the date, the attendance or excuse type, and the term. Optional: whether it's excused, and the teacher's email (so teachers see their own classes on a profile).">
         <div className="u-stack">
           <Labelled label="Blackbaud list">{(i) => <Select id={i} value={String(c.list_id || 0)} onChange={(v) => change((x) => { x.list.list_id = Number(v); x.list.name = allLists.find((l: any) => String(l.id) === v)?.name || ""; x.list.columns = {}; })}

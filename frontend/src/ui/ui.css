@@ -185,7 +185,32 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-table-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
 .u-table-tools .u-search { flex: 1 1 220px; max-width: 360px; }
 .u-table-count { color: var(--pencil); font-size: var(--fs-sm); margin-left: auto; font-variant-numeric: tabular-nums; }
-.u-table-wrap { overflow-x: auto; position: relative; }  /* hidden labels inside stay inside, not past the page edge */
+.u-table-wrap { overflow-x: auto; position: relative; }
+/* A table of a few counts: as wide as it needs, so numbers sit near their row. */
+.u-table.u-table-fit { width: auto; min-width: min(100%, 440px); }
+.u-table.u-table-fit :is(th, td).num { padding-left: 36px; }
+.u-zero { color: var(--pencil); }
+.u-phone-sort { display: none; }
+@media (max-width: 600px) {
+  .u-table .u-no-phone { display: none; }
+  .u-phone-sort { display: inline-flex; }
+  .u-phone-sort select { font: inherit; font-size: var(--fs-sm); padding: 6px 8px; border: 1px solid var(--rule-strong, var(--rule)); border-radius: 8px; background: var(--sheet); color: var(--graphite); }
+  /* Wide tables become stacked rows: the row's subject, then label and value lines. */
+  .u-table.u-stack-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .u-table.u-stack-phone, .u-table.u-stack-phone tbody { display: block; width: 100%; }
+  .u-table.u-stack-phone tbody tr { display: flex; flex-direction: column; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  .u-table.u-stack-phone tbody tr > th[scope="row"] { order: -1; }
+  .u-table.u-stack-phone tbody tr > * { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; text-align: left; }
+  .u-table.u-stack-phone tbody tr > th[scope="row"] { display: block; padding-bottom: 4px; }
+  .u-table.u-stack-phone tbody tr > td[data-label]:not([data-label=""])::before { content: attr(data-label); color: var(--pencil); font-size: var(--fs-sm); font-weight: 400; }
+  .u-table.u-stack-phone tbody tr > td.num { text-align: right; }
+  .u-table.u-stack-phone tbody tr > td:empty, .u-table.u-stack-phone tbody tr > .u-no-phone { display: none; }
+  /* A stacked table of counts: the subject, then its counts side by side on one wrapping line. */
+  .u-table.u-stack-phone { min-width: 0; }
+  .u-table.u-stack-phone.u-phone-counts tbody tr { flex-direction: row; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; }
+  .u-table.u-stack-phone.u-phone-counts tbody tr > th[scope="row"] { flex-basis: 100%; }
+  .u-table.u-stack-phone.u-phone-counts tbody tr > td { justify-content: flex-start; gap: 6px; padding-left: 0; }
+}  /* hidden labels inside stay inside, not past the page edge */
 .u-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }
 .u-table th, .u-table td { padding: 8px 12px; text-align: left; vertical-align: top; border-top: 0; border-bottom: 1px solid var(--rule); }
 .u-table tbody td:first-child { min-width: 0; }
@@ -409,3 +434,15 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 /* A page's opening sentence, and two fields side by side. */
 .u-lede { margin: 0; max-width: 75ch; color: var(--graphite); font-size: var(--fs-base); line-height: 1.5; }
 .u-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; margin: 8px 0 12px; }
+
+/* A tab row wider than a phone fades at its edge, so the cut-off tab reads as "more this way",
+   and the fade goes once it's scrolled to the end (where scroll-linked animation is supported). */
+@property --u-tab-fade { syntax: "<length>"; inherits: false; initial-value: 32px; }
+@keyframes u-tabs-fade { 0%, 88% { --u-tab-fade: 32px; } 100% { --u-tab-fade: 0px; } }
+@media (max-width: 700px) {
+  .u-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--u-tab-fade)), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--u-tab-fade)), transparent); }
+  @supports (animation-timeline: scroll(self inline)) {
+    .u-tabs { animation: u-tabs-fade linear both; animation-timeline: scroll(self inline); }
+  }
+}

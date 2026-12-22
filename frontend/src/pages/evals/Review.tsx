@@ -7,7 +7,7 @@ import { Link, useNavigate } from "react-router";
 import { api } from "../../lib/api";
 import { useStored, useUnsavedGuard } from "../../lib/state";
 import { Asked, FullHeading } from "../../ui/asked";
-import { Button, Check, Labelled, Loading, Notice, Select, Sheet, TextArea, TextInput, plural } from "../../ui/basics";
+import { Button, Check, Labelled, Loading, Notice, Select, Sheet, TextArea, TextInput, plural, Help } from "../../ui/basics";
 import { Up } from "../../ui/icons";
 import { useConfirm } from "../../ui/overlay";
 import { SidePanel, usePanel } from "../../ui/panel";
@@ -325,7 +325,7 @@ function FormEditor({ form0 }: { form0: any }) {
   useEffect(() => { setForm(JSON.parse(JSON.stringify(form0))); }, [form0]);
   return (
     <div className="u-stack">
-      <p className="lede-quiet">These are the questions for the next term you start. A term that has started keeps its own questions, so results stay comparable. Rewording a statement keeps its BigQuery column (and its history); a new statement gets a new column.</p>
+      <p className="lede-quiet"><Help text={`These are the questions for the next term you start. A term that has started keeps its own questions, so results stay comparable. Rewording a statement keeps its BigQuery column (and its history); a new statement gets a new column.`} /></p>
       <Sheet title="Introduction"><TextArea rows={5} maxLength={3000} aria-label="Introduction" value={form.intro} onChange={(v) => change((f) => { f.intro = v; })} /></Sheet>
       <Sheet title="Scale" hint="Lowest first. Changing the scale makes new answers hard to compare with earlier years.">
         <div className="u-stack">

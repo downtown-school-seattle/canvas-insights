@@ -8,7 +8,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../lib/api";
 import { useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
-import { Button, Check, Labelled, Loading, Notice, PageHead, Progress, Select, Sheet, Tag, TextArea, TextInput, cx, plural } from "../../ui/basics";
+import { Button, Check, Labelled, Loading, Notice, PageHead, Progress, Select, Sheet, Tag, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, type Person } from "../../ui/pick";
@@ -52,7 +52,7 @@ export default function Transitions() {
       </nav>
       {q.isPending ? <Loading /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : cur === "new" ? <NewChecklist reasons={q.data.reasons || {}} /> : cur === "years" ? <Years /> : (
         <>
-          <p className="tr-lede">A checklist for each student who joins or leaves partway through the year: Canvas classes, their advisor, plans and requests, and who needs to know. Steps tick themselves off as they're done in Insights.</p>
+          <p className="tr-lede"><Help text={`A checklist for each student who joins or leaves partway through the year: Canvas classes, their advisor, plans and requests, and who needs to know. Steps tick themselves off as they're done in Insights.`} /></p>
           <Sheet flush>
             <DataTable id={`tr-${cur}`} rows={rows} rowKey={(c: any) => c.id} selected={cid} onOpen={(c: any) => open(`case:${c.id}`)} noun={["checklist", "checklists"]}
               findText={(c: any) => c.student_name} findLabel="Find a person"

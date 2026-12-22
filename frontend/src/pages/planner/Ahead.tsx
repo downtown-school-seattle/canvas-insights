@@ -5,7 +5,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { Button, Empty, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Sheet, Tag, plural } from "../../ui/basics";
+import { Button, Empty, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Sheet, Tag, plural, Help } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
@@ -25,7 +25,7 @@ export function Ahead({ tabs, school }: { tabs: React.ReactNode; school?: string
   return (
     <div className="pl-ahead">
       {head}
-      <p className="u-lede">How many sections and teachers next year and the year after might need, from what students have planned. Students who haven't planned a year yet, and new students, are counted the way planned students in their grade chose. An estimate to start from, not a schedule.</p>
+      <p className="u-lede"><Help text={`How many sections and teachers next year and the year after might need, from what students have planned. Students who haven't planned a year yet, and new students, are counted the way planned students in their grade chose. An estimate to start from, not a schedule.`} /></p>
       <div className="u-row between pl-ahead-pick">
         <Segmented label="School year" value={year.label} onChange={setPick} options={d.years.map((y: any) => [y.label, y.label] as const)} />
       </div>
@@ -52,7 +52,7 @@ export function Ahead({ tabs, school }: { tabs: React.ReactNode; school?: string
           findText={(r: any) => `${r.code} ${r.name} ${r.department}`} findLabel="Find a course" empty="No one has planned this year yet."
           columns={[
             { key: "n", label: "Course", rowHeader: true, sort: (r: any) => r.name, render: (r: any) => <><Hl>{r.name}</Hl>{r.code && r.code !== r.name ? <span className="u-fine pl-ahead-code"> {r.code}</span> : null}</> },
-            { key: "d", label: "Department", sort: (r: any) => r.department, render: (r: any) => r.department },
+            { key: "d", label: "Department", phone: false, sort: (r: any) => r.department, render: (r: any) => r.department },
             { key: "p", label: "Planned", num: true, sort: (r: any) => r.planned, render: (r: any) => r.planned },
             { key: "e", label: "Estimate", num: true, sort: (r: any) => r.estimate, render: (r: any) => r.estimate },
             { key: "c", label: "Per section", num: true, sort: (r: any) => r.capacity, render: (r: any) => <>{r.capacity}{r.from_scheduler ? <> <Tag>Scheduler</Tag></> : null}</> },

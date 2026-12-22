@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Tables on phones.** Wider tables become stacked rows (the student or
+  course, then each value with its label), with a Sort menu; tables of counts
+  wrap onto one line per row; columns that repeat what the rows say are left
+  out. On larger screens, tables of a few counts are only as wide as they need
+  to be. *(Hudson)*
+- **Quieter zeros and shorter introductions.** A zero in a count is a dash
+  (still read as 0), "Not given" reasons are drawn lighter, and long page
+  introductions show one sentence with the rest behind "More about this". A
+  tab row too wide for a phone fades at its edge. *(Hudson)*
 - **The school's colour reaches every shade.** Selected toggles, initials,
   counts and the lines around them now follow the school colour instead of
   staying Insights blue, in light and dark. *(Hudson)*

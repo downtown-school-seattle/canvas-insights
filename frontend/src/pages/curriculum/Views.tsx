@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { plural } from "../../ui/basics";
+import { plural, Help } from "../../ui/basics";
 import {
   CLink, TYPE_ORDER, byKey, checksOf, courseHref, fullDate, groupsFor, itemById, kinds, safeUrl, shortDate, useCur,
 } from "./shared";
@@ -443,7 +443,7 @@ export function Graph({ arg }: { arg: string }) {
   const [lit, setLit] = useState<string | null>(null);
   const first = (data.me.keys || []).map((k: string) => `c:${k}`).find((id: string) => g.nodes.has(id)) || [...g.nodes.keys()][0];
   const id = g.nodes.has(arg) ? arg : first;
-  const lede = <p className="lede">Pick a course, a skill or theme, or a document, and see what it's connected to: the lists its units check, courses its units link to or come after, and documents. Click anything to explore from there.</p>;
+  const lede = <p className="lede"><Help text={`Pick a course, a skill or theme, or a document, and see what it's connected to: the lists its units check, courses its units link to or come after, and documents. Click anything to explore from there.`} /></p>;
   if (!id) return <>{lede}<div className="sheet pad empty-state"><p>There are no courses here yet.</p></div></>;
   if (trail.current[trail.current.length - 1] !== id) {
     const at = trail.current.indexOf(id);
