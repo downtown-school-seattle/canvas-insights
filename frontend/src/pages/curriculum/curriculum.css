@@ -15,3 +15,9 @@
 /* On wide screens, the course's units beside its earlier years, comments and history. */
 .cmap .cu-aside > .sheet:first-child, .cmap .cu-aside > details:first-child { margin-top: 0; }
 @media (min-width: 1100px) { .cmap .cu-aside .comment-form textarea { min-height: 80px; } .cmap .cu-aside { padding-top: 0; } }
+
+/* Timeline by grade or department: one column per week, split by type. */
+.viz .wk-col { cursor: default; outline: none; }
+.viz .wk-col .wk { shape-rendering: crispEdges; }
+.viz .wk-col:hover .wk, .viz .wk-col:focus-visible .wk { filter: brightness(.9); }
+.viz .wk-col:focus-visible .hit { fill: var(--ink-wash); }

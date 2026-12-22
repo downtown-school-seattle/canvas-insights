@@ -70,7 +70,7 @@ export function Hl({ children }: { children: string | number | null | undefined 
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + q.length)}</mark>{text.slice(at + q.length)}</>;
 }
 
-export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, findLabel = "Find", tools, selected, onOpen, rowClass, empty, noun = ["row", "rows"], limit = 400, caption, prefetch }: {
+export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findText, findLabel = "Find", tools, selected, onOpen, rowClass, empty, noun = ["row", "rows"], limit = 400, caption, prefetch, pick }: {
   /** Names the table for remembering its sort and find for the tab. */
   id: string;
   rows: R[];
@@ -88,7 +88,12 @@ export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, fi
   caption?: string;
   /** Load what opening this row needs, when the pointer rests on it. */
   prefetch?: (r: R) => void;
+  /** A tick box on each row, and one in the header that ticks or unticks every row shown (it follows Find). */
+  pick?: { has: (r: R) => boolean; set: (rows: R[], on: boolean) => void; label: (r: R) => string; disabled?: (r: R) => boolean };
 }) {
+  const columns: Column<R>[] = pick ? [{ key: "__pick", label: "", srLabel: "Tick", className: "u-pick",
+    render: (r) => <input type="checkbox" aria-label={pick.label(r)} checked={pick.has(r)} disabled={pick.disabled?.(r)}
+      onClick={(e) => e.stopPropagation()} onChange={(e) => pick.set([r], e.target.checked)} /> }, ...given] : given;
   // Wider tables become stacked rows on phones; a table of a few counts sizes to fit.
   const stack = columns.length >= 4 || (columns.length === 3 && !columns.every((c) => c.rowHeader || c.num));
   const fit = columns.length <= 4 && columns.every((c) => c.rowHeader || c.num);
@@ -213,7 +218,7 @@ export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, fi
                   const on = sort?.key === c.key;
                   return (
                     <th key={c.key} scope="col" className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)} aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}>
-                      {c.sort ? (
+                      {c.key === "__pick" && pick ? <PickAll rows={filtered.filter((r) => !pick.disabled?.(r))} has={pick.has} set={pick.set} noun={noun} /> : c.sort ? (
                         <button type="button" onClick={() => setSort(on ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })}>
                           {c.label}<span aria-hidden="true">{on ? (sort!.dir === 1 ? "↑" : "↓") : ""}</span>
                         </button>
@@ -256,4 +261,15 @@ export function DataTable<R>({ id, rows: incoming, columns, rowKey, findText, fi
       )}
     </FindCtx.Provider>
   );
+}
+
+/** The header tick box: ticks every row shown, or unticks them; mixed when some are ticked. */
+function PickAll<R>({ rows, has, set, noun }: { rows: R[]; has: (r: R) => boolean; set: (rows: R[], on: boolean) => void; noun: [string, string] }) {
+  const n = rows.filter(has).length;
+  const all = rows.length > 0 && n === rows.length;
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = n > 0 && !all; }, [n, all]);
+  return <input ref={ref} type="checkbox" disabled={!rows.length} checked={all} onChange={() => set(rows, !all)}
+    aria-label={all ? `Untick all ${rows.length} ${rows.length === 1 ? noun[0] : noun[1]} shown` : `Tick all ${rows.length} ${rows.length === 1 ? noun[0] : noun[1]} shown`}
+    title={all ? "Untick all shown" : "Tick all shown"} />;
 }

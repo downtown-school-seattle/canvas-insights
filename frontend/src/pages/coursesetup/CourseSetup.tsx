@@ -114,8 +114,9 @@ function Progress({ d, queryKey }: { d: any; queryKey: string }) {
               catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(""); }
             }}>Remind their teachers…</Button>
           </div>}
+          pick={{ has: (c: any) => picked.has(c.id), label: (c: any) => c.name,
+            set: (rows: any[], on: boolean) => { const n = new Set(picked); rows.forEach((c) => (on ? n.add(c.id) : n.delete(c.id))); setPicked(n); } }}
           columns={[
-            { key: "p", label: "Pick", render: (c: any) => <input type="checkbox" aria-label={c.name} checked={picked.has(c.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(c.id); else n.delete(c.id); setPicked(n); }} /> },
             { key: "n", label: "Course", rowHeader: true, sort: (c: any) => c.name, render: (c: any) => <>{safeUrl(d.canvas) ? <a href={`${d.canvas}/courses/${c.id}`} target="_top"><Hl>{c.name}</Hl></a> : <Hl>{c.name}</Hl>}<span className="u-fine" style={{ display: "block" }}>{[c.code, c.term].filter(Boolean).join(", ")}</span></> },
             { key: "t", label: "Teachers", sort: (c: any) => c.teachers.join(", "), render: (c: any) => <Hl>{c.teachers.join(", ") || "—"}</Hl> },
             { key: "d", label: "Done", sort: (c: any) => (c.done == null ? -1 : c.done / (c.total || 1)), render: (c: any) => c.done == null ? <span className="u-muted u-small">Not checked yet</span>
