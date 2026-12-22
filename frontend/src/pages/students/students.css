@@ -50,11 +50,13 @@
 .ts-tip strong { flex-basis: 100%; }
 .ts-tip strong { font-size: var(--fs-md); }
 .ts-tip-ev { color: var(--plum); }
-.ts-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 2px 20px; margin: 8px 0; }
-.ts-courses li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--rule); }
-.ts-courses li > span:first-child { flex: 1 1 auto; min-width: 7em; }
-.ts-c-grade { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ts-courses { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 28px; margin: 8px 0; }
+.ts-courses li { display: grid; grid-template-columns: minmax(0, 1fr) 4.5ch; column-gap: 12px; row-gap: 1px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--rule); }
+.ts-c-name { overflow-wrap: anywhere; }
+.ts-c-grade { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .ts-c-grade.is-low { color: var(--red); }
+.ts-c-note { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--pencil); }
+.ts-c-note.is-missing { color: var(--amber); font-weight: 600; }
 .ts-table { margin: 4px 0 8px; }
 .ts-table > summary { cursor: pointer; color: var(--ink); font-size: var(--fs-sm); }
 .ts-loading { height: 160px; border-radius: 8px; background: linear-gradient(90deg, var(--paper-deep), var(--sheet), var(--paper-deep)); background-size: 200% 100%; }

@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Student profiles: the course list under the term strip is tidier. Every course has the same two
+  lines, grades line up on the right, and missing work stands out in amber while "Nothing missing" stays
+  quiet. *(Hudson)*
+
 - Veracross, read-only: Insights admins can choose Veracross instead of Blackbaud for student records
   (Settings → Insights admins → Student records), connect it with an OAuth application's client ID and
   secret, and check the connection. Courses & rosters, the roster watch, the accounts check, advisors and

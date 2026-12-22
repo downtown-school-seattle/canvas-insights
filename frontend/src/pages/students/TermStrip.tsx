@@ -134,12 +134,12 @@ function Body({ d, notes }: { d: Term; notes: Note[] }) {
         </>}
       </div></div>
       {d.canvas_note ? <p className="u-fine">{d.canvas_note}</p> : null}
-      {d.courses.length ? <ul className="ts-courses" style={{ listStyle: "none", padding: 0 }}>{d.courses.map((c, i) => {
+      {d.courses.length ? <ul className="ts-courses">{d.courses.map((c, i) => {
         const latest = (c.pct || []).filter((v) => v !== null).pop() ?? null;
         const miss = (c.missing || []).reduce((a, b) => a + b, 0);
-        return <li key={i}>{c.unreadable ? <><span>{c.name}</span><span className="u-fine">your Canvas account can't read it</span></> : <>
-          <span>{c.name}</span><span className={"ts-c-grade" + (latest !== null && latest < d.low_grade ? " is-low" : "")}>{pct(latest)}</span>
-          <span className="u-fine">{miss ? `${miss} missing this term` : "nothing missing"}</span></>}</li>;
+        return <li key={i}>{c.unreadable ? <><span className="ts-c-name">{c.name}</span><span className="ts-c-note">Your Canvas account can't read it</span></> : <>
+          <span className="ts-c-name">{c.name}</span><span className={"ts-c-grade" + (latest !== null && latest < d.low_grade ? " is-low" : "")}>{pct(latest)}</span>
+          <span className={"ts-c-note" + (miss ? " is-missing" : "")}>{miss ? `${miss} missing this term` : "Nothing missing"}</span></>}</li>;
       })}</ul> : null}
       <details className="ts-table"><summary>Show as a table</summary>
         <div className="u-table-wrap"><table className="u-table">
