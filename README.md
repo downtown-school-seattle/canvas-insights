@@ -76,7 +76,8 @@ it on from the assignment's Edit page. A copy goes into SpeedGrader.
   compared with Blackbaud's classes and changed only where someone ticks a
   change; optionally (off unless turned on) planned absences recorded in
   Blackbaud's attendance; advisories for
-  the planner. Set up step by step in Insights (docs/BLACKBAUD.md).
+  the planner. Set up step by step in Insights (docs/BLACKBAUD.md). Schools on Veracross
+  can read classes and rosters from it instead (docs/VERACROSS.md, early).
 - **College counseling:** questionnaires, college lists, letter requests and
   counselor notes; each part can be switched off for schools that use
   another platform.
