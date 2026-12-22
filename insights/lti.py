@@ -287,6 +287,9 @@ def launch():
         )
 
     _start_session(canvas_user_id, claims)
+    from .desk import remember_person
+
+    remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""))
     courses = dict(session.get("courses", {}))
     context = claims.get(CLAIM + "context") or {}
     courses[course_id] = {"title": context.get("title", ""), "label": context.get("label", "")}

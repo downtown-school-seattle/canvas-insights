@@ -402,11 +402,19 @@ def apply():
         except Exception as e:  # noqa: BLE001 - one item failing never stops the rest
             current_app.logger.warning("handover %s: %s", k, e)
             failed.append({"key": k, "message": str(e)[:200] or "Couldn't move it."})
+    # Someone handing over their work (leaving, or away) stops sharing a calendar of it.
+    from . import feed
+
+    try:
+        links_off = feed.turn_off(user=str(old["id"]))
+    except Exception as e:  # noqa: BLE001 - never stops the handover
+        current_app.logger.warning("handover: calendar link: %s", e)
+        links_off = 0
     me = session.get("user") or {}
     hid = _store().create(HANDOVERS, {"at": _now(), "by": me.get("name", ""), "from": old, "to": new, "done": done,
                                       "failed": failed, "log": log, "inactivate": canvas["inactivate"]})
     ss.record("admins", f"Handed over {len(done)} item{'s' if len(done) != 1 else ''} from {old['name']} to {new['name']}")
-    return jsonify({"id": hid, "done": done, "failed": failed})
+    return jsonify({"id": hid, "done": done, "failed": failed, "calendar_links_off": links_off})
 
 
 @bp.route("/api/handover/<hid>/undo", methods=["POST"])

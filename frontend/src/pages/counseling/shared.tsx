@@ -19,7 +19,9 @@ const STAGE_TONE: Record<string, "amber" | "green" | "ink" | "red" | undefined> 
 export function StageTag({ s }: { s: string }) { return <Tag tone={STAGE_TONE[(s || "").toLowerCase()]}>{s}</Tag>; }
 
 export function download(name: string, rows: unknown[][]) {
-  const csv = rows.map((r) => r.map((v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
+  // A cell people typed that starts like a formula (=, +, -, @) is kept as text, so it can't run in Excel or Sheets.
+  const cell = (v: unknown) => { const s = String(v ?? ""); return /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s; };
+  const csv = rows.map((r) => r.map((v) => { const s = cell(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = name;

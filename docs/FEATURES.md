@@ -184,8 +184,12 @@ Everyone has **Your settings** (their initials, top right):
   names are left out (the calendar says "a student" and the class) unless
   the person turns them on, since calendars are often shared and the link
   works for anyone who has it. **Make a new link** stops the old one;
-  **Turn the link off** stops it altogether. Only a hash of the link is kept
-  as its key. Calendar apps check the link every few hours. If the school
+  **Turn the link off** stops it altogether. Insights keeps only a hash of
+  the link, so it's shown once, when it's made (a lost link is replaced). A
+  link pauses when its person hasn't opened Insights for 60 days (it starts
+  again when they do), and is turned off when someone's work is handed over
+  or the accounts check finds their Google account suspended or them gone
+  from the school's records. Calendar apps check the link every few hours. If the school
   already sends accommodated tests as Google Calendar invitations, tests
   start unticked. An Insights admin can switch calendar links off for the
   school (Settings → What Insights does here).

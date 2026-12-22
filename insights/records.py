@@ -686,12 +686,14 @@ def requests_csv():
     label = st["year"]
     buf = io.StringIO()
     w = csv.writer(buf)
+    from .cells import safe_row
+
     w.writerow(["Student", "Email", "Class of", "Plan status", "Advisor", "Course code", "Course"])
     for s in st["students"]:
         d = _store().get(STUDENTS, str(s["id"])) or {}
         courses = ((d.get("plans") or {}).get(label) or {}).get("courses") or [{}]
         for c in courses:
-            w.writerow([s["name"], s["email"], s["class_of"] or "", s["status"], s["advisor"], c.get("code", ""), c.get("name", "")])
+            w.writerow(safe_row([s["name"], s["email"], s["class_of"] or "", s["status"], s["advisor"], c.get("code", ""), c.get("name", "")]))
     resp = Response(buf.getvalue(), mimetype="text/csv")
     resp.headers["Content-Disposition"] = f'attachment; filename="course-requests-{label}.csv"'
     return resp

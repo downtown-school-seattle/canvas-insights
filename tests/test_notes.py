@@ -89,3 +89,13 @@ def test_a_type_can_be_left_out(bbapp, fake, admin):  # noqa: F811
     with bbapp.app_context():
         assert notes.guess_group("Health Office") == "medical" and notes.guess_group("Shout-out") == "kudos"
         assert notes._date("2026-12-14T10:30:00") == "2026-12-14" and notes._date("1/5/2027 9:00 AM") == "2027-01-05"
+
+
+def test_a_medical_type_stays_out_even_when_mapped_to_show(bbapp, fake, admin):  # noqa: F811
+    setup_notes(bbapp, admin)
+    admin.post("/api/notes/setup", {"list_id": 701, "groups": {"Medical Update": "academic"}})   # a mistaken mapping
+    got = admin.get(f"/api/notes/student/{ANA}").get_json()["notes"]
+    assert "Private medical detail." not in json.dumps(got)
+    cols = admin.get("/api/notes/setup/columns/701").get_json()
+    medical = next(t for t in cols["types"] if t["value"] == "Medical Update")
+    assert medical["group"] == "medical" and medical["locked"] is True
