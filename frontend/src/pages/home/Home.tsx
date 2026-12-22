@@ -24,8 +24,13 @@ type Item = { key: string; sig: string; area: string; kind?: string; title: stri
 type HomeData = { me: { name: string; student: boolean }; today: string; items: Item[]; put_away: Item[]; tools: { key: string; title: string; text: string; href: string }[];
   pins: { href: string; text: string }[]; news: { sig: string; entries: { title: string; text: string }[] } | null; guide: boolean; attendance?: boolean; workload?: boolean;
   day?: Day | null };
-type Day = { away: { name: string; classes: string[]; until: string; href: string }[]; tests: { time: string; name: string; course: string; what: string; second: boolean; href: string }[];
-  due: { name: string; course: string }[]; marks: { name: string; kind: string }[] };
+type Test = { time: string; name: string; course: string; what: string; second: boolean; href: string };
+type Due = { name: string; course: string };
+type Period = { start: string; end: string; block: string; room: string; course: string; teaching: boolean;
+  away: { name: string; href: string }[]; tests: Test[]; due: Due[] };
+type Day = { away: { name: string; classes: string[]; until: string; href: string }[]; tests: Test[];
+  due: Due[]; marks: { name: string; kind: string }[]; periods?: Period[];
+  times?: { read_at: string; error: string; stale: boolean; known: boolean } | null };
 
 const KEY = ["/api/home"];
 
@@ -42,6 +47,7 @@ export default function Home() {
   const [guideGone, setGuideGone] = useState(false);
   const [newsGone, setNewsGone] = useState(false);
   const watched = useRef(false);
+  const timesAsked = useRef(false);
   const first = (boot().user.name || "").split(" ")[0];
 
   useEffect(() => { document.title = "Home · Insights"; remember("Home"); }, []);
@@ -57,6 +63,14 @@ export default function Home() {
     if (d.workload) api("/api/workload/read", { if_stale: true }).catch(() => {});
     if (d.attendance) api("/api/class-attendance/refresh", {}).then(again).catch(() => {});
     if (d.tools.some((t) => t.key === "blackbaud")) api("/api/rosters/check", {}).then(again).catch(() => {});
+  }, [q.data, qc]);
+
+  // Class times from Blackbaud: read again when they're a few hours old (the page never waits on it).
+  useEffect(() => {
+    const t = q.data?.day?.times;
+    if (!t || !t.stale || timesAsked.current) return;
+    timesAsked.current = true;
+    api("/api/periods/read", {}).then((o: any) => { if (o?.read) qc.invalidateQueries({ queryKey: KEY }); }).catch(() => {});
   }, [q.data, qc]);
 
   if (q.isPending) return <><PageHead kicker={boot().school} title={first ? `Hi, ${first}` : "Insights"} /><Loading /></>;
@@ -199,32 +213,55 @@ const clock = (t: string) => {
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 };
 
-/** Today on one sheet: what's marked, who's away, tests at their times, and what's due. */
+/** Today on one sheet: what's marked, your classes at their times (from Blackbaud) with who's away and
+ * any accommodated test under each, then whatever doesn't belong to a class. */
 function DaySheet({ day, date, student, today }: { day: Day; date: string; student: boolean; today: string }) {
-  const nothing = !day.away.length && !day.tests.length && !day.due.length && !day.marks.length;
+  const periods = day.periods ?? [];
+  const nothing = !periods.length && !day.away.length && !day.tests.length && !day.due.length && !day.marks.length;
   const now = new Date();
   const nowHM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const where = (p: Period) => [p.block ? (/^block/i.test(p.block) ? p.block : `Block ${p.block}`) : "", p.room ? `Room ${p.room}` : ""].filter(Boolean).join(", ");
   return (
     <section className="hm-day" aria-labelledby="hmDay">
       <h2 id="hmDay" className="hm-day-h"><span className="hm-day-label">Today</span>{date}</h2>
       {day.marks.length ? <p className="hm-day-marks">{day.marks.map((m) => <span key={m.name} className={`hm-mark k-${m.kind}`}>{m.name}</span>)}</p> : null}
       {nothing ? <p className="hm-day-quiet">{student ? "Nothing on for you in Insights today." : "A quiet day: no one is away from your classes, no accommodated tests, and nothing due."}</p> : null}
+      {periods.length ? <div className="hm-day-part">
+        <h3>Your classes</h3>
+        <ol className="hm-periods">{periods.map((p, i) => {
+          const state = p.end && p.end <= nowHM ? "past" : p.start && p.start <= nowHM ? "now" : "";
+          return (
+            <li key={i} className={state} aria-current={state === "now" ? "time" : undefined}>
+              <span className="hm-time">{clock(p.start)}<span className="hm-until">{p.end ? clock(p.end) : ""}</span></span>
+              <div className="hm-period">
+                <span className="hm-course">{p.course}{state === "now" ? <span className="hm-now">Now</span> : null}</span>
+                {where(p) ? <span className="u-fine">{where(p)}</span> : null}
+                {p.away.length ? <span className="hm-note">Away: {p.away.map((a, k) => <span key={a.href}>{k ? ", " : ""}<AppLink href={a.href}>{a.name}</AppLink></span>)}</span> : null}
+                {p.tests.map((t, k) => <span key={"t" + k} className="hm-note">Accommodated test{student ? "" : ": "}{student ? "" : <AppLink href={t.href}>{t.name}</AppLink>} at {clock(t.time)}{t.what ? `, ${t.what}` : ""}{t.second ? " (second sitting)" : ""}</span>)}
+                {p.due.map((x, k) => <span key={"d" + k} className="hm-note">Due: {x.name}</span>)}
+              </div>
+            </li>
+          );
+        })}</ol>
+      </div> : null}
       {day.away.length ? <div className="hm-day-part">
-        <h3>{student ? "You're away" : `Away from your classes (${day.away.length})`}</h3>
+        <h3>{student ? "You're away" : periods.length ? `Also away (${day.away.length})` : `Away from your classes (${day.away.length})`}</h3>
         <ul>{day.away.map((a) => <li key={a.href}><AppLink href={a.href}>{student ? a.classes.join(", ") || "Planned absence" : a.name}</AppLink>
           <span className="u-fine"> {!student && a.classes.length ? `${a.classes.join(", ")}. ` : ""}{a.until > today ? `Back after ${shortDate(a.until + "T12:00:00")}` : "Back tomorrow"}</span></li>)}</ul>
       </div> : null}
       {day.tests.length ? <div className="hm-day-part">
-        <h3>Accommodated tests</h3>
+        <h3>{periods.length ? "Other accommodated tests" : "Accommodated tests"}</h3>
         <ol className="hm-times">{day.tests.map((t, i) => <li key={i} className={t.time && t.time < nowHM ? "past" : ""}>
           <span className="hm-time">{clock(t.time)}</span>
           <span><AppLink href={t.href}>{student ? t.course : t.name}</AppLink><span className="u-fine"> {student ? t.what : [t.course, t.what].filter(Boolean).join(", ")}{t.second ? " (second sitting)" : ""}</span></span>
         </li>)}</ol>
       </div> : null}
       {day.due.length ? <div className="hm-day-part">
-        <h3>Due today</h3>
+        <h3>{periods.length ? "Also due today" : "Due today"}</h3>
         <ul>{day.due.map((x, i) => <li key={i}>{x.name}<span className="u-fine"> {x.course}</span></li>)}</ul>
       </div> : null}
+      {day.times?.error && !periods.length ? <p className="u-fine hm-day-src">Class times couldn't be read from Blackbaud: {day.times.error}</p> : null}
+      {periods.length && day.times?.read_at ? <p className="u-fine hm-day-src">Class times from Blackbaud.</p> : null}
     </section>
   );
 }

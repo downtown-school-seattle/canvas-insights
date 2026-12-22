@@ -59,6 +59,7 @@ FEATURES = {
     "scheduler": "Scheduler (next year's master schedule)",
     "blackbaud": "Blackbaud (courses, rosters and attendance)",
     "disclosures": "AI use disclosures on assignments",
+    "calendar_feed": "Calendar links (each person's Insights dates in Google Calendar)",
 }
 # People lists that aren't settings areas: who they are is still chosen on
 # the Settings page, by admins. "advisors" can read every student's 4-year

@@ -67,6 +67,7 @@ export default function Me() {
             catch (e) { toast((e as Error).message, { kind: "error" }); }
           }} options={[["daily", "When something's new or due soon, and Mondays"], ["weekly", "Mondays only"], ["off", "Never"]]} /></Field>
         </Sheet> : null}
+        <CalendarLink />
         <Sheet title="Guides">
           <label className="check"><input type="checkbox" checked={!p.guides_off} onChange={async (e) => {
             const on = e.target.checked;
@@ -79,5 +80,45 @@ export default function Me() {
         </Sheet>
       </div>
     </div>
+  );
+}
+
+/** A private address for Google Calendar (or any calendar app) with this person's Insights dates. */
+function CalendarLink() {
+  const qc = useQueryClient();
+  const q = useQuery<any>({ queryKey: ["/api/feed"], retry: false });
+  if (q.isPending || q.error) return null;   // switched off for the school, or not available
+  const f = q.data;
+  const send = async (body: Record<string, unknown>, said: string) => {
+    try { qc.setQueryData(["/api/feed"], await api<any>("/api/feed", body)); toast(said); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(f.url); toast("Link copied."); }
+    catch { toast("Select the link and copy it.", { kind: "error" }); }
+  };
+  const google = "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(f.url.replace(/^https:/, "webcal:"));
+  return (
+    <Sheet title="Calendar link" hint={f.student
+      ? "Your accommodated tests, what's due and the school's dates, in Google Calendar or any calendar app. Calendar apps check the link every few hours, so changes show up later than in Insights."
+      : "Your Insights dates in Google Calendar or any calendar app: accommodated tests, students away from your classes, what's due and the school's dates. Calendar apps check the link every few hours, so changes show up later than in Insights."}>
+      {f.on ? <>
+        <div className="me-feed"><input className="u-input me-feed-url" readOnly value={f.url} aria-label="Your calendar link" onFocus={(e) => e.currentTarget.select()} />
+          <Button onClick={copy}>Copy link</Button>
+          <a className="u-btn" href={google} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a></div>
+        <p className="u-fine">Anyone with this link can see what's in it, so keep it to yourself.</p>
+        <fieldset className="field me-feed-parts"><legend>In the calendar</legend>
+          {f.choices.map((c: any) => <label key={c.key} className="check"><input type="checkbox" checked={f.parts.includes(c.key)}
+            onChange={(e) => send({ parts: e.target.checked ? [...f.parts, c.key] : f.parts.filter((x: string) => x !== c.key) }, "Saved.")} /> {c.label}
+            {c.key === "tests" && f.invites && !f.student ? <span className="u-fine"> (the school already sends these as invitations)</span> : null}</label>)}
+          {!f.student ? <label className="check me-feed-names"><input type="checkbox" checked={f.names} onChange={(e) => send({ names: e.target.checked }, "Saved.")} /> Show students' names
+            <span className="u-fine"> When this is off, the calendar says "a student" and the class; the names are in Insights.</span></label> : null}
+        </fieldset>
+        <p className="me-feed-actions">
+          <Button variant="quiet" onClick={() => send({ action: "new" }, "New link made. The old one has stopped working.")}>Make a new link</Button>
+          <Button variant="quiet" onClick={() => send({ action: "off" }, "Calendar link turned off.")}>Turn the link off</Button>
+        </p>
+      </> : <p><Button onClick={() => send({ action: "make" }, "Calendar link made.")}>Make my calendar link</Button></p>}
+    </Sheet>
   );
 }

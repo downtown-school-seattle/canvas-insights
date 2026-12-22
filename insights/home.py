@@ -105,7 +105,7 @@ def _requests(me: int, today: date) -> list[dict]:
     return out
 
 
-def day_sheet(me: int, today: date, student: bool) -> dict:
+def day_sheet(me: int, today: date, student: bool, email: str = "") -> dict:
     """Today, as a day sheet: who's away from your classes, accommodated tests
     at their times, summatives due, and anything marked on the year ribbon.
     Only what Insights already keeps; nothing here calls Canvas."""
@@ -146,7 +146,46 @@ def day_sheet(me: int, today: date, student: bool) -> dict:
     except StoreError:
         pass
     marks = [{"name": n, "kind": k} for n, k, a, b in settings_store.school().year_marks if a <= t <= b]
-    return {"away": sorted(away, key=lambda x: x["name"]), "tests": tests, "due": due, "marks": marks}
+    out = {"away": sorted(away, key=lambda x: x["name"]), "tests": tests, "due": due, "marks": marks}
+    out.update(_class_times(email, today, out, student))
+    return out
+
+
+def _class_times(email: str, today: date, day: dict, student: bool) -> dict:
+    """The day's classes from Blackbaud, with each away student, accommodated
+    test and summative due set under the class it belongs to (by course name).
+    Whatever doesn't match a class stays in its own list."""
+    from . import periods
+
+    if not periods.on():
+        return {"periods": [], "times": None}
+    m = periods.meta()
+    times = {"read_at": m.get("read_at", ""), "error": m.get("error", ""), "stale": periods.stale(),
+             "known": periods.known_day(today)}
+    rows = []
+    for p in periods.meetings_for(email, today):
+        if student and p["teaching"]:
+            continue
+        row = {"start": p["start"], "end": p["end"], "block": p["block"], "room": p["room"], "course": p["course"],
+               "teaching": p["teaching"], "away": [], "tests": [], "due": []}
+        rows.append(row)
+    # Each item under the first class of its course; a course that meets twice gets it once.
+    for kind in ("tests", "due"):
+        left = []
+        for it in day[kind]:
+            row = next((r for r in rows if periods.same_course(r["course"], it.get("course", ""))), None)
+            (row[kind] if row else left).append(it)
+        day[kind] = left
+    if not student:
+        for a in list(day["away"]):
+            placed = False
+            for r in rows:
+                if any(periods.same_course(r["course"], c) for c in a["classes"]):
+                    r["away"].append({"name": a["name"], "href": a["href"]})
+                    placed = True
+            if placed and all(any(periods.same_course(r["course"], c) for r in rows) for c in a["classes"]):
+                day["away"].remove(a)
+    return {"periods": rows, "times": times}
 
 
 def _evals(me: int) -> list[dict]:
@@ -337,7 +376,7 @@ def data():
 
 def _safe_day(me: int, today) -> dict | None:
     try:
-        return day_sheet(me, today, bool(session.get("student")))
+        return day_sheet(me, today, bool(session.get("student")), (session.get("user") or {}).get("email", ""))
     except StoreError as e:
         current_app.logger.warning("home day sheet: %s", e)
         return None
