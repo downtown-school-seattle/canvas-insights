@@ -139,3 +139,14 @@ def test_the_planner_has_a_new_look(rapp, fake, admin, built):  # noqa: F811
         assert boot(r.get_data(as_text=True))["page"] == "planner", path
     admin.post("/api/prefs", {"look": "classic"})
     assert admin.get("/planner/student/2003").headers["Location"].endswith("/planner#student/2003")
+
+
+def test_scope_and_sequence_has_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path in ("/curriculum", "/curriculum/align", "/curriculum/course/E100", "/curriculum/timeline/course",
+                 "/curriculum/graph", "/curriculum/lists/courses"):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == "curriculum", path
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/curriculum/course/E100").headers["Location"].endswith("/curriculum#course/E100")
+    assert "curriculum.js" in admin.get("/curriculum").get_data(as_text=True)

@@ -45,7 +45,7 @@ isn't, Insights says so and suggests the nearest darker shade.
   records pages: Student support, Work recovery, College counseling, Academic
   support, Arrivals & exits, Academic records and Class attendance; the Course
   catalog, the Test & project calendar, Course rollover, Course setup, Course
-  evaluations and the 4-year planner) show that way for everyone; each person can still choose
+  evaluations, the 4-year planner and Scope & sequence) show that way for everyone; each person can still choose
   for themselves on Your settings.
 - **Student support and course views:** when students are flagged, which
   courses need differentiation tags (only active ones, and any to leave out

@@ -1,0 +1,14 @@
+/* Scope & sequence in the new look. The page's own styles are app.css's
+   (.cmap ...), as on the classic page; this fits them inside the kit. */
+.cmap.cu-body { padding-top: 16px; }
+.cmap.cu-busy { opacity: .6; transition: opacity .2s; }
+.cmap .u-btn { font: inherit; font-size: var(--fs-md); }
+.cmap .course-top .back { margin: 0 0 4px; }
+.cmap .u-rows .cu-urow { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; padding: 9px 16px; }
+.cmap .u-rows .cu-urow + .cu-urow { border-top: 1px solid var(--paper-deep); }
+.cmap .save-bar { display: flex; flex-wrap: wrap; }
+.cmap .unit-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.cmap .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmap .viz-tip { position: absolute; pointer-events: none; }
+.cmap .manual-editors .u-person { margin-top: 6px; max-width: 420px; }
+@media (max-width: 640px) { .cmap .u-rows .cu-urow { grid-template-columns: 1fr; } }

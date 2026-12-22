@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Scope & sequence.** Every view is rebuilt: the overview,
+  course pages and the page editor, vertical alignment, across departments,
+  the timeline, connections, progress and documents, and the shared lists.
+  Each view and course has its own address, so the back button and links
+  work. The editor and the shared-list editors warn before you leave with
+  changes unsaved, and removing a unit or merging items asks first in a
+  dialog. The classic page is kept. *(Hudson)*
+
 - **The new look: the 4-year planner.** The wall of courses, the next-year
   view (with its lines and drag to add), requirements, records, notes and
   setup are rebuilt, and they look as before. The plan view you choose
