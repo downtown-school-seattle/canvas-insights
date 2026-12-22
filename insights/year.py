@@ -72,8 +72,13 @@ def build(today: date, me: int, student: bool) -> dict:
                     weeks[(d - timedelta(days=d.weekday())).isoformat()] += 1
     except StoreError:
         pass
+    duties = []
+    if not student:
+        from . import runbook
+
+        duties = [d for d in runbook.ribbon(today, me) if start.isoformat() <= d["date"] <= end.isoformat()]
     return {"start": start.isoformat(), "end": end.isoformat(), "today": today.isoformat(), "terms": terms, "marks": marks,
-            "weeks": dict(weeks), "scope": "mine" if student else "school"}
+            "weeks": dict(weeks), "scope": "mine" if student else "school", "duties": duties}
 
 
 @bp.route("/api/year")

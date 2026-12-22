@@ -637,6 +637,49 @@ def demo_accommodations_teacher():
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/accommodations")
 
 
+def _runbook_seed():
+    """The usual duties, with owners, one done and one coming due."""
+    from datetime import date, datetime, timedelta, timezone
+
+    from insights import runbook
+
+    st = app.extensions["request_store"]
+    if st.all(runbook.DUTIES):
+        return
+    avery, morgan = {"id": TEACHER_ID, "name": "Avery Admin"}, flows_demo.DEAN
+    owners = {"/settings/admins/sec-dates-on-the-year-ribbon": [avery], "/blackbaud": [avery], "/rollover": [avery],
+              "/course-setup": [avery], "/accommodations": [morgan], "/records": [morgan], "/scheduler": [morgan],
+              "/settings/planner/advisees": [morgan], "/support/reports": [morgan], "/evals": [morgan], "/blackbaud/term": [avery],
+              "/settings/admins/former": [avery]}
+    now = datetime.now(timezone.utc).isoformat()
+    for m, d, t, link in runbook.STARTER:
+        st.create(runbook.DUTIES, {"title": t, "notes": "", "month": m, "day": d, "owners": owners.get(link, []), "lead_days": 7,
+                                   "link": link, "created_by": "Avery Admin", "created_at": now})
+    soon = date.today() + timedelta(days=4)
+    st.create(runbook.DUTIES, {"title": "Send families the second-semester calendar", "notes": "From the year ribbon's dates; Maggie formats it.",
+                               "month": soon.month, "day": soon.day, "owners": [avery], "lead_days": 7, "link": "",
+                               "created_by": "Avery Admin", "created_at": now})
+    with app.test_request_context():
+        label = runbook.year_label(date.today())
+        for d in st.all(runbook.DUTIES):
+            if d["title"].startswith(("Mark the year's", "Check Canvas's courses", "Copy last year's")):
+                st.put(runbook.DONE, f"{d['id']}_{label}", {"duty_id": d["id"], "year": label, "by": "Avery Admin", "at": now, "note": ""})
+
+
+@app.route("/demo/runbook")
+def demo_runbook():
+    _runbook_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/runbook")
+
+
+@app.route("/demo/handover")
+def demo_handover():
+    _support_seed()
+    _runbook_seed()
+    p = flows_demo.ADVISOR
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to=f"/handover?from={p['id']}&name=Riley%20Advisor")
+
+
 @app.route("/demo/onboarding")
 def demo_onboarding():
     """A new teacher's checklist in Arrivals & exits."""

@@ -31,6 +31,8 @@ const Usage = lazy(() => import("./pages/usage/Usage"));
 const Curriculum = lazy(() => import("./pages/curriculum/Curriculum"));
 const Meetings = lazy(() => import("./pages/meetings/Meetings"));
 const Accommodations = lazy(() => import("./pages/accommodations/Accommodations"));
+const Runbook = lazy(() => import("./pages/runbook/Runbook"));
+const Handover = lazy(() => import("./pages/handover/Handover"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -61,6 +63,8 @@ export const routes: RouteObject[] = [
   { path: "settings/:area?/:anchor?", element: wrap(<Settings />) },
   { path: "meetings", element: wrap(<Meetings />) },
   { path: "accommodations", element: wrap(<Accommodations />) },
+  { path: "runbook", element: wrap(<Runbook />) },
+  { path: "handover", element: wrap(<Handover />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];

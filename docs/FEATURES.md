@@ -574,6 +574,49 @@ day.
   Canvas; a check-in counts as due from a week before, and its mentor sees
   it on Home until it's ticked.
 
+## School-year runbook
+
+**School-year runbook** (in the Records menu) is the list of jobs that come
+round every year: what, the date in the school year, who owns it, how many
+days ahead to start reminding, and a link to where in Insights it's done.
+Insights admins keep it; **Start with the usual ones** adds the jobs Insights
+itself needs each year (the year ribbon's dates, Courses & rosters, rollover,
+course setup, accommodations rounds, advisees, report card readiness, end of
+term, the course request window, the Scheduler, course evaluations, the
+graduation audit, former students), then admins give each an owner.
+
+Owners see a duty on Home as it comes due (and when it's overdue), in their
+summary email, and as a small mark under its week on the year ribbon (admins
+see every duty there). **Done** marks it done for this school year only, so
+the same list carries over to the next year by itself. A duty added after
+its date this year starts next year, so starting mid-year doesn't make
+everything before today overdue. Duties no longer needed are **put away**
+and can be brought back.
+
+## Hand over work
+
+**Hand over work** (in the Records menu, for Insights admins and the people
+who handle Arrivals and exits) is for when a colleague leaves or changes
+roles. Choose who it's from and who it goes to, and Insights lists what it
+has the first person down for, ticked:
+
+* advisees, and the Settings areas and lists they're named on;
+* academic support plans they advise or were asked for input on;
+* work recovery plans and planned absences still waiting on their classes,
+  and upcoming accommodated tests in their classes;
+* open asks from the support meeting, and runbook duties;
+* letter requests (unticked: a letter is personal, so move one only if the
+  student agrees);
+* their current Canvas courses: the new person is added as a teacher in each
+  section the old one teaches, as the signed-in person (a Canvas admin role
+  is needed). **Also make their enrollment inactive** keeps everything and
+  can be switched back.
+
+**Move** applies the ticked ones and keeps a record (Earlier handovers).
+**Undo** puts everything back, except anything changed since the handover,
+which it leaves as it is and names. Nothing is deleted. A link can name who's
+handing over: `/handover?from=<Canvas user id>&name=<name>`.
+
 ## Guides on involved pages
 
 A step-by-step panel walks someone through a page's workflow the first time

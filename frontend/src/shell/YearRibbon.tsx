@@ -11,7 +11,8 @@ import { boot } from "../lib/boot";
 import { plural } from "../ui/basics";
 
 type Mark = { name: string; kind: "break" | "exams" | "event"; start: string; end: string };
-type Year = { start: string; end: string; today: string; terms: { name: string; start: string; end: string }[]; marks: Mark[]; weeks: Record<string, number>; scope: "school" | "mine" };
+type Duty = { name: string; date: string; state: string };
+type Year = { start: string; end: string; today: string; terms: { name: string; start: string; end: string }[]; marks: Mark[]; weeks: Record<string, number>; scope: "school" | "mine"; duties?: Duty[] };
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);  // calendar days, so daylight saving doesn't shift them
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -30,7 +31,7 @@ export function YearRibbon() {
     const y = q.data;
     const first = mondayOf(parse(y.start));
     // Show the teaching year: from the first week with a term or summative, or September, to the last.
-    const out: { start: string; end: string; n: number; marks: Mark[]; term: string; month: string | null; today: boolean }[] = [];
+    const out: { start: string; end: string; n: number; marks: Mark[]; duties: Duty[]; term: string; month: string | null; today: boolean }[] = [];
     let prevMonth = -1;
     for (let d = first; d <= parse(y.end); d = addDays(d, 7)) {
       const s = iso(d), e = iso(addDays(d, 6));
@@ -39,7 +40,8 @@ export function YearRibbon() {
       const mid = addDays(d, 3);
       const month = mid.getMonth() !== prevMonth ? mid.toLocaleDateString(undefined, { month: "short" }) : null;
       prevMonth = mid.getMonth();
-      out.push({ start: s, end: e, n: y.weeks[s] || 0, marks, term, month, today: y.today >= s && y.today <= e });
+      const duties = (y.duties || []).filter((x) => x.date >= s && x.date <= e);
+      out.push({ start: s, end: e, n: y.weeks[s] || 0, marks, duties, term, month, today: y.today >= s && y.today <= e });
     }
     const used = (w: (typeof out)[number]) => w.n || w.term || w.marks.length;
     const lo = Math.max(0, out.findIndex(used)), hi = out.length - 1 - [...out].reverse().findIndex(used);
@@ -60,6 +62,7 @@ export function YearRibbon() {
     `Week of ${short(w.start)}`,
     y.scope === "mine" ? `${plural(w.n, "summative")} in your classes` : plural(w.n, "summative"),
     ...w.marks.map((m) => m.name), w.term && !w.marks.some((m) => m.kind === "break") ? w.term : "",
+    ...w.duties.map((x) => `Runbook: ${x.name}${x.state === "done" ? " (done)" : ""}`),
   ].filter(Boolean).join(", ");
   const open = (i: number) => { if (staff) nav(`/calendar?start=${weeks[i].start}`); };
   const move = (i: number) => {
@@ -94,6 +97,7 @@ export function YearRibbon() {
                 if (e.key === "End") { e.preventDefault(); move(weeks.length - 1); }
               }}>
               {event ? <span className="u-yr-dot" aria-hidden="true" /> : null}
+              {w.duties.length ? <span className={`u-yr-duty${w.duties.every((x) => x.state === "done") ? " done" : ""}`} aria-hidden="true" /> : null}
             </button>
             </span>
           );
