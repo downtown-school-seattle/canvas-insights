@@ -272,7 +272,9 @@ def page():
         return render_template("message.html", title="Course rollover", message="Course rollover is for staff."), 403
     from .desk import csrf_token
 
-    return render_template("rollover.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("rollover", "Course rollover") or render_template("rollover.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 def _year_arg(raw) -> str:

@@ -109,3 +109,14 @@ def test_the_support_pages_have_a_new_look(rapp, fake, admin, built):  # noqa: F
             assert r.status_code == 200 and 'data-look="new"' not in r.get_data(as_text=True)
             continue
         assert r.status_code == 302 and r.headers["Location"].endswith(where), path
+
+
+def test_the_course_admin_pages_have_a_new_look(rapp, fake, admin, built):  # noqa: F811
+    for path, page in (("/catalog", "catalog"), ("/calendar", "workload"), ("/rollover", "rollover"), ("/rollover/mine", "rollover"),
+                       ("/course-setup", "course_setup"), ("/course-setup/list", "course_setup")):
+        r = admin.get(path)
+        assert r.status_code == 200, path
+        assert boot(r.get_data(as_text=True))["page"] == page, path
+    admin.post("/api/prefs", {"look": "classic"})
+    assert admin.get("/course-setup/list").headers["Location"].endswith("/course-setup#list")
+    assert 'data-look="new"' not in admin.get("/catalog").get_data(as_text=True)

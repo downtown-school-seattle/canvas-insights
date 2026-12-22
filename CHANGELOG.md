@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Course catalog, the Test & project calendar, Course
+  rollover and Course setup.** A day on the calendar opens beside it (with
+  ↑ ↓ to the next day), and the weeks shown are in the address. Rollover's
+  teacher choices save as they're picked and put themselves back if they
+  don't. Course setup's reminders show every message in a dialog before
+  anything is sent. Editors warn before you leave with changes unsaved.
+  Every one keeps its classic page. *(Hudson)*
+
 - **The new look: the support and records pages.** Student support, Work
   recovery, College counseling, Academic support, Arrivals & exits, Academic
   records and Class attendance are rebuilt in the new look. A student, a

@@ -1,0 +1,13 @@
+/* Test & project calendar in the new look (the cells are app.css's .wl-cell). */
+.wl-busy { opacity: .6; transition: opacity .2s; }
+.wl-explain { margin: 0; max-width: 90ch; }
+.wl-table { table-layout: fixed; }
+.wl-table th:first-child { width: 200px; white-space: normal; }
+.wl-table td { padding: 6px; }
+.wl-table thead th.open { color: var(--ink); }
+.wl-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wl-items li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.wl-try p { margin: 0; }
+.wl-limit > summary { cursor: pointer; padding-bottom: 14px; }
+@media (max-width: 640px) { .wl-table th:first-child { width: 110px; } }
+.wl-table .wl-cell { position: relative; }  /* keeps its hidden label inside the scrolling table */
