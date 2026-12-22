@@ -453,3 +453,6 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
     .u-tabs { animation: u-tabs-fade linear both; animation-timeline: scroll(self inline); }
   }
 }
+/* The tick column (DataTable pick): narrow, boxes on the first line. */
+.u-table .u-pick { width: 1%; padding-right: 4px; }
+.u-table .u-pick input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--ink); }

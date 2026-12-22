@@ -243,7 +243,7 @@ export function Timeline({ arg }: { arg: string }) {
   );
   const lede = <p className="lede">{by === "course"
     ? "Every summative on its due date in Canvas, course by course. A bar above a course's summatives is a unit, from its first example summative to its last."
-    : `Every summative on its due date in Canvas, by ${by === "grade" ? "grade" : "department"}. The shading under each row is how many fall in that week; darker is busier.`}</p>;
+    : `Every summative due in Canvas, by ${by === "grade" ? "grade" : "department"}, week by week. A taller column is a busier week, split by type; point at one to see what's due.`}</p>;
 
   // Time scale: the school year, trimmed to the months with summatives.
   const ys = new Date(`${data.year_start || `${data.year.slice(0, 4)}-08-01`}T00:00:00`);
@@ -279,6 +279,14 @@ export function Timeline({ arg }: { arg: string }) {
 
   const months: Date[] = [];
   for (let m = new Date(start); m < end; m = month(m, 1)) months.push(m);
+  // Week columns share one scale, so rows compare.
+  let weekMax = 1;
+  if (by !== "course") for (const { l } of rows) {
+    if (l.header) continue;
+    const per = new Map<number, number>();
+    for (const i of items) if (l.courses.has(i.c)) { const w = weekOf(i.t); per.set(w, (per.get(w) || 0) + 1); }
+    for (const n of per.values()) weekMax = Math.max(weekMax, n);
+  }
   const findings: string[] = [];
   const listRows: { lane: string; i: (typeof items)[number] }[] = [];
   const bg: React.ReactNode[] = [], marks: React.ReactNode[] = [], names: React.ReactNode[] = [];
@@ -288,18 +296,34 @@ export function Timeline({ arg }: { arg: string }) {
     names.push(<div key={`n${ry}`} className={l.muted ? "tl-name muted" : "tl-name"} style={{ top: ry + 2, height: h - 4 }}>{l.course ? <Link to={courseHref(l.course.key)} title={l.label}>{l.label}</Link> : l.label}</div>);
     const mine = items.filter((i) => l.courses.has(i.c));
     if (by !== "course") {
-      const weeks = new Map<number, number>();
-      for (const i of mine) { const w = weekOf(i.t); weeks.set(w, (weeks.get(w) || 0) + 1); }
+      const weeks = new Map<number, (typeof items)[number][]>();
+      for (const i of mine) { const w = weekOf(i.t); if (!weeks.has(w)) weeks.set(w, []); weeks.get(w)!.push(i); }
       let top: [number, number] | null = null;
-      for (const [w, n] of weeks) {
-        const lvl = n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : 1;
-        bg.push(<rect key={`hw${ry}-${w}`} className={`heat heat-${lvl}`} x={x(w)} y={ry + 4} width={Math.max(2, x(w + 7 * DAY) - x(w) - 1)} height={h - 8} rx={2} />);
+      const base = ry + h - 5, tall = h - 9;
+      for (const [w, its] of weeks) {
+        const n = its.length, x0 = x(w) + 0.5, bw = Math.max(3, x(w + 7 * DAY) - x(w) - 2);
+        const cs = new Set(its.map((i) => i.c.key)).size;
+        const lines = [`Week of ${shortDate(iso(w))}: ${plural(n, "summative")} in ${plural(cs, "course")}`,
+          ...its.slice(0, 7).map((i) => `${i.s.name} (${i.c.name}, ${data.types[i.s.type]})`), ...(n > 7 ? [`and ${n - 7} more`] : [])];
+        let yTop = base;
+        const segs = TYPE_ORDER.map((t) => {
+          const k = its.filter((i) => i.s.type === t).length;
+          if (!k) return null;
+          const sh = (k / weekMax) * tall;
+          yTop -= sh;
+          return <rect key={t} className={`wk t-${t}`} x={x0} y={yTop} width={bw} height={Math.max(1.5, sh - (sh > 3 ? 1 : 0))} />;
+        });
+        marks.push(<g key={`wk${ry}-${w}`} className="wk-col" tabIndex={0} role="img" aria-label={lines.join(". ")} {...tip.on(lines)}>
+          <rect className="hit" x={x0 - 1} y={ry + 2} width={bw + 2} height={h - 4} />{segs}
+        </g>);
         if (!top || n > top[1]) top = [w, n];
+        for (const i of its) listRows.push({ lane: l.label, i });
       }
       if (top && top[1] >= 3 && !l.muted) {
         const cs = new Set(mine.filter((i) => weekOf(i.t) === top![0]).map((i) => i.c.key)).size;
         findings.push(`${l.label}: busiest week starts ${shortDate(iso(top[0]))}, with ${plural(top[1], "summative")} in ${plural(cs, "course")}.`);
       }
+      continue;
     }
     if (l.course) {
       const sums = l.course.summatives;

@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Scope & sequence timeline by grade or department: one column per week, taller when busier and split by
+  type, on one scale across rows; point at a week to see what's due. Course-by-course keeps its dots.
+  *(Hudson)*
+- Tables with a tick column have a box in the header that ticks or unticks every row shown (it follows
+  Find), first on Course setup. *(Hudson)*
+
 - Second school color (optional, Settings → Insights admins → Logo and color): marks time and what's new
   (today on the year strip, this week on term strips, the class on now, "New" tags, unread notifications,
   a thin band at the top). Never text; Insights shades it to stand out in light and dark. *(Hudson)*
