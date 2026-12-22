@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Fix: a page's row of views no longer covers its first line.** The
+  sliding underline added in the last change knocked the row out of place
+  on every page with views (Scope & sequence, Support, the Scheduler and
+  others), so it sat lower than it should and hid the line beneath it. The
+  quality checks now fail any page whose header or row of views is drawn
+  over what follows. *(Hudson)*
 - **Design: pages that remember and show what changed.** A list's find and
   sort are in the page's address, so Copy link opens exactly what you were
   looking at; Home offers to pick up where you left off. A change made

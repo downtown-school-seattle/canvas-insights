@@ -195,9 +195,10 @@ html.u-vt .u-panel-title { view-transition-name: u-subject; }
 @keyframes u-turn-next { from { transform: translateX(18px); } to { transform: none; } }
 @keyframes u-turn-prev { from { transform: translateX(-18px); } to { transform: none; } }
 /* A tab's content fades in; the underline slides to the tab chosen. */
-.u-tabs { position: relative; }
-.u-tabs.u-ti > [aria-current] { box-shadow: none !important; border-bottom-color: transparent !important; }
-.u-tabs.u-ti > [aria-current]::after { display: none; }
+/* The row is sticky (ui.css), which already holds the absolute underline: never set it relative,
+   or its sticky top becomes an offset and the row slides down over the page. */
+.u-tabs.u-ti > [aria-current], .u-tabs.u-ti > [aria-selected="true"] { box-shadow: none !important; border-bottom-color: transparent !important; }
+.u-tabs.u-ti > [aria-current]::after, .u-tabs.u-ti > [aria-selected="true"]::after { display: none; }
 .u-tabs.u-ti::after { content: ""; position: absolute; bottom: -1px; height: 2px; left: var(--ti-left, 0); width: var(--ti-w, 0); background: var(--graphite);
   border-radius: 2px; transition: left .22s var(--u-ease), width .22s var(--u-ease); }
 .u-fade-in { animation: u-fade .16s ease-out; }

@@ -6,6 +6,7 @@ each stop of the demo tour at desktop and phone width, then checks:
 * **Accessibility** with axe-core: serious or critical problems fail.
 * **Errors** in the browser console fail.
 * **Phone layout**: a page wider than the phone's screen fails.
+* **Overlap**: a page's header or row of views drawn over what follows fails.
 * **Screenshots** of each page at both widths are saved, so a reviewer can see
   what changed (CI keeps them with the run).
 
@@ -32,6 +33,22 @@ FAIL_IMPACT = ("serious", "critical")
 # Rules this checker can't judge fairly (axe reads colour from the page as
 # drawn, and pretend data has no real names to check against).
 SKIP_RULES = ["region", "landmark-one-main", "page-has-heading-one"]
+
+# At the top of the page, a page's header and its row of views sit where the
+# page puts them: neither may be drawn over what comes after it. (A sticky row
+# given position: relative keeps its top offset and slides down over the page.)
+COVERS = """() => {
+  scrollTo(0, 0);
+  const out = [];
+  document.querySelectorAll("#main .u-head, #main .u-tabs").forEach((el) => {
+    let next = el.nextElementSibling;
+    while (next && !next.getBoundingClientRect().height) next = next.nextElementSibling;
+    if (!next) return;
+    const over = el.getBoundingClientRect().bottom - next.getBoundingClientRect().top;
+    if (over > 1) out.push(`.${el.className.split(" ")[0]} is drawn ${Math.round(over)}px over the ${next.tagName.toLowerCase()} after it`);
+  });
+  return out;
+}"""
 
 
 def check(base: str, out: Path, axe_path: Path, only: str = "") -> list[str]:
@@ -65,12 +82,15 @@ def check(base: str, out: Path, axe_path: Path, only: str = "") -> list[str]:
                                        SKIP_RULES)
                 serious = [v for v in result if v.get("impact") in FAIL_IMPACT]
                 wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                covers = page.evaluate(COVERS)
                 where = f"{stop['route']} ({size})"
                 for v in serious:
                     targets = [", ".join(n.get("target", [])) for n in v.get("nodes", [])[:3]]
                     problems.append(f"{where}: {v['id']} ({v['impact']}): {v['help']} — {'; '.join(targets)}")
                 for e in errors:
                     problems.append(f"{where}: console error: {e[:200]}")
+                for c in covers:
+                    problems.append(f"{where}: {c}")
                 if size == "phone" and wide > 2:
                     problems.append(f"{where}: {wide}px wider than the phone's screen")
                 report.append({"page": where, "violations": [{"id": v["id"], "impact": v["impact"], "nodes": len(v["nodes"])} for v in result],
