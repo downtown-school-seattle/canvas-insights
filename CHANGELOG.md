@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Official notes from Blackbaud in support meetings (pilot).** Read from a
+  Blackbaud advanced list, never stored: beside each student on the support
+  meeting's agenda and on profiles, by kind (academic, behavior, learning
+  support, kudos; medical always left out), each seen only by the people who
+  should. A student joins the agenda when two or more teachers raise
+  concerns within two weeks. Notes and kudos are still written in
+  Blackbaud. *(Hudson)*
 - **Accounts check, and one history of outside changes.** The accounts
   check compares Blackbaud's students and staff with their Canvas and
   Google Workspace accounts (read-only, with one delegated scope) and lists

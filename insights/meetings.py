@@ -8,6 +8,9 @@ The agenda gathers, from what Insights already keeps (nothing calls Canvas):
 * work recovery plans started since the last meeting;
 * accommodations (differentiation tags) a student gained since the last
   meeting, from the last read of Student support;
+* students two or more teachers raised concerns about in official notes in
+  the last two weeks (notes.py), and the notes themselves beside each
+  student;
 * students a team member added by hand, with a note (from the page, or from
   a student's profile), and anyone not reached at the last meeting.
 
@@ -39,7 +42,7 @@ MEETINGS = "support_meetings"
 ASKS = "support_asks"
 META = ("app_meta", "support_meetings")
 MAX_TEXT = 4000
-SOURCES = {"attendance": "Attendance", "eap": "Academic support", "recovery": "Work recovery", "tags": "Accommodations",
+SOURCES = {"notes": "Official notes", "attendance": "Attendance", "eap": "Academic support", "recovery": "Work recovery", "tags": "Accommodations",
            "added": "Added", "carried": "From last time"}
 
 
@@ -140,6 +143,15 @@ def gather(on_day: date) -> list[dict]:
         for d in _store().all(PLANS):
             if d.get("status") != "closed" and since and (d.get("created_at") or "") > since:
                 add(d.get("student_id"), d.get("student_name"), "recovery", "New work recovery plan", f"/recovery#{d['id']}")
+    try:
+        from . import notes
+
+        if notes.on():
+            for sid, c in notes.concerns_raised(on_day).items():
+                add(sid, "", "notes", f"Concerns from {len(c['authors'])} teachers in two weeks ({', '.join(c['kinds'])}): "
+                    + ", ".join(c["authors"]), f"/students/{sid}")
+    except StoreError:
+        pass
     holders, labels = _tags_now()
     before = m.get("tags") or {}
     if before:  # only once a meeting has been closed, so the first agenda isn't every tag in the school
@@ -205,6 +217,7 @@ def _meeting_view(doc: dict) -> dict:
     for it in doc.get("items") or []:
         items.append({**it, "asks": [a for a in asks if a["sid"] == it["sid"]], "people": _people_for(it["sid"])})
     return {"id": doc["id"], "date": doc.get("date", ""), "status": doc.get("status", "open"), "items": items,
+            "since": _meta().get("last_closed_at", "")[:10],
             "started_by": doc.get("started_by", ""), "closed_by": doc.get("closed_by", ""), "closed_at": doc.get("closed_at", "")}
 
 
@@ -238,6 +251,9 @@ def overview():
             if not mine:
                 return jsonify({"error": "forbidden", "message": "Support meetings are for the student support team."}), 403
             return jsonify({"team": False, "mine": mine})
+        from . import notes
+
+        notes.refresh_if_stale()
         open_ = _open_meeting()
         past = sorted((d for d in _store().query(MEETINGS, "status", "==", "closed")), key=lambda d: d.get("date", ""), reverse=True)
         asks = [_ask_view(a, a.get("to_id") == me["id"]) for a in _store().query(ASKS, "status", "==", "open")]
@@ -292,6 +308,9 @@ def start():
         day = date.fromisoformat(str(_body().get("date") or _today().isoformat()))
     except ValueError:
         return jsonify({"error": "bad", "message": "Choose the meeting's date."}), 400
+    from . import notes
+
+    notes.refresh_if_stale()
     items = [{**g, "decision": "", "discussed": False} for g in gather(day)]
     doc = {"date": day.isoformat(), "status": "open", "items": items, "started_by": _me()["name"], "started_at": _now()}
     mid = _store().create(MEETINGS, doc)

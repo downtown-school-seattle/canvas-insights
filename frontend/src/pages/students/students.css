@@ -66,3 +66,10 @@
 .pr-now-k { font: 650 var(--fs-xs)/1 var(--sans); color: var(--brand); margin-right: 6px; }
 .pr-meeting { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .pr-meeting .u-input { width: 240px; max-width: 100%; }
+/* Official notes on the term strip: colour and shape both say which kind. */
+.ts-note { stroke: var(--sheet); stroke-width: 2; }
+.ts-note.g-academic { fill: var(--ink); }
+.ts-note.g-behavioral { fill: var(--amber); }
+.ts-note.g-learning { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
+.ts-note.g-kudos { fill: var(--green); }
+.ts-key .k-note { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
