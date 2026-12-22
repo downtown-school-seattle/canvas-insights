@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Support meetings and accommodations at the start of term.** The student
+  support team's weekly agenda gathers itself (attendance lines reached,
+  support check-ins due, new plans and accommodations, students added by
+  hand or carried over); the team writes down decisions and asks a teacher
+  or advisor to do something, which lands on their Home until they mark it
+  done. Learning support chooses which differentiation tags are
+  accommodations and starts a round: each teacher reads their classes'
+  accommodations and ticks them as read, and a class whose accommodations
+  change asks again. *(Hudson)*
 - **Slack messages.** An Insights admin connects the school's Slack
   workspace in Settings (a Slack app made from a manifest Insights gives,
   and its bot token). Staff then get what reaches their notification bell as

@@ -59,6 +59,16 @@ GROUPS = [
         ("/demo/eap", "Morgan, a dean", "Academic support",
          "Support plans with their reasons, actions and check-ins. Late and missing work are read from Canvas at "
          "each check-in.", True),
+        ("/demo/meetings", "Morgan, a dean", "Support meetings",
+         "The student support team's weekly agenda, gathered on its own: attendance lines reached, support check-ins due, "
+         "new plans and accommodations, students added by hand. Decisions are kept, and asks go to a teacher's or advisor's Home.", True),
+        ("/demo/meetings/advisor", "Riley, an advisor", "Asked by the support meeting",
+         "What the support meeting asked of you, to mark done when it is.", False),
+        ("/demo/accommodations", "Morgan, a dean", "Accommodations",
+         "Choose which differentiation tags are accommodations and start a round: each teacher reads their classes' "
+         "accommodations and ticks them as read, and you see who has.", True),
+        ("/demo/accommodations/teacher", "Taylor, a teacher", "Your students' accommodations",
+         "Each class's students and their accommodations, to read at the start of term.", False),
         ("/demo/curriculum", "A curriculum lead", "Scope & sequence",
          "Every course's unit plan by department, with vertical alignment, a timeline of the year's summatives, "
          "connections between courses, progress and shared lists of skills and themes.", True),

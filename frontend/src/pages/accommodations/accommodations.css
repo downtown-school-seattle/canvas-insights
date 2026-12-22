@@ -1,0 +1,23 @@
+/* Accommodations at the start of term */
+.ac-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; margin-bottom: 10px; }
+.ac-class { padding: 14px 16px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); display: flex; flex-direction: column; gap: 10px; }
+.ac-class.s-changed { border-color: var(--amber-line, var(--rule-strong)); box-shadow: inset 3px 0 0 var(--amber, #b7791f); }
+.ac-class.s-read { background: transparent; }
+.ac-class-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ac-course { margin: 0; font: 600 var(--fs-lg)/1.25 var(--serif); }
+.ac-students { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ac-students li { display: grid; gap: 2px; }
+.ac-tags { font-size: var(--fs-sm); color: var(--graphite); padding-left: 34px; }
+.ac-class .u-btn { align-self: flex-start; }
+.ac-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.ac-foot .u-fine { margin-right: auto; }
+.ac-progress td { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac-pill { font-size: var(--fs-xs); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rule); white-space: nowrap; }
+.ac-pill.s-read { color: var(--pencil); }
+.ac-pill.s-unread, .ac-pill.s-changed { border-color: var(--rule-strong); font-weight: 600; }
+.ac-tags-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px 16px; margin: 8px 0 12px; }
+.ac-find { max-width: 320px; }
+.ac-start { display: grid; grid-template-columns: max-content minmax(0, 320px); gap: 8px 12px; align-items: center; }
+.ac-start .u-btn { grid-column: 2; justify-self: start; }
+.ac-date { width: auto; }
+@media (max-width: 560px) { .ac-start { grid-template-columns: minmax(0, 1fr); } .ac-start .u-btn { grid-column: 1; } }

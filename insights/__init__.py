@@ -15,7 +15,7 @@ import requests
 from flask import Flask, g, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, workload, catalog, prefs, inbox, term_strip, disclosures, schedule_adjust, spa, year, periods, feed, slack, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
+from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, workload, catalog, prefs, inbox, term_strip, disclosures, schedule_adjust, spa, year, periods, feed, slack, meetings, accommodations, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
                getting_started, profile, records, recovery, rosters, schedule_versions, scheduler, settings_page, setup_check, support, term_end, transitions, usage,
                watch, web)
 from .google import make_calendar, make_drive
@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
                recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, setup_check.bp, usage.bp, cleanup.bp, web.bp,
                watch.bp, scheduler.bp, schedule_versions.bp, blackbaud.bp, rosters.bp, attendance.bp, changes.bp,
-               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp, workload.bp, catalog.bp, prefs.bp, inbox.bp, term_strip.bp, disclosures.bp, schedule_adjust.bp, year.bp, periods.bp, feed.bp, slack.bp, spa.bp):
+               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp, workload.bp, catalog.bp, prefs.bp, inbox.bp, term_strip.bp, disclosures.bp, schedule_adjust.bp, year.bp, periods.bp, feed.bp, slack.bp, meetings.bp, accommodations.bp, spa.bp):
         app.register_blueprint(bp)
 
     # A switched-off part of Insights: its pages say so and its API refuses.
@@ -90,6 +90,8 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         ("/blackbaud", "blackbaud"), ("/api/blackbaud", "blackbaud"), ("/api/rosters", "blackbaud"),
         ("/api/attendance", "blackbaud"), ("/api/term-end", "blackbaud"),
         ("/feed", "calendar_feed"), ("/api/feed", "calendar_feed"),
+        ("/meetings", "support"), ("/api/meetings", "support"),
+        ("/accommodations", "support"), ("/api/accommodations", "support"),
     )
 
     @app.before_request
@@ -153,6 +155,27 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                 from . import profile as prof
 
                 return bool(session.get("profiles")) or prof._broad(prof.viewer())
+            except Exception:  # noqa: BLE001
+                return False
+
+        def sees_meetings():
+            try:
+                from . import meetings
+
+                if session.get("student"):
+                    return False
+                if meetings.team():
+                    return True
+                store = app.extensions["request_store"]
+                return any(a.get("status") == "open" for a in store.query(meetings.ASKS, "to_id", "==", settings_store.my_id()))
+            except Exception:  # noqa: BLE001
+                return False
+
+        def sees_accommodations():
+            try:
+                from . import accommodations
+
+                return not session.get("student") and accommodations.sees_page()
             except Exception:  # noqa: BLE001
                 return False
 
@@ -278,7 +301,9 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                         "eap": launched and on("eap") and sees_eap(),
                         "students": launched and sees_profiles(), "share": share(),
                         "scheduler": launched and on("scheduler") and sees_scheduler(),
-                        "blackbaud": launched and sees_blackbaud()}}
+                        "blackbaud": launched and sees_blackbaud(),
+                        "meetings": launched and on("support") and sees_meetings(),
+                        "accommodations": launched and on("support") and sees_accommodations()}}
 
     @app.after_request
     def count_page_opens(resp):

@@ -381,7 +381,9 @@ def _profile(sid: int):
     from . import periods
 
     now = periods.where_now(email) if email and periods.on() else None
-    return jsonify({"last_seen": last_seen, "now": now, "student": {"id": sid, "name": name, "email": email if broad else "",
+    from . import meetings
+
+    return jsonify({"last_seen": last_seen, "now": now, "meeting": meetings.team(), "student": {"id": sid, "name": name, "email": email if broad else "",
                                 "class_of": pdoc.get("class_of") or _class_year(email),
                                 "advisor": adv.get("name", ""), "advisors": len(adv.get("ids") or [])},
                     "you": "advisor" if advisor else ("staff" if _broad(v) else "teacher"),

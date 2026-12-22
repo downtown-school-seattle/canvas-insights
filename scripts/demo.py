@@ -547,12 +547,94 @@ def _calendar_seed():
             ("World History", [78], ids[1:], [(4, "DBQ essay"), (9, "Unit test: revolutions"), (18, "Research paper")]),
             ("Spanish 2", [79], ids[2:], [(9, "Oral exam"), (15, "Chapter 5 test")])]
     for n, (name, teachers, students, items) in enumerate(plan):
+        tnames = {TEACHER_ID: "Taylor Teacher", 77: "Jordan Price", 78: "Sam Ortiz", 79: "Ines Park"}
         st.put(workload.COURSES, str(7000 + n), {"course_id": 7000 + n, "name": name, "code": "", "teacher_ids": teachers,
-                                                 "teachers": [], "students": students,
+                                                 "teachers": [{"id": t, "name": tnames.get(t, "")} for t in teachers], "students": students,
                                                  "items": [{"id": i, "name": t, "due": str(monday + timedelta(days=d)), "group": ""}
                                                            for i, (d, t) in enumerate(items)]})
     with app.test_request_context():
         st.put(*workload.META, {"limit": 3, "read_at": workload._now(), "by": "Avery Admin", "courses": len(plan)})
+
+
+def _support_seed():
+    """Student support's weekly meeting (open, with a decision and an ask to an advisor) and a round of
+    accommodations for teachers to read, from attendance lines, a support plan and differentiation tags."""
+    from datetime import date, datetime, timedelta, timezone
+
+    from insights import accommodation_tags as at, meetings, settings_store
+    from scripts.planner_demo import STUDENTS
+
+    _calendar_seed()
+    st = app.extensions["request_store"]
+    ids = {s["name"].split()[0]: s["id"] for s in STUDENTS}
+    now = datetime.now(timezone.utc).isoformat()
+    st.put("class_attendance", str(ids["Maya"]), {
+        "student_id": ids["Maya"], "name": "Maya Okafor", "flags": {"chem": {"at": now}},
+        "classes": [{"key": "chem", "course": "Chemistry", "term": "1st Semester", "level": "alert", "alert": 6, "watch": 4,
+                     "absent": 4, "excused": 2, "tardy": 1}]})
+    st.put("class_attendance", str(ids["Priya"]), {
+        "student_id": ids["Priya"], "name": "Priya Raman", "flags": {"hist": {"at": now}},
+        "classes": [{"key": "hist", "course": "World History", "term": "Full Year", "level": "watch", "alert": 12, "watch": 8,
+                     "absent": 6, "excused": 3, "tardy": 2}]})
+    st.put(at.COLLECTION, at.CATALOG, {"tags": [{"key": "ext", "label": "Extended time (1.5x)"}, {"key": "sep", "label": "Separate testing room"},
+                                                {"key": "notes", "label": "Copy of class notes"}, {"key": "seat", "label": "Preferential seating"},
+                                                {"key": "club", "label": "Robotics club"}], "read_at": time.time(), "read_by": "Avery Admin"})
+    st.put(at.COLLECTION, at.HOLDERS, {"students": {str(ids["Maya"]): ["ext", "seat"], str(ids["Jordan"]): ["ext", "sep", "notes"],
+                                                    str(ids["Sam"]): ["notes", "club"]}, "read_at": time.time(), "read_by": "Avery Admin"})
+    with app.test_request_context():
+        if not st.query(meetings.MEETINGS, "status", "==", "open"):
+            st.put(*meetings.META, {"queue": [{"sid": ids["Theo"], "name": "Theo Lindqvist", "note": "Seemed withdrawn in advisory this week",
+                                               "by": "Riley Advisor", "at": now}], "carry": [], "last_closed_at": "", "tags": {}})
+            items = [{**g, "decision": "", "discussed": False} for g in meetings.gather(date.today())]
+            for it in items:
+                if it["name"] == "Maya Okafor":
+                    it["decision"] = "Riley to call home about Chemistry; check in again next week."
+                    it["discussed"] = True
+            mid = st.create(meetings.MEETINGS, {"date": date.today().isoformat(), "status": "open", "items": items,
+                                                "started_by": "Morgan Dean", "started_at": now})
+            st.put(*meetings.META, {"queue": [], "carry": [], "last_closed_at": "", "tags": {}})
+            maya = next((it for it in items if it["name"] == "Maya Okafor"), None)
+            if maya:
+                st.create(meetings.ASKS, {"meeting_id": mid, "meeting_date": date.today().isoformat(), "sid": maya["sid"],
+                                          "student_name": "Maya Okafor", "to_id": flows_demo.ADVISOR["id"], "to_name": flows_demo.ADVISOR["name"],
+                                          "text": "Call home about Chemistry attendance and let us know how it went.",
+                                          "due": (date.today() + timedelta(days=2)).isoformat(), "status": "open",
+                                          "created_by": "Morgan Dean", "created_by_id": flows_demo.DEAN["id"], "created_at": now})
+        from insights import accommodations
+
+        cfg = accommodations.config()
+        if not cfg.get("round"):
+            st.put(*accommodations.CONFIG, {"tags": ["ext", "notes", "sep", "seat"],
+                                            "round": {"id": "demo-fall", "name": "Second semester", "due": (date.today() + timedelta(days=5)).isoformat(),
+                                                      "started_at": now, "by": "Morgan Dean"}})
+        settings_store.forget()
+
+
+@app.route("/demo/meetings")
+def demo_meetings():
+    _support_seed()
+    p = flows_demo.DEAN
+    return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/meetings")
+
+
+@app.route("/demo/meetings/advisor")
+def demo_meetings_advisor():
+    _support_seed()
+    p = flows_demo.ADVISOR
+    return _as(p["id"], p["name"], "riley@example.org", to="/meetings")
+
+
+@app.route("/demo/accommodations")
+def demo_accommodations():
+    _support_seed()
+    p = flows_demo.DEAN
+    return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/accommodations")
+
+
+@app.route("/demo/accommodations/teacher")
+def demo_accommodations_teacher():
+    _support_seed()
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/accommodations")
 
 
 @app.route("/demo/onboarding")

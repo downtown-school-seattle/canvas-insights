@@ -701,6 +701,46 @@ has a tag grid:
   course reports whether it worked. Canvas records who made each change.
 - Nothing is stored outside Canvas.
 
+## Support meetings: the student support team's agenda
+
+**Support meetings** (in the Support menu, for the people who keep Student
+support or Academic support, and Insights admins) builds the weekly agenda
+from what Insights already keeps, without reading Canvas:
+
+* attendance lines students reached in the last week (Class attendance);
+* academic support plans with a check-in due, and plans started since the
+  last meeting;
+* work recovery plans started since the last meeting;
+* accommodations (differentiation tags) a student gained since the last
+  meeting, from the last read of Student support;
+* students a team member added by hand, with why (on the page, or **Add to
+  the support meeting** on a student's profile), and anyone not reached last
+  time.
+
+**Start the meeting** to work through it: write down what was decided for
+each student (saved as you type), tick them off as discussed, and **ask
+someone to do something**: the student's advisor and teachers are offered
+first, or anyone who has opened Insights. The ask goes on that person's
+Home and is sent to them like any notice; they mark it done, optionally with
+what they did, and whoever asked hears. **Close the meeting** to keep it with
+its decisions and asks (Earlier meetings); students not discussed come back
+on the next agenda. Meeting notes are only shown to the team; the person
+asked sees their ask and the student's name.
+
+## Accommodations at the start of term
+
+The people who keep Student support choose which Canvas differentiation tags
+are accommodations (on **Accommodations**, in the Support menu) and **start
+a round** ("Second semester", with an optional date). Each teacher with a
+student holding one of those tags is told, and Home asks them to read their
+classes: each class's students and their accommodations, ticked as read one
+class at a time. If a class's accommodations change afterwards (a student
+joins with one, or gains one), that class asks to be read again. The support
+team sees who has read what, can **Remind them**, and ends the round when
+it's done. Who holds which tag comes from the last read of Student support;
+who's in each class from the Test & project calendar's last read of Canvas.
+Teachers see only their own classes. Nothing is written to Canvas.
+
 ## Class attendance: absences by class, with lines that alert advisors
 
 Under Support → **Class attendance**, for Insights admins, the people named
