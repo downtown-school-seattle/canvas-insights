@@ -12,3 +12,6 @@
 .cmap .viz-tip { position: absolute; pointer-events: none; }
 .cmap .manual-editors .u-person { margin-top: 6px; max-width: 420px; }
 @media (max-width: 640px) { .cmap .u-rows .cu-urow { grid-template-columns: 1fr; } }
+/* On wide screens, the course's units beside its earlier years, comments and history. */
+.cmap .cu-aside > .sheet:first-child, .cmap .cu-aside > details:first-child { margin-top: 0; }
+@media (min-width: 1100px) { .cmap .cu-aside .comment-form textarea { min-height: 80px; } .cmap .cu-aside { padding-top: 0; } }

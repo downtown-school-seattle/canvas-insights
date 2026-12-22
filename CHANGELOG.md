@@ -9,6 +9,18 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Design: clearer pages.** Two typefaces, each with a job: a serif with
+  optical sizes for page titles and the names of students, courses and
+  colleges, and a sans with figures that line up for everything else, so
+  section headings no longer compete with page titles. Long help text
+  shows its first sentence, with the rest behind "More about this". What's
+  asked of you gets a tinted band in the school's colour, which also runs
+  along the top of every page; histories and earlier years are set quieter,
+  without a box. Reading text keeps to a comfortable width. Settings lists
+  each area's parts beside them on wide screens, a course page in Scope &
+  sequence keeps its comments and history beside its units, and flagged
+  students in Student support are marked along their row. *(Hudson)*
+
 - **The new look: Settings.** Every area is rebuilt, and each has its own
   address (`/settings/planner`), so links and search results open the
   right part. Settings still save themselves a moment after a change, and

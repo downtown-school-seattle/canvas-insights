@@ -79,6 +79,7 @@ function CourseView({ c, detail, edit }: { c: any; detail: any; edit: () => void
         <div className="sheet pad empty-state"><p>This page is a draft. {c.department} teachers and curriculum leads can read it now; everyone else will see it once its teacher marks it ready for review.</p></div>
         {c.source !== "manual" ? <Summatives c={c} /> : null}
       </> : <>
+        <div className="u-split cu-split"><div className="cu-main">
         <section className="sheet pad">
           <h3 className="sheet-h">Course description</h3>
           {c.page.description ? <p className="prose">{c.page.description}</p>
@@ -91,6 +92,7 @@ function CourseView({ c, detail, edit }: { c: any; detail: any; edit: () => void
           {c.page.units.map((u: any, i: number) => <UnitCard key={u.id || i} c={c} u={u} i={i} />)}
         </section>
         {c.source !== "manual" ? <Summatives c={c} /> : null}
+        </div><aside className="u-split-aside cu-aside">
         {c.code ? <EarlierYears c={c} detail={detail} /> : null}
         {detail.comments ? <Comments c={c} detail={detail} /> : null}
         {detail.review_record?.length ? (
@@ -101,6 +103,7 @@ function CourseView({ c, detail, edit }: { c: any; detail: any; edit: () => void
           <details className="sheet pad history"><summary>Changes ({detail.history.length})</summary>
             <ul className="plain">{detail.history.map((h: any, i: number) => <li key={i}><span className="when">{ago(h.at)}</span> {h.by}: {h.what}</li>)}</ul>
           </details>) : null}
+        </aside></div>
       </>}
     </>
   );

@@ -13,6 +13,7 @@ import { Shell } from "./shell/Shell";
 import { ConfirmProvider, TipProvider } from "./ui/overlay";
 import { Toaster } from "./ui/toast";
 import "./ui/ui.css";
+import "./ui/design.css";
 
 // Dialogs add one small style sheet while open; the page's policy allows it
 // by this value (spa.py nonce()).

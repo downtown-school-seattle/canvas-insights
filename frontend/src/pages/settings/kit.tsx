@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import { Button } from "../../ui/basics";
+import { Button, Help } from "../../ui/basics";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 
@@ -16,7 +16,7 @@ export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { m
 export const slug = (t: string) => `sec-${t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
 export function Section({ title, hint, children, id }: { title: string; hint?: React.ReactNode; children?: React.ReactNode; id?: string }) {
-  return <section className="sheet pad" id={id || slug(title)}><h2 className="sheet-h">{title}</h2>{hint ? <p className="muted">{hint}</p> : null}{children}</section>;
+  return <section className="sheet pad" id={id || slug(title)}><h2 className="sheet-h">{title}</h2>{hint ? <p className="muted">{typeof hint === "string" ? <Help text={hint} /> : hint}</p> : null}{children}</section>;
 }
 
 /** Merge a saved area and the history into the page's data. */
@@ -131,7 +131,7 @@ export function PeopleBlock({ k, title, hint, current }: { k: string; title: str
   return (
     <section className="sheet pad" id={`people-${k}`}>
       <h2 className="sheet-h">{title}</h2>
-      <p className="muted">{hint}</p>
+      <p className="muted"><Help text={hint} /></p>
       {data.admin ? <>
         <ul className="people-chips">{people.length ? people.map((p) => <li key={p.id}>{p.name || `Canvas user ${p.id}`}
           <button className="chip-x" type="button" aria-label={`Remove ${p.name || p.id}`} onClick={() => save(people.filter((x) => x.id !== p.id), people)}>×</button></li>)

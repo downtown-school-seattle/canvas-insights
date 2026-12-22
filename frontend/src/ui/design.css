@@ -1,0 +1,106 @@
+/* The new look's design layer, on top of ui.css and the pages' own styles.
+   Two type roles: Source Serif 4 (with optical sizes) for page titles and
+   the names of real things (students, courses, colleges); Public Sans,
+   with figures that line up, for everything you read and compare. Fewer
+   boxes, three kinds of surface, a narrower measure for reading, colour
+   only where it means something, and the school's colour across the top. */
+
+@import "@fontsource-variable/source-serif-4/opsz.css";
+@import "@fontsource-variable/public-sans/index.css";
+
+[data-look="new"] {
+  --serif: "Source Serif 4 Variable", Charter, "Bitstream Charter", Cambria, Georgia, serif;
+  --sans: "Public Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --measure: 70ch;
+  --gap-sheet: 20px;
+  --brand: var(--ink);
+  font-optical-sizing: auto;
+}
+[data-look="new"] body { font-family: var(--sans); font-feature-settings: "kern"; }
+[data-look="new"] :is(table, .u-figure, .u-table-count, .num, time, .when) { font-variant-numeric: tabular-nums; }
+
+/* --- Type roles -------------------------------------------------------------------- */
+/* Page titles: the serif, large and tight. */
+[data-look="new"] .u-title { font: 600 clamp(26px, 2.4vw + 12px, 34px)/1.1 var(--serif); letter-spacing: -0.018em; }
+[data-look="new"] .u-kicker { font-size: var(--fs-sm); font-weight: 500; color: var(--pencil); letter-spacing: .01em; }
+/* Section headings: the sans, a step above body, so they mark a part without competing with the page title. */
+[data-look="new"] :is(.u-sheet-h, .u-section-h, .sheet-h, .section-h, .sub-h, .graph-h, .pl-sub-h, .home-h, .asked-h) {
+  font-family: var(--sans); font-weight: 650; font-size: 15.5px; line-height: 1.3; letter-spacing: -0.003em; color: var(--graphite);
+}
+[data-look="new"] :is(.u-section-h, .section-h) { font-size: var(--fs-lg); margin-top: 32px; }
+[data-look="new"] .u-empty strong { font-family: var(--sans); }
+/* The names of real things keep the serif. */
+[data-look="new"] :is(.u-panel-title, .student-name, .course-name, .course-title, .tile-name, .who .name, .theme-title, .u-name, .u-person-name) {
+  font-family: var(--serif); letter-spacing: -0.01em;
+}
+[data-look="new"] .u-panel-title { font-size: 22px; line-height: 1.15; }
+[data-look="new"] .u-nav-brand { font-family: var(--serif); font-size: 16px; letter-spacing: -0.01em; }
+
+/* Reading text keeps to a comfortable line length. */
+[data-look="new"] :is(.u-sheet-hint, .u-lede, .lede, p.hint, .u-hint, .muted, .u-muted, .fine, .u-fine, .prose) { max-width: var(--measure); }
+[data-look="new"] :is(td, th, .u-table, .u-row, .u-head-actions) :is(.muted, .u-muted, .u-fine, .fine) { max-width: none; }
+[data-look="new"] .u-lede, [data-look="new"] .lede { font-size: 16px; line-height: 1.55; color: var(--graphite-soft); }
+
+/* --- The school's colour across the top --------------------------------------------- */
+[data-look="new"] .u-nav { box-shadow: inset 0 3px 0 var(--brand); border-bottom-color: var(--rule); }
+
+/* --- Surfaces: asked of you, the work, and what's for reference ---------------------- */
+[data-look="new"] .u-sheet { margin-bottom: var(--gap-sheet); border-color: var(--rule); box-shadow: 0 1px 0 rgba(20, 24, 28, .02); }
+[data-look="new"] .u-sheet-h { padding-top: 16px; }
+/* Asked of you: a tinted band with the school's colour along its edge. */
+[data-look="new"] .u-sheet.ask { background: var(--ink-wash); border-color: var(--ink-line); box-shadow: inset 4px 0 0 var(--brand); }
+[data-look="new"] .u-sheet.ask .u-sheet-h { color: var(--ink-strong); }
+[data-look="new"] .review-box, [data-look="new"] .ask-box { background: var(--ink-wash); border-color: var(--ink-line); box-shadow: inset 4px 0 0 var(--brand); }
+[data-look="new"] .asked { box-shadow: inset 4px 0 0 var(--brand); }
+[data-look="new"] .asked.all-done { box-shadow: inset 4px 0 0 var(--green); }
+/* For reference: no box, a rule above, set quieter. */
+[data-look="new"] .u-sheet.plain { background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; box-shadow: none; margin-top: 28px; }
+[data-look="new"] .u-sheet.plain > .u-sheet-h { padding: 14px 0 0; font-size: var(--fs-md); color: var(--graphite-soft); }
+[data-look="new"] .u-sheet.plain > .u-sheet-hint { margin-left: 0; margin-right: 0; }
+[data-look="new"] .u-sheet.plain > .u-sheet-body { padding-left: 0; padding-right: 0; }
+[data-look="new"] .u-sheet.plain > .u-sheet-foot { padding-left: 0; padding-right: 0; border-top: 0; }
+/* The classic pages' reference sections inside the new look get the same quiet treatment. */
+[data-look="new"] :is(details.history, details.earlier-wrap, details.advanced, .sheet.history) {
+  background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; box-shadow: none; padding-left: 0; padding-right: 0; margin-top: 24px;
+}
+
+/* --- Help on request --------------------------------------------------------------- */
+.u-help-more { display: inline; border: 0; background: none; padding: 0 0 0 4px; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline;
+  text-decoration-color: var(--ink-line); text-underline-offset: 2px; }
+.u-help-more:hover { text-decoration-color: currentColor; }
+.u-help-more:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+
+/* --- Colour only where it means something ------------------------------------------ */
+.u-edge-red { box-shadow: inset 3px 0 0 var(--red); }
+.u-edge-amber { box-shadow: inset 3px 0 0 var(--amber); }
+.u-edge-green { box-shadow: inset 3px 0 0 var(--green); }
+.u-edge-ink { box-shadow: inset 3px 0 0 var(--brand); }
+.u-table tbody tr.u-edge-red > :first-child { box-shadow: inset 3px 0 0 var(--red); }
+.u-table tbody tr.u-edge-amber > :first-child { box-shadow: inset 3px 0 0 var(--amber); }
+.u-table tbody tr.u-edge-green > :first-child { box-shadow: inset 3px 0 0 var(--green); }
+
+/* --- Calmer tables ----------------------------------------------------------------- */
+[data-look="new"] .u-table tbody tr:hover > * { background: color-mix(in srgb, var(--paper-deep) 55%, transparent); }
+[data-look="new"] .u-table tbody tr[aria-selected="true"]:hover > * { background: var(--ink-wash); }
+[data-look="new"] .u-table thead th { font-weight: 600; letter-spacing: .005em; }
+
+/* --- Two columns on wide screens: the work, and what's beside it ------------------- */
+.u-split { display: grid; gap: 0 28px; grid-template-columns: minmax(0, 1fr); }
+.u-split-aside { min-width: 0; }
+@media (min-width: 1100px) {
+  .u-split { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); align-items: start; }
+  .u-split.left { grid-template-columns: 210px minmax(0, 1fr); }
+  .u-split-aside.sticky { position: sticky; top: calc(var(--u-nav-h) + 64px); max-height: calc(100vh - var(--u-nav-h) - 80px); overflow: auto; }
+}
+/* A list of a page's parts, beside them. */
+.u-toc { display: none; }
+@media (min-width: 1100px) {
+  .u-toc { display: block; font-size: var(--fs-md); }
+  .u-toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--pencil); text-decoration: none; border-left: 2px solid transparent; }
+  .u-toc a:hover { color: var(--graphite); background: var(--paper-deep); }
+  .u-toc a[aria-current="true"] { color: var(--graphite); border-left-color: var(--brand); background: var(--paper-deep); }
+}
+/* Forms read best narrow. */
+.u-form-measure { max-width: 880px; }
+
+@media (prefers-reduced-motion: reduce) { [data-look="new"] * { scroll-behavior: auto !important; } }

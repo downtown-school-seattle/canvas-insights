@@ -1,6 +1,6 @@
 /* Settings in the new look: the classic page's styles (app.css's .settings
    rules) inside the kit's header and tabs. */
-.set-body { padding-top: 16px; }
+.set-body { padding-top: 0; }
 .settings .set-person { max-width: 420px; margin: 6px 0; }
 .settings .set-search { position: relative; margin: 0 0 16px; }
 .settings .set-search-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--sheet); border: 1px solid var(--rule-strong);
@@ -9,3 +9,5 @@
 .settings .set-search-list a:hover, .settings .set-search-list a:focus { background: var(--ink-wash); }
 .settings .set-search-list li.muted { padding: 7px 10px; }
 .settings .save-bar.autosave { display: flex; }
+.settings .set-main > .sheet, .settings .set-main > section.sheet { scroll-margin-top: calc(var(--u-nav-h) + 52px); }
+.settings .u-split-aside { padding-top: 4px; }
