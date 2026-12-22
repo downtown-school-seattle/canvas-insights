@@ -2,6 +2,7 @@
 // profile opens beside the list (Open full page for more room), as the
 // classic page's (students.js), with the term at a glance.
 
+import { queryClient } from "../../lib/api";
 import { Mark, Who } from "../../ui/mark";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -50,7 +51,7 @@ function List() {
       onPrev={at > 0 ? () => open(`student:${rows[at - 1].id}`) : undefined} onNext={at >= 0 && at < rows.length - 1 ? () => open(`student:${rows[at + 1].id}`) : undefined} /> : null}>
       <PageHead kicker={list.all ? "Every current student" : "Students you work with in Insights"} title="Students" />
       <Sheet flush>
-        <DataTable id="st-list" rows={rows} rowKey={(s) => String(s.id)} selected={sid} onOpen={(s) => open(`student:${s.id}`)} noun={["student", "students"]}
+        <DataTable id="st-list" rows={rows} rowKey={(s) => String(s.id)} selected={sid} onOpen={(s) => open(`student:${s.id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/students/${encodeURIComponent(String(r.id))}`], staleTime: 60_000 })} noun={["student", "students"]}
           findText={(s) => `${s.name} ${s.email || ""}`} findLabel="Find a student" limit={300}
           empty={list.students.length ? "Nobody matches." : "No students yet. Students you work with through Insights show up here."}
           tools={<>

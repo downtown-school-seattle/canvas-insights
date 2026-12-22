@@ -173,7 +173,7 @@ function AbsenceCourse({ a, c, refresh }: { a: any; c: any; refresh: () => void 
         <div className="u-stack rq-actions">
           <div className="u-row"><TextInput className="u-grow" value={add} onChange={setAdd} placeholder="Add to the list, e.g. make up the lab Tuesday" aria-label="Add to the list" />
             <Button variant="quiet" busy={busy === "add"} disabled={!add.trim()} onClick={addItem}>Add</Button></div>
-          <TextArea rows={2} value={note} onChange={setNote} placeholder="Note to the student (required if asking for changes)" aria-label="Note to the student" />
+          <TextArea rows={2} value={note} onChange={setNote} keep={`rq-decide:${location.search}`} placeholder="Note to the student (required if asking for changes)" aria-label="Note to the student" />
           <Check checked={apply} onChange={setApply}>Set new due dates in Canvas for this student</Check>
           <div className="u-row end">
             <Button busy={busy === "changes" && "Saving…"} onClick={() => decide("changes")}>Ask for changes</Button>

@@ -7,7 +7,7 @@ import { Who } from "../../ui/mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
-import { api } from "../../lib/api";
+import { api, queryClient } from "../../lib/api";
 import { useStored, useUnsavedGuard } from "../../lib/state";
 import { shortDate } from "../../lib/time";
 import { remember } from "../../shell/Find";
@@ -86,7 +86,7 @@ function columns(extra?: (p: any) => React.ReactNode) {
 function PlanTable({ id, rows, extra, empty }: { id: string; rows: any[]; extra?: (p: any) => React.ReactNode; empty: string }) {
   const [panel, open] = usePanel();
   return (
-    <DataTable id={id} rows={rows} rowKey={(p) => p.id} selected={panel?.startsWith("plan:") ? panel.slice(5) : null} onOpen={(p) => open(`plan:${p.id}`)}
+    <DataTable id={id} rows={rows} rowKey={(p) => p.id} selected={panel?.startsWith("plan:") ? panel.slice(5) : null} onOpen={(p) => open(`plan:${p.id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/recovery/plans/${encodeURIComponent(r.id)}`], staleTime: 60_000 })}
       findText={(p) => `${p.student_name} ${(p.waiting_on || []).join(" ")}`} findLabel="Search students or teachers" noun={["plan", "plans"]} empty={empty} columns={columns(extra)} />
   );
 }

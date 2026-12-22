@@ -9,6 +9,7 @@ import { boot } from "../../lib/boot";
 import { MAC, shortDate } from "../../lib/time";
 import { AppLink, } from "../../shell/Shell";
 import { remember } from "../../shell/Find";
+import { lastPlace } from "../../shell/motion";
 import { Button, Loading, Notice, PageHead, Tag, plural } from "../../ui/basics";
 import { Menu } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
@@ -34,6 +35,10 @@ export default function Home() {
   // A card marked New stays New for this visit, even after a quiet refresh has recorded it as seen.
   const newOnes = useRef(new Set<string>());
   const [gone, setGone] = useState<Record<string, string>>({});
+  const [leaving, setLeaving] = useState<Record<string, string>>({});
+  // While a card folds away, the list holds still, even if fresh data arrives meanwhile.
+  const [frozen, setFrozen] = useState<Item[] | null>(null);
+  const place = lastPlace();
   const [guideGone, setGuideGone] = useState(false);
   const [newsGone, setNewsGone] = useState(false);
   const watched = useRef(false);
@@ -57,25 +62,30 @@ export default function Home() {
   if (q.isPending) return <><PageHead kicker={boot().school} title={first ? `Hi, ${first}` : "Insights"} /><Loading /></>;
   if (q.error) return <><PageHead title="Home" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data!;
-  const items = d.items.filter((i) => !gone[i.key]);
+  const id = (i: Item) => `${i.key}|${i.sig}`;
+  const items = frozen ?? d.items.filter((i) => !gone[id(i)]);
 
   const putAway = async (i: Item, why: string, extra: Record<string, string> = {}) => {
     const words = ({ done: "Marked done", snooze: extra.for === "week" ? "Snoozed for a week" : "Snoozed until tomorrow", not_mine: "Marked not yours" } as Record<string, string>)[why];
-    setGone((g) => ({ ...g, [i.key]: why }));
+    // The card shows it's done (a check for Done), then folds away.
+    setFrozen(items);
+    setLeaving((l) => ({ ...l, [id(i)]: why }));
+    const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => { setGone((g) => ({ ...g, [id(i)]: why })); setLeaving((l) => { const n = { ...l }; delete n[id(i)]; return n; }); setFrozen(null); }, still ? 0 : 760);
     try {
       await api("/api/home/triage", { key: i.key, sig: i.sig, why, ...extra });
       toast(`${words}: ${i.title}.`, { undo: async () => {
-        setGone((g) => { const n = { ...g }; delete n[i.key]; return n; });
+        setGone((g) => { const n = { ...g }; delete n[id(i)]; return n; });
         try { await api("/api/home/triage", { restore: i.key }); qc.invalidateQueries({ queryKey: KEY }); } catch (e) { toast((e as Error).message, { kind: "error" }); }
       } });
       qc.invalidateQueries({ queryKey: KEY });
     } catch (e) {
-      setGone((g) => { const n = { ...g }; delete n[i.key]; return n; });
+      setGone((g) => { const n = { ...g }; delete n[id(i)]; return n; });
       toast((e as Error).message, { kind: "error" });
     }
   };
   const bringBack = async (i: Item) => {
-    try { await api("/api/home/triage", { restore: i.key }); setGone((g) => { const n = { ...g }; delete n[i.key]; return n; }); await qc.invalidateQueries({ queryKey: KEY }); }
+    try { await api("/api/home/triage", { restore: i.key }); setGone((g) => { const n = { ...g }; delete n[id(i)]; return n; }); await qc.invalidateQueries({ queryKey: KEY }); }
     catch (e) { toast((e as Error).message, { kind: "error" }); }
   };
 
@@ -92,6 +102,8 @@ export default function Home() {
         {urgent ? <Tag tone="ink">{urgent} need you soon</Tag> : null}
         {!dueToday && !urgent ? <span className="u-muted u-small">{items.length ? `${plural(items.length, "thing")} waiting, nothing due today` : "Nothing waiting"}</span> : null}
       </div>
+
+      {place ? <p className="hm-resume"><span className="u-fine">Pick up where you left off</span> <AppLink href={place.href} className="hm-pin">{place.title}</AppLink></p> : null}
 
       {d.pins.length ? (
         <nav className="hm-pins" aria-label="Pinned">
@@ -131,7 +143,7 @@ export default function Home() {
         {items.length ? (
           <ul className="hm-cards">
             {items.map((i) => (
-              <li key={i.key} className={"hm-card" + (i.urgent ? " urgent" : "")}>
+              <li key={id(i)} className={"hm-card" + (i.urgent ? " urgent" : "") + (leaving[id(i)] ? ` leaving${leaving[id(i)] === "done" ? " done" : ""}` : "")}>
                 <AppLink href={i.href || "/home"} className="hm-card-link">
                   <span className="hm-area">{AREA[i.area] || ""}{i.new || newOnes.current.has(i.sig) ? <Tag tone="mark">New</Tag> : null}</span>
                   <strong className="hm-title">{i.title}</strong>

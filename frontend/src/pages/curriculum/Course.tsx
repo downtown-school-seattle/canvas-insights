@@ -301,8 +301,23 @@ function Editor({ c, detail, done }: { c: any; detail: any; done: () => void }) 
     start.current = JSON.stringify(strip(draft.current));
   }
   const d = draft.current;
-  const dirty = JSON.stringify(strip(d)) !== start.current;
+  const now = JSON.stringify(strip(d));
+  const dirty = now !== start.current;
   useUnsavedGuard(dirty);
+  // What's typed is kept in this browser, so a closed tab or a reloaded Canvas frame loses nothing.
+  const slot = `insights:kept:cu-edit:${c.key}`;
+  const [kept, setKept] = useState<{ draft: any; at: number } | null>(() => {
+    try {
+      const k = JSON.parse(localStorage.getItem(slot) || "null");
+      return k && Date.now() - k.at < 7 * 86400000 && JSON.stringify(k.draft) !== start.current ? k : null;
+    } catch { return null; }
+  });
+  useEffect(() => {
+    if (kept) return;  // don't overwrite what's on offer until it's restored or discarded
+    const t = setTimeout(() => { try { if (dirty) localStorage.setItem(slot, JSON.stringify({ draft: JSON.parse(now), at: Date.now() })); else localStorage.removeItem(slot); } catch { /* blocked */ } }, 600);
+    return () => clearTimeout(t);
+  }, [now, dirty, kept, slot]);
+  const forget = () => { try { localStorage.removeItem(slot); } catch { /* blocked */ } };
   const [saving, setSaving] = useState(false);
   const [modules, setModules] = useState(false);
   const unitsBox = useRef<HTMLDivElement>(null);
@@ -320,6 +335,7 @@ function Editor({ c, detail, done }: { c: any; detail: any; done: () => void }) 
     try {
       await api(courseApi(c.key), { description: d.description, status: d.status, types: d.types, units: strip(d).units });
       start.current = JSON.stringify(strip(d));
+      forget();
       await refresh(c.key);
       toast("Saved.");
       done();
@@ -328,6 +344,11 @@ function Editor({ c, detail, done }: { c: any; detail: any; done: () => void }) 
   return (
     <>
       <CourseHead c={c} />
+      {kept ? <div className="u-notice warn" role="status">
+        <div>Changes to this page from {new Date(kept.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} weren't saved. <Button size="small" variant="primary" onClick={() => {
+          draft.current = { ...kept.draft, units: kept.draft.units.map((u: any) => ({ ...u, _open: true })) }; setKept(null); bump(); toast("Put back. Save to keep them.");
+        }}>Put them back</Button> <Button size="small" variant="quiet" onClick={() => { forget(); setKept(null); }}>Discard them</Button></div>
+      </div> : null}
       <p className="lede">Describe the course as it is taught now. Open a unit to write it; check items from the shared lists and add a sentence on how each shows up.</p>
       <section className="sheet"><div className="field desc-field">
         <label htmlFor="desc">Course description</label>
@@ -360,7 +381,7 @@ function Editor({ c, detail, done }: { c: any; detail: any; done: () => void }) 
       </div>
       <div className="save-bar">
         <Button variant="primary" busy={saving && "Saving…"} onClick={save}>Save</Button>
-        <Button onClick={async () => { if (dirty && !(await confirm({ title: "Leave without saving?", body: "Your changes to this page aren't saved.", yes: "Leave without saving", no: "Keep editing", danger: true }))) return; start.current = JSON.stringify(strip(d)); done(); }}>Cancel</Button>
+        <Button onClick={async () => { if (dirty && !(await confirm({ title: "Leave without saving?", body: "Your changes to this page aren't saved.", yes: "Leave without saving", no: "Keep editing", danger: true }))) return; start.current = JSON.stringify(strip(d)); forget(); done(); }}>Cancel</Button>
         {dirty ? <span className="u-muted u-small">Not saved yet</span> : null}
       </div>
     </>

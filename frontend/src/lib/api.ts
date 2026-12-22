@@ -43,7 +43,19 @@ if (typeof window !== "undefined") {
 
 export type ApiOpts = { keepalive?: boolean; signal?: AbortSignal };
 
+/** Resolves when the browser is online again (at once if it is). */
+function online(): Promise<void> {
+  if (typeof navigator === "undefined" || navigator.onLine !== false) return Promise.resolve();
+  return new Promise((ok) => window.addEventListener("online", () => ok(), { once: true }));
+}
+
+// What everyone sees in more than one place: after any change, these refresh
+// too, so the badge, Home and the inbox agree with what was just done.
+const EVERYWHERE = ["/api/home", "/api/inbox", "/api/year"];
+
 export async function api<T = any>(path: string, body?: unknown, opts: ApiOpts = {}): Promise<T> {
+  // A change made while offline waits for the connection, since it never left this browser.
+  if (body !== undefined) await online();
   const init: RequestInit = { credentials: "same-origin", headers: {}, keepalive: !!opts.keepalive, signal: opts.signal };
   const changing = body !== undefined;
   if (changing) {
@@ -78,6 +90,7 @@ export async function api<T = any>(path: string, body?: unknown, opts: ApiOpts =
     throw new ApiError("Signing you in to Canvas again…", 401, out);
   }
   if (!resp.ok) throw new ApiError(out.message || `Something went wrong (HTTP ${resp.status}).`, resp.status, out);
+  if (changing && !opts.keepalive) setTimeout(() => queryClient.invalidateQueries({ predicate: (q) => EVERYWHERE.some((k) => String(q.queryKey[0]).startsWith(k)) }), 0);
   return out as T;
 }
 

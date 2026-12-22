@@ -177,7 +177,7 @@ function StudentBody({ base, s, id, full }: { base: any; s: any; id: string; ful
         <div className="u-stack">
           <p className="u-muted u-small">Only counselors see these.</p>
           <div className="u-row"><Select auto aria-label="Kind of note" value={kind} onChange={setKind} options={[["note", "Note"], ["meeting", "Meeting"], ["family", "Family contact"]]} /></div>
-          <TextArea rows={3} maxLength={4000} value={note} onChange={setNote} aria-label="Note" placeholder="A note only counselors see: a meeting, a call with family, something to remember." />
+          <TextArea rows={3} maxLength={4000} value={note} onChange={setNote} keep={`cc-note:${location.pathname}${location.search}`} aria-label="Note" placeholder="A note only counselors see: a meeting, a call with family, something to remember." />
           <div className="u-row end"><Button disabled={!note.trim()} busy={busy && "Adding…"} onClick={async () => {
             setBusy(true);
             try { await api(`/api/counseling/students/${id}/notes`, { text: note, kind }); setNote(""); await qc.invalidateQueries({ queryKey: [`/api/counseling/students/${encodeURIComponent(id)}`] }); toast("Note added."); }

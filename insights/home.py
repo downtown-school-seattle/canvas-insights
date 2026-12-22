@@ -78,7 +78,7 @@ def _requests(me: int, today: date) -> list[dict]:
                                 "urgent": True})
         if waiting:
             out.append({"area": "requests", "kind": "teacher", "href": "/requests#teaching",
-                        "title": f"{len(waiting)} absence plan{'s' if len(waiting) != 1 else ''} to approve",
+                        "slot": "absences", "title": f"{len(waiting)} absence plan{'s' if len(waiting) != 1 else ''} to approve",
                         "detail": ", ".join(sorted(set(waiting))[:4]) + ("…" if len(set(waiting)) > 4 else ""), "urgent": True})
         mine = [a for a in store.query(ABSENCES, "student_id", "==", me)
                 if a.get("status") == "active" and (a.get("end") or "") >= str(today)]
@@ -94,7 +94,7 @@ def _requests(me: int, today: date) -> list[dict]:
                 need += 1
         if need:
             out.append({"area": "requests", "kind": "teacher", "href": "/requests#teaching",
-                        "title": f"{need} accommodated test{'s' if need != 1 else ''} need{'s' if need == 1 else ''} a time",
+                        "slot": "tests", "title": f"{need} accommodated test{'s' if need != 1 else ''} need{'s' if need == 1 else ''} a time",
                         "detail": "Choose a time with the student", "urgent": True})
         soon = str(today + timedelta(days=7))
         for b in store.query(BOOKINGS, "student_id", "==", me):
@@ -346,7 +346,8 @@ def _safe_day(me: int, today) -> dict | None:
 # --- Triage: done, snoozed, or not mine -----------------------------------------
 
 def item_key(i: dict) -> str:
-    return f"{i.get('area', '')}|{i.get('kind', '')}|{i.get('href', '')}"
+    # "slot" tells apart two cards that go to the same page (absences and tests both open Teaching).
+    return f"{i.get('area', '')}|{i.get('kind', '')}|{i.get('href', '')}" + (f"|{i['slot']}" if i.get("slot") else "")
 
 
 def item_sig(i: dict) -> str:

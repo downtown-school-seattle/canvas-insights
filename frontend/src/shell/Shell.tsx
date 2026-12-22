@@ -8,11 +8,12 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { api, queryClient } from "../lib/api";
 import { boot, type NavLink } from "../lib/boot";
 import { ago, MAC } from "../lib/time";
-import { Button } from "../ui/basics";
+import { Button, useTween } from "../ui/basics";
 import * as I from "../ui/icons";
 import { Menu, Popover, Tip, type MenuItem } from "../ui/overlay";
 import { toast } from "../ui/toast";
 import { YearRibbon } from "./YearRibbon";
+import { Offline, useRememberPlace, useTabIndicator } from "./motion";
 import { Find } from "./Find";
 import { GuidePanel } from "./guides";
 
@@ -50,7 +51,7 @@ function Bell() {
   useEffect(() => {
     if (open && list.data?.unread) api("/api/inbox", {}).then(() => queryClient.setQueryData(["/api/inbox?count=1"], { unread: 0 })).catch(() => {});
   }, [open, list.data?.unread]);
-  const n = count.data?.unread || 0;
+  const n = useTween(count.data?.unread || 0);
   return (
     <Popover open={open} onOpenChange={setOpen} label="Notifications" trigger={
       <Button variant="quiet" icon className="u-bell" aria-label={`Notifications${n ? `: ${n} unread` : ""}`} title="What Insights told you lately">
@@ -125,6 +126,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const list = entries(b.nav.links, b.nav.groups);
   const { box, shown } = useFit(list.length);
   const current = b.nav.links.find((l) => loc.pathname === l.href || loc.pathname.startsWith(l.href + "/"))?.key || b.page;
+  const section = loc.pathname.split("/")[1] || "home";  // a new page fades in; moving within one doesn't redraw it
+  useTabIndicator();
+  useRememberPlace();
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -192,7 +196,8 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </nav>
       <YearRibbon />
-      <main id="main" className="u-main wide" tabIndex={-1}>{children}</main>
+      <main id="main" className="u-main wide" tabIndex={-1}><div key={section} className="u-fade-in">{children}</div></main>
+      <Offline />
       <nav className="u-tabbar" aria-label="Insights shortcuts">
         <AppLink href="/home" aria-current={current === "home" ? "page" : undefined}><I.Home />Home</AppLink>
         <button type="button" onClick={() => setFinding(true)}><I.Search size={20} />Find</button>

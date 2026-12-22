@@ -1,6 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataTable, Hl } from "./table";
+
+// The table keeps its find and sort in the address, so it needs a router.
+const render = (ui: ReactElement, at = "/") => rtlRender(<MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter>);
 
 type Row = { id: string; name: string; n: number };
 const rows: Row[] = [{ id: "1", name: "Chemistry", n: 3 }, { id: "2", name: "Art", n: 10 }, { id: "3", name: "Biology", n: 1 }];
@@ -48,5 +53,12 @@ describe("DataTable", () => {
     fireEvent.keyDown(table, { key: "ArrowDown" });
     fireEvent.keyDown(table, { key: "Enter" });
     expect(opened).toEqual(["Art", "Biology"]);
+  });
+});
+
+describe("DataTable in the address", () => {
+  it("opens the view a link was copied from", () => {
+    render(<Table />, "/?t.sort=-n&t.q=i");
+    expect(names()).toEqual(["Chemistry", "Biology"]);
   });
 });

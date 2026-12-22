@@ -57,3 +57,4 @@
 .hm-times li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: baseline; position: relative; }
 .hm-times li.past { opacity: .55; }
 .hm-time { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--graphite); }
+.hm-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
