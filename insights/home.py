@@ -105,6 +105,50 @@ def _requests(me: int, today: date) -> list[dict]:
     return out
 
 
+def day_sheet(me: int, today: date, student: bool) -> dict:
+    """Today, as a day sheet: who's away from your classes, accommodated tests
+    at their times, summatives due, and anything marked on the year ribbon.
+    Only what Insights already keeps; nothing here calls Canvas."""
+    from .desk import ABSENCES, BOOKINGS
+
+    store = _store()
+    t = str(today)
+    away, tests, due = [], [], []
+    if settings_store.feature_on("absences"):
+        rows = store.query(ABSENCES, "student_id", "==", me) if student else store.query(ABSENCES, "teacher_ids", "array-contains", me)
+        for a in rows:
+            if a.get("status") == "cancelled" or not ((a.get("start") or "") <= t <= (a.get("end") or "")):
+                continue
+            classes = sorted({c.get("name", "") for c in (a.get("courses") or {}).values() if student or me in (c.get("teacher_ids") or [])} - {""})
+            away.append({"name": a.get("student_name", ""), "classes": classes, "until": a.get("end", ""), "href": "/requests#absence/" + a["id"]})
+    if settings_store.feature_on("bookings"):
+        rows = store.query(BOOKINGS, "student_id", "==", me) if student else store.query(BOOKINGS, "date", "==", t)
+        for b in rows:
+            if b.get("date") != t or b.get("status") not in ("scheduled", "needs_time"):
+                continue
+            if not student and me not in (b.get("teacher_ids") or []):
+                continue
+            for n, at in enumerate([b.get("start") or "", b.get("second_start") or ""]):
+                if n and not at:
+                    continue
+                tests.append({"time": at, "name": b.get("student_name", ""), "course": b.get("course_name", ""),
+                              "what": (b.get("assessment") or {}).get("name") or "", "second": bool(n), "href": "/requests#teaching"})
+        tests.sort(key=lambda x: x["time"] or "99")
+    try:
+        from .workload import COURSES
+
+        for c in store.all(COURSES):
+            if not (me in (c.get("students") or []) if student else me in (c.get("teacher_ids") or [])):
+                continue
+            for it in c.get("items") or []:
+                if it.get("due") == t:
+                    due.append({"name": it.get("name", ""), "course": c.get("name", "")})
+    except StoreError:
+        pass
+    marks = [{"name": n, "kind": k} for n, k, a, b in settings_store.school().year_marks if a <= t <= b]
+    return {"away": sorted(away, key=lambda x: x["name"]), "tests": tests, "due": due, "marks": marks}
+
+
 def _evals(me: int) -> list[dict]:
     if not settings_store.feature_on("evals"):
         return []
@@ -287,7 +331,16 @@ def data():
                     "today": str(today), "items": items, "tools": tools(), "summary": summary,
                     "put_away": put_away, "pins": prefs.get("pins") or [],
                     "news": news if news and news["sig"] != prefs.get("news_seen") and not session.get("student") else None,
-                    "guide": not prefs.get("guide_seen"), "attendance": _attendance_stale(), "workload": _workload_stale()})
+                    "guide": not prefs.get("guide_seen"), "attendance": _attendance_stale(), "workload": _workload_stale(),
+                    "day": _safe_day(me["id"], today)})
+
+
+def _safe_day(me: int, today) -> dict | None:
+    try:
+        return day_sheet(me, today, bool(session.get("student")))
+    except StoreError as e:
+        current_app.logger.warning("home day sheet: %s", e)
+        return None
 
 
 # --- Triage: done, snoozed, or not mine -----------------------------------------

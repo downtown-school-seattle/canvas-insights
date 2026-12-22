@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Design: Home as a day sheet, and margin notes.** Home opens with today:
+  what's marked on the year (a break, exams, an event), who's away from
+  your classes and until when, accommodated tests at their times (earlier
+  ones fade as the day goes), and summatives due, beside what's waiting
+  for you. Students see their own day. On wide screens, a part's help sits
+  in a margin beside it instead of above it, in boxes across the new look
+  and beside each part of Settings. *(Hudson)*
+
 - **Design: the year ribbon and students' marks.** A strip of the school
   year's weeks sits under the menu bar on every page: each week shaded by
   how many summatives fall in it (every course for staff, a student's own

@@ -21,7 +21,10 @@ const AREA: Record<string, string> = { setup_course: "Course setup", rollover: "
 type Item = { key: string; sig: string; area: string; kind?: string; title: string; detail?: string; href?: string; due?: string; urgent?: boolean; new?: boolean;
   away?: { why: string; until?: string } };
 type HomeData = { me: { name: string; student: boolean }; today: string; items: Item[]; put_away: Item[]; tools: { key: string; title: string; text: string; href: string }[];
-  pins: { href: string; text: string }[]; news: { sig: string; entries: { title: string; text: string }[] } | null; guide: boolean; attendance?: boolean; workload?: boolean };
+  pins: { href: string; text: string }[]; news: { sig: string; entries: { title: string; text: string }[] } | null; guide: boolean; attendance?: boolean; workload?: boolean;
+  day?: Day | null };
+type Day = { away: { name: string; classes: string[]; until: string; href: string }[]; tests: { time: string; name: string; course: string; what: string; second: boolean; href: string }[];
+  due: { name: string; course: string }[]; marks: { name: string; kind: string }[] };
 
 const KEY = ["/api/home"];
 
@@ -121,6 +124,8 @@ export default function Home() {
         </section>
       ) : null}
 
+      <div className="hm-grid">
+      {d.day ? <DaySheet day={d.day} date={date} student={d.me.student} today={d.today} /> : null}
       <section aria-labelledby="hmWaiting" className="hm-waiting">
         <h2 id="hmWaiting" className="u-section-h">{items.length ? "Waiting for you" : "All clear"}</h2>
         {items.length ? (
@@ -161,6 +166,7 @@ export default function Home() {
           </details>
         ) : null}
       </section>
+      </div>
 
       <section aria-labelledby="hmOpen">
         <h2 id="hmOpen" className="u-section-h">Open</h2>
@@ -172,5 +178,41 @@ export default function Home() {
       </section>
       <p className="u-fine hm-foot">Email, guides, colours and text size: <a href="/me">Your settings</a>. Press <kbd className="u-kbd">{MAC ? "⌘K" : "Ctrl K"}</kbd> to jump anywhere.</p>
     </div>
+  );
+}
+
+const clock = (t: string) => {
+  if (!t) return "Time to choose";
+  const [h, m] = t.split(":").map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+};
+
+/** Today on one sheet: what's marked, who's away, tests at their times, and what's due. */
+function DaySheet({ day, date, student, today }: { day: Day; date: string; student: boolean; today: string }) {
+  const nothing = !day.away.length && !day.tests.length && !day.due.length && !day.marks.length;
+  const now = new Date();
+  const nowHM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return (
+    <section className="hm-day" aria-labelledby="hmDay">
+      <h2 id="hmDay" className="hm-day-h"><span className="hm-day-label">Today</span>{date}</h2>
+      {day.marks.length ? <p className="hm-day-marks">{day.marks.map((m) => <span key={m.name} className={`hm-mark k-${m.kind}`}>{m.name}</span>)}</p> : null}
+      {nothing ? <p className="hm-day-quiet">{student ? "Nothing on for you in Insights today." : "A quiet day: no one is away from your classes, no accommodated tests, and nothing due."}</p> : null}
+      {day.away.length ? <div className="hm-day-part">
+        <h3>{student ? "You're away" : `Away from your classes (${day.away.length})`}</h3>
+        <ul>{day.away.map((a) => <li key={a.href}><AppLink href={a.href}>{student ? a.classes.join(", ") || "Planned absence" : a.name}</AppLink>
+          <span className="u-fine"> {!student && a.classes.length ? `${a.classes.join(", ")}. ` : ""}{a.until > today ? `Back after ${shortDate(a.until + "T12:00:00")}` : "Back tomorrow"}</span></li>)}</ul>
+      </div> : null}
+      {day.tests.length ? <div className="hm-day-part">
+        <h3>Accommodated tests</h3>
+        <ol className="hm-times">{day.tests.map((t, i) => <li key={i} className={t.time && t.time < nowHM ? "past" : ""}>
+          <span className="hm-time">{clock(t.time)}</span>
+          <span><AppLink href={t.href}>{student ? t.course : t.name}</AppLink><span className="u-fine"> {student ? t.what : [t.course, t.what].filter(Boolean).join(", ")}{t.second ? " (second sitting)" : ""}</span></span>
+        </li>)}</ol>
+      </div> : null}
+      {day.due.length ? <div className="hm-day-part">
+        <h3>Due today</h3>
+        <ul>{day.due.map((x, i) => <li key={i}>{x.name}<span className="u-fine"> {x.course}</span></li>)}</ul>
+      </div> : null}
+    </section>
   );
 }

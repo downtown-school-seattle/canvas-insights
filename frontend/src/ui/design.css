@@ -155,3 +155,22 @@ html[data-density="compact"] .u-who .u-mark { width: 22px; height: 22px; }
 .u-panel-lead { flex: none; padding-top: 2px; }
 .u-lead { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
 .u-lead .u-termline { width: 64px; height: 18px; }
+
+/* --- Margin notes: a part's help beside it, where there's room --------------------- */
+/* A wide box puts its help in a margin column to the right of the work; on narrower
+   screens, and in boxes that are mostly a table, it stays under the heading. */
+[data-look="new"] .u-sheet:not(.flush):has(> .u-sheet-hint) { container-type: inline-size; }
+@container (min-width: 900px) {
+  .u-sheet:not(.flush) > .u-sheet-hint { float: right; width: 250px; margin: 16px 18px 12px 24px; padding-left: 14px; border-left: 2px solid var(--rule);
+    font-size: var(--fs-sm); line-height: 1.5; }
+  .u-sheet:not(.flush) > .u-sheet-hint + .u-sheet-body { padding-top: 12px; overflow: hidden; }
+  .u-sheet:not(.flush) > .u-sheet-foot { clear: both; }
+}
+/* Settings: each part's help in the margin beside its fields on wide screens. */
+@media (min-width: 1440px) {
+  .settings .set-main { max-width: 1160px; }
+  .settings .set-main > section.sheet:has(> h2 + p.muted) { display: grid; grid-template-columns: minmax(0, 1fr) 250px; column-gap: 28px; align-items: start; }
+  .settings .set-main > section.sheet:has(> h2 + p.muted) > * { grid-column: 1; }
+  .settings .set-main > section.sheet:has(> h2 + p.muted) > h2 + p.muted { grid-column: 2; grid-row: 1 / span 30; margin: 4px 0 0; padding-left: 14px;
+    border-left: 2px solid var(--rule); font-size: var(--fs-sm); line-height: 1.5; }
+}
