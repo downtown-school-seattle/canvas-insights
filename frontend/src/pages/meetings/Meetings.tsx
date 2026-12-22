@@ -321,8 +321,9 @@ function NotesSetup() {
           {!(cols.found.email || cols.found.name || cols.found.last) ? <Notice tone="warn">The list needs a column with the student's email (or name).</Notice> : null}
           {cols.types.length ? <table className="u-table mt-types"><thead><tr><th scope="col">Note type in Blackbaud</th><th scope="col">In Insights</th></tr></thead>
             <tbody>{cols.types.map((t: any) => <tr key={t.value}><th scope="row">{t.value || "(none)"}</th><td>
-              <select className="u-select" aria-label={`What ${t.value} notes are`} value={groups[t.value] || "ignore"} onChange={(e) => setGroups({ ...groups, [t.value]: e.target.value })}>
-                {GROUP_ORDER.map((g) => <option key={g} value={g}>{d.groups[g]}</option>)}</select></td></tr>)}</tbody></table>
+              {t.locked ? <span className="u-small">{d.groups.medical}<span className="u-fine"> (always: its name reads as health information)</span></span>
+                : <select className="u-select" aria-label={`What ${t.value} notes are`} value={groups[t.value] || "ignore"} onChange={(e) => setGroups({ ...groups, [t.value]: e.target.value })}>
+                  {GROUP_ORDER.map((g) => <option key={g} value={g}>{d.groups[g]}</option>)}</select>}</td></tr>)}</tbody></table>
             : <Notice tone="warn">No note type column was found, so every note is left out. Add the note type to the list in Blackbaud.</Notice>}
           <p className="mt-actions"><Button variant="primary" busy={busy === "save"} disabled={!(cols.found.email || cols.found.name || cols.found.last)} onClick={save}>Save</Button>
             <Button variant="quiet" onClick={() => setOpen(false)}>Cancel</Button></p>

@@ -44,6 +44,51 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+# A link stops working when its person hasn't opened Insights in this long (it
+# starts again on their next visit), so a calendar subscription left behind by
+# someone who's gone doesn't keep showing students' tests.
+ACTIVE_DAYS = 60
+
+
+def _key(f: dict) -> str:
+    """The stored key for a person's link: its hash (Insights keeps no copy of the link itself)."""
+    return f.get("key") or (_hash(f["token"]) if f.get("token") else "")
+
+
+def turn_off(user: str = "", email: str = "") -> int:
+    """Turn off the calendar links of a person who has left or handed over their
+    work (by Canvas ID or email). Returns how many were turned off."""
+    store = _store()
+    gone = 0
+    docs = []
+    if user:
+        docs += store.query(FEEDS, "user", "==", str(user))
+    if email:
+        docs += [d for d in store.query(FEEDS, "email", "==", email.lower()) if d.get("id") not in {x.get("id") for x in docs}]
+    for d in docs:
+        store.delete(FEEDS, d["id"])
+        gone += 1
+        prefs = store.get("people_prefs", str(d.get("user"))) or {}
+        f = dict(prefs.get("feed") or {})
+        if _key(f) == d["id"]:
+            f.pop("token", None)
+            f.pop("key", None)
+            store.put("people_prefs", str(d.get("user")), {**prefs, "feed": f})
+    return gone
+
+
+def _active(owner: dict, today: date) -> bool:
+    """Has the link's person opened Insights in the last ACTIVE_DAYS days?"""
+    from .desk import PEOPLE
+
+    seen = (_store().get(PEOPLE, str(owner.get("user"))) or {}).get("seen_at") or owner.get("made_at") or ""
+    try:
+        when = datetime.fromisoformat(str(seen).replace("Z", "+00:00")).date()
+    except ValueError:
+        return False
+    return (today - when).days <= ACTIVE_DAYS
+
+
 def _me() -> str:
     return str((session.get("user") or {}).get("canvas_user_id") or "")
 
@@ -59,7 +104,7 @@ def default_parts(student: bool) -> list[str]:
 def _settings(prefs: dict, student: bool) -> dict:
     f = prefs.get("feed") or {}
     parts = [p for p in f.get("parts") or default_parts(student) if p in PARTS]
-    return {"token": f.get("token", ""), "names": bool(f.get("names")) and not student, "parts": parts}
+    return {"key": _key(f), "names": bool(f.get("names")) and not student, "parts": parts}
 
 
 def _url(token: str) -> str:
@@ -67,12 +112,14 @@ def _url(token: str) -> str:
     return f"{base}/feed/{token}.ics"
 
 
-def _view(prefs: dict, student: bool) -> dict:
+def _view(prefs: dict, student: bool, token: str = "") -> dict:
+    """The link's settings. The link itself is shown only when it's made:
+    Insights keeps just its hash, so a lost link is replaced, not looked up."""
     f = _settings(prefs, student)
-    return {"on": bool(f["token"]), "url": _url(f["token"]) if f["token"] else "", "names": f["names"],
+    return {"on": bool(f["key"]), "url": _url(token) if token else "", "names": f["names"],
             "parts": f["parts"], "choices": [{"key": k, "label": v} for k, v in PARTS.items()
                                              if not (k == "classes" and not _classes_known())],
-            "student": student, "invites": bool(getattr(current_app.extensions.get("calendar"), "enabled", False))}
+            "student": student, "active_days": ACTIVE_DAYS, "invites": bool(getattr(current_app.extensions.get("calendar"), "enabled", False))}
 
 
 def _classes_known() -> bool:
@@ -94,6 +141,14 @@ def api():
         prefs = store.get("people_prefs", me) or {}
     except StoreError:
         return jsonify({"error": "store", "message": "Couldn't read just now. Try again in a minute."}), 503
+    legacy = (prefs.get("feed") or {}).get("token")
+    if legacy:  # from before links were kept only as a hash
+        f = {k: v for k, v in (prefs.get("feed") or {}).items() if k != "token"}
+        prefs = {**prefs, "feed": {**f, "key": _hash(legacy)}}
+        try:
+            store.put("people_prefs", me, prefs)
+        except StoreError:
+            pass
     if request.method == "GET":
         return jsonify(_view(prefs, student))
     if not _csrf_ok():
@@ -109,20 +164,22 @@ def api():
     if "names" in body and not student:
         f["names"] = bool(body["names"])
     user = session.get("user") or {}
+    token = ""
     try:
-        if action in ("make", "new", "off") and f["token"]:
-            store.delete(FEEDS, _hash(f["token"]))
-            f["token"] = ""
+        if action in ("make", "new", "off") and f["key"]:
+            store.delete(FEEDS, f["key"])
+            f["key"] = ""
         if action in ("make", "new"):
-            f["token"] = secrets.token_urlsafe(32)
-            store.put(FEEDS, _hash(f["token"]), {"user": me, "email": (user.get("email") or "").lower(),
-                                                  "name": user.get("name", ""), "student": student,
-                                                  "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+            token = secrets.token_urlsafe(32)
+            f["key"] = _hash(token)
+            store.put(FEEDS, f["key"], {"user": me, "email": (user.get("email") or "").lower(),
+                                         "name": user.get("name", ""), "student": student,
+                                         "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
         prefs = {**prefs, "feed": f}
         store.put("people_prefs", me, prefs)
     except StoreError:
         return jsonify({"error": "store", "message": "Couldn't save just now. Try again in a minute."}), 503
-    return jsonify(_view(prefs, student))
+    return jsonify(_view(prefs, student, token))
 
 
 # --- The calendar itself ----------------------------------------------------------------------------
@@ -297,9 +354,12 @@ def calendar(token: str):
     except StoreError:
         return Response("Try again later\n", 503, mimetype="text/plain", headers={"Retry-After": "300"})
     # The link must still be the person's current one (a new link or Turn off ends the old).
-    if not owner or (prefs.get("feed") or {}).get("token") != token:
+    if not owner or _key(prefs.get("feed") or {}) != _hash(token):
         return Response("This calendar link has been turned off.\n", 404, mimetype="text/plain")
     tz = ZoneInfo(ss.school().timezone)
+    if not _active(owner, datetime.now(tz).date()):
+        return Response(f"This calendar link is paused: its owner hasn't opened Insights in {ACTIVE_DAYS} days. "
+                        "It starts again when they do.\n", 404, mimetype="text/plain")
     body = build(owner, prefs, datetime.now(tz).date())
     return Response(body, 200, mimetype="text/calendar", headers={
         "Cache-Control": "private, max-age=900", "Content-Disposition": 'inline; filename="insights.ics"',

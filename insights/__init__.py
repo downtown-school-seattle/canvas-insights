@@ -360,9 +360,10 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             if name in request.cookies:
                 resp.delete_cookie(name, secure=True, samesite="Lax")
                 resp.delete_cookie(name, secure=True, samesite="None", partitioned=True)
-        if request.path.startswith(("/api/", "/courses/", "/home", "/support", "/requests", "/curriculum", "/evals", "/planner",
-                                     "/recovery", "/counseling", "/eap", "/students", "/usage", "/settings", "/scheduler", "/blackbaud", "/transitions", "/records", "/canvas", "/attendance", "/rollover", "/course-setup", "/calendar", "/catalog", "/me",
-                                     "/lti/launch", "/oauth/")):
+        # Every page and answer holds someone's data or a sign-in token, so none is kept by the
+        # browser, except the files meant to be shared or cached (which set their own rule).
+        if not request.path.startswith(("/static/", "/school/", "/feed/", "/lti/jwks", "/lti/config.json", "/health")) \
+                and not request.path.startswith("/catalog/p/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

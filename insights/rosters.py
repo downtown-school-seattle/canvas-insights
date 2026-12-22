@@ -1436,8 +1436,12 @@ def check():
     """Home calls this after it's drawn, for the people who run Courses &
     rosters: at most every few hours, one call per school level asks
     Blackbaud which class rosters changed since the last compare."""
+    from .desk import _csrf_ok
+
     if not (session.get("user") and session.get("desk")) or session.get("student") or not bb.on() or not can_run():
         return jsonify({"flagged": False})
+    if not _csrf_ok():
+        return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
     w = _store().get(bb.COLLECTION, WATCH) or {}
     if not w.get("compared_at") or time.time() - float(w.get("checked_at") or 0) < RECHECK:
         return jsonify({"flagged": False})

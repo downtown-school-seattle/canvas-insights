@@ -164,8 +164,20 @@ def check(by: str) -> dict:
             rows.append({"name": g["name"], "email": g["email"], "kind": "", "findings": ["left_google"], "canvas": False,
                          "google": "active", "unit": g["unit"], "last_login": g["last_login"]})
     counts = {k: sum(1 for r in rows if k in r["findings"]) for k in FINDINGS}
+    # Calendar links of people whose Google account is suspended or who left the
+    # school's records stop working (they show students' tests).
+    links_off = 0
+    from . import feed
+
+    for r in rows:
+        if r["email"] and {"google_suspended", "left_canvas"} & set(r["findings"]):
+            try:
+                links_off += feed.turn_off(email=r["email"])
+            except Exception as e:  # noqa: BLE001 - never stops the check
+                current_app.logger.warning("accounts: calendar link: %s", e)
     out = {"at": _now(), "by": by, "rows": sorted(rows, key=lambda r: (r["findings"][0], r["name"].lower())), "counts": counts,
-           "people": len(people), "canvas": len(canvas), "google": None if google is None else len(google)}
+           "people": len(people), "canvas": len(canvas), "google": None if google is None else len(google),
+           "calendar_links_off": links_off}
     _store().put(*LAST, out)
     return out
 

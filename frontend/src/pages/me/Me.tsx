@@ -95,23 +95,27 @@ function CalendarLink() {
   if (q.isPending || q.error) return null;   // switched off for the school, or not available
   const f = q.data;
   const send = async (body: Record<string, unknown>, said: string) => {
-    try { qc.setQueryData(["/api/feed"], await api<any>("/api/feed", body)); toast(said); }
+    // The link comes back only when it's made (Insights keeps just its hash), so keep showing it for this visit.
+    try { const got = await api<any>("/api/feed", body); qc.setQueryData(["/api/feed"], (prev: any) => ({ ...got, url: got.url || (got.on ? prev?.url || "" : "") })); toast(said); }
     catch (e) { toast((e as Error).message, { kind: "error" }); }
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(f.url); toast("Link copied."); }
     catch { toast("Select the link and copy it.", { kind: "error" }); }
   };
-  const google = "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(f.url.replace(/^https:/, "webcal:"));
+  const google = f.url ? "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(f.url.replace(/^https:/, "webcal:")) : "";
   return (
     <Sheet title="Calendar link" hint={f.student
       ? "Your accommodated tests, what's due and the school's dates, in Google Calendar or any calendar app. Calendar apps check the link every few hours, so changes show up later than in Insights."
       : "Your Insights dates in Google Calendar or any calendar app: accommodated tests, students away from your classes, what's due and the school's dates. Calendar apps check the link every few hours, so changes show up later than in Insights."}>
       {f.on ? <>
-        <div className="me-feed"><input className="u-input me-feed-url" readOnly value={f.url} aria-label="Your calendar link" onFocus={(e) => e.currentTarget.select()} />
-          <Button onClick={copy}>Copy link</Button>
-          <a className="u-btn" href={google} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a></div>
-        <p className="u-fine">Anyone with this link can see what's in it, so keep it to yourself.</p>
+        {f.url ? <>
+          <div className="me-feed"><input className="u-input me-feed-url" readOnly value={f.url} aria-label="Your calendar link" onFocus={(e) => e.currentTarget.select()} />
+            <Button onClick={copy}>Copy link</Button>
+            <a className="u-btn" href={google} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a></div>
+          <p className="u-fine">Add it to your calendar now: Insights keeps no copy of the link, so it can't show it again. Anyone with it can see what's in it, so keep it to yourself.</p>
+        </> : <p className="u-small">Your calendar link is on. Insights keeps no copy of it, so it can't show it again: if you need it, make a new one (the old one stops working).</p>}
+        <p className="u-fine">It pauses if you don't open Insights for {f.active_days || 60} days, and starts again when you do.</p>
         <fieldset className="field me-feed-parts"><legend>In the calendar</legend>
           {f.choices.map((c: any) => <label key={c.key} className="check"><input type="checkbox" checked={f.parts.includes(c.key)}
             onChange={(e) => send({ parts: e.target.checked ? [...f.parts, c.key] : f.parts.filter((x: string) => x !== c.key) }, "Saved.")} /> {c.label}

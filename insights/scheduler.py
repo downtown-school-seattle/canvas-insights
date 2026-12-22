@@ -1250,8 +1250,9 @@ def _csv(name: str, header: list[str], rows: list[list]) -> Response:
 
 def _safe(v) -> str:
     """No spreadsheet formulas from names people typed."""
-    s = "" if v is None else str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@") and not re.fullmatch(r"-?\d+(\.\d+)?", s) else s
+    from .cells import safe_cell
+
+    return safe_cell(v)
 
 
 def _section_id(fmt: str, sec: dict, course: dict) -> str:

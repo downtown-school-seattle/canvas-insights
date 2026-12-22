@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Security fixes from a review.** Calendar links are kept only as a hash,
+  pause after 60 days without opening Insights, and are turned off when
+  someone's work is handed over or the accounts check finds they've left.
+  Downloads (counseling questionnaires, course requests) can't carry
+  spreadsheet formulas. Medical official note types are never shown, even if
+  Settings maps them to something else. No page or answer is kept by the
+  browser, and the Blackbaud roster check needs the page's token like every
+  other change. *(Hudson)*
 - **Menus grouped by the work people come to do.** Support (now with College
   counseling), Courses, Records (the year's plans and the registrar's pages) and
   a new Admin menu for the runbook, handing over work, the accounts check and

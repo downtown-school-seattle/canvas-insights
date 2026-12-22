@@ -129,3 +129,50 @@ def test_a_calendar_link_for_each_person(bbapp, admin):
     assert cal.get(new.removeprefix("https://tool.test")).status_code == 404
     assert cal.get("/feed/short.ics").status_code == 404
     assert admin.post("/api/feed", {"parts": []}).status_code == 400
+
+
+def test_calendar_links_are_kept_only_as_a_hash_and_end_when_someone_goes(bbapp, admin):  # noqa: F811
+    from insights import feed
+
+    setup(bbapp, admin)
+    store = bbapp.extensions["request_store"]
+    url = admin.post("/api/feed", {"action": "make"}).get_json()["url"]
+    path = url.removeprefix("https://tool.test")
+    token = path.removeprefix("/feed/").removesuffix(".ics")
+    prefs = store.get("people_prefs", str(TEACHER_ID))
+    assert token not in str(prefs) and prefs["feed"]["key"] == feed._hash(token)
+    again = admin.get("/api/feed").get_json()
+    assert again["on"] and again["url"] == ""       # shown once, when it's made
+
+    from .conftest import https_client
+
+    cal = https_client(bbapp)
+    assert cal.get(path).status_code == 200
+    # Not seen in Insights for over 60 days: the link pauses (and comes back on the next visit).
+    seen = store.get("people", str(TEACHER_ID))
+    store.put("people", str(TEACHER_ID), {**seen, "seen_at": "2020-01-01T00:00:00+00:00"})
+    paused = cal.get(path)
+    assert paused.status_code == 404 and "paused" in paused.get_data(as_text=True)
+    store.put("people", str(TEACHER_ID), seen)
+    assert cal.get(path).status_code == 200
+
+    # Handing over someone's work (or the accounts check finding they've left) turns their link off.
+    with bbapp.app_context():
+        assert feed.turn_off(user=str(TEACHER_ID)) == 1
+    assert cal.get(path).status_code == 404 and admin.get("/api/feed").get_json()["on"] is False
+
+
+def test_an_old_link_kept_in_full_is_moved_to_a_hash(bbapp, admin):  # noqa: F811
+    from insights import feed
+
+    setup(bbapp, admin)
+    store = bbapp.extensions["request_store"]
+    admin.get("/api/feed")
+    store.put(feed.FEEDS, feed._hash("x" * 40), {"user": str(TEACHER_ID), "email": "head@school.test", "made_at": "2026-12-01T00:00:00+00:00"})
+    prefs = store.get("people_prefs", str(TEACHER_ID)) or {}
+    store.put("people_prefs", str(TEACHER_ID), {**prefs, "feed": {"token": "x" * 40, "parts": ["due"]}})
+    from .conftest import https_client
+
+    assert https_client(bbapp).get("/feed/" + "x" * 40 + ".ics").status_code == 200
+    assert admin.get("/api/feed").get_json()["on"] is True
+    assert "x" * 40 not in str(store.get("people_prefs", str(TEACHER_ID)))

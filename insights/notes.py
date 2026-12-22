@@ -113,6 +113,16 @@ def detect(names: list[str], chosen: dict | None = None) -> dict:
     return out
 
 
+# Words that make a note type medical whatever Settings maps it to, so a
+# mistaken mapping can never show a medical note.
+MEDICAL_WORDS = ("medical", "medic", "health", "nurse", "medication", "diagnos", "allerg", "counsel", "therap", "psych", "wellness")
+
+
+def always_medical(kind: str) -> bool:
+    v = (kind or "").lower()
+    return any(w in v for w in MEDICAL_WORDS)
+
+
 def guess_group(value: str) -> str:
     v = (value or "").lower()
     for words, group in ((("medical", "health", "nurse", "medication"), "medical"), (("kudo", "praise", "commend", "shout"), "kudos"),
@@ -152,7 +162,7 @@ def read() -> list[dict]:
     for sid, rs in by_student.items():
         for r in rs:
             kind = _cell(r, cols, "type")
-            group = groups.get(kind) or guess_group(kind)
+            group = "medical" if always_medical(kind) else groups.get(kind) or guess_group(kind)
             if group not in SHOWN:
                 continue
             out.append({"sid": sid, "date": _date(_cell(r, cols, "date")), "group": group, "type": kind,
@@ -332,4 +342,5 @@ def columns(list_id: int):
     kinds = sorted({_cell(r, found, "type") for r in rows}) if found.get("type") else []
     saved = config()["groups"]
     return jsonify({"columns": names, "found": found, "rows": len(rows),
-                    "types": [{"value": k, "group": saved.get(k) or guess_group(k)} for k in kinds][:80]})
+                    "types": [{"value": k, "group": "medical" if always_medical(k) else saved.get(k) or guess_group(k),
+                               "locked": always_medical(k)} for k in kinds][:80]})
