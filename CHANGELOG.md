@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Slack messages.** An Insights admin connects the school's Slack
+  workspace in Settings (a Slack app made from a manifest Insights gives,
+  and its bot token). Staff then get what reaches their notification bell as
+  a Slack message too, or instead of email, as each chooses on Your
+  settings. People are found in Slack by their email; students are never
+  messaged. *(Hudson)*
 - **Class times from Blackbaud, and calendar links.** With Blackbaud
   connected, Home's day sheet is laid out by your classes at their times,
   with who's away, accommodated tests and what's due set under each class,

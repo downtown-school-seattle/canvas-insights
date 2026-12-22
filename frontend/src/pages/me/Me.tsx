@@ -67,6 +67,7 @@ export default function Me() {
             catch (e) { toast((e as Error).message, { kind: "error" }); }
           }} options={[["daily", "When something's new or due soon, and Mondays"], ["weekly", "Mondays only"], ["off", "Never"]]} /></Field>
         </Sheet> : null}
+        {!p.student ? <SlackChoice /> : null}
         <CalendarLink />
         <Sheet title="Guides">
           <label className="check"><input type="checkbox" checked={!p.guides_off} onChange={async (e) => {
@@ -119,6 +120,27 @@ function CalendarLink() {
           <Button variant="quiet" onClick={() => send({ action: "off" }, "Calendar link turned off.")}>Turn the link off</Button>
         </p>
       </> : <p><Button onClick={() => send({ action: "make" }, "Calendar link made.")}>Make my calendar link</Button></p>}
+    </Sheet>
+  );
+}
+
+/** Slack messages, once the school has connected Slack. */
+function SlackChoice() {
+  const qc = useQueryClient();
+  const q = useQuery<any>({ queryKey: ["/api/slack/me"], retry: false });
+  if (q.isPending || q.error) return null;
+  const s = q.data;
+  const pick = async (choice: string) => {
+    try { qc.setQueryData(["/api/slack/me"], await api<any>("/api/slack/me", { choice })); toast("Saved."); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); }
+  };
+  return (
+    <Sheet title="Slack" hint="What reaches your notification bell, as a message from Insights in Slack. The summary email follows its own setting above.">
+      {!s.found && s.choice !== "off" ? <Notice tone="warn">Slack has no one with your email ({s.email || "not known yet"}), so these still come by email. If your Slack account uses another address, ask whoever looks after Slack.</Notice> : null}
+      <Choice name="slack" label={s.team ? `Messages in ${s.team}` : "Messages in Slack"} value={s.choice} onPick={pick} options={[
+        ["both", "Slack and email", "A Slack message as well as the email (or Canvas message)"],
+        ["slack", "Slack instead of email", "Email only if Slack can't reach you"],
+        ["off", "No Slack"]]} />
     </Sheet>
   );
 }
