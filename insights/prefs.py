@@ -69,7 +69,9 @@ def page():
     from . import settings_store as ss
     from .desk import csrf_token
 
-    return render_template("prefs.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("me", "Your settings") or render_template("prefs.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 @bp.route("/api/prefs", methods=["GET", "POST"])

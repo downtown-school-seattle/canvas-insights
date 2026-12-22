@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Your settings, Usage and Canvas tools.** Your settings
+  saves each choice as you make it and says so; switching between the new
+  and classic look opens the page again in the one you chose. Canvas
+  tools' check-up and Earlier courses for teachers each have their own
+  address, and making fixes, undoing them and removing a teacher's access
+  ask first in a dialog. The classic pages are kept. *(Hudson)*
+
 - **The new look: Scope & sequence.** Every view is rebuilt: the overview,
   course pages and the page editor, vertical alignment, across departments,
   the timeline, connections, progress and documents, and the shared lists.

@@ -225,7 +225,9 @@ def page():
     if not settings_store.is_admin():
         return render_template("message.html", title="For Insights admins",
                                message="Usage is for the people who run Insights."), 403
-    return render_template("usage.html", school_name=school_settings().name)
+    from . import spa
+
+    return spa.page("usage", "Usage") or render_template("usage.html", school_name=school_settings().name)
 
 
 @bp.route("/api/usage")

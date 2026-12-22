@@ -551,6 +551,11 @@ def page():
     from .desk import csrf_token
     from . import blackbaud
 
+    from . import spa
+
+    shown = spa.page("canvas", "Canvas tools", {"canvas_tools": {"blackbaud": bool(blackbaud.on()), "canvas_url": current_app.config["SETTINGS"].canvas_base_url}})
+    if shown:
+        return shown
     return render_template("canvas_tools.html", school_name=ss.school().name, csrf=csrf_token(),
                            blackbaud=bool(blackbaud.on()), canvas_url=current_app.config["SETTINGS"].canvas_base_url)
 
