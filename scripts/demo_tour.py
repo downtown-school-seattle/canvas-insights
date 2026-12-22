@@ -88,6 +88,11 @@ GROUPS = [
         ("/demo/handover", "Avery, an administrator", "Hand over work",
          "When a colleague leaves or changes roles: everything Insights has them down for (advisees, plans, letters, "
          "asks, duties, Canvas courses), ticked to move to someone else, and undone in one click.", True),
+        ("/demo/accounts", "Avery, an administrator", "Accounts check",
+         "Blackbaud's people against their Canvas and Google Workspace accounts: who's missing one, whose is suspended, "
+         "and accounts still active for people who've left. It only reports.", True),
+        ("/demo/history", "Avery, an administrator", "Changes in Canvas and Blackbaud",
+         "Every change Insights made outside itself, in one list: when, who, and from which part (where its undo is).", True),
         ("/demo/onboarding", "Avery, an administrator", "New staff onboarding",
          "A new teacher's checklist in Arrivals & exits: what Insights sees in Canvas, a mentor, and 30/60/90-day check-ins.", True),
         ("/demo/catalog", "Avery, an administrator", "Course catalog",

@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Accounts check, and one history of outside changes.** The accounts
+  check compares Blackbaud's students and staff with their Canvas and
+  Google Workspace accounts (read-only, with one delegated scope) and lists
+  who's missing an account, whose is suspended, and accounts still active
+  for people who've left. Changes in Canvas and Blackbaud lists every change
+  Insights made in either, with who made it and from which part of
+  Insights. *(Hudson)*
 - **School-year runbook and handing over work.** The jobs that come round
   every year, with owners and dates: on owners' Home as they come due, in
   the summary email and on the year ribbon, done for this year and carried

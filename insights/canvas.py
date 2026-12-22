@@ -157,6 +157,9 @@ class CanvasClient:
             )
         if resp.status_code >= 400:
             raise CanvasError(f"Canvas returned HTTP {resp.status_code}: {_canvas_message(resp)}", resp.status_code)
+        from .outside import record  # every change Canvas accepted, in one history (outside.py)
+
+        record("canvas", method, path, data)
         try:
             return resp.json() if resp.content else {}
         except ValueError:

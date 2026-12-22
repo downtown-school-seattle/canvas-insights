@@ -104,6 +104,9 @@ class FakeSky(requests.adapters.BaseAdapter):
         if path == "/v1/users":   # Blackbaud's plain list leaves host and student IDs out
             return self._resp(request, 200, {"count": len(self.students), "value": [
                 {k: v for k, v in u.items() if k not in ("host_id", "student_id")} for u in self.students[:100]]})
+        if path == "/v1/users/extended" and q.get("base_role_ids") == ["15"]:
+            staff = getattr(self, "staff", [])
+            return self._resp(request, 200, {"count": len(staff), "value": staff})
         if path == "/v1/users/extended":
             if q.get("base_role_ids") != ["14"]:
                 return self._resp(request, 200, {"count": 0, "value": []})

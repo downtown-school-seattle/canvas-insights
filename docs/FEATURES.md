@@ -617,6 +617,36 @@ has the first person down for, ticked:
 which it leaves as it is and names. Nothing is deleted. A link can name who's
 handing over: `/handover?from=<Canvas user id>&name=<name>`.
 
+## Accounts check
+
+**Accounts check** (in the Records menu, for Insights admins) compares
+Blackbaud's people (current students, and staff in the roles named on the
+page, such as Faculty and Staff) with their Canvas accounts and, once set
+up, their Google Workspace accounts. It lists who has no Canvas account, no
+Google account or a suspended Google account, and the Canvas accounts made
+from the school's records (with an SIS ID) or active Google accounts for
+people Blackbaud doesn't list, often people who have left. Filter by what to
+look at and by Google organizational unit. People are matched by email, and
+students also by the Blackbaud ID Canvas keeps as their SIS ID. It only
+reports: accounts are changed in Canvas, Google Admin or Patronum.
+
+Canvas is read as the signed-in admin. For Google, an Insights admin names a
+Workspace admin to read as, and a Google Workspace super admin gives the
+service account domain-wide delegation for one read-only scope,
+`https://www.googleapis.com/auth/admin.directory.user.readonly` (the page
+shows the steps). The last check is kept; **Check again** reads afresh.
+
+## Changes in Canvas and Blackbaud
+
+**Changes in Canvas and Blackbaud** (in the Records menu, for Insights
+admins) lists every change Insights made outside itself, in one place: when,
+what (in plain words where Insights knows them), who made it, and the part of
+Insights it came from, linked to that part's page, where its own record and
+any undo are. Changes are recorded where Insights makes them, once Canvas or
+Blackbaud has accepted them, so none are missed; changes made by the nightly
+job say so. Messages sent through Canvas's inbox aren't listed (they're in
+each person's notification bell).
+
 ## Guides on involved pages
 
 A step-by-step panel walks someone through a page's workflow the first time

@@ -39,9 +39,10 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "me": "prefs.page", "usage": "usage.page", "canvas": "canvas_tools.page",
          "blackbaud": "rosters.page", "settings": "settings.page",
          "meetings": "meetings.page", "accommodations": "accommodations.page",
-         "runbook": "runbook.page", "handover": "handover.page"}
+         "runbook": "runbook.page", "handover": "handover.page",
+         "accounts": "accounts.page", "history": "outside.page"}
 # Pages made after the classic look was frozen: drawn in the new look for everyone.
-NEW_ONLY = {"meetings", "accommodations", "runbook", "handover"}
+NEW_ONLY = {"meetings", "accommodations", "runbook", "handover", "accounts", "history"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -66,6 +67,8 @@ LINKS = [
     ("transitions", "academics", "transitions.page", "Arrivals & exits", "transitions"),
     ("handover", "academics", "handover.page", "Hand over work", "handover"),
     ("runbook", "academics", "runbook.page", "School-year runbook", "runbook"),
+    ("accounts", "academics", "accounts.page", "Accounts check", "insights_admin"),
+    ("history", "academics", "outside.page", "Changes in Canvas & Blackbaud", "insights_admin"),
     ("blackbaud", "academics", "rosters.page", "Blackbaud", "blackbaud"),
     ("evals", "courses", "evals.page", "Course evaluations", "evals"),
     ("counseling", "", "counseling.page", "College counseling", "counseling"),

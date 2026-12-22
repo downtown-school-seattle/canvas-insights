@@ -249,7 +249,11 @@ class Writer(Reader):
                 self._sleep(_retry_after(resp, delay))
                 continue
             break
-        return _check(resp, path)
+        out = _check(resp, path)
+        from .outside import record  # every change Blackbaud accepted, in one history (outside.py)
+
+        record("blackbaud", "POST", path, body)
+        return out
 
 
 # --- Tokens ----------------------------------------------------------------------------------
