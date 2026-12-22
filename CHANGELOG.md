@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- What's expected (off until turned on, separately for teachers and students, in Settings → What's
+  expected): a card under an assignment with about how long it should take, how much is enough, what done
+  looks like and what to skip; the school's meanings for instruction words like "annotate", shown when the
+  assignment uses them; a private second look for teachers at words like "everything"; and a private
+  "How much is enough?" question students send their teacher, answered on Student questions and, if the
+  teacher likes, on the card for the class. No generative AI: every word comes from a teacher or the
+  school's list. Upgrading: if the Canvas API key enforces scopes, add
+  `GET /api/v1/courses/:course_id/assignments/:id` and `GET /api/v1/courses/:course_id/users` (docs/SETUP.md).
+  Suggested by DTS's director of student support. *(Hudson)*
+
 - A look at every page on a computer, a phone and in dark mode, with what it found fixed: rows of figures
   side by side again (College counseling results, Usage's "Is it working?"); evaluations' "Most room to
   grow" and "Strongest" use the whole width; only heavy days stand out on the test & project calendar, and

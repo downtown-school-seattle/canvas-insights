@@ -406,6 +406,55 @@ Kept: which assignments ask for one, what each student wrote with their
 typed name and when, and who submitted without one until they fill it in.
 Switch it off in Settings → Insights admins.
 
+## What's expected: saying what's often left unsaid
+
+Some students take an instruction literally ("annotate everything" means
+every line) or can't tell how much is enough, and asking feels risky. What's
+expected puts the missing parts in plain words. Nothing is generated: every
+word comes from a teacher or from the school's own list.
+
+**Off until someone turns it on**, in two halves (Settings → **What's
+expected**, for admins and the people they name there, such as the director
+of student support): **teachers' tools** and **what students see**. Teachers
+can fill in cards while students' half is still off; their cards wait.
+
+- **The card**: at the bottom of an assignment's **Edit** page in Canvas, a
+  teacher fills in what they want of: about how long it should take (and,
+  optionally, when to stop and bring what they have), how much is enough,
+  what done looks like, what can be skipped, and an example. Students see it
+  under the assignment (above the AI use disclosure, when there is one).
+- **Instruction words**: Settings → What's expected has the school's meanings
+  for words teachers use ("annotate", "summarize", "brief response"…), each
+  with its other forms. When an assignment's description uses one (matched
+  word for word, not guessed), its meaning shows on the card. A teacher can
+  change a word's meaning for their course from the Edit page; Settings lists
+  every change, and how many cards use each word. The starting meanings are
+  placeholders for student support to rewrite.
+- **A second look**: when the saved description uses a word from the
+  school's list ("everything", "thoroughly", "in detail"…), the Edit page
+  quotes the sentence and asks the teacher whether they meant it literally.
+  **Add to the card** puts what they meant on it ("Everything: here it means
+  whatever stands out to you"); **I meant it literally** puts it away. Only
+  that teacher sees it, and nothing is counted.
+- **For the students who need it most**: choose the differentiation tags that
+  mean clear, explicit directions, and the Edit page tells the teacher how
+  many of the class have one (a number, no names).
+- **"How much is enough?"**: a student asks privately (how much is enough,
+  how long, which parts matter most, or what done looks like, with an
+  optional note). The course's teachers see it on Home and answer it on
+  **Student questions** (under Courses). The answer goes to the student as a
+  Canvas message from the teacher and shows under the card for them; ticked,
+  it also goes on the card for the whole class, without the student's name.
+- **Coming up**: the Edit page lists the course's next assignments and which
+  have a card with a time. Course setup has a matching check, "Assignments
+  due in the next two weeks say about how long they take", for schools that
+  add it to their checklist.
+
+Kept (`wx_cards`, `wx_overrides`, `wx_questions`): each card's words, which
+instruction words the description used, answers shared with the class, each
+course's changed meanings, and students' questions with their answers. The
+description is read from Canvas each time and not kept; no grades or work.
+
 ## Test & project calendar: busy days, before they happen
 
 Under Academics → **Test & project calendar**, for all staff.

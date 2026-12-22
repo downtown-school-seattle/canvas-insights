@@ -386,8 +386,10 @@ def _disclosure_launch(claims: dict, custom: dict, canvas_user_id: str, edit: bo
     teacher = is_teaching_role(roles)
     if not assignment_id.isdigit():   # a new assignment, not saved yet
         # (or an ungraded discussion or page, which has no assignment)
-        return render_template("ai_disclosure.html", off=not disclosures.is_on(), unsaved=True, csrf="", cid=int(course_id),
-                               aid=0, role="teacher" if teacher else "student", edit=edit)
+        from . import expected
+
+        return render_template("ai_disclosure.html", off=not disclosures.is_on(), wx=expected.teachers_on(), unsaved=True, csrf="",
+                               cid=int(course_id), aid=0, role="teacher" if teacher else "student", edit=edit)
     _start_session(canvas_user_id, claims)
     student = not teacher and any(r.endswith(("#Student", "#Learner")) for r in roles)
     session["student"] = student

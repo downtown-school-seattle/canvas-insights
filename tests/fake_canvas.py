@@ -464,6 +464,8 @@ class FakeCanvas(requests.adapters.BaseAdapter):
             f"{c}/enrollments": lambda: self._paged(request, [
                 {"user_id": TEACHER_ID, "type": "TeacherEnrollment", "user": {"id": TEACHER_ID, "name": "Taylor Teacher"}}]
                 if q.get("type[]") == ["TeacherEnrollment"] else data["enrollments"]),
+            f"{c}/users": lambda: self._paged(request, [{"id": TEACHER_ID, "name": "Taylor Teacher"}]
+                                              if q.get("enrollment_type[]") == ["teacher"] else [e["user"] for e in data["enrollments"]]),
             f"{c}/assignments": lambda: self._paged(request, [a for a in data["assignments"] if not q.get("assignment_ids[]")
                                                              or str(a["id"]) in q["assignment_ids[]"]]),
             f"{c}/students/submissions": lambda: self._paged(request, self._subs(data["submissions"], q)),

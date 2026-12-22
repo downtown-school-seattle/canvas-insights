@@ -148,7 +148,9 @@ export function PeopleBlock({ k, title, hint, current }: { k: string; title: str
 
 /** A checkbox with its words, as the classic page lays them out. */
 export function Tick({ checked, onChange, children, hint }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode; hint?: string }) {
-  return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {children}{hint ? <span className="hint"> {hint}</span> : null}</label>;
+  // One piece of text beside the box, the help under the label (not a third column).
+  return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <span className="tick-text">{children}{hint ? <span className="hint tick-hint">{hint}</span> : null}</span></label>;
 }
 
 export function Text({ label, hint, value, onChange, mono, ...rest }: { label: string; hint?: React.ReactNode; value: string; onChange: (v: string) => void; mono?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {

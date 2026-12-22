@@ -40,3 +40,13 @@
 }
 /* The two school colors side by side, as the top band shows them. */
 .accent-sample { display: inline-grid; grid-template-rows: 6px 4px; width: 64px; border-radius: 3px; overflow: hidden; border: 1px solid var(--rule); }
+/* What's expected: a word and its other forms on a line, what it means under them. */
+.wx-word-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 2fr) auto; gap: 6px 8px; align-items: center;
+  padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.wx-word-row textarea, .wx-word-row .hint { grid-column: 1 / -1; margin: 0; }
+.wx-word-row textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-md); }
+.wx-changed { display: grid; gap: 6px; }
+.wx-tags { display: grid; gap: 4px; }
+@media (max-width: 600px) { .wx-word-row { grid-template-columns: minmax(0, 1fr) auto; } .wx-word-row > input:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+.tick-text { min-width: 0; }
+.tick-hint { display: block; margin-top: 2px; }

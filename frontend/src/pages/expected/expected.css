@@ -1,0 +1,9 @@
+/* Student questions (What's expected). */
+.wxq-note { margin: 0 0 8px; font-size: var(--fs-md); }
+.wxq-answer { display: grid; gap: 8px; }
+.wxq-answer textarea { width: 100%; box-sizing: border-box; }
+.wxq-list { list-style: none; margin: 0; padding: 0; }
+.wxq-list li { padding: 12px 18px; border-top: 1px solid var(--rule); display: grid; gap: 4px; }
+.wxq-list li:first-child { border-top: 0; }
+.wxq-q, .wxq-a { margin: 0; line-height: 1.5; }
+.wxq-a { white-space: pre-wrap; }

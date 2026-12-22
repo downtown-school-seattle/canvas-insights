@@ -163,12 +163,12 @@ def _role(cid: int, aid: int | None = None) -> str:
     return ""
 
 
-def _guard(fn):
+def _guard(fn, need_on: bool = True):
     def wrapper(*args, **kwargs):
         from .desk import _csrf_ok
         from .oauth import clear_token
 
-        if not is_on():
+        if need_on and not is_on():
             return jsonify({"error": "off", "message": "AI use disclosures are switched off for the school."}), 404
         if request.method != "GET" and not _csrf_ok():
             return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
@@ -191,6 +191,12 @@ def _guard(fn):
 
     wrapper.__name__ = fn.__name__
     return wrapper
+
+
+def _guard_any(fn):
+    """The same, for other parts of the assignment's page (What's expected),
+    which have their own switches."""
+    return _guard(fn, need_on=False)
 
 
 # --- Requiring it ---------------------------------------------------------------------------
@@ -289,15 +295,17 @@ def note_missing(cid: int, aid: int, sid: int, name: str, assignment: str, submi
 @bp.route("/ai-disclosure/<int:cid>/<int:aid>")
 def page(cid, aid):
     """The page inside Canvas's assignment page (or edit page)."""
+    from . import expected
     from .desk import csrf_token
 
-    if not is_on():
-        return render_template("ai_disclosure.html", off=True, csrf="", cid=cid, aid=aid, role="")
+    wx = expected.any_on()
+    if not is_on() and not wx:
+        return render_template("ai_disclosure.html", off=True, wx=False, csrf="", cid=cid, aid=aid, role="")
     role = _role(cid, aid)
     if not role:
         return render_template("message.html", title="Open this from the assignment in Canvas",
                                message="Reload the assignment page in Canvas."), 401
-    return render_template("ai_disclosure.html", off=False, csrf=csrf_token(), cid=cid, aid=aid, role=role,
+    return render_template("ai_disclosure.html", off=not is_on(), wx=wx, csrf=csrf_token(), cid=cid, aid=aid, role=role,
                            edit=request.args.get("edit") == "1")
 
 

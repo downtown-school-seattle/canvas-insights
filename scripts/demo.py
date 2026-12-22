@@ -906,6 +906,65 @@ def demo_ai_disclosures():
     return redirect(f"/courses/{COURSE_ID}#disclosures")
 
 
+# --- What's expected ---------------------------------------------------------------------------
+
+WX_DESCRIPTION = ("<p>Graph each of the four equations on the sheet. Annotate everything you notice about slope and "
+                  "intercepts right on your graphs.</p><p>Then write a brief response: which line is steepest, and how "
+                  "can you tell from the equation alone? Explain your thinking in detail.</p>")
+
+
+def _wx_seed():
+    """Both halves switched on, the project draft's card filled in, a question
+    answered for the class and one waiting."""
+    from insights import expected
+    from insights import settings_store as ss
+
+    _seed_curriculum()   # it writes the settings document whole, so first
+    st = app.extensions["request_store"]
+    ss.forget()
+    if not (ss.school().expected_teachers and ss.school().expected_students):
+        ss.save("expected", {"expected_teachers": True, "expected_students": True}, "Demo")
+        ss.forget()
+    a = next(x for x in fake.courses[COURSE_ID]["assignments"] if x["id"] == DRAFT)
+    a["description"] = WX_DESCRIPTION
+    if st.get(expected.CARDS, f"{COURSE_ID}-{DRAFT}"):
+        return
+    st.put(expected.CARDS, f"{COURSE_ID}-{DRAFT}", {
+        "course_id": COURSE_ID, "assignment_id": DRAFT, "name": "Graphing project draft", "minutes": 40, "stop_after": 60,
+        "enough": "2–3 notes on each graph", "done": "Four graphs, each with a few short notes (where it crosses the y-axis, "
+        "how steep it is, anything surprising), and a response of 3–5 sentences.", "skip": "Colouring or neat labels: a pencil sketch is fine.",
+        "example": "", "notes": {"everything": "the two or three things that stand out on each graph"}, "words": ["Annotate", "Brief response"],
+        "answers": [{"qid": "demo-a1", "q": "Can I use Desmos instead of graph paper?", "a": "Yes. Print it or paste a screenshot, and annotate that.",
+                     "at": "2026-12-18T20:00:00Z"}],
+        "by_id": TEACHER_ID, "by": "Taylor Teacher", "at": "2026-12-18T18:00:00Z"})
+    st.put(expected.QUESTIONS, "demo-a1", {"course_id": COURSE_ID, "assignment_id": DRAFT, "assignment": "Graphing project draft",
+                                           "student_id": 1012, "student_name": "Morgan Maple", "kind": "matter", "note": "Can I use Desmos instead of graph paper?",
+                                           "at": "2026-12-18T17:10:00Z", "teacher_ids": [TEACHER_ID], "teachers": ["Taylor Teacher"],
+                                           "answer": "Yes. Print it or paste a screenshot, and annotate that.", "answered_by": "Taylor Teacher",
+                                           "answered_by_id": TEACHER_ID, "answered_at": "2026-12-18T20:00:00Z", "shared": True, "messaged": True})
+    st.put(expected.QUESTIONS, "demo-q1", {"course_id": COURSE_ID, "assignment_id": DRAFT, "assignment": "Graphing project draft",
+                                           "student_id": 1003, "student_name": "Devon Dogwood", "kind": "enough", "note": "Does every graph need its own response?",
+                                           "at": "2026-12-22T15:40:00Z", "teacher_ids": [TEACHER_ID], "teachers": ["Taylor Teacher"]})
+
+
+@app.route("/demo/expected")
+def demo_expected():
+    _wx_seed()
+    return _at_assignment(1006, "Gray Ginkgo", "gray@example.org", teacher=False)
+
+
+@app.route("/demo/expected/teacher")
+def demo_expected_teacher():
+    _wx_seed()
+    return _at_assignment(TEACHER_ID, "Taylor Teacher", "taylor@example.org", teacher=True)
+
+
+@app.route("/demo/expected/questions")
+def demo_expected_questions():
+    _wx_seed()
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/expected")
+
+
 @app.route("/demo/course-setup")
 def demo_course_setup():
     _rollover_seed()

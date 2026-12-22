@@ -50,6 +50,7 @@ CHECKS = {
     "grading_scheme": ("A grading scheme is turned on", "/settings"),
     "weights": ("Assignment groups are weighted", "/assignments"),
     "published": ("The course is published", ""),
+    "expected_times": ("Assignments due in the next two weeks say about how long they take (What's expected)", "/assignments"),
 }
 DEFAULT_ITEMS = [
     {"id": "syllabus", "title": "Post your syllabus", "help": "Course description, expectations, grading, and how to reach you.", "auto": "syllabus"},
@@ -89,8 +90,31 @@ def checks(client: CanvasClient, cid: int) -> dict:
                  "modules": any(m.get("published") for m in mods if isinstance(m, dict)),
                  "grading_scheme": bool(c.get("grading_standard_id")),
                  "weights": bool(c.get("apply_assignment_group_weights")),
-                 "published": c.get("workflow_state") == "available"},
+                 "published": c.get("workflow_state") == "available",
+                 "expected_times": _times_said(client, cid)},
     }
+
+
+def _times_said(client: CanvasClient, cid: int) -> bool:
+    """Every assignment due in the next two weeks has a What's expected time."""
+    from datetime import datetime, timedelta, timezone
+
+    from .expected import CARDS
+
+    try:
+        upcoming = client.get_all(f"/courses/{cid}/assignments", {"bucket": "upcoming"})
+    except (CanvasError, CanvasPermissionError):
+        return False
+    until = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
+    soon = [int(a["id"]) for a in upcoming if str(a.get("id", "")).isdigit() and a.get("published", True)
+            and a.get("due_at") and a["due_at"] <= until]
+    if not soon:
+        return True
+    try:
+        timed = {int(d.get("assignment_id") or 0) for d in _store().query(CARDS, "course_id", "==", cid) if d.get("minutes")}
+    except StoreError:
+        return False
+    return all(a in timed for a in soon)
 
 
 def progress(cid: int, items: list[dict], doc: dict) -> dict:

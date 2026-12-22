@@ -1,15 +1,26 @@
 {% extends "base.html" %}
-{% block title %}AI use disclosure · Insights{% endblock %}
+{% block title %}This assignment · Insights{% endblock %}
 {% block head %}<meta name="csrf-token" content="{{ csrf }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">
+<script src="{{ url_for('static', filename='expected.js') }}" defer></script>
 <script src="{{ url_for('static', filename='ai_disclosure.js') }}" defer></script>{% endblock %}
 {% block body %}
-{# Inside Canvas's assignment page (or its edit page). It sizes itself to
-   what it shows, and to nothing when the assignment doesn't ask for one. #}
+{# Inside Canvas's assignment page (or its edit page): What's expected
+   (expected.py) and the AI use disclosure (disclosures.py), each with its
+   own switch. The frame sizes itself to what they show together, and to
+   nothing when neither has anything to say. #}
+<div id="placement" class="placement">
+<section id="wx" class="wx" data-cid="{{ cid }}" data-aid="{{ aid }}" data-role="{{ role }}" data-edit="{{ '1' if edit else '' }}"
+      data-on="{{ '1' if wx else '' }}" data-unsaved="{{ '1' if unsaved else '' }}" aria-label="What's expected">
+  {% if unsaved and edit and role == 'teacher' and wx %}
+  <p class="aid-note">To say what's expected on this assignment, save it first, then come back to Edit.</p>
+  {% endif %}
+</section>
 <main id="aid" class="aid" data-cid="{{ cid }}" data-aid="{{ aid }}" data-role="{{ role }}" data-edit="{{ '1' if edit else '' }}"
       data-off="{{ '1' if off else '' }}" data-unsaved="{{ '1' if unsaved else '' }}">
   {% if unsaved and edit and role == 'teacher' and not off %}
   <p class="aid-note">To ask for an AI use disclosure on this assignment, save it first, then come back to Edit.</p>
   {% endif %}
 </main>
+</div>
 {% endblock %}

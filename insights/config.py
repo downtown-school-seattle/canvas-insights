@@ -170,6 +170,27 @@ class SchoolSettings:
     # get a reminder the next morning.
     ai_form: str = ""
     ai_reminders: bool = True
+    # What's expected (expected.py): teachers' tools and what students see,
+    # each off until someone turns it on; the school's instruction words as
+    # (word, other forms, meaning); the words that get a second look; and the
+    # differentiation tags that mean "clear, explicit directions".
+    expected_teachers: bool = False
+    expected_students: bool = False
+    expected_words: tuple[tuple[str, tuple[str, ...], str], ...] = (
+        ("Annotate", ("annotating", "annotations", "annotation", "annotated"),
+         "Write short notes as you read, about what you notice or wonder. Usually 1–2 a page, not every line."),
+        ("Summarize", ("summarizing", "summary", "summarise"),
+         "Say the main idea and the most important points in your own words, in a few sentences. Leave out details and your opinion."),
+        ("Analyze", ("analyzing", "analysis", "analyse"),
+         "Explain how or why something works, with a piece of evidence for each point. Two or three points is usually enough."),
+        ("Brief response", ("short response",), "3–5 sentences. One idea, said clearly."),
+        ("Discuss", ("discussion",), "Give more than one side, then say what you think and why."),
+        ("Proofread", ("proofreading",), "Read it once, slowly, for spelling, punctuation and missing words. Not a rewrite."),
+    )
+    expected_checks: tuple[str, ...] = ("everything", "all of it", "every detail", "every page", "every line",
+                                        "as much as you can", "as much as possible", "thoroughly", "in depth",
+                                        "in detail", "as needed", "be creative")
+    expected_tags: tuple[str, ...] = ()
     # Pages drawn in the new look (React) where one exists; each person can
     # still choose the classic look for themselves on Your settings.
     new_look: bool = True
