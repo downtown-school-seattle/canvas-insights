@@ -15,6 +15,7 @@ import { PanelSection, SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./records.css";
+import { appName } from "../../lib/boot";
 
 const LIST = "/api/records";
 const VIEWS = [["audit", "Graduation audit"], ["requests", "Course requests"], ["standing", "Academic standing"], ["setup", "Setup"]] as const;
@@ -27,7 +28,7 @@ export default function Records() {
   const { tab = "audit" } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  useEffect(() => { document.title = "Academic records · Insights"; remember("Academic records"); }, []);
+  useEffect(() => { document.title = `Academic records · ${appName()}`; remember("Academic records"); }, []);
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/records/${h}`, { replace: true }); }, [loc.hash, nav]);
   const cur = VIEWS.find((v) => v[0] === tab)?.[0] || "audit";
   return (

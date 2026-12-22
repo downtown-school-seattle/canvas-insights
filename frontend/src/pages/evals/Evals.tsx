@@ -17,6 +17,7 @@ import { Live, LIST, Results, lastDay, useTimes, EvTabs, Head } from "./parts";
 import { Questions, Review, ReviewPanel, ReviewWindow } from "./Review";
 import "./evals-classic.css";
 import "./evals.css";
+import { appName } from "../../lib/boot";
 
 export default function Evals() {
   const q = useQuery<any>({ queryKey: [LIST], staleTime: 30_000 });
@@ -24,7 +25,7 @@ export default function Evals() {
   const loc = useLocation();
   const nav = useNavigate();
   const [panel, , close] = usePanel();
-  useEffect(() => { document.title = "Course evaluations · Insights"; remember("Course evaluations"); }, []);
+  useEffect(() => { document.title = `Course evaluations · ${appName()}`; remember("Course evaluations"); }, []);
   // Links from before: #answer/x, #review/x, #teacher/Name.
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/evals/${h}`, { replace: true }); }, [loc.hash, nav]);
   // Keep the "answered" counts fresh while one of your courses is open.

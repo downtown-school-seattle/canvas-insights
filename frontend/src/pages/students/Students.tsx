@@ -17,6 +17,7 @@ import { DataTable, Hl } from "../../ui/table";
 import { TermStrip, useNotes } from "./TermStrip";
 import { NoteList } from "../../ui/notes";
 import "./students.css";
+import { appName } from "../../lib/boot";
 
 type ListData = { all: boolean; advising: boolean; students: { id: number; name: string; email?: string; class_of?: number; mine?: boolean }[] };
 
@@ -27,7 +28,7 @@ const day = (iso: string) => {
 
 export default function Students() {
   const { id } = useParams();
-  useEffect(() => { document.title = "Students · Insights"; remember("Students"); }, []);
+  useEffect(() => { document.title = `Students · ${appName()}`; remember("Students"); }, []);
   return id ? <Full id={id} /> : <List />;
 }
 

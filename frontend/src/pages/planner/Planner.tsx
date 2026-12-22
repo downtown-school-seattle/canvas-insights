@@ -20,6 +20,7 @@ import { PlanView } from "./Plan";
 import { LIST, fmt, when } from "./util";
 import "./planner-classic.css";
 import "./planner.css";
+import { appName } from "../../lib/boot";
 
 export default function Planner() {
   const q = useQuery<any>({ queryKey: [LIST], staleTime: 60_000 });
@@ -84,7 +85,7 @@ function Students({ base, tabs }: { base: any; tabs: React.ReactNode }) {
   const [busy, setBusy] = useState("");
   const d = q.data;
   const mine = useMemo(() => new Set<number>(d?.mine || []), [d]);
-  useEffect(() => { document.title = "4-year plans · Insights"; }, []);
+  useEffect(() => { document.title = `4-year plans · ${appName()}`; }, []);
   const actions = base.me.admin ? <Button busy={busy === "read" && "Reading every student… (a minute or two)"} onClick={async () => {
     setBusy("read");
     try {
@@ -162,7 +163,7 @@ function Samples({ base, tabs }: { base: any; tabs: React.ReactNode }) {
   const [entered, setEntered] = useState("10");
   const [cls, setCls] = useState(classFor(10));
   const [busy, setBusy] = useState(false);
-  useEffect(() => { document.title = "Sample plans · Insights"; }, []);
+  useEffect(() => { document.title = `Sample plans · ${appName()}`; }, []);
   return (
     <>
       <PageHead kicker={base.school || "4-year plan"} title="Sample plans" />
@@ -201,7 +202,7 @@ function Setup({ base, tabs }: { base: any; tabs: React.ReactNode }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   useUnsavedGuard(dirty);
-  useEffect(() => { document.title = "Planner setup · Insights"; }, []);
+  useEffect(() => { document.title = `Planner setup · ${appName()}`; }, []);
   const editList = <T,>(list: T[], put: (l: T[]) => void) => ({
     set: (i: number, patch: Partial<T>) => { put(list.map((x, n) => (n === i ? { ...x, ...patch } : x))); setDirty(true); },
     remove: (i: number) => { put(list.filter((_, n) => n !== i)); setDirty(true); },

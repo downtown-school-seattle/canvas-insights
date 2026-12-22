@@ -20,6 +20,7 @@ import { Answer, StudentColleges, StudentForms, StudentLetters, TeacherLetters }
 import { Builder, Questionnaires, Responses } from "./Questionnaires";
 import { Answers, CollegeEditor, LIST, RecTag, StageTag, copy, download, gradeYears, on, yearLabel } from "./shared";
 import "./counseling.css";
+import { appName } from "../../lib/boot";
 
 export default function Counseling() {
   const q = useQuery<any>({ queryKey: [LIST], refetchInterval: 90_000 });
@@ -27,7 +28,7 @@ export default function Counseling() {
   const loc = useLocation();
   const nav = useNavigate();
   const [panel, , close] = usePanel();
-  useEffect(() => { document.title = "College counseling · Insights"; remember("College counseling"); }, []);
+  useEffect(() => { document.title = `College counseling · ${appName()}`; remember("College counseling"); }, []);
   // Links from before: #student/123, #form/abc/edit, #letters.
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/counseling/${h}`, { replace: true }); }, [loc.hash, nav]);
   if (q.isPending) return <><PageHead kicker="College counseling" title="College counseling" /><Loading /></>;
@@ -136,7 +137,7 @@ function StudentPanel({ base, id, onClose }: { base: any; id: string; onClose: (
 function StudentPage({ base, id }: { base: any; id: string }) {
   const q = useStudent(id);
   const s = q.data;
-  useEffect(() => { if (s) document.title = `${s.name} · Insights`; }, [s]);
+  useEffect(() => { if (s) document.title = `${s.name} · ${appName()}`; }, [s]);
   return (
     <>
       <PageHead kicker={s ? [s.class_of ? `Class of ${s.class_of}` : "", s.email].filter(Boolean).join(", ") : "College counseling"} title={s?.name || "Loading…"}

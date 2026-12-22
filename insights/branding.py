@@ -113,6 +113,12 @@ def darken(hex_color: str, amount: float) -> str:
     return _hex((r + (base[0] - r) * amount, g + (base[1] - g) * amount, b + (base[2] - b) * amount))
 
 
+def deepen(hex_color: str, amount: float) -> str:
+    """Towards black, for headings and text on the colour's own wash."""
+    r, g, b = _rgb(hex_color)
+    return _hex((r * (1 - amount), g * (1 - amount), b * (1 - amount)))
+
+
 def color() -> str:
     try:
         return ss.school().brand_color or ""
@@ -361,8 +367,11 @@ def theme():
     css = "/* No school color set: Insights' own colors. */\n"
     if c:
         light = lighten(c, 0.55)
-        dark = (f"--ink: {light}; --ink-strong: {lighten(c, 0.7)}; --ink-wash: {darken(c, 0.72)}; --brand: {light};")
-        css = (f":root, .app, .cmap {{ --ink: {c}; --ink-wash: {wash(c)}; --brand: {c}; }}\n"
+        # Every shade of the ink, so nothing stays Insights blue beside the school's colour.
+        dark = (f"--ink: {light}; --ink-strong: {lighten(c, 0.7)}; --ink-wash: {darken(c, 0.72)}; "
+                f"--ink-line: {darken(light, 0.62)}; --brand: {light};")
+        css = (f":root, .app, .cmap {{ --ink: {c}; --ink-strong: {deepen(c, 0.3)}; --ink-wash: {wash(c)}; "
+               f"--ink-line: {wash(c, 0.28)}; --brand: {c}; --brand-day: {c}; --brand-night: {light}; }}\n"
                ".app { border-top: 4px solid var(--brand); }\n"
                f"html[data-theme=\"dark\"], html[data-theme=\"dark\"] .app, html[data-theme=\"dark\"] .cmap {{ {dark} }}\n"
                f"@media (prefers-color-scheme: dark) {{ html[data-theme=\"system\"], html[data-theme=\"system\"] .app,"

@@ -15,6 +15,7 @@ import { toast } from "../../ui/toast";
 import { useConfirm } from "../../ui/overlay";
 import { NoteList, type Note } from "../../ui/notes";
 import "./meetings.css";
+import { appName } from "../../lib/boot";
 
 const KEY = ["/api/meetings"];
 type Reason = { source: string; text: string; ref: string };
@@ -30,7 +31,7 @@ const shortDate = (d: string) => d ? new Date(d + "T12:00:00").toLocaleDateStrin
 export default function Meetings() {
   const q = useQuery<any>({ queryKey: KEY, refetchInterval: 60_000 });
   const [pastId, setPastId] = useState<string | null>(null);
-  useEffect(() => { document.title = "Support meetings · Insights"; remember("Support meetings"); }, []);
+  useEffect(() => { document.title = `Support meetings · ${appName()}`; remember("Support meetings"); }, []);
   if (q.isPending) return <><PageHead kicker="Student support" title="Support meetings" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Student support" title="Support meetings" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;

@@ -5,7 +5,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import { boot } from "../../lib/boot";
+import { boot, appName } from "../../lib/boot";
 import { MAC, shortDate } from "../../lib/time";
 import { AppLink, } from "../../shell/Shell";
 import { remember } from "../../shell/Find";
@@ -50,7 +50,7 @@ export default function Home() {
   const timesAsked = useRef(false);
   const first = (boot().user.name || "").split(" ")[0];
 
-  useEffect(() => { document.title = "Home · Insights"; remember("Home"); }, []);
+  useEffect(() => { document.title = `Home · ${appName()}`; remember("Home"); }, []);
   useEffect(() => { q.data?.items.forEach((i) => { if (i.new) newOnes.current.add(i.sig); }); }, [q.data]);
 
   // Then, quietly, check what teachers approved against Canvas and fresh reads that might add cards.
@@ -73,7 +73,7 @@ export default function Home() {
     api("/api/periods/read", {}).then((o: any) => { if (o?.read) qc.invalidateQueries({ queryKey: KEY }); }).catch(() => {});
   }, [q.data, qc]);
 
-  if (q.isPending) return <><PageHead kicker={boot().school} title={first ? `Hi, ${first}` : "Insights"} /><Loading /></>;
+  if (q.isPending) return <><PageHead kicker={boot().school} title={first ? `Hi, ${first}` : appName()} /><Loading /></>;
   if (q.error) return <><PageHead title="Home" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data!;
   const id = (i: Item) => `${i.key}|${i.sig}`;
@@ -109,7 +109,7 @@ export default function Home() {
 
   return (
     <div className="hm">
-      <PageHead kicker={boot().school} title={first ? `Hi, ${first}` : "Insights"} />
+      <PageHead kicker={boot().school} title={first ? `Hi, ${first}` : appName()} />
       <div className="hm-today" role="status">
         <span className="hm-date">{date}</span>
         {dueToday ? <Tag tone="amber">{dueToday} due today{items.some((i) => i.due && i.due < d.today) ? " or before" : ""}</Tag> : null}
@@ -128,7 +128,7 @@ export default function Home() {
 
       {d.guide && !guideGone ? (
         <section className="hm-guide" aria-labelledby="hmGuide">
-          <h2 id="hmGuide" className="u-section-h">New to Insights?</h2>
+          <h2 id="hmGuide" className="u-section-h">New to {appName()}?</h2>
           <ul>
             {(d.me.student ? [
               ["Anything a teacher, advisor or counselor needs from you", " shows up under Waiting for you."],

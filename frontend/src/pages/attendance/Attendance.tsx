@@ -15,6 +15,7 @@ import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./attendance.css";
+import { appName } from "../../lib/boot";
 
 const LIST = "/api/class-attendance";
 const WHAT: Record<string, string> = { email: "Student's email", name: "Student's name", first: "First name", last: "Last name",
@@ -32,7 +33,7 @@ export default function Attendance() {
   const loc = useLocation();
   const nav = useNavigate();
   const [panel, , close] = usePanel();
-  useEffect(() => { document.title = "Class attendance · Insights"; remember("Class attendance"); }, []);
+  useEffect(() => { document.title = `Class attendance · ${appName()}`; remember("Class attendance"); }, []);
   useEffect(() => {
     const h = loc.hash.slice(1);
     if (!h) return;

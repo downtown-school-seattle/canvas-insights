@@ -10,12 +10,13 @@ import { Button, Check, Labelled, Loading, Notice, PageHead, Sheet, Tag, TextAre
 import { useConfirm } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
 import "./catalog.css";
+import { appName } from "../../lib/boot";
 
 const KEY = "/api/catalog";
 
 export default function Catalog() {
   const q = useQuery<any>({ queryKey: [KEY] });
-  useEffect(() => { document.title = "Course catalog · Insights"; remember("Course catalog"); }, []);
+  useEffect(() => { document.title = `Course catalog · ${appName()}`; remember("Course catalog"); }, []);
   return (
     <>
       <PageHead kicker="Course catalog" title="Course catalog" actions={<a className="u-btn primary" href="/catalog/view" target="_blank" rel="noopener">Open the catalog</a>} />

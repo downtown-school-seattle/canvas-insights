@@ -21,6 +21,7 @@ import { toast } from "../../ui/toast";
 import { CanvasChanges } from "../requests/Panels";
 import { Kind, addDays, clock, day, safeUrl } from "../requests/util";
 import "./recovery.css";
+import { appName } from "../../lib/boot";
 
 const LIST = "/api/recovery";
 const DECISIONS = [["required", "Required"], ["modified", "Modified"], ["excused", "Excused"], ["done", "Already done"]] as const;
@@ -39,7 +40,7 @@ export default function Recovery() {
   const loc = useLocation();
   const nav = useNavigate();
   const [panel, , close] = usePanel();
-  useEffect(() => { document.title = "Work recovery · Insights"; remember("Work recovery"); }, []);
+  useEffect(() => { document.title = `Work recovery · ${appName()}`; remember("Work recovery"); }, []);
   // Links from before: #plan/abc, #all, #new.
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/recovery/${h}`, { replace: true }); }, [loc.hash, nav]);
   if (q.isPending) return <><PageHead kicker="Work recovery" title="Work recovery" /><Loading /></>;
@@ -158,7 +159,7 @@ function PlanPanel({ id, onClose }: { id: string; onClose: () => void }) {
 function PlanPage({ id, tabs }: { id: string; tabs: [string, string][] }) {
   const q = usePlan(id);
   const p = q.data;
-  useEffect(() => { if (p) document.title = `${p.relation === "student" ? "Your work recovery plan" : p.student_name} · Insights`; }, [p]);
+  useEffect(() => { if (p) document.title = `${p.relation === "student" ? "Your work recovery plan" : p.student_name} · ${appName()}`; }, [p]);
   const back = p?.relation === "coordinator" ? "/recovery/all" : p?.relation === "teacher" || p?.relation === "advisor" ? "/recovery/teaching" : null;
   return (
     <>

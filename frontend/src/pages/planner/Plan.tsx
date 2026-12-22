@@ -13,6 +13,7 @@ import { useConfirm } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
 import { NextYear } from "./NextYear";
 import { LIST, OTHER_LABEL, coreIds, credits, flowPlan, fmt, isGoa, nameOf, planCourse, reqName, subjClass, summerLabel, when } from "./util";
+import { appName } from "../../lib/boot";
 
 export const planKey = (id: string | number) => `/api/planner/students/${encodeURIComponent(String(id))}`;
 
@@ -45,7 +46,7 @@ export function PlanView({ base, id, tabs }: { base: any; id: string; tabs?: Rea
   const initial = base.plan && String(base.plan.student.id) === String(id) ? base.plan : undefined;
   const q = useQuery<any>({ queryKey: [planKey(id)], initialData: initial, staleTime: 30_000 });
   const p = q.data;
-  useEffect(() => { if (p) document.title = `${p.can.plan && !p.can.sample ? "Your 4-year plan" : p.student.name} · Insights`; }, [p]);
+  useEffect(() => { if (p) document.title = `${p.can.plan && !p.can.sample ? "Your 4-year plan" : p.student.name} · ${appName()}`; }, [p]);
   if (q.isPending) return <><PageHead kicker="4-year plan" title="Loading…" />{tabs}<Loading label="Loading the plan…" /></>;
   if (q.error) return <><PageHead kicker="4-year plan" title="4-year plan" />{tabs}<Notice tone="error">{(q.error as Error).message}</Notice></>;
   return <Plan base={base} p={p} tabs={tabs} />;

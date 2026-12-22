@@ -19,12 +19,13 @@ import { AbsencePanel, ChangePanel } from "./Panels";
 import { AbsenceForm, BookingForm, ChangeForm } from "./Forms";
 import { BookingBadge, CHANGE_CLASS, CHANGE_STATUS, CourseBadge, MeCtx, addDays, bookingTime, dates, day, localDue, plural, todayIn, useMe, type Me } from "./util";
 import "./requests.css";
+import { appName } from "../../lib/boot";
 
 export const LISTS = ["/api/requests"];
 
 export default function Requests() {
   const q = useQuery<Me>({ queryKey: ["/api/requests/me"], staleTime: 120_000 });
-  useEffect(() => { document.title = "Requests · Insights"; remember("Requests"); }, []);
+  useEffect(() => { document.title = `Requests · ${appName()}`; remember("Requests"); }, []);
   if (q.isPending) return <><PageHead title="Requests" /><Loading label="Loading your courses from Canvas…" /></>;
   if (q.error) return <><PageHead title="Requests" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   return <MeCtx.Provider value={q.data!}><Frame /></MeCtx.Provider>;

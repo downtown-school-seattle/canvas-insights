@@ -12,6 +12,7 @@ import { Button, Loading, Notice, NumberInput, PageHead, Select, Sheet, Tag, Tex
 import { PanelSection, SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { toast } from "../../ui/toast";
 import "./workload.css";
+import { appName } from "../../lib/boot";
 
 const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const addDays = (d: string, n: number) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -25,7 +26,7 @@ export default function Workload() {
   const [panel, open, close] = usePanel();
   const [reading, setReading] = useState(false);
   const tried = useRef(false);
-  useEffect(() => { document.title = "Test & project calendar · Insights"; remember("Test & project calendar"); }, []);
+  useEffect(() => { document.title = `Test & project calendar · ${appName()}`; remember("Test & project calendar"); }, []);
   const read = async (quiet: boolean) => {
     setReading(true);
     try { await api("/api/workload/read", quiet ? { if_stale: true } : {}); await qc.invalidateQueries({ predicate: (x) => String(x.queryKey[0]).startsWith("/api/workload") }); if (!quiet) toast("Read from Canvas."); }

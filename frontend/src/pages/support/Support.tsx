@@ -22,6 +22,7 @@ import { Reports } from "./Reports";
 import { Tags, changeTag, useCatalog } from "./Tags";
 import "../course/course.css";
 import "./support.css";
+import { appName } from "../../lib/boot";
 
 export type SupportData = {
   generated_at: string; school?: { timezone: string }; canvas_url: string; course_count: number; term_course_count: number; term: string;
@@ -42,7 +43,7 @@ export default function Support() {
   const nav = useNavigate();
   const [panel, , close] = usePanel();
   const sub = loc.pathname.replace(/^\/support\/?/, "").split("/")[0] || "students";
-  useEffect(() => { document.title = "Student support · Insights"; remember("Student support"); }, []);
+  useEffect(() => { document.title = `Student support · ${appName()}`; remember("Student support"); }, []);
   // Links from before (#student=123, #tags, #reports).
   useEffect(() => {
     const h = loc.hash.slice(1);

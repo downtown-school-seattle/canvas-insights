@@ -13,6 +13,7 @@ import { useConfirm } from "../../ui/overlay";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./rollover.css";
+import { appName } from "../../lib/boot";
 
 const STATE: Record<string, [string, "amber" | "green" | "red" | undefined]> = {
   empty: ["Empty", "amber"], failed: ["Copy failed", "red"], copying: ["Copying", "amber"],
@@ -27,7 +28,7 @@ export default function Rollover() {
   const mine = tab === "mine";
   const key = `/api/rollover?${new URLSearchParams({ ...(year ? { year } : {}), ...(mine ? { view: "mine" } : {}) })}`;
   const q = useQuery<any>({ queryKey: [key], placeholderData: keepPreviousData });
-  useEffect(() => { document.title = "Course rollover · Insights"; remember("Course rollover"); }, []);
+  useEffect(() => { document.title = `Course rollover · ${appName()}`; remember("Course rollover"); }, []);
   const d = q.data;
   const yr = d?.year || "";
   return (

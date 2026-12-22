@@ -70,7 +70,7 @@
 .bb-page .group-head .fold { margin-left: auto; padding: 2px 8px; }
 .bb-page .fold-all { display: inline-flex; gap: 4px; }
 .bb-page .control.small { font-size: var(--fs-sm); padding: 4px 10px; }
-.bb-page .plan-rows .kind.k-new { flex: 0 0 auto; background: #e6f1fb; color: #1d4f8a; }
+.bb-page .plan-rows .kind.k-new { flex: 0 0 auto; background: var(--ink-wash); color: var(--ink-strong); }
 .bb-page .problem-group { margin: 6px 0; }
 .bb-page .problem-group summary { cursor: pointer; font-weight: 600; }
 .bb-page .blackbaud .filters .search input, .bb-page #plan .filters .search input { width: 18em; max-width: 100%; }

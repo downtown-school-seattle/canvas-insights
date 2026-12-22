@@ -2,6 +2,8 @@
 
 import base64
 
+from pathlib import Path
+
 import pytest
 
 from insights import branding, settings_store
@@ -125,6 +127,11 @@ def test_the_color_restyles_pages_documents_and_emails(admin, cmap_app):
     theme = next(x for x in page.split('"') if x.startswith("/school/theme.css"))
     css = admin.get(theme).get_data(as_text=True)
     assert "--ink: #7a1f2b" in css and "--ink-wash:" in css
+    # Every shade follows the school colour, in light and dark, so nothing stays Insights blue.
+    light, dark = css.split("\n")[0], css.split("\n")[2]
+    for part in (light, dark):
+        assert "--ink-strong:" in part and "--ink-line:" in part
+    assert "#163a69" not in css and "#c4d3ea" not in css
     admin.post("/api/settings/logo", {"data": b64(PNG)})
     with cmap_app.test_request_context():
         branding.forget()
@@ -198,3 +205,12 @@ def test_the_setup_check_result_counts(admin):
     admin.get("/api/setup/check")
     by = {s["key"]: s for s in admin.get("/api/setup/steps").get_json()["steps"]}
     assert "done" in by["check"]
+
+
+def test_the_schools_name_for_insights_names_pages(admin, cmap_app):
+    from insights import spa
+
+    assert admin.post("/api/settings/admins", {"values": {"menu_label": "Compass"}}).status_code == 200
+    with cmap_app.test_request_context():
+        assert spa._app_name() == "Compass"
+    assert "{{ app_name or 'Insights' }}</title>" in (Path(spa.__file__).parent / "templates" / "spa.html").read_text()

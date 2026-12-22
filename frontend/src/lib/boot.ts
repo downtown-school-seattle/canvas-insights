@@ -52,3 +52,8 @@ export function boot(): Boot {
 export function setBoot(b: Boot) {
   cached = b;
 }
+
+/** What the school calls Insights (Settings → Insights admins), for titles and the wordmark. */
+export function appName(): string {
+  return boot().brand?.name || "Insights";
+}

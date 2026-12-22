@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../lib/api";
-import { boot } from "../../lib/boot";
+import { boot, appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Button, Field, Loading, Notice, PageHead, Select, Sheet, TextInput, plural } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
@@ -23,7 +23,7 @@ export default function CanvasTools() {
   const cur = tab === "access" ? "access" : "checkup";
   const loc = useLocation();
   const nav = useNavigate();
-  useEffect(() => { document.title = "Canvas tools · Insights"; remember("Canvas tools"); }, []);
+  useEffect(() => { document.title = `Canvas tools · ${appName()}`; remember("Canvas tools"); }, []);
   // Links from before: /canvas#access.
   useEffect(() => { const h = loc.hash.slice(1); if (h === "access" || h === "checkup") nav(`/canvas/${h}`, { replace: true }); }, [loc.hash, nav]);
   return (

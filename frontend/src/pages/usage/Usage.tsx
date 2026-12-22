@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { remember } from "../../shell/Find";
 import { Loading, Notice, PageHead, Sheet } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
+import { appName } from "../../lib/boot";
 
 const AREAS: Record<string, string> = { recovery: "Work recovery", requests: "Requests", eap: "Academic support", counseling: "College counseling", planner: "4-year plan", summary: "Summary email" };
 
@@ -19,7 +20,7 @@ function weekLabel(w: string) {  // "2026-W49" -> "Nov 30"
 export default function Usage() {
   const q = useQuery<any>({ queryKey: ["/api/usage"] });
   const [role, setRole] = useState<"staff" | "student">("staff");
-  useEffect(() => { document.title = "Usage · Insights"; remember("Usage"); }, []);
+  useEffect(() => { document.title = `Usage · ${appName()}`; remember("Usage"); }, []);
   if (q.isPending) return <><PageHead title="Usage" /><Loading /></>;
   if (q.error) return <><PageHead title="Usage" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;
