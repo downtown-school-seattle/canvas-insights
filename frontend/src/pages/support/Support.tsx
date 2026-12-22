@@ -4,6 +4,7 @@
 // differentiation tags. Then the tags across the school, and report card
 // readiness. As the classic page (support.js).
 
+import { StudentLead, Who } from "../../ui/mark";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -114,7 +115,7 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
         <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => (s.flags.length ? "u-edge-red" : undefined)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)}
           findText={(s) => `${s.name} ${s.tags.join(" ")}`} findLabel="Search students or tags" noun={["student", "students"]} empty="No students match."
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <><Hl>{s.name}</Hl><span className="u-fine" style={{ display: "block" }}>{plural(s.course_count, "course")}</span></> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.flags.length ? "red" : undefined} toneLabel="flagged"><Hl>{s.name}</Hl><span className="u-fine" style={{ display: "block" }}>{plural(s.course_count, "course")}</span></Who> },
             { key: "tags", label: "Tags", render: (s) => <span className="dtags">{s.tags.slice(0, s.tags.length > 3 ? 2 : 3).map((x) => <button key={x} type="button" className="dtag" title={`${x}: show only these students`} onClick={(e) => { e.stopPropagation(); setTag(x); }}>{x}</button>)}{s.tags.length > 3 ? <span className="dtag more" title={s.tags.slice(2).join("\n")}>+{s.tags.length - 2} more</span> : null}</span> },
             { key: "grade", label: "Lowest grade", num: true, sort: (s) => (s.lowest_grade === null ? 999 : s.lowest_grade), render: (s) => <><span className={s.lowest_grade !== null && s.lowest_grade < t.low_grade ? "co-hot" : ""}>{pct(s.lowest_grade)}</span>{s.lowest_course ? <span className="u-fine" style={{ display: "block" }}>{s.lowest_course}</span> : null}</> },
             { key: "missing", label: `Missing, ${t.window_days} days`, num: true, sort: (s) => s.recent_missing * 1000 + s.missing, render: (s) => <span className={s.recent_missing >= t.missing ? "co-hot" : s.recent_missing ? "" : "u-muted"}>{s.recent_missing}</span> },
@@ -141,7 +142,7 @@ function StudentPanel({ id, d, date, onClose }: { id: string; d: SupportData; da
   const flaggedCourses = s.courses.filter((c: any) => c.flags.length).length;
   const sg = (cid: number, aid: number) => safeUrl(d.canvas_url) ? `${d.canvas_url}/courses/${cid}/gradebook/speed_grader?assignment_id=${aid}&student_id=${s.student_id}` : null;
   return (
-    <SidePanel wide kicker={s.tags.length ? s.tags.join(", ") : "Student support"} title={s.name} onClose={onClose} {...nav}>
+    <SidePanel wide lead={<StudentLead sid={s.student_id} name={s.name} tone={s.flags?.length ? "red" : undefined} read={false} />} kicker={s.tags.length ? s.tags.join(", ") : "Student support"} title={s.name} onClose={onClose} {...nav}>
       <p className="sp-lede">{flaggedCourses ? <><strong className="co-attn">Flags in {flaggedCourses} of {plural(s.course_count, "course")}</strong>. Lowest grade {pct(s.lowest_grade)}{s.lowest_course ? ` in ${s.lowest_course}` : ""}; {plural(s.recent_missing, "assignment")} missing in the last {t.window_days} days.</>
         : <>No flags in any of {plural(s.course_count, "course")}. Lowest grade {pct(s.lowest_grade)}{s.lowest_course ? ` in ${s.lowest_course}` : ""}.</>}</p>
       <div className="sp-courses">

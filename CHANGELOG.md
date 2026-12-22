@@ -9,6 +9,19 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Design: the year ribbon and students' marks.** A strip of the school
+  year's weeks sits under the menu bar on every page: each week shaded by
+  how many summatives fall in it (every course for staff, a student's own
+  for a student), with terms, breaks, exam weeks, events and today marked.
+  Point at a week to see it; staff click one to open the Test & project
+  calendar there. Insights admins mark breaks, exams and events under
+  Settings, Dates on the year ribbon; terms come from Canvas when Insights
+  reads it as someone who can see them. On a phone the ribbon says where
+  the year is in words. Students now have the same mark everywhere they're
+  listed: their initials, ringed red when flagged and amber when on a plan,
+  and in Student support's side panel a small line of their term so far
+  once it has been read. *(Hudson)*
+
 - **Design: clearer pages.** Two typefaces, each with a job: a serif with
   optical sizes for page titles and the names of students, courses and
   colleges, and a sans with figures that line up for everything else, so

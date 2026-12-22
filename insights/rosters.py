@@ -389,10 +389,14 @@ def _blackbaud_classes(r: bb.Reader, year: str, cfg: dict, today: date) -> dict:
 
 
 def canvas_terms(client: CanvasClient) -> list[dict]:
+    from .year import keep_terms
+
     body = client.get(f"/accounts/{_account()}/terms", {"per_page": 100}) or {}
-    return [{"id": t["id"], "name": t.get("name") or "", "sis_id": t.get("sis_term_id") or "",
-             "start": str(t.get("start_at") or "")[:10], "end": str(t.get("end_at") or "")[:10]}
-            for t in body.get("enrollment_terms") or [] if t.get("id")]
+    terms = [{"id": t["id"], "name": t.get("name") or "", "sis_id": t.get("sis_term_id") or "",
+              "start": str(t.get("start_at") or "")[:10], "end": str(t.get("end_at") or "")[:10]}
+             for t in body.get("enrollment_terms") or [] if t.get("id")]
+    keep_terms(terms)  # for the year ribbon
+    return terms
 
 
 def blueprint_courses(client: CanvasClient) -> list[dict]:

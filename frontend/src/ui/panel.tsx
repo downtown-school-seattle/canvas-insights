@@ -39,8 +39,10 @@ export function WithPanel({ panel, children }: { panel: ReactNode; children: Rea
   return <div className={cx("u-with-panel", !!panel && "open", wide && "wide")}>{<div style={{ minWidth: 0 }}>{children}</div>}{panel}</div>;
 }
 
-export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNext, label, wide }: {
+export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNext, label, wide, lead }: {
   title: ReactNode; kicker?: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode;
+  /** Shown before the title: a student's mark, say. */
+  lead?: ReactNode;
   onPrev?: () => void; onNext?: () => void; label?: string;
   /** More room, for something with a chart (a student's profile). */
   wide?: boolean;
@@ -59,6 +61,7 @@ export function SidePanel({ title, kicker, onClose, children, foot, onPrev, onNe
 
   const head = (Title: (p: { children: ReactNode }) => ReactNode) => (
     <div className="u-panel-head">
+      {lead ? <div className="u-panel-lead">{lead}</div> : null}
       <div className="u-grow">
         {kicker ? <p className="u-kicker">{kicker}</p> : null}
         <Title>{title}</Title>

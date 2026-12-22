@@ -12,6 +12,7 @@ import { Button } from "../ui/basics";
 import * as I from "../ui/icons";
 import { Menu, Popover, Tip, type MenuItem } from "../ui/overlay";
 import { toast } from "../ui/toast";
+import { YearRibbon } from "./YearRibbon";
 import { Find } from "./Find";
 import { GuidePanel } from "./guides";
 
@@ -190,6 +191,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Me />
         </div>
       </nav>
+      <YearRibbon />
       <main id="main" className="u-main wide" tabIndex={-1}>{children}</main>
       <nav className="u-tabbar" aria-label="Insights shortcuts">
         <AppLink href="/home" aria-current={current === "home" ? "page" : undefined}><I.Home />Home</AppLink>

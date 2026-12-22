@@ -3,6 +3,7 @@
 // letter requests; counselors see it all, with any student beside the list.
 // As the classic page (counseling.js).
 
+import { Who } from "../../ui/mark";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -99,7 +100,7 @@ function Caseload({ base }: { base: any }) {
         empty={d.students.length ? "Nothing matches." : "No students yet. They appear once the 4-year planner has read every student from Canvas, or as students open College counseling."}
         tools={<Select auto aria-label="Class year" value={year} onChange={setCls} options={[["all", "Every class year"], ...d.years.map((y: number) => [String(y), yearLabel(base, y)] as [string, string])]} />}
         columns={[
-          { key: "name", label: "Student", rowHeader: true, sort: (s: any) => s.name, render: (s: any) => <><Hl>{s.name}</Hl>{year === "all" && s.class_of ? <span className="u-fine"> {s.class_of}</span> : null}</> },
+          { key: "name", label: "Student", rowHeader: true, sort: (s: any) => s.name, render: (s: any) => <Who name={s.name} tone={undefined}><Hl>{s.name}</Hl>{year === "all" && s.class_of ? <span className="u-fine"> {s.class_of}</span> : null}</Who> },
           ...(forms ? [{ key: "forms", label: "Questionnaires", sort: (s: any) => s.progress.forms_done - s.progress.forms_open,
             render: (s: any) => s.progress.forms_open ? <span className={s.progress.forms_done < s.progress.forms_open ? "cc-hot" : ""}>{s.progress.forms_done} of {s.progress.forms_open}</span> : <span className="u-muted">–</span> }] : []),
           ...(letters ? [{ key: "recs", label: "Letters", sort: (s: any) => s.progress.recs_writing, render: (s: any) => {

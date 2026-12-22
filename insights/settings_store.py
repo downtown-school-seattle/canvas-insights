@@ -19,7 +19,7 @@ import json
 import re
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from flask import current_app, g, session
 
@@ -404,6 +404,32 @@ def _pattern(groups: int | None = None, allow_empty: bool = True):
     return check
 
 
+MARK_KINDS = ("break", "exams", "event")
+
+
+def _marks(v):
+    """Dates on the year ribbon: [{name, kind, start, end}], start on or before end."""
+    if not isinstance(v, list):
+        raise Invalid("should be a list of dates")
+    out = []
+    for row in v[:60]:
+        if not isinstance(row, dict):
+            raise Invalid("should be a list of dates")
+        name = _text(row.get("name"), 80)
+        kind = row.get("kind") if row.get("kind") in MARK_KINDS else "event"
+        start, end = _text(row.get("start"), 10), _text(row.get("end") or row.get("start"), 10)
+        if not name and not start:
+            continue
+        try:
+            a, b = date.fromisoformat(start), date.fromisoformat(end)
+        except ValueError:
+            raise Invalid(f"“{name or 'A date'}” needs a start date")
+        if b < a:
+            raise Invalid(f"“{name}” ends before it starts")
+        out.append({"name": name or "Marked", "kind": kind, "start": a.isoformat(), "end": b.isoformat()})
+    return sorted(out, key=lambda r: r["start"])
+
+
 def _times(v):
     if not isinstance(v, list):
         raise Invalid("should be a list of times")
@@ -544,6 +570,9 @@ FIELDS: dict[str, Field] = {
     "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
     "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
     "new_look": Field("admins", "The new look", _bool),
+    "year_marks": Field("admins", "Dates on the year ribbon", _marks,
+                        lambda v: tuple((r["name"], r["kind"], r["start"], r["end"]) for r in _marks(v)),
+                        lambda v: [{"name": n, "kind": k, "start": s, "end": e} for n, k, s, e in v]),
     "student_messages": Field("admins", "Messages and calendar invites to students", _bool),
     "first_notice": Field("admins", "First messages to teachers", _choice("now", "digest")),
     "canvas_link": Field("admins", "Insights' link in Canvas", lambda v: _canvas_link(v)),

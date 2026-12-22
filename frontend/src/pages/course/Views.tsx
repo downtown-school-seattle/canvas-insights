@@ -1,6 +1,7 @@
 // The course view's other views: grading, missing work, blind spots and
 // report card readiness, as on the classic page.
 
+import { Who } from "../../ui/mark";
 import { useStored } from "../../lib/state";
 import { Check, Figure, Figures, Notice, Select, Sheet } from "../../ui/basics";
 import { usePanel } from "../../ui/panel";
@@ -69,8 +70,8 @@ export function Missing() {
           tools={<Check checked={all} onChange={setAll}>Include students with nothing missing or late</Check>}
           empty={`Nothing missing or late${inTagText(c)} for these students.`}
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (r) => r.name, render: (r) => <><Hl>{r.name}</Hl>{r.flagged ? <span className="flag" style={{ marginLeft: 6 }}>Flagged</span> : null}
-              {r.sections.length ? <span className="u-fine" style={{ display: "block" }}>{r.sections.join(", ")}</span> : null}<DiffTags keys={r.diff_tags} limit={2} /></> },
+            { key: "name", label: "Student", rowHeader: true, sort: (r) => r.name, render: (r) => <Who name={r.name} tone={r.flagged ? "red" : undefined}><Hl>{r.name}</Hl>{r.flagged ? <span className="flag" style={{ marginLeft: 6 }}>Flagged</span> : null}
+              {r.sections.length ? <span className="u-fine" style={{ display: "block" }}>{r.sections.join(", ")}</span> : null}<DiffTags keys={r.diff_tags} limit={2} /></Who> },
             { key: "recent", label: `Missing, last ${s.window_days} days`, num: true, sort: (r) => r.recent_missing, render: (r) => <span className={r.flagged ? "co-hot" : r.recent_missing ? "" : "u-muted"}>{r.recent_missing}</span> },
             { key: "missing", label: "Missing, all", num: true, sort: (r) => r.missing, render: (r) => <span className={r.missing ? "" : "u-muted"}>{r.missing}</span> },
             { key: "late", label: "Late", num: true, sort: (r) => r.late, render: (r) => <span className={r.late ? "" : "u-muted"}>{r.late}</span> },

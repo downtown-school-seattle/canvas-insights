@@ -3,6 +3,7 @@
 // from what Canvas lists; students tick off what's done. A plan opens
 // beside the list, or on its own page. As the classic page (recovery.js).
 
+import { Who } from "../../ui/mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
@@ -74,8 +75,8 @@ export default function Recovery() {
 
 function columns(extra?: (p: any) => React.ReactNode) {
   return [
-    { key: "student", label: "Student", rowHeader: true, sort: (p: any) => p.student_name, render: (p: any) => <><Hl>{p.student_name}</Hl>
-      <span className="u-fine rc-sub"><KindTag k={p.kind} /> {when(p)}{p.class_of ? `, class of ${p.class_of}` : ""}</span>{extra ? extra(p) : null}</> },
+    { key: "student", label: "Student", rowHeader: true, sort: (p: any) => p.student_name, render: (p: any) => <Who name={p.student_name} tone={p.filled < p.courses ? "amber" : "green"}><Hl>{p.student_name}</Hl>
+      <span className="u-fine rc-sub"><KindTag k={p.kind} /> {when(p)}{p.class_of ? `, class of ${p.class_of}` : ""}</span>{extra ? extra(p) : null}</Who> },
     { key: "classes", label: "Classes filled in", sort: (p: any) => (p.courses ? p.filled / p.courses : 0), render: (p: any) => <Progress value={p.filled} max={p.courses} label={`${p.filled} of ${plural(p.courses, "class", "classes")} filled in`} /> },
     { key: "student_done", label: "Done by the student", sort: (p: any) => (p.items_to_do ? p.items_done / p.items_to_do : -1),
       render: (p: any) => p.items_to_do ? <Progress value={p.items_done} max={p.items_to_do} label={`${p.items_done} of ${p.items_to_do} done`} /> : <span className="u-muted u-small">{p.status === "closed" ? "Closed" : "Nothing yet"}</span> },

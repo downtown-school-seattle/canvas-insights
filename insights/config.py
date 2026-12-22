@@ -171,6 +171,10 @@ class SchoolSettings:
     # Pages drawn in the new look (React) where one exists; each person can
     # still choose the classic look for themselves on Your settings.
     new_look: bool = True
+    # Dates marked on the year ribbon at the top of every page: breaks,
+    # exam weeks and school events, as (name, kind, start, end) with ISO
+    # dates and kind "break", "exams" or "event".
+    year_marks: tuple[tuple[str, str, str, str], ...] = ()
     # Canvas courses that don't make a student current: one that never ends
     # (a Health or advisory course students stay in after they leave).
     not_current_courses: tuple[int, ...] = ()

@@ -37,7 +37,7 @@ if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 }
 
-export function AutoSave({ area, values }: { area: string; values: unknown }) {
+export function AutoSave({ area, values, onSaved }: { area: string; values: unknown; onSaved?: () => void }) {
   const merge = useMerge();
   const sig = JSON.stringify(values);
   const last = useRef(sig);
@@ -58,6 +58,7 @@ export function AutoSave({ area, values }: { area: string; values: unknown }) {
       const out = await api<any>(`/api/settings/${area}`, { values: v }, { keepalive: now });
       last.current = s;
       merge(out);
+      onSaved?.();
       setMsg({ text: out.changed?.length ? `Saved: ${out.changed.join(", ")}.` : "Saved.", tone: "ok" });
     } catch (e) {
       setMsg({ text: `${(e as Error).message.replace(/([^.!?])$/, "$1.")} Change it to try again.`, tone: "error" });

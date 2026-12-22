@@ -3,6 +3,7 @@
 // back on track. A plan opens beside the list or on its own page. As the
 // classic page (eap.js).
 
+import { Who } from "../../ui/mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
@@ -65,7 +66,7 @@ function CaseTable({ base, id, rows, empty }: { base: any; id: string; rows: any
     <DataTable id={id} rows={rows} rowKey={(c: any) => c.id} selected={panel?.startsWith("case:") ? panel.slice(5) : null} onOpen={(c: any) => open(`case:${c.id}`)}
       findText={(c: any) => c.student_name} findLabel="Find a student" noun={["plan", "plans"]} empty={empty}
       columns={[
-        { key: "s", label: "Student", rowHeader: true, sort: (c: any) => c.student_name, render: (c: any) => <><Hl>{c.student_name}</Hl>{c.class_of ? <span className="u-fine" style={{ display: "block" }}>Class of {c.class_of}</span> : null}</> },
+        { key: "s", label: "Student", rowHeader: true, sort: (c: any) => c.student_name, render: (c: any) => <Who name={c.student_name} tone={c.status === "closed" ? undefined : c.kind === "warning" ? "red" : "amber"} toneLabel={c.kind === "warning" ? "on Academic Warning" : "on a plan"}><Hl>{c.student_name}</Hl>{c.class_of ? <span className="u-fine" style={{ display: "block" }}>Class of {c.class_of}</span> : null}</Who> },
         { key: "k", label: "Plan", sort: (c: any) => c.kind + c.status, render: (c: any) => <span className="u-chips"><KindTag k={c.kind} /><StatusTag base={base} s={c.status} /></span> },
         { key: "w", label: "Why", render: (c: any) => <span className="u-small">{c.reasons.join("; ")}</span> },
         { key: "a", label: "Actions", sort: (c: any) => (c.actions ? c.actions_done / c.actions : -1), render: (c: any) => <span className="u-small">{c.actions ? `${c.actions_done} of ${c.actions} done` : "No actions yet"}{c.confirmed ? null : <span className="u-muted">, not confirmed</span>}</span> },

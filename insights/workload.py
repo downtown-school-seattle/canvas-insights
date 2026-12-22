@@ -106,6 +106,12 @@ def read_all(by: str) -> dict:
             return None
 
     got = [r for r in _each(one, courses) if r]
+    try:  # the year ribbon's terms, while Insights is reading as someone who can see them
+        from .rosters import canvas_terms
+
+        canvas_terms(client)
+    except Exception:  # noqa: BLE001 - the ribbon can do without terms
+        pass
     keep = {str(r["course_id"]) for r in got}
     for r in got:
         _store().put(COURSES, str(r["course_id"]), r)
