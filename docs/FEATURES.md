@@ -822,6 +822,36 @@ minutes). Insights keeps only the date and author of each academic or
 behavioral concern from the last month, so it can add a student to the
 agenda when two or more teachers raise concerns within two weeks.
 
+## Patterns
+
+**Patterns** (in the Support menu, for the student support team) has four
+views:
+
+* **Who's changing:** students whose last two weeks differ most from the
+  four before: a falling (or rising) running grade, weaker (or stronger)
+  graded work, more (or no) missing work, an attendance line reached,
+  concerns in official notes. **Slipping** and **Turning a corner**, ranked
+  by how much changed, with the reasons and an eight-week grade line. It
+  isn't a prediction or a risk score.
+* **Did the support work?** Each academic support plan, work recovery plan
+  and student discussed at a support meeting in the last twenty weeks,
+  compared with the four weeks before it: missing work a week and graded
+  work, by kind of support (how many did better, and the median change), and
+  each one. Students are usually picked at their hardest moment, so some
+  would improve anyway; the page says so.
+* **Courses and support:** how often each course (across its sections)
+  comes up in work recovery, academic support and attendance lines, per ten
+  students, with accommodated tests alongside. About courses, never teachers.
+* **Accommodations used:** students whose differentiation tags give them
+  test accommodations (Settings → Requests) who had two or more summatives in
+  the last twelve weeks but booked none, or booked with under two days'
+  notice.
+
+The first two need the same Canvas access as Student support and use the same
+read of every current course (one read serves both pages): each student's
+weeks are worked out from it in memory and never kept, like every grade in
+Insights. The last two come from what Insights already keeps.
+
 ## Accommodations at the start of term
 
 The people who keep Student support choose which Canvas differentiation tags

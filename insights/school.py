@@ -37,6 +37,9 @@ class SchoolData:
     course_tags: dict[int, list[dict]] = field(default_factory=dict)
     # Held while changing tags, so two changes don't interleave.
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    # The Mondays of the last twenty weeks; each student's course has its weeks
+    # (patterns.py) under "weekly". Only ever in this memory, never written down.
+    weeks: list = field(default_factory=list)
 
 
 def current_courses(client: CanvasClient, account_id: str, now: datetime) -> list[dict]:
@@ -80,11 +83,17 @@ def current_courses(client: CanvasClient, account_id: str, now: datetime) -> lis
     return out
 
 
-def _course_result(make_client, course: dict, settings: SchoolSettings, now: datetime):
+def _course_result(make_client, course: dict, settings: SchoolSettings, now: datetime, weeks: list | None = None):
     client = make_client()
     source = LiveCanvasSource(client)
     data = source.fetch_course(course["id"])
     result = build_insights(data, settings, now, group="all", tag="all", period=None)
+    if weeks:
+        from zoneinfo import ZoneInfo
+
+        from .patterns import course_weeks
+
+        result["weekly"] = course_weeks(data, weeks, ZoneInfo(settings.timezone))
     for t in source.tag_catalog:
         t["label"] = tags.label(t["set"], t["name"])
     # Report card readiness for every grading period (by its title, so the
@@ -97,12 +106,17 @@ def _course_result(make_client, course: dict, settings: SchoolSettings, now: dat
 
 
 def build_school(make_client, account_id: str, settings: SchoolSettings, now: datetime) -> SchoolData:
+    from zoneinfo import ZoneInfo
+
+    from .patterns import weeks_to
+
     lister = make_client()
     courses = current_courses(lister, account_id, now)
-    school = SchoolData(courses=courses, canvas_requests=lister.requests_made)
+    weeks = weeks_to(now.astimezone(ZoneInfo(settings.timezone)).date())
+    school = SchoolData(courses=courses, canvas_requests=lister.requests_made, weeks=weeks)
 
     with ThreadPoolExecutor(max_workers=PARALLEL_COURSES) as pool:
-        futures = {pool.submit(_course_result, make_client, c, settings, now): c for c in courses}
+        futures = {pool.submit(_course_result, make_client, c, settings, now, weeks): c for c in courses}
         results = []
         for fut, course in futures.items():
             try:
@@ -151,6 +165,7 @@ def _add_course(school: SchoolData, course: dict, result: dict) -> None:
                 "late": m.get("late", 0),
                 "comment_count": st["comment_count"],
                 "feedback": st["feedback"],
+                "weekly": (result.get("weekly") or {}).get(sid),
             }
         )
 
@@ -212,7 +227,8 @@ def concern_order(row: dict) -> tuple:
 
 def detail(rec: dict) -> dict:
     """Everything about one student, course by course."""
-    courses = sorted(rec["courses"], key=lambda c: (-len(c["flags"]), c["name"].lower()))
+    courses = sorted(({k: v for k, v in c.items() if k != "weekly"} for c in rec["courses"]),
+                     key=lambda c: (-len(c["flags"]), c["name"].lower()))
     return {**summary(rec), "courses": courses}
 
 

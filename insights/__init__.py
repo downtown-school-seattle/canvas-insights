@@ -15,7 +15,7 @@ import requests
 from flask import Flask, g, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, workload, catalog, prefs, inbox, term_strip, disclosures, schedule_adjust, spa, year, periods, feed, slack, meetings, accommodations, runbook, handover, accounts, outside, notes, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
+from . import (api, attendance, blackbaud, branding, canvas_tools, changes, class_attendance, course_setup, rollover, workload, catalog, prefs, inbox, term_strip, disclosures, schedule_adjust, spa, year, periods, feed, slack, meetings, accommodations, runbook, handover, accounts, outside, notes, patterns, cleanup, counseling, curriculum, desk, eap, evals, home, lti, oauth, planner,
                getting_started, profile, records, recovery, rosters, schedule_versions, scheduler, settings_page, setup_check, support, term_end, transitions, usage,
                watch, web)
 from .google import make_calendar, make_drive
@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
     for bp in (lti.bp, oauth.bp, api.bp, home.bp, support.bp, desk.bp, curriculum.bp, evals.bp, planner.bp,
                recovery.bp, counseling.bp, eap.bp, profile.bp, settings_page.bp, setup_check.bp, usage.bp, cleanup.bp, web.bp,
                watch.bp, scheduler.bp, schedule_versions.bp, blackbaud.bp, rosters.bp, attendance.bp, changes.bp,
-               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp, workload.bp, catalog.bp, prefs.bp, inbox.bp, term_strip.bp, disclosures.bp, schedule_adjust.bp, year.bp, periods.bp, feed.bp, slack.bp, meetings.bp, accommodations.bp, runbook.bp, handover.bp, accounts.bp, outside.bp, notes.bp, spa.bp):
+               term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp, workload.bp, catalog.bp, prefs.bp, inbox.bp, term_strip.bp, disclosures.bp, schedule_adjust.bp, year.bp, periods.bp, feed.bp, slack.bp, meetings.bp, accommodations.bp, runbook.bp, handover.bp, accounts.bp, outside.bp, notes.bp, patterns.bp, spa.bp):
         app.register_blueprint(bp)
 
     # A switched-off part of Insights: its pages say so and its API refuses.
@@ -91,7 +91,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         ("/api/attendance", "blackbaud"), ("/api/term-end", "blackbaud"),
         ("/feed", "calendar_feed"), ("/api/feed", "calendar_feed"),
         ("/meetings", "support"), ("/api/meetings", "support"),
-        ("/accommodations", "support"), ("/api/accommodations", "support"), ("/api/notes", "support"),
+        ("/accommodations", "support"), ("/api/accommodations", "support"), ("/api/notes", "support"), ("/patterns", "support"), ("/api/patterns", "support"),
     )
 
     @app.before_request
@@ -176,6 +176,14 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                 from . import accommodations
 
                 return not session.get("student") and accommodations.sees_page()
+            except Exception:  # noqa: BLE001
+                return False
+
+        def sees_team():
+            try:
+                from . import meetings
+
+                return meetings.team()
             except Exception:  # noqa: BLE001
                 return False
 
@@ -326,7 +334,8 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                         "meetings": launched and on("support") and sees_meetings(),
                         "accommodations": launched and on("support") and sees_accommodations(),
                         "runbook": launched and sees_runbook(), "handover": launched and sees_handover(),
-                        "insights_admin": launched and not session.get("student") and settings_store.is_admin()}}
+                        "insights_admin": launched and not session.get("student") and settings_store.is_admin(),
+                        "meetings_team": launched and on("support") and sees_team()}}
 
     @app.after_request
     def count_page_opens(resp):

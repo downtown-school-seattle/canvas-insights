@@ -40,9 +40,9 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "blackbaud": "rosters.page", "settings": "settings.page",
          "meetings": "meetings.page", "accommodations": "accommodations.page",
          "runbook": "runbook.page", "handover": "handover.page",
-         "accounts": "accounts.page", "history": "outside.page"}
+         "accounts": "accounts.page", "history": "outside.page", "patterns": "patterns.page"}
 # Pages made after the classic look was frozen: drawn in the new look for everyone.
-NEW_ONLY = {"meetings", "accommodations", "runbook", "handover", "accounts", "history"}
+NEW_ONLY = {"meetings", "accommodations", "runbook", "handover", "accounts", "history", "patterns"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -55,6 +55,7 @@ LINKS = [
     ("eap", "support", "eap.page", "Academic support", "eap"),
     ("meetings", "support", "meetings.page", "Support meetings", "meetings"),
     ("accommodations", "support", "accommodations.page", "Accommodations", "accommodations"),
+    ("patterns", "support", "patterns.page", "Patterns", "meetings_team"),
     ("planner", "academics", "planner.page", "4-year plan", "planner"),
     ("curriculum", "courses", "curriculum.page", "Scope & sequence", "staff"),
     ("scheduler", "academics", "scheduler.page", "Scheduler", "scheduler"),

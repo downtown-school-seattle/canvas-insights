@@ -631,6 +631,12 @@ def _support_seed():
             st.put(*accommodations.CONFIG, {"tags": ["ext", "notes", "sep", "seat"],
                                             "round": {"id": "demo-fall", "name": "Second semester", "due": (date.today() + timedelta(days=5)).isoformat(),
                                                       "started_at": now, "by": "Morgan Dean"}})
+        try:  # extended time from its tag, so Patterns can see who has it but doesn't book
+            acc = settings_store.school().accommodations
+            if acc and not settings_store.school().accommodation_tags:
+                settings_store.save("requests", {"accommodation_tags": [{"key": "ext", "label": "Extended time (1.5x)", "as": acc[0]}]}, "Demo")
+        except Exception:  # noqa: BLE001
+            pass
         settings_store.forget()
 
 
@@ -734,6 +740,13 @@ def _accounts_seed():
         for mins, system, what, by, area, href in log:
             st.create(outside.LOG, {"at": (now - timedelta(minutes=mins)).isoformat(timespec="seconds"), "system": system, "method": "",
                                     "path": "", "what": what, "by": by, "by_id": 0, "area": area, "href": href})
+
+
+@app.route("/demo/patterns")
+def demo_patterns():
+    _support_seed()
+    p = flows_demo.DEAN
+    return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/patterns")
 
 
 @app.route("/demo/accounts")
