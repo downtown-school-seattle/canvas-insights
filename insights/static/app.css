@@ -541,7 +541,7 @@ a.req-row:hover strong { text-decoration: underline; text-underline-offset: 3px;
 .field { padding: 6px 16px 8px; margin: 0; border: 0; min-width: 0; }
 .form-grid .field { padding: 0; }
 .field > label, .field > legend { display: block; font-weight: 600; font-size: var(--fs-md); margin-bottom: 5px; padding: 0; }
-.field input[type="text"], .field input[type="date"], .field select, .field textarea, .card-actions textarea, .plan-row textarea, .work textarea, .add-row input {
+.field input[type="text"], .field input[type="password"], .field input[type="date"], .field select, .field textarea, .card-actions textarea, .plan-row textarea, .work textarea, .add-row input {
   width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius);
   background: var(--sheet); font: inherit; font-size: var(--fs-base);
 }
@@ -772,7 +772,7 @@ table.mix th[scope="row"] { font-weight: 400; }
 .settings .sheet.pad > h2.sheet-h { font-size: var(--fs-lg); }
 .settings .field { padding-left: 0; padding-right: 0; }
 .settings .field .hint { margin: 0 0 6px; }
-.settings input[type="text"], .settings input[type="number"], .settings input[type="time"], .settings textarea, .kind-row input[type="text"] {
+.settings input[type="text"], .settings input[type="password"], .settings input[type="number"], .settings input[type="time"], .settings textarea, .kind-row input[type="text"] {
   width: 100%; padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); font: inherit; font-size: var(--fs-base);
 }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; font-size: var(--fs-md) !important; }
@@ -1627,7 +1627,7 @@ h1, .top h1 { letter-spacing: -.01em; }
   margin: 20px -20px -20px; padding: 12px 20px; background: var(--paper); border-top: 1px solid var(--rule); border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); }
 .settings .sheet.pad > .form-foot { position: static; }
 .settings .field { margin-bottom: 16px; }
-.settings .field > input[type="text"], .settings .field > input[type="number"], .settings .field > select { max-width: 30rem; }
+.settings .field > input[type="text"], .settings .field > input[type="password"], .settings .field > input[type="number"], .settings .field > select { max-width: 30rem; }
 .settings .field > textarea { max-width: 44rem; }
 .settings .feature-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px 16px; margin: 0 0 8px; }
 .settings .feature-checks .check { align-items: flex-start; }

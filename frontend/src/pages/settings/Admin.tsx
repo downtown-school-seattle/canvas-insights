@@ -10,6 +10,7 @@ import { Button, Loading, Notice, plural } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
 import { AutoSave, PeopleBlock, Section, Text, Tick, useMerge } from "./kit";
+import { StudentRecords } from "./Records";
 
 export function AdminsArea({ area }: { area: any }) {
   const f = area.fields;
@@ -28,6 +29,7 @@ export function AdminsArea({ area }: { area: any }) {
         <AutoSave area={area.key} values={{ features_off: off }} />
       </Section>
       <SetupCheck />
+      <StudentRecords area={area} />
       <AboutSchool area={area} />
       <YearMarks area={area} />
       <SchoolLook area={area} />

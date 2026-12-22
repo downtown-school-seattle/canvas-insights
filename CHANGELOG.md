@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Veracross, read-only: Insights admins can choose Veracross instead of Blackbaud for student records
+  (Settings → Insights admins → Student records), connect it with an OAuth application's client ID and
+  secret, and check the connection. Courses & rosters, the roster watch, the accounts check, advisors and
+  the scheduler's fill-in read from it. Class times, academic records, official notes, class attendance
+  flags and recording absences still need Blackbaud. Not yet tried with a real school; see docs/VERACROSS.md.
+  *(Hudson)*
+
 - Behind the scenes: Insights now reads years, classes, rosters, students and class times through one
   student-records interface (`insights/sis.py`), with Blackbaud behind it. Nothing changes for anyone;
   it's the groundwork for Veracross. *(Hudson)*

@@ -12,6 +12,9 @@ Support in the README).
 
 ## What Insights does to protect data
 
+* Veracross (when chosen) is read-only: Insights sends only GET requests to
+  its Data API, asks for four list scopes, and stores the OAuth client ID
+  and secret sealed with the session secret, never shown again.
 * Sign-in is Canvas's: each launch is verified (signature, audience,
   issuer, expiry, nonce, deployment) and tied to the browser that started
   it, and the Canvas token must belong to the person who launched.
