@@ -740,7 +740,9 @@ def page():
                                message="Open Insights from the left-hand menu in Canvas, then choose 4-year plan."), 401
     from .desk import csrf_token
 
-    return render_template("planner.html", school_name=school_settings().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("planner", "4-year plan") or render_template("planner.html", school_name=school_settings().name, csrf=csrf_token())
 
 
 def _student_doc(student_id: int) -> dict:

@@ -1,0 +1,14 @@
+/* The 4-year planner in the new look: the classic wall and bricks (planner-classic.css) in the new kit's sheets. */
+.pl-page .u-sheet { margin: 0 0 16px; }
+.pl-page .below > .u-sheet { margin: 0; }
+.pl-page .pl-h-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; width: 100%; }
+.pl-page .pl-h-row .brick-key { font-family: var(--sans); font-weight: 400; margin: 0; }
+.pl-page .pl-plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pl-page .pl-details > summary { cursor: pointer; padding-bottom: 14px; }
+.pl-page .pl-sub-h { padding: 16px 0 0; }
+.pl-page .pl-tools { border-bottom: 0; padding-bottom: 0; }
+.pl-page .pl-note-add { margin-top: 12px; }
+.pl-page .pl-save { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 10px 0; background: var(--paper); border-top: 1px solid var(--rule); }
+.pl-page .records li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.pl-page .below { margin-bottom: 16px; }
+.pl-page .list-rows { margin-bottom: 10px; }
