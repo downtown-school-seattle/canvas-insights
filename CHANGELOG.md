@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The new look: Blackbaud.** The setup guide, Courses & rosters (compare,
+  the list of changes with its filters, earlier compares, telling teachers,
+  what can't be matched, and classes), End of term and Attendance are
+  rebuilt, and look as before. Each tab has its own address. Making
+  changes, undoing a run, disconnecting and turning on attendance ask
+  first in a dialog. The classic page is kept. *(Hudson)*
+
 - **The new look: Your settings, Usage and Canvas tools.** Your settings
   saves each choice as you make it and says so; switching between the new
   and classic look opens the page again in the one you chose. Canvas

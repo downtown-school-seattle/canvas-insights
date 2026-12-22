@@ -968,7 +968,9 @@ def page():
                                        "and the people who record attendance."), 403
     from .desk import csrf_token
 
-    return render_template("blackbaud.html", school_name=settings_store.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("blackbaud", "Blackbaud") or render_template("blackbaud.html", school_name=settings_store.school().name, csrf=csrf_token())
 
 
 @bp.route("/api/blackbaud")

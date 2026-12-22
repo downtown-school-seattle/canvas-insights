@@ -36,7 +36,8 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "attendance": "class_attendance.page", "catalog": "catalog.editor", "workload": "workload.page",
          "rollover": "rollover.page", "course_setup": "course_setup.page",
          "evals": "evals.page", "planner": "planner.page", "curriculum": "curriculum.page",
-         "me": "prefs.page", "usage": "usage.page", "canvas": "canvas_tools.page"}
+         "me": "prefs.page", "usage": "usage.page", "canvas": "canvas_tools.page",
+         "blackbaud": "rosters.page"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag
@@ -224,6 +225,11 @@ def curriculum_view(rest):
 @bp.route("/canvas/<path:rest>")
 def canvas_view(rest):
     return _deep("canvas", rest)
+
+
+@bp.route("/blackbaud/<path:rest>")
+def blackbaud_view(rest):
+    return _deep("blackbaud", rest)
 
 
 @bp.route("/evals/<path:rest>")

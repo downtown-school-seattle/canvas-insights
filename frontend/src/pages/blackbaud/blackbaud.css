@@ -1,0 +1,14 @@
+/* Blackbaud in the new look: the classic page's styles (blackbaud-classic.css)
+   inside the kit's header and tabs. */
+.bb-body { padding-top: 16px; }
+.bb-foot { margin: 28px 0 0; max-width: 75ch; }
+.bb-page .apply-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 0; background: var(--sheet); z-index: 1; }
+.bb-page .apply-bar .u-progress { min-width: 200px; }
+.bb-page .plan-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bb-page .plan-head .bb-year { width: 7em; }
+.bb-page .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bb-page .filters .u-search { min-width: 240px; flex: 1; max-width: 360px; }
+.bb-page .signin-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bb-page .bb-confirm { margin: 8px 0; padding-left: 18px; }
+.bb-page .guide .u-notice { margin: 6px 0; }
+.bb-page .guide label.check { display: block; margin: 6px 0; }
