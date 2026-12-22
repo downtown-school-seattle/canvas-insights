@@ -878,8 +878,7 @@ def from_blackbaud():
     teachers' emails, courses' codes in Blackbaud, and students' IDs (from
     Canvas's SIS IDs). Only empty fields are filled; nothing is changed in
     Blackbaud or Canvas. Matched by name or email."""
-    from . import blackbaud as bb
-    from . import planner
+    from . import planner, sis
     from .rosters import config as rosters_config
 
     body = request.get_json(silent=True) or {}
@@ -887,11 +886,11 @@ def from_blackbaud():
     key = _space(year)
     setup = _setup(key)
     try:
-        r = bb.reader()
+        p = sis.provider()
         first = planner.year_of(planner._today())
-        label = bb.year_label(r, _year_label(first))
-        sections = bb.academic_rosters(r, label, rosters_config()["levels"])
-    except bb.BlackbaudError as e:
+        label = p.year_label(_year_label(first))
+        sections = p.academic_rosters(label, rosters_config()["levels"])
+    except sis.SisError as e:
         raise Refusal(e.status if e.status < 500 else 502, e.message)
     norm = planner._norm
     teachers_bb = {}

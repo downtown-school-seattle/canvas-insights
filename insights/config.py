@@ -171,6 +171,9 @@ class SchoolSettings:
     # Pages drawn in the new look (React) where one exists; each person can
     # still choose the classic look for themselves on Your settings.
     new_look: bool = True
+    # The school's student information system: "blackbaud" or "veracross".
+    # Insights reads years, classes, rosters and students from it (sis.py).
+    sis: str = "blackbaud"
     # Dates marked on the year ribbon at the top of every page: breaks,
     # exam weeks and school events, as (name, kind, start, end) with ISO
     # dates and kind "break", "exams" or "event".

@@ -23,7 +23,7 @@ from datetime import date, datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request
 
 from . import blackbaud as bb
-from . import rosters, settings_store
+from . import rosters, settings_store, sis
 from .rosters import Refusal, _guard
 
 bp = Blueprint("attendance", __name__)
@@ -64,11 +64,11 @@ def _blackbaud_student(email: str) -> dict | None:
     rosters (read with the school's connection, cached)."""
     from .planner import year_of
 
-    r = bb.reader()
+    p = sis.provider()
     today = rosters._today()
     first = year_of(today)
-    label = bb.year_label(r, f"{first}-{str(first + 1)[-2:]}")
-    for sec in bb.academic_rosters(r, label, rosters.config()["levels"]):
+    label = p.year_label(f"{first}-{str(first + 1)[-2:]}")
+    for sec in p.academic_rosters(label, rosters.config()["levels"]):
         for s in sec["students"]:
             if s["email"] and s["email"] == (email or "").lower():
                 return s
@@ -76,8 +76,10 @@ def _blackbaud_student(email: str) -> dict | None:
 
 
 def _excuses() -> list[dict]:
+    if not sis.supports("excuses"):
+        return []
     try:
-        return bb.excuse_types(bb.reader())
+        return sis.provider().excuse_types()
     except bb.BlackbaudError:
         w = bb.my_writer()
         return bb.excuse_types(w) if w else []
@@ -95,7 +97,7 @@ def overview():
     try:
         excuses = _excuses()
         problem = ""
-    except bb.BlackbaudError as e:
+    except sis.SisError as e:
         excuses, problem = [], e.message
     cfg = rosters.config()
     return jsonify({"absences": rows, "me": bb.my_signin(), "excuses": excuses, "problem": problem,

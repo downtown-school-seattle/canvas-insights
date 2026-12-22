@@ -28,6 +28,8 @@ are cached for ten minutes, and throttled calls wait and try again.
 
 from __future__ import annotations
 
+from .sis import SisError
+
 import re
 import threading
 import time
@@ -65,11 +67,8 @@ ALLOWED_WRITES = frozenset({
 })
 
 
-class BlackbaudError(Exception):
-    def __init__(self, message: str, status: int = 502):
-        super().__init__(message)
-        self.message = message
-        self.status = status
+class BlackbaudError(SisError):
+    pass
 
 
 class NotConnected(BlackbaudError):
