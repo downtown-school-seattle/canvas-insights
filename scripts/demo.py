@@ -680,6 +680,50 @@ def demo_handover():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to=f"/handover?from={p['id']}&name=Riley%20Advisor")
 
 
+def _accounts_seed():
+    """A finished accounts check (with Google set up) and a few changes Insights made in Canvas and Blackbaud."""
+    from datetime import datetime, timedelta, timezone
+
+    from insights import accounts, outside
+
+    st = app.extensions["request_store"]
+    now = datetime.now(timezone.utc)
+    rows = [
+        {"name": "Quinn Newcomer", "email": "quinn@example.org", "kind": "student", "findings": ["no_canvas", "no_google"], "canvas": False, "google": "none", "unit": ""},
+        {"name": "Ava Graduate", "email": "avag26@example.org", "kind": "", "findings": ["left_canvas", "left_google"], "canvas": True, "google": "active", "unit": "/Students/Class of 2026"},
+        {"name": "Robin Visiting", "email": "robin.visiting@example.org", "kind": "staff", "findings": ["no_canvas"], "canvas": False, "google": "active", "unit": "/Staff"},
+        {"name": "Sam Whitaker", "email": "samw30@example.org", "kind": "student", "findings": ["google_suspended"], "canvas": True, "google": "suspended", "unit": "/Students/Class of 2030"},
+        {"name": "Lee Former", "email": "lee.former@example.org", "kind": "", "findings": ["left_google"], "canvas": False, "google": "active", "unit": "/Staff"},
+    ]
+    st.put(*accounts.CONFIG, {"google_admin": "it@example.org", "staff_roles": ["Faculty", "Staff"]})
+    st.put(*accounts.LAST, {"at": (now - timedelta(hours=2)).isoformat(timespec="seconds"), "by": "Avery Admin", "rows": rows,
+                            "counts": {k: sum(1 for r in rows if k in r["findings"]) for k in accounts.FINDINGS},
+                            "people": 132, "canvas": 141, "google": 168})
+    if not st.all(outside.LOG):
+        log = [(26, "canvas", "Enrolled Taylor Teacher as a teacher (section 501)", "Avery Admin", "Hand over work", "/handover"),
+               (50, "canvas", "Made a course: 2026-27 Spring Statistics", "Avery Admin", "Courses & rosters", "/blackbaud/rosters"),
+               (51, "canvas", "Enrolled Maya Okafor as a student (section 961)", "Avery Admin", "Courses & rosters", "/blackbaud/rosters"),
+               (75, "canvas", "Copied content into Chemistry", "Taylor Teacher", "Course rollover", "/rollover"),
+               (120, "blackbaud", "Recorded a planned absence in Blackbaud's attendance", "Taylor Teacher", "Requests", "/requests"),
+               (300, "canvas", "Made an enrollment inactive in Fall Robotics", "Avery Admin", "End of term", "/blackbaud/term"),
+               (1400, "canvas", "Added a Canvas calendar event", "Nightly job", "Insights", "")]
+        for mins, system, what, by, area, href in log:
+            st.create(outside.LOG, {"at": (now - timedelta(minutes=mins)).isoformat(timespec="seconds"), "system": system, "method": "",
+                                    "path": "", "what": what, "by": by, "by_id": 0, "area": area, "href": href})
+
+
+@app.route("/demo/accounts")
+def demo_accounts():
+    _accounts_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/accounts")
+
+
+@app.route("/demo/history")
+def demo_history():
+    _accounts_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/history")
+
+
 @app.route("/demo/onboarding")
 def demo_onboarding():
     """A new teacher's checklist in Arrivals & exits."""
