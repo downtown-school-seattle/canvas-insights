@@ -111,7 +111,7 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
           <datalist id="spTags">{d.tags.map((x) => <option key={x} value={x} />)}</datalist>
           {tag ? <Button variant="quiet" size="small" onClick={() => setTag("")}>Clear tag</Button> : null}
         </div>
-        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)}
+        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => (s.flags.length ? "u-edge-red" : undefined)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)}
           findText={(s) => `${s.name} ${s.tags.join(" ")}`} findLabel="Search students or tags" noun={["student", "students"]} empty="No students match."
           columns={[
             { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <><Hl>{s.name}</Hl><span className="u-fine" style={{ display: "block" }}>{plural(s.course_count, "course")}</span></> },

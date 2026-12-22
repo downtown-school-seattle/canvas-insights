@@ -2,7 +2,7 @@
 // Each owns its look (ui.css), so pages only arrange them.
 
 import { Switch as RSwitch } from "radix-ui";
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import * as I from "./icons";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -158,17 +158,28 @@ export function Figure({ value, label, hot, delta }: { value: ReactNode; label: 
   );
 }
 
-export function Sheet({ title, hint, children, foot, flush, id, className }: {
+export function Sheet({ title, hint, children, foot, flush, id, className, tone }: {
   title?: ReactNode; hint?: ReactNode; children?: ReactNode; foot?: ReactNode; flush?: boolean; id?: string; className?: string;
+  /** ask: what's asked of you (a tinted band); plain: for reference (no box, set quieter). */
+  tone?: "ask" | "plain";
 }) {
   return (
-    <section className={cx("u-sheet", flush && "flush", className)} id={id} aria-label={typeof title === "string" ? title : undefined}>
+    <section className={cx("u-sheet", flush && "flush", tone, className)} id={id} aria-label={typeof title === "string" ? title : undefined}>
       {title ? <h2 className="u-sheet-h">{title}</h2> : null}
-      {hint ? <p className="u-sheet-hint">{hint}</p> : null}
+      {hint ? <p className="u-sheet-hint">{typeof hint === "string" ? <Help text={hint} /> : hint}</p> : null}
       {children !== undefined && children !== null ? <div className="u-sheet-body">{children}</div> : null}
       {foot ? <div className="u-sheet-foot">{foot}</div> : null}
     </section>
   );
+}
+
+/** Help text on request: its first sentence, and the rest behind "More" when there's much of it. */
+export function Help({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const m = text.match(/^(.{40,}?[.!?])\s+(?=[A-Z“"(])/);
+  if (!m || text.length - m[1].length < 70) return <>{text}</>;
+  return <>{m[1]}{open ? ` ${text.slice(m[0].length)}` : null}
+    <button type="button" className="u-help-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Less" : "More about this"}</button></>;
 }
 
 export function Empty({ title, children }: { title?: ReactNode; children?: ReactNode }) {

@@ -36,12 +36,17 @@ export default function Settings() {
       <nav className="u-tabs set-tabs" aria-label="Settings">{data.areas.map((a: any) => <Link key={a.key} to={`/settings/${a.key}`} aria-current={a.key === area.key ? "page" : undefined}>{a.label}</Link>)}</nav>
       <div className="settings set-body">
         {data.admin && !data.admins_listed ? <p className="status error" role="alert">Every Canvas admin, including custom admin roles such as Advisor, can change these settings and choose people. <Link to="/settings/admins">Name the Insights admins</Link> to limit it to them.</p> : null}
-        <Search />
-        {area.key === "admins" ? <GettingStarted /> : null}
-        <AreaBody key={area.key} area={area} />
-        <Editors key={`e:${area.key}`} area={area} />
-        <History areaKey={area.key} />
-        {area.key === "admins" ? <AllHistory /> : null}
+        <div className="u-split left">
+          <aside className="u-split-aside sticky"><Toc key={area.key} areaKey={area.key} /></aside>
+          <div className="set-main u-form-measure" id="set-main">
+            <Search />
+            {area.key === "admins" ? <GettingStarted /> : null}
+            <AreaBody key={area.key} area={area} />
+            <Editors key={`e:${area.key}`} area={area} />
+            <History areaKey={area.key} />
+            {area.key === "admins" ? <AllHistory /> : null}
+          </div>
+        </div>
       </div>
     </SetCtx.Provider>
   );
@@ -108,6 +113,37 @@ function AllHistory() {
     <ul className="plain">{shown.map((h: any, i: number) => <li key={i}><span className="when">{when(h.at)}</span> <strong>{h.by || "Insights"}</strong>: {h.what} <span className="kind-tag">{label[h.area] || h.area}</span></li>)}</ul></details>;
 }
 
+
+/** This area's parts, beside them on wide screens; the one in view is marked. */
+function Toc({ areaKey }: { areaKey: string }) {
+  const [parts, setParts] = useState<{ id: string; title: string }[]>([]);
+  const [current, setCurrent] = useState("");
+  useEffect(() => {
+    const main = document.getElementById("set-main");
+    if (!main) return;
+    const read = () => setParts([...main.querySelectorAll<HTMLElement>(":scope > section[id], :scope > details[id]")]
+      .map((el) => ({ id: el.id, title: (el.querySelector("h2, summary")?.textContent || "").trim() })).filter((x) => x.title));
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(main, { childList: true });
+    const io = new IntersectionObserver((entries) => {
+      const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (seen) setCurrent((seen.target as HTMLElement).id);
+    }, { rootMargin: "-80px 0px -60% 0px" });
+    const watch = () => main.querySelectorAll(":scope > section[id], :scope > details[id]").forEach((el) => io.observe(el));
+    watch();
+    const mo2 = new MutationObserver(watch);
+    mo2.observe(main, { childList: true });
+    return () => { mo.disconnect(); mo2.disconnect(); io.disconnect(); };
+  }, [areaKey]);
+  return (
+    <nav className="u-toc" aria-label="On this page">
+      {parts.map((p) => <a key={p.id} href={`/settings/${areaKey}/${p.id}`} aria-current={p.id === current ? "true" : undefined} onClick={(e) => {
+        e.preventDefault(); document.getElementById(p.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); history.replaceState(null, "", `/settings/${areaKey}/${p.id}`);
+      }}>{p.title}</a>)}
+    </nav>
+  );
+}
 
 // Search every area's settings, by the titles and help of each part.
 const INDEX: Record<string, [string, string][]> = {
