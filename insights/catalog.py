@@ -107,7 +107,9 @@ def editor():
                                message="The course catalog is made by Insights admins and the people who can change the 4-year planner's settings."), 403
     from .desk import csrf_token
 
-    return render_template("catalog.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("catalog", "Course catalog") or render_template("catalog.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 @bp.route("/catalog/view")

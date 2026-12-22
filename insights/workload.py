@@ -247,7 +247,9 @@ def page():
         return render_template("message.html", title="Test & project calendar", message="The calendar is for staff."), 403
     from .desk import csrf_token
 
-    return render_template("workload.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("workload", "Test & project calendar") or render_template("workload.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 @bp.route("/api/workload")

@@ -230,7 +230,9 @@ def page():
                                message="Course setup is for Insights admins and the people named for Canvas tools."), 403
     from .desk import csrf_token
 
-    return render_template("course_setup.html", school_name=ss.school().name, csrf=csrf_token())
+    from . import spa
+
+    return spa.page("course_setup", "Course setup") or render_template("course_setup.html", school_name=ss.school().name, csrf=csrf_token())
 
 
 def _clean_items(raw) -> list[dict]:
