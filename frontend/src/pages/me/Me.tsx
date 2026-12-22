@@ -58,6 +58,10 @@ export default function Me() {
           <Choice name="look" label="Pages" value={p.look} options={[["school", "The school's choice"], ["new", "The new look", "Details open beside the list; pages keep themselves current"], ["classic", "The classic look", "How Insights looked before"]]}
             onPick={async (v) => { if (await save({ look: v }, "Saved. Opening this page in that look…")) setTimeout(() => location.reload(), 700); }} />
         </Sheet>
+        {!p.student ? <Sheet id="surprises" title="Little surprises" hint="Now and then: a mark on the year strip for day 100 and the last days before breaks, a word that does something in Find, a lighter line when you finish something. Never a sound, and never in the way.">
+          <Choice name="surprises" label="Show them" value={p.surprises} onPick={async (v) => { if (await save({ surprises: v }, v === "off" ? "Saved. No more surprises." : "Saved.")) setTimeout(() => location.reload(), 700); }}
+            options={[["on", "On"], ["off", "Off", "Just the work"]]} />
+        </Sheet> : null}
         <Sheet title="Where Insights opens" hint="When you open Insights from Canvas (unless you were somewhere else in the last half hour, which it takes you back to).">
           <Field label="Start on" htmlFor="prStart"><Select id="prStart" className="me-pick" value={p.start} onChange={(v) => save({ start: v })} options={pages.map((l) => [l.href, l.text] as [string, string])} /></Field>
         </Sheet>

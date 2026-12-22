@@ -12,6 +12,7 @@ import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import "./handover.css";
 import { appName } from "../../lib/boot";
+import { undone } from "../../lib/surprise";
 
 type Item = { key: string; group: string; text: string; detail: string; ticked: boolean };
 type P = { id: number; name: string } | null;
@@ -43,8 +44,8 @@ export default function Handover() {
     }).catch((e) => toast((e as Error).message, { kind: "error" }));
     return () => { live = false; };
   }, [from, q.data?.canvas_admin]);
-  if (q.isPending) return <><PageHead kicker="Records" title="Hand over work" /><Loading /></>;
-  if (q.error) return <><PageHead kicker="Records" title="Hand over work" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
+  if (q.isPending) return <><PageHead kicker="Admin" title="Hand over work" /><Loading /></>;
+  if (q.error) return <><PageHead kicker="Admin" title="Hand over work" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;
   const toggle = (k: string, on: boolean) => { const n = new Set(ticked); if (on) n.add(k); else n.delete(k); setTicked(n); };
   const apply = async () => {
@@ -65,7 +66,7 @@ export default function Handover() {
   };
   return (
     <div className="ho-page">
-      <PageHead kicker="Records" title="Hand over work" />
+      <PageHead kicker="Admin" title="Hand over work" />
       <div className="u-stack">
         <Sheet title="Who's handing over, and to whom" hint="When a colleague leaves or changes roles. Insights lists everything it has them down for; tick what to move. Letter requests start unticked: a letter is personal, so move one only if the student agrees.">
           <div className="ho-people">
@@ -120,7 +121,7 @@ function Past({ p }: { p: any }) {
       {!p.undone ? <Button size="small" variant="quiet" busy={busy} onClick={async () => {
         if (!(await confirm({ title: "Undo this handover?", body: `Everything moved from ${p.from} to ${p.to} goes back, except anything changed since.`, yes: "Undo it" }))) return;
         setBusy(true);
-        try { const o = await api<any>(`/api/handover/${p.id}/undo`, {}); toast(o.problems.length ? `Undone, except: ${o.problems.join("; ")}` : "Undone."); qc.invalidateQueries({ queryKey: ["/api/handover"] }); }
+        try { const o = await api<any>(`/api/handover/${p.id}/undo`, {}); toast(o.problems.length ? `Undone, except: ${o.problems.join("; ")}` : undone()); qc.invalidateQueries({ queryKey: ["/api/handover"] }); }
         catch (e) { toast((e as Error).message, { kind: "error" }); }
         finally { setBusy(false); }
       }}>Undo</Button> : null}

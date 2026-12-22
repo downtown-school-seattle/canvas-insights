@@ -18,7 +18,8 @@ export type Boot = {
     requests: boolean;
     share: { canvas: string; launch: string } | null;
   };
-  ui: { theme: string; text: string; density: string; start: string; look: string };
+  ui: { theme: string; text: string; density: string; start: string; look: string; surprises?: string };
+  version?: string;
   brand: { logo: string; name: string };
   /** Pages with a new look, by key: their address. */
   pages: Record<string, string>;

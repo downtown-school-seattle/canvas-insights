@@ -16,6 +16,7 @@ import { useConfirm } from "../../ui/overlay";
 import { NoteList, type Note } from "../../ui/notes";
 import "./meetings.css";
 import { appName } from "../../lib/boot";
+import { playful } from "../../lib/surprise";
 
 const KEY = ["/api/meetings"];
 type Reason = { source: string; text: string; ref: string };
@@ -170,7 +171,7 @@ function Open({ m }: { m: Meeting }) {
           <Button variant="quiet" busy={busy === "gather"} onClick={() => act("gather", "Agenda brought up to date.")}>Gather again</Button>
           <Button variant="primary" busy={busy === "close"} onClick={async () => {
             if (await confirm({ title: "Close the meeting?", body: left ? `${plural(left, "student")} not discussed will be on the next agenda.` : "Everyone was discussed.", yes: "Close the meeting" }))
-              act("close", "Meeting closed and kept.");
+              act("close", playful("Meeting closed and kept.", "Meeting closed and kept. Same time next week?"));
           }}>Close the meeting</Button></div>}>
         <AddStudent meeting />
       </Sheet>

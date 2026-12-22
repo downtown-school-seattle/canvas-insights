@@ -12,6 +12,7 @@ import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import "./runbook.css";
 import { appName } from "../../lib/boot";
+import { OnceLine } from "../../ui/surprise";
 
 const KEY = ["/api/runbook"];
 type Duty = { id: string; title: string; notes: string; month: number; day: number; owners: { id: number; name: string }[]; lead_days: number; link: string;
@@ -23,8 +24,8 @@ export default function Runbook() {
   const q = useQuery<any>({ queryKey: KEY });
   const [adding, setAdding] = useState(false);
   useEffect(() => { document.title = `School-year runbook · ${appName()}`; remember("School-year runbook"); }, []);
-  if (q.isPending) return <><PageHead kicker="Records" title="School-year runbook" /><Loading /></>;
-  if (q.error) return <><PageHead kicker="Records" title="School-year runbook" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
+  if (q.isPending) return <><PageHead kicker="Admin" title="School-year runbook" /><Loading /></>;
+  if (q.error) return <><PageHead kicker="Admin" title="School-year runbook" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;
   const duties: Duty[] = d.duties;
   const now = duties.filter((x) => x.mine && (x.state === "overdue" || x.state === "soon"));
@@ -36,8 +37,10 @@ export default function Runbook() {
   }
   return (
     <div className="rb-page">
-      <PageHead kicker="Records" title="School-year runbook" actions={d.editor ? <Button onClick={() => setAdding(true)}>Add a duty</Button> : null} />
+      <PageHead kicker="Admin" title="School-year runbook" actions={d.editor ? <Button onClick={() => setAdding(true)}>Add a duty</Button> : null} />
       <div className="u-stack">
+        {duties.length && duties.every((x) => x.state === "done" || x.state === "next_year") && duties.some((x) => x.state === "done")
+          ? <OnceLine id={`runbook-${d.year}`} text={<Notice tone="ok">Every duty for {d.year} is done. That's the whole year, ticked.</Notice>} /> : null}
         {now.length ? <Sheet tone="ask" title={`Yours, coming due (${now.length})`} hint="Mark each one done when it is: it's done for this school year, and comes round again next year.">
           <ul className="rb-list">{now.map((x) => <Row key={x.id} x={x} editor={d.editor} />)}</ul>
         </Sheet> : null}

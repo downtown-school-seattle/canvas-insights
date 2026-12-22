@@ -45,36 +45,44 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
 NEW_ONLY = {"meetings", "accommodations", "runbook", "handover", "accounts", "history", "patterns"}
 
 LINKS = [
-    # key, group, endpoint, text, nav flag
+    # key, group, endpoint, text, nav flag. Grouped by the work people come to
+    # do: supporting students, their courses, the year's records and planning,
+    # and keeping Insights and the school's systems in order.
     ("home", "", "home.page", "Home", "home"),
     ("requests", "", "desk.page", "Requests", "requests"),
     ("students", "", "profile.page", "Students", "students"),
     ("support", "support", "support.page", "Student support", "admin"),
-    ("recovery", "support", "recovery.page", "Work recovery", "recovery"),
-    ("attendance", "support", "class_attendance.page", "Class attendance", "attendance"),
-    ("eap", "support", "eap.page", "Academic support", "eap"),
     ("meetings", "support", "meetings.page", "Support meetings", "meetings"),
-    ("accommodations", "support", "accommodations.page", "Accommodations", "accommodations"),
     ("patterns", "support", "patterns.page", "Patterns", "meetings_team"),
-    ("planner", "academics", "planner.page", "4-year plan", "planner"),
+    ("eap", "support", "eap.page", "Academic support", "eap"),
+    ("recovery", "support", "recovery.page", "Work recovery", "recovery"),
+    ("accommodations", "support", "accommodations.page", "Accommodations", "accommodations"),
+    ("attendance", "support", "class_attendance.page", "Class attendance", "attendance"),
+    ("counseling", "support", "counseling.page", "College counseling", "counseling"),
     ("curriculum", "courses", "curriculum.page", "Scope & sequence", "staff"),
-    ("scheduler", "academics", "scheduler.page", "Scheduler", "scheduler"),
-    ("catalog", "courses", "catalog.editor", "Course catalog", "catalog"),
     ("workload", "courses", "workload.page", "Test & project calendar", "workload"),
     ("course_setup", "courses", "course_setup.page", "Course setup", "course_setup"),
     ("rollover", "courses", "rollover.page", "Course rollover", "rollover"),
+    ("catalog", "courses", "catalog.editor", "Course catalog", "catalog"),
+    ("evals", "courses", "evals.page", "Course evaluations", "evals"),
     ("canvas", "courses", "canvas_tools.page", "Canvas tools", "canvas_tools"),
+    ("planner", "academics", "planner.page", "4-year plan", "planner"),
     ("records", "academics", "records.page", "Academic records", "records"),
     ("transitions", "academics", "transitions.page", "Arrivals & exits", "transitions"),
-    ("handover", "academics", "handover.page", "Hand over work", "handover"),
-    ("runbook", "academics", "runbook.page", "School-year runbook", "runbook"),
-    ("accounts", "academics", "accounts.page", "Accounts check", "insights_admin"),
-    ("history", "academics", "outside.page", "Changes in Canvas & Blackbaud", "insights_admin"),
+    ("scheduler", "academics", "scheduler.page", "Scheduler", "scheduler"),
     ("blackbaud", "academics", "rosters.page", "Blackbaud", "blackbaud"),
-    ("evals", "courses", "evals.page", "Course evaluations", "evals"),
-    ("counseling", "", "counseling.page", "College counseling", "counseling"),
+    ("runbook", "admin", "runbook.page", "School-year runbook", "runbook"),
+    ("handover", "admin", "handover.page", "Hand over work", "handover"),
+    ("accounts", "admin", "accounts.page", "Accounts check", "insights_admin"),
+    ("history", "admin", "outside.page", "Changes in Canvas & Blackbaud", "insights_admin"),
 ]
-GROUPS = {"support": "Support", "courses": "Courses", "academics": "Records"}
+GROUPS = {"support": "Support", "courses": "Courses", "academics": "Records", "admin": "Admin"}
+
+
+def _version() -> str:
+    from . import __version__
+
+    return __version__
 
 
 def _app_name() -> str:
@@ -193,7 +201,7 @@ def boot(current: str, title: str, extra: dict | None = None) -> dict:
                 "students": bool(nav.get("students")), "settings": bool(nav.get("settings")),
                 "share": nav.get("share"), "requests": bool(nav.get("requests"))},
         "ui": ui, "brand": {"logo": brand.get("logo") or "", "name": brand.get("name") or _app_name()},
-        "pages": pages,
+        "pages": pages, "version": _version(),
         **(extra or {}),
     }
 

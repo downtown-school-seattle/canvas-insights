@@ -15,6 +15,7 @@ import { toast } from "../../ui/toast";
 import "./blackbaud-classic.css";
 import "./blackbaud.css";
 import { appName } from "../../lib/boot";
+import { undone } from "../../lib/surprise";
 
 const OVERVIEW = "/api/blackbaud";
 const KINDS: Record<string, string> = {
@@ -141,7 +142,7 @@ function Term() {
           {Object.values<any>(applied).some((a) => a.ok && !a.undone) ? <Button variant="quiet" busy={busy === "undo" && "Undoing…"} onClick={async () => {
             if (!(await confirm({ title: "Undo the changes made from this check?", body: "Each course goes back as it was.", yes: "Undo them", no: "Keep them" }))) return;
             setBusy("undo");
-            try { const out = await api<any>(`/api/term-end/runs/${term.id}/undo`, {}); setTerm((t: any) => ({ ...t, applied: out.applied })); toast(out.failed ? `${plural(out.failed, "change")} couldn't be undone: see the list.` : "Undone.", { kind: out.failed ? "error" : undefined }); }
+            try { const out = await api<any>(`/api/term-end/runs/${term.id}/undo`, {}); setTerm((t: any) => ({ ...t, applied: out.applied })); toast(out.failed ? `${plural(out.failed, "change")} couldn't be undone: see the list.` : undone(), { kind: out.failed ? "error" : undefined }); }
             catch (e) { err(e); } finally { setBusy(""); }
           }}>Undo these changes</Button> : null}
         </div>

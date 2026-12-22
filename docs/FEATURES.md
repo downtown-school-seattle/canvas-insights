@@ -220,6 +220,17 @@ page**. **Settings** has a search box across every area (a setting, a list of
 people, a word), and Insights admins see **Everything that changed**, every
 area's history in one list with a find box. A finished checklist says so.
 
+### Little surprises
+
+A few quiet touches for staff, on unless someone switches them off in Your
+settings (students never see them): small marks on the year strip for the 100th
+school day, the last day before winter break and the last day of school (with
+a line when you point at them, or on the day); the words **credits** and
+**recess** in Find; a line the first time Home has nothing waiting that day, or
+the runbook is done for the year; five quick clicks on the wordmark; the odd
+playful word after an undo; and a gentler "page not found". None of them makes
+a sound, moves while you work, or prints.
+
 ## Settings and who can change what
 
 **Insights admins.** On the Settings page, **Insights admins** names the
