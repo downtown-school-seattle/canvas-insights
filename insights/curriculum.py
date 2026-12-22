@@ -664,6 +664,11 @@ def page():
                                message="Open Scope & sequence from the left-hand menu in Canvas."), 401
     from .desk import csrf_token
 
+    from . import spa
+
+    shown = spa.page("curriculum", "Scope & sequence")
+    if shown:
+        return shown
     s = _settings()
     return render_template("curriculum.html", school_name=school_settings().name, csrf=csrf_token(),
                            admin=_admin(), menu_label=school_settings().menu_label)

@@ -23,6 +23,7 @@ const Rollover = lazy(() => import("./pages/rollover/Rollover"));
 const CourseSetup = lazy(() => import("./pages/coursesetup/CourseSetup"));
 const Evals = lazy(() => import("./pages/evals/Evals"));
 const Planner = lazy(() => import("./pages/planner/Planner"));
+const Curriculum = lazy(() => import("./pages/curriculum/Curriculum"));
 
 const wrap = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -45,6 +46,7 @@ export const routes: RouteObject[] = [
   { path: "course-setup/:tab?", element: wrap(<CourseSetup />) },
   { path: "evals/:a?/:b?", element: wrap(<Evals />) },
   { path: "planner/:tab?/:id?", element: wrap(<Planner />) },
+  { path: "curriculum/:view?/*", element: wrap(<Curriculum />) },
   // A page without a new look yet: the server draws it (a full load).
   { path: "*", element: <Reload /> },
 ];
