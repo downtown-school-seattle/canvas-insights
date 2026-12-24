@@ -1,5 +1,5 @@
 # The new pages (React) are built first, into insights/static/app/.
-FROM node:22-slim AS frontend
+FROM node:26-slim AS frontend
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
