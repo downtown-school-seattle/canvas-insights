@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Builds now install exact, checked packages, so a changed or tampered package fails the build instead of
+  shipping: Python from `requirements.txt` with hashes (made from `requirements.in`), GitHub Actions pinned by
+  commit, axe-core by version; Dependabot proposes weekly updates as pull requests, and tests keep the pins
+  honest. docs/REPO-SECURITY.md is a checklist for the GitHub and Google Cloud settings only an admin can
+  change (what puts code into production, protecting `main` and release tags, accounts, free security
+  features). Upgrading: nothing to do; `pip install -r requirements.txt` still works. *(Hudson)*
+
 - What's expected (off until turned on, separately for teachers and students, in Settings → What's
   expected): a card under an assignment with about how long it should take, how much is enough, what done
   looks like and what to skip; the school's meanings for instruction words like "annotate", shown when the

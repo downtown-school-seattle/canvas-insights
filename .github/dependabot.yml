@@ -1,0 +1,23 @@
+# Proposes updates as pull requests, a group per kind each week, so new
+# versions arrive through the same review and checks as any other change
+# instead of silently at the next deploy. Security fixes come straight away.
+version: 2
+updates:
+  - package-ecosystem: pip          # requirements.in, with requirements.txt re-made with hashes
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python: { patterns: ["*"] }
+  - package-ecosystem: npm          # the new look (frontend/package-lock.json)
+    directory: "/frontend"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      frontend: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: github-actions   # the commit each Action is pinned to
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker       # the Dockerfile's Node and Python images
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
