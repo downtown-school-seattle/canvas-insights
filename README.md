@@ -214,7 +214,7 @@ Code map:
 ## Development
 
 ```
-pip install -r requirements.txt pytest
+pip install -r requirements.txt && pip install pytest
 python -m pytest                # tests run against a fake Canvas
 (cd frontend && npm ci && npm run build)   # the new look (Node 22)
 python scripts/demo.py          # then open http://localhost:8000

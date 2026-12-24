@@ -12,7 +12,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Exact versions with hashes (requirements.in says why), so a changed or
+# tampered package fails the build instead of shipping.
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 COPY insights ./insights
 COPY --from=frontend /build/insights/static/app ./insights/static/app

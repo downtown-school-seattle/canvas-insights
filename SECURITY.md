@@ -33,6 +33,14 @@ Support in the README).
   account; the web app's delegation is limited to calendar events and,
   when those features are on, Drive file details and the staff directory.
 
+* Builds install exact, checked packages: Python with hashes, the new look
+  from its lock file, GitHub Actions pinned by commit, with Dependabot
+  proposing updates as pull requests.
+
 Each school runs and secures its own copy: keep Canvas developer keys,
 Secret Manager secrets and `deploy/env.yaml` private, deploy releases
 promptly, and limit who can change Settings.
+[docs/REPO-SECURITY.md](docs/REPO-SECURITY.md) is a checklist for the GitHub
+and Google Cloud settings that keep the code itself safe: who can put code
+into production, protecting `main` and release tags, accounts, and GitHub's
+free security features.
