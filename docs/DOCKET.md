@@ -167,6 +167,17 @@ open the project, and approves it or sends it back with a reason. While it waits
 done. A request form can name an approver, so every request from it waits for their yes first. Every ask
 and decision is in the task's history and Insights' audit log.
 
+## Tasks from meeting notes
+
+**Create → Tasks from meeting notes** (or a project's menu) takes notes pasted from anywhere: a Google Doc,
+Meet's notes, an email. Docket picks out the action items with plain rules, no AI, and nothing is kept:
+checkboxes (`[ ]`, `☐`; ticked ones are left out), lines starting with Action, To do, Next step or Follow
+up, everything under a heading like "Action items" or "Next steps", and "Maya will …" or "@maya …" for
+someone on the project. It fills in who from @name, "Name will", "Name:" or "(Name)" (a first name two
+people share matches nobody), and when from "by Friday", "due 1/15", "before Jan 30" or "by end of week".
+Each one can be unticked or corrected before **Add tasks**; they're labelled *meeting*, and each person
+given some hears once.
+
 ## Templates
 
 **Create → Project from a template** starts a whole project from work the school does every year, with

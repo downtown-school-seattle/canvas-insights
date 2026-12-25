@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket: tasks from meeting notes. Paste notes (Create → Tasks from meeting notes, or a project's menu)
+  and Docket finds the action items: checkboxes, "Action:" lines, anything under "Next steps", and "Maya
+  will …". It fills in who and when ("by Friday", "due 1/15"), you check and fix each one, and they're added
+  together, labelled meeting. Plain rules, no AI, and the notes aren't kept. Upgrading: nothing to do.
+  *(Hudson)*
 - Docket requests and approvals. A team's leads add request forms (Tech help, Facilities, Buy software)
   on the team's new Requests tab; anyone on staff fills one in from Requests in the menu, and it becomes a
   task in the team's project. The person who asked follows it under My requests, seeing only its status,

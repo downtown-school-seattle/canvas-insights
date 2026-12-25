@@ -20,14 +20,14 @@ from flask import Blueprint, current_app, jsonify, request
 
 from .school import audit
 
-from . import asks, dates, filters, timeline
+from . import asks, dates, filters, notes, timeline
 from insights.store import StoreError
 
 from . import bridge
 from .integrations import EMAIL_KINDS, FILE_KINDS, email_prefs, slack_prefs
 from .docket import rank_of
 from .model import (GOAL_STATUSES, GUEST_LEVELS, LEVELS, MAX_BULK, MAX_IMPORT_BYTES, MAX_UPLOAD, OWN_KEY, PRIORITIES, REPEATS, SORTS,
-                    STATUSES, THEMES, Forbidden, Invalid, NotFound, assignees_of, color_index, initials, text_doc)
+                    STATUSES, THEMES, Forbidden, Invalid, NotFound, assignees_of, color_index, initials, iso_date, text_doc)
 
 log = logging.getLogger(__name__)
 api = Blueprint("docket_api", __name__, url_prefix="/docket/api")
@@ -552,6 +552,41 @@ def update_project(key):
                      data.get("visibility", p.get("visibility", "staff")),
                      bool(data.get("guests_allowed", p.get("guests_allowed"))))
     return access(key)
+
+
+@api.post("/projects/<key>/notes/read")
+def read_notes(key):
+    """The action items in pasted meeting notes, to check before any are made. Nothing is stored."""
+    data, d = body(), docket()
+    p = d.project(key)
+    d.need(p, "edit")
+    names = Names(d)
+    found = notes.read(str(data.get("notes") or ""), [(a, d.full_name(a)) for a in d.assignable(p)], d.today)
+    return reply({"items": [{**i, "assignee": names(i["assignee"])} for i in found],
+                  "people": names.many(d.assignable(p))}, names)
+
+
+@api.post("/projects/<key>/notes")
+def tasks_from_notes(key):
+    data, d = body(), docket()
+    items = data.get("items")
+    if not isinstance(items, list) or not items or len(items) > notes.MAX_ITEMS:
+        raise Invalid(f"Choose between 1 and {notes.MAX_ITEMS} tasks.")
+    p = d.project(key)
+    d.need(p, "edit")
+    people = set(d.assignable(p))
+    for i in items:  # check them all first, so it's all or nothing
+        if not isinstance(i, dict) or not str(i.get("title") or "").strip():
+            raise Invalid("Each task needs a title.")
+        if i.get("assignee") and i["assignee"] not in people:
+            raise Invalid(f"{i['assignee']} isn't on this project. Add them first, or leave the task for no one.")
+        iso_date(i.get("due") or None, "Due date")
+    made = []
+    with d.in_bulk():
+        for i in items:
+            made.append(d.create_task(key, i.get("title"), assignees=[i["assignee"]] if i.get("assignee") else [],
+                                      due=i.get("due") or None, label_list=["meeting"]))
+    return reply({"made": [t["key"] for t in made]}, status=201)
 
 
 @api.post("/projects/<key>/archive")
