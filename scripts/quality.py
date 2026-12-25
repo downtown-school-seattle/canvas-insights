@@ -152,10 +152,22 @@ LAYOUT = """() => {
 }"""
 
 
+# Docket is its own app inside Insights: from its Home, every screen in its menu, each view of a
+# project, a task open beside its list, and the pages its menus lead to.
+DOCKET = ["/docket/my-tasks", "/docket/inbox", "/docket/ask", "/docket/ask?tab=mine", "/docket/ask?tab=approve",
+          "/docket/p/SYS", "/docket/p/SYS?view=board", "/docket/p/SYS?view=calendar", "/docket/p/SYS?view=timeline",
+          "/docket/p/SYS?view=dashboard", "/docket/t/SYS-3", "/docket/notes?project=SYS", "/docket/templates",
+          "/docket/search?q=wifi", "/docket/projects/new"]
+
+
 def views(page, base: str) -> list[str]:
     """The tabs of the page now open: other views to check."""
     hrefs = page.evaluate("""() => [...document.querySelectorAll('#main .u-tabs a[href]')]
         .map((a) => a.getAttribute('href')).filter((h) => h && h.startsWith('/') && !h.startsWith('/demo'))""")
+    if page.url.split("?")[0].rstrip("/").endswith("/docket"):
+        menu = page.evaluate("""() => [...document.querySelectorAll('aside a[href^="/docket/"], nav a[href^="/docket/"]')]
+            .map((a) => a.getAttribute('href'))""")
+        hrefs += DOCKET + [h for h in menu if "/t/" not in h]
     return list(dict.fromkeys(hrefs))
 
 

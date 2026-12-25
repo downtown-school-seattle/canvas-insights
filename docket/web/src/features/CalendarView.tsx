@@ -102,11 +102,12 @@ function Day({ day, inMonth, today, weekend, last, tasks, school, away, editable
   const { setNodeRef, isOver } = useDroppable({ id: day });
   const shown = tasks.slice(0, 3);
   return (
-    <div ref={setNodeRef} role="gridcell" aria-label={[long(day), ...school.map((s) => s.name)].join(", ")}
+    <div ref={setNodeRef} role="gridcell"
       className={cn("group/day relative flex min-h-28 flex-col gap-1 border-r border-b p-1.5 [&:nth-child(7n)]:border-r-0",
         last && "border-b-0", weekend && "bg-muted/30", !inMonth && "bg-muted/50 text-muted-foreground", away && "bg-muted", isOver && "bg-accent/60")}>
       <div className="flex items-center justify-between">
-        <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-medium", today && "bg-primary text-primary-foreground", !inMonth && "text-muted-foreground")}>
+        <span className="sr-only">{[long(day), ...school.map((s) => s.name)].join(", ")}</span>
+        <span aria-hidden="true" className={cn("flex size-6 items-center justify-center rounded-full text-xs font-medium", today && "bg-primary text-primary-foreground", !inMonth && "text-muted-foreground")}>
           {parse(day)!.getDate()}
         </span>
         {editable && !adding && (
@@ -154,11 +155,12 @@ function Chip({ task, draggable, wide }: { task: Task; draggable: boolean; wide?
   const done = task.status === "done";
   return (
     <button type="button" ref={drag.setNodeRef} {...drag.listeners} {...drag.attributes} onClick={() => openTask(task.key)}
-      aria-label={`${task.title}${done ? ", done" : ""}`} aria-roledescription={draggable ? "draggable task" : undefined}
+      aria-roledescription={draggable ? "draggable task" : undefined}
       style={drag.transform ? { transform: `translate(${drag.transform.x}px, ${drag.transform.y}px)`, zIndex: 20, position: "relative" } : undefined}
-      className={cn("flex w-full items-center gap-1.5 rounded-md border border-l-[3px] bg-card px-1.5 py-1 text-left text-xs shadow-xs hover:bg-muted",
+      className={cn("flex w-full items-start gap-1.5 rounded-md border border-l-[3px] bg-card px-1.5 py-1 text-left text-xs shadow-xs hover:bg-muted",
         TONE[task.status], done && "text-muted-foreground line-through", drag.isDragging && "shadow-lg ring-1 ring-primary/30", wide && "py-1.5 text-[13px]")}>
-      <span className="min-w-0 flex-1 truncate">{task.title}</span>
+      <span className="sr-only">{task.title}{done ? ", done" : ""}</span>
+      <span aria-hidden="true" className="line-clamp-2 min-w-0 flex-1 leading-snug break-words" title={task.title}>{task.title}</span>
       {task.assignees[0] && <Avatar email={task.assignees[0]} size="xs" tip={false} className="size-4 text-[8px]" />}
     </button>
   );

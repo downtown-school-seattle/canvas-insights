@@ -37,10 +37,10 @@ export function Requests() {
   const { data, error, reload } = useData<Page>(PATH);
   const waiting = data?.to_approve.length || 0;
   const tab = place.query.get("tab") || (waiting ? "approve" : "ask");
-  const tabs: [string, string][] = [["ask", "Ask a team"], ["mine", "My requests"], ["approve", waiting ? `To approve (${waiting})` : "To approve"]];
+  const tabs: [string, string][] = [["ask", "Ask"], ["mine", "What I've asked"], ["approve", waiting ? `To approve (${waiting})` : "To approve"]];
   return (
     <div className="flex min-h-full flex-col">
-      <PageHeader title="Requests" subtitle="Ask another team for help, follow what you asked for, and approve what's waiting on you.">
+      <PageHeader title="Ask a team" subtitle="Ask another team for something, follow what you asked for, and approve what's waiting on you.">
         <nav className="-mb-px mt-3 flex gap-1 overflow-x-auto">
           {tabs.map(([k, l]) => (
             <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setQuery({ tab: k })}
@@ -64,7 +64,7 @@ export function Requests() {
 function Ask({ forms }: { forms: Form[] }) {
   const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
-  if (!forms.length) return <Empty title="No teams take requests yet" icon={<ClipboardListIcon />}>A team's lead can add request forms on the team's Requests tab, such as Tech help or Facilities.</Empty>;
+  if (!forms.length) return <Empty title="No teams take requests yet" icon={<ClipboardListIcon />}>A team's lead can add them on the team's Request forms tab, such as Tech help or Facilities.</Empty>;
   const teams = [...new Set(forms.map((f) => f.team_name))];
   return (
     <div className="flex flex-col gap-6">
@@ -126,7 +126,7 @@ function AskForm({ form, today, onDone }: { form: Form; today: string; onDone: (
 
 function MyRequests({ rows }: { rows: Mine[] }) {
   const me = useMe();
-  if (!rows.length) return <Empty title="You haven't asked for anything yet">Requests you send from Ask a team show here, with their status and who has them.</Empty>;
+  if (!rows.length) return <Empty title="You haven't asked for anything yet">What you ask a team for shows here, with their status and who has them.</Empty>;
   return (
     <ul className="overflow-hidden rounded-xl border bg-card">
       {rows.map((r) => (

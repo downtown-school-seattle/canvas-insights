@@ -1,5 +1,5 @@
 // Home, as in Asana: a greeting, your tasks at a glance, your projects and goals.
-import { ArrowRightIcon, CheckCircle2Icon, PlusIcon, TargetIcon, UsersIcon } from "lucide-react";
+import { ArrowRightIcon, CheckCircle2Icon, PlusIcon, StampIcon, TargetIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { addTask } from "@/actions";
 import { useData } from "@/data";
@@ -37,10 +37,11 @@ export function Home() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:px-8">
-      <header className="flex flex-col items-center gap-1 text-center">
-        <p className="text-sm text-muted-foreground">{long(me.today)}</p>
+      {/* Laid out like Insights' Home: greeting, then the day, on the left. */}
+      <header className="flex flex-col items-start gap-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{greeting(new Date().getHours())}{first ? `, ${first}` : ""}</h1>
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-2xl bg-muted px-4 py-1.5 text-[13px] whitespace-nowrap text-muted-foreground sm:rounded-full">
+        <p className="text-[15px] font-medium text-muted-foreground">{long(me.today)}</p>
+        <div className="mt-2 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 rounded-2xl bg-muted px-4 py-1.5 text-[13px] whitespace-nowrap text-muted-foreground sm:rounded-full">
           <span className="flex items-center gap-1.5"><CheckCircle2Icon className="size-4 text-success" /><b className="font-semibold text-foreground tabular-nums">{doneWeek}</b> done this week</span>
           <span className="h-4 w-px bg-border" />
           <span className="flex items-center gap-1.5"><b className="font-semibold text-foreground tabular-nums">{lists.overdue.length}</b> overdue</span>
@@ -48,6 +49,14 @@ export function Home() {
           <span className="flex items-center gap-1.5"><UsersIcon className="size-4" /><b className="font-semibold text-foreground tabular-nums">{projects.length}</b> projects</span>
         </div>
       </header>
+
+      {me.to_approve > 0 && (
+        <Link to="/ask?tab=approve" className="flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-[13.5px] text-foreground hover:no-underline hover:bg-warning/15">
+          <StampIcon className="size-5 shrink-0 text-warning" />
+          <span className="flex-1"><b className="font-semibold">{me.to_approve} {me.to_approve === 1 ? "task is" : "tasks are"} waiting for your approval.</b> Only you can let {me.to_approve === 1 ? "it" : "them"} go ahead.</span>
+          <span className="flex items-center gap-1 font-medium text-primary">Review<ArrowRightIcon className="size-4" /></span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:min-w-0">
         <Card className="gap-0 py-0">

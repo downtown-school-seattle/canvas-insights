@@ -25,21 +25,25 @@ export function MeetingNotes() {
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Item[] | null>(null);
   const [people, setPeople] = useState<string[]>([]);
+  const [sections, setSections] = useState<{ id: string; name: string }[]>([]);
+  const [section, setSection] = useState("");
   const [busy, setBusy] = useState(false);
   const keep = (items || []).filter((i) => i.keep && i.title.trim());
 
   const readNotes = () => void attempt(async () => {
     setBusy(true);
     try {
-      const r = await post<{ items: Omit<Item, "keep">[]; people: string[] }>(`/projects/${project}/notes/read`, { notes });
+      const r = await post<{ items: Omit<Item, "keep">[]; people: string[]; sections: { id: string; name: string }[] }>(`/projects/${project}/notes/read`, { notes });
       setItems(r.items.map((i) => ({ ...i, keep: true })));
       setPeople(r.people);
+      setSections(r.sections);
+      setSection(r.sections[0]?.id || "");
     } finally { setBusy(false); }
   });
   const make = () => void attempt(async () => {
     setBusy(true);
     try {
-      await post(`/projects/${project}/notes`, { items: keep.map(({ title, assignee, due }) => ({ title, assignee, due })) });
+      await post(`/projects/${project}/notes`, { section: section || null, items: keep.map(({ title, assignee, due }) => ({ title, assignee, due })) });
       refresh();
       navigate("/p/" + project);
     } finally { setBusy(false); }
@@ -87,6 +91,14 @@ export function MeetingNotes() {
             <p className="text-[13px] text-muted-foreground">
               Found {items.length}. Untick any you don't want and fix anything Docket got wrong. They'll go into <Link to={"/p/" + project}>{editable.find((p) => p.key === project)?.name}</Link>, labelled <em>meeting</em>.
             </p>
+            {sections.length > 0 && (
+              <FieldRow label="Section" className="max-w-xs">
+                <NativeSelect value={section} onChange={(e) => setSection(e.target.value)}>
+                  {sections.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  <option value="">No section</option>
+                </NativeSelect>
+              </FieldRow>
+            )}
             <ul className="flex flex-col gap-2">
               {items.map((i, n) => (
                 <li key={n} className="flex gap-3 rounded-xl border bg-card p-3">

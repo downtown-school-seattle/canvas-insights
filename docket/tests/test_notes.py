@@ -80,3 +80,13 @@ def test_the_api_reads_notes_and_makes_tasks_for_editors_only(as_, world):
     assert ray.post("/api/projects/SYS/notes/read", {"notes": "- [ ] x"}).status_code in (403, 404)
     assert ray.post("/api/projects/SYS/notes", {"items": [{"title": "x"}]}).status_code in (403, 404)
     assert ray.post("/api/projects/GYM/notes", {"items": [{"title": "Fix the hoop"}]}).status_code == 201
+
+
+def test_meeting_tasks_go_into_the_chosen_section(as_, world):
+    lee = as_("lee@school.org")
+    lee.post("/api/projects/SYS/sections", {"name": "From meetings"})
+    read = lee.post("/api/projects/SYS/notes/read", {"notes": "- [ ] Order cables"}).json
+    [section] = read["sections"]
+    made = lee.post("/api/projects/SYS/notes", {"section": section["id"], "items": read["items"]}).json["made"]
+    assert lee.get("/api/tasks/" + made[0]).json["task"]["section_id"] == section["id"]
+    assert lee.post("/api/projects/SYS/notes", {"section": "nope", "items": read["items"]}).status_code == 400

@@ -1,11 +1,11 @@
 // The pop-up pickers Asana uses everywhere: people, due dates, labels, and one-of choices.
 import { CalendarIcon, CheckIcon, PlusIcon, UserIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { addDays, iso, monthDay, parse, short } from "@/dates";
+import { addDays, iso, long, monthDay, parse, short } from "@/dates";
 import { within } from "@/school";
 import { cn } from "@/lib/utils";
 import { useNames } from "@/names";
-import { Avatar, LabelChip, useMe } from "./common";
+import { Avatar, LabelChip, Named, useMe } from "./common";
 import { Button } from "./ui/button";
 import { Calendar } from "./ui/calendar";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
@@ -57,8 +57,9 @@ export function AssigneeField({ people, chosen, onChange, disabled, compact, cla
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild disabled={disabled}>
-        <button type="button" aria-label={`Assignee: ${label}`} className={cn(
+        <button type="button" className={cn(
           "inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-muted disabled:pointer-events-none data-[state=open]:bg-muted", className)}>
+          <Named name={`Assignee: ${label}`}>
           {chosen.length ? (
             <>
               <span className="flex -space-x-1.5">{chosen.slice(0, 3).map((e) => <Avatar key={e} email={e} size="xs" ring tip={false} />)}</span>
@@ -70,6 +71,7 @@ export function AssigneeField({ people, chosen, onChange, disabled, compact, cla
               {!compact && "No assignee"}
             </span>
           )}
+          </Named>
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-0">
@@ -125,15 +127,17 @@ export function DateField({ value, onChange, disabled, label = "Due date", place
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild disabled={disabled}>
-        <button type="button" aria-label={`${label}: ${value ? short(value, me.today) : "none"}`} className={cn(
+        <button type="button" className={cn(
           "inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] whitespace-nowrap hover:bg-muted disabled:pointer-events-none data-[state=open]:bg-muted",
           !value && "text-muted-foreground", late && "text-destructive", value === me.today && !done && "text-success", className)}>
+          <Named name={`${label}: ${value ? long(value) : "none"}`}>
           {children ?? (
             <>
               {!value && <span className="inline-flex size-5 items-center justify-center rounded-full border border-dashed border-muted-foreground/50"><CalendarIcon className="size-3" /></span>}
               {value ? short(value, me.today) : placeholder}
             </>
           )}
+          </Named>
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-2" align="start">
@@ -202,8 +206,8 @@ export function FieldPopover({ trigger, children, disabled, label, width = "w-64
   return (
     <Popover open={open} onOpenChange={set}>
       <PopoverTrigger asChild disabled={disabled}>
-        <button type="button" aria-label={label} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-muted disabled:pointer-events-none data-[state=open]:bg-muted">
-          {trigger}
+        <button type="button" className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-muted disabled:pointer-events-none data-[state=open]:bg-muted">
+          <Named name={label}>{trigger}</Named>
         </button>
       </PopoverTrigger>
       <PopoverContent className={cn("p-0", width)}>{children(() => set(false))}</PopoverContent>

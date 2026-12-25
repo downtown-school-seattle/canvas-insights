@@ -104,6 +104,24 @@ def forms(d) -> list[dict]:
     return out
 
 
+def _requests_section(d, p: dict) -> str | None:
+    """The project's "Requests" section, so the team sees what's come in together; made at the top if the
+    project uses sections.
+    (Made for the form, which the team's lead set up, so the person asking needn't be able to change the project.)"""
+    from .model import MAX_SECTIONS
+
+    found = d.sections(p)
+    have = next((s for s in found if s["name"].strip().lower() in ("requests", "request", "incoming requests")), None)
+    if have:
+        return have["id"]
+    if not found or len(found) >= MAX_SECTIONS:
+        return None  # a project without sections stays that way
+    made = {"id": secrets.token_hex(5), "name": "Requests"}
+    d.store.update("projects", p["id"], {"sections": [made, *found]})
+    d._projects = None
+    return made["id"]
+
+
 def submit(d, team_id: str, form_id: str, title, details, needed_by) -> dict:
     """Fill in a form: a new task in the form's project, without needing access to it."""
     _staff(d)
@@ -118,7 +136,7 @@ def submit(d, team_id: str, form_id: str, title, details, needed_by) -> dict:
     body = text(details or "", "Details", MAX_TEXT - 200)
     fields = {"title": text(title, "What you need", MAX_TITLE, required=True),
               "description": (body + "\n\n" if body else "") + f"Asked for by {who} ({d.me}) with {form['name']}.",
-              "description_doc": None, "section_id": d._section_id(p, None), "status": "todo", "priority": "normal",
+              "description_doc": None, "section_id": _requests_section(d, p), "status": "todo", "priority": "normal",
               "assignees": [], "start": None, "due": iso_date(needed_by, "Needed by"), "labels": ["request"],
               "repeat": "", "checklist": [], "links": [], "requested_by": d.me, "request_form": form["name"],
               "request_team": team_id}
@@ -188,6 +206,13 @@ def decide(d, task_key: str, approve: bool, reply="") -> dict:
         if person:
             _tell(d, person, f"{d.full_name(d.me)} {word} {task['key']}: {task['title']}", task, "approval")
     return approval_row(d, _raw_task(d, task_key))
+
+
+def waiting_on_me(d) -> int:
+    """How many tasks are waiting for this person's approval (for the menu and Home)."""
+    if d.guest:
+        return 0
+    return sum(1 for t in d.store.find("tasks", ("approver", "==", d.me)) if (t.get("approval") or {}).get("state") == "waiting")
 
 
 def can_finish(task: dict) -> str | None:
