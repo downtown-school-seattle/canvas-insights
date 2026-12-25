@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket requests and approvals. A team's leads add request forms (Tech help, Facilities, Buy software)
+  on the team's new Requests tab; anyone on staff fills one in from Requests in the menu, and it becomes a
+  task in the team's project. The person who asked follows it under My requests, seeing only its status,
+  who has it and its date. Any task can ask one person to approve it, who sees just that task under To
+  approve and approves or sends it back with a reason; a waiting task can't be marked done, and a form can
+  require approval for everything sent with it. Upgrading: nothing to do. *(Hudson)*
 - Docket and Insights work as one. Docket's notices show in the bell, and reading them there or in Docket's
   Inbox counts in both. Find (Ctrl K) finds your tasks and projects and starts a new task. Hand over work
   moves a colleague's open Docket tasks, and can undo it; private tasks are only counted, never shown. The

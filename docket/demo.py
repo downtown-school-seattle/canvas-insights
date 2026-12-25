@@ -113,3 +113,20 @@ def seed(store, domain: str, admin: str, grp: StaticGroups) -> None:
     g2 = boss.create_goal("Every family can apply and enroll online", p["dana.whitfield"], day(85))
     boss.update_goal(g2, ["ADM", "SYS"])
     boss.add_goal_update(g2, "at_risk", "Portal emails aren't reaching some families; IT is on it in ADM-2.")
+    # Requests to a team, and approvals.
+    from . import asks
+    asks.set_forms(boss, it["id"], [
+        {"name": "Tech help", "intro": "Something broken or not working in a room or on a laptop. Say which room.", "project": "HELP"},
+        {"name": "Buy software or equipment", "intro": "Say what it's for and roughly what it costs.", "project": "SYS",
+         "approver": p["dana.whitfield"]}])
+    dana = Docket(store, User(p["dana.whitfield"], frozenset({"staff"})), grp, {domain})
+    asks.set_forms(dana, adm["id"], [
+        {"name": "Tour for a visiting family", "intro": "Give the family's name and the day they'd like.", "project": "ADM"}])
+    help_form, buy_form = boss._all_teams()[it["id"]]["forms"]
+    adm_form = dana._all_teams()[adm["id"]]["forms"][0]
+    sam = Docket(store, User(p["sam.okafor"], frozenset({"staff"})), grp, {domain})
+    asks.submit(sam, it["id"], help_form["id"], "Room 112 speakers crackle", "Mostly during videos.", day(2))
+    asks.submit(sam, it["id"], buy_form["id"], "Document camera for the admissions office", "About $250.", None)
+    asks.submit(boss, adm["id"], adm_form["id"], "Tour for the Alvarez family", "They'd like a Thursday morning.", day(6))
+    adm_task = boss.create_task("ADM", "Book catering for interview day", assignee=p["dana.whitfield"], due=day(9))
+    asks.ask_approval(dana, adm_task["key"], admin, "Quote is $640 from the usual caterer. Within budget?")

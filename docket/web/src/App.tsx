@@ -20,6 +20,7 @@ import { TaskPane } from "./pages/TaskPane";
 import { Home } from "./pages/Home";
 import { MyTasks } from "./pages/MyTasks";
 import { Inbox } from "./pages/Inbox";
+import { Requests } from "./pages/Requests";
 import { SearchPage } from "./pages/Search";
 import { ProjectPage } from "./pages/Project";
 import { ProjectSettings } from "./pages/ProjectSettings";
@@ -37,6 +38,7 @@ function Screen({ path }: { path: string }) {
   if (path === "/" || path === "") return <Home />;
   if (path === "/my-tasks") return <MyTasks />;
   if (path === "/inbox") return <Inbox />;
+  if (path === "/requests") return <Requests />;
   if (path === "/search") return <SearchPage />;
   if (path === "/goals") return <Goals />;
   if ((m = path.match(/^\/goals\/([^/]+)$/))) return <GoalPage id={decodeURIComponent(m[1])} />;
