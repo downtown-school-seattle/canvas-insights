@@ -10,6 +10,7 @@
   {"key": "home", "group": "", "href": url_for('home.page'), "text": "Home", "show": nav.home or current == 'home'},
   {"key": "requests", "group": "", "href": url_for('desk.page'), "text": "Requests", "show": nav.requests or current == 'requests'},
   {"key": "students", "group": "", "href": url_for('profile.page'), "text": "Students", "show": nav.students or current == 'students'},
+  {"key": "docket", "group": "", "href": url_for('docket.page'), "text": "Docket", "show": nav.docket},
   {"key": "support", "group": "support", "href": url_for('support.page'), "text": "Student support", "show": nav.admin or current == 'support'},
   {"key": "eap", "group": "support", "href": url_for('eap.page'), "text": "Academic support", "show": nav.eap or current == 'eap'},
   {"key": "recovery", "group": "support", "href": url_for('recovery.page'), "text": "Work recovery", "show": nav.recovery or current == 'recovery'},

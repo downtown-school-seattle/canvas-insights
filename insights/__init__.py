@@ -81,6 +81,11 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                term_end.bp, branding.bp, getting_started.bp, transitions.bp, records.bp, canvas_tools.bp, class_attendance.bp, rollover.bp, course_setup.bp, workload.bp, catalog.bp, prefs.bp, inbox.bp, term_strip.bp, disclosures.bp, expected.bp, schedule_adjust.bp, year.bp, periods.bp, feed.bp, slack.bp, meetings.bp, accommodations.bp, runbook.bp, handover.bp, accounts.bp, outside.bp, notes.bp, patterns.bp, ahead.bp, veracross.bp, spa.bp):
         app.register_blueprint(bp)
 
+    # Docket (team tasks for staff) keeps to its own folder, docket/.
+    import docket
+
+    docket.init_app(app)
+
     # A switched-off part of Insights: its pages say so and its API refuses.
     feature_paths = (
         ("/api/requests/absence", "absences"), ("/api/requests/bookings", "bookings"),
@@ -277,6 +282,14 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return False
 
+        def sees_docket():
+            try:
+                from docket import bridge
+
+                return bridge.in_menu()
+            except Exception:  # noqa: BLE001
+                return False
+
         launched = bool(session.get("user") and session.get("desk"))
         admin = bool((session.get("desk") or {}).get("admin"))
         try:
@@ -338,6 +351,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                         "accommodations": launched and on("support") and sees_accommodations(),
                         "runbook": launched and sees_runbook(), "handover": launched and sees_handover(),
                         "expected": launched and not session.get("student") and settings_store.school().expected_teachers,
+                        "docket": launched and sees_docket(),
                         "insights_admin": launched and not session.get("student") and settings_store.is_admin(),
                         "meetings_team": launched and on("support") and sees_team()}}
 
@@ -376,7 +390,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
         """A page that isn't there: a friendly word and the way home (an API
         call or a file still gets a plain 404)."""
         path = request.path
-        if path.startswith(("/api/", "/static/", "/school/", "/feed/")) or not request.accept_mimetypes.accept_html:
+        if path.startswith(("/api/", "/static/", "/school/", "/feed/", "/docket/api/")) or not request.accept_mimetypes.accept_html:
             return e
         try:
             fun = (prefs.ui().get("surprises") != "off") and not session.get("student")

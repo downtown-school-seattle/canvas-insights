@@ -52,6 +52,7 @@ LINKS = [
     ("home", "", "home.page", "Home", "home"),
     ("requests", "", "desk.page", "Requests", "requests"),
     ("students", "", "profile.page", "Students", "students"),
+    ("docket", "", "docket.page", "Docket", "docket"),
     ("support", "support", "support.page", "Student support", "admin"),
     ("meetings", "support", "meetings.page", "Support meetings", "meetings"),
     ("patterns", "support", "patterns.page", "Patterns", "meetings_team"),

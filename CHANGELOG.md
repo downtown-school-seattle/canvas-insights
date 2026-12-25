@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket: team tasks and projects for faculty and staff, inside Insights (off until turned on, in Settings →
+  Insights admins). Each project as a list, board, calendar, timeline or dashboard; My tasks and an Inbox;
+  goals and workload; importing from Jira; Google Calendar and Drive for people who connect them; and
+  Insights' own Slack and email. It wears the school's colors and logo, Insights' typefaces and each person's
+  light, dark and text size choices. Students and families can't see or open it, a Canvas admin role alone
+  doesn't make anyone its admin, its tasks are kept in a database of their own, and its code is in a folder
+  of its own (`docket/`). It can have its own item in Canvas's left-hand menu, with a second developer key.
+  Upgrading: nothing changes until you set it up: `python3 scripts/setup.py docket`, then docs/DOCKET.md.
+  *(Hudson)*
+
 - Builds now install exact, checked packages, so a changed or tampered package fails the build instead of
   shipping: Python from `requirements.txt` with hashes (made from `requirements.in`), GitHub Actions pinned by
   commit, axe-core by version; Dependabot proposes weekly updates as pull requests, and tests keep the pins

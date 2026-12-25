@@ -1,0 +1,4 @@
+/* Insights' two typefaces, served from here (no outside fonts), then everything Tailwind made. */
+@import "@fontsource-variable/source-serif-4/opsz.css";
+@import "@fontsource-variable/public-sans/index.css";
+@import "../../.build/tailwind.css";

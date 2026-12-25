@@ -121,6 +121,9 @@ GROUPS = [
          "school's meanings, and what's coming up in the course.", False),
         ("/demo/expected/questions", "Taylor, a teacher", "Student questions",
          "What students asked from the card, answered as a Canvas message and, if you like, on the card for the class.", False),
+        ("/demo/docket", "Taylor, a teacher", "Docket",
+         "Team tasks for faculty and staff: your tasks, and each team's projects as a list, board, calendar, timeline or "
+         "dashboard. Kept apart from student records, and never shown to students.", True),
         ("/demo/course-setup", "Avery, an administrator", "Course setup",
          "The school's checklist for getting a course ready: teachers see it as Setup in each course's Insights, "
          "Insights checks what it can in Canvas, and you follow every course and remind teachers.", True),

@@ -1,0 +1,205 @@
+/* Docket's look is Insights' look. The first block repeats Insights' own colours
+   (insights/static/app.css; a test keeps the two the same). When a school has set
+   its colours, /school/theme.css loads after this and changes --ink, --brand and
+   --accent, here as on every other page. The second block gives those colours the
+   names shadcn's components use, so nothing below needs to know about schools. */
+@import "tailwindcss";
+@source "../";
+
+/* Light, dark or the device's: each person's choice on Insights' Your settings, put on <html> by the server. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where([data-theme="system"], [data-theme="system"] *) { @slot; } }
+}
+
+:root {
+  --paper: #fbfbf9; --sheet: #ffffff; --paper-deep: #f1f1ee;
+  --graphite: #24272b; --graphite-soft: #45494f; --pencil: #61676f;
+  --rule: #e3e3de; --rule-strong: #cfd0ca;
+  --ink: #1f4e8c; --ink-strong: #163a69; --ink-wash: #e9eff8; --ink-line: #c4d3ea;
+  --red: #b3261e; --red-wash: #fbeceb; --amber: #8a5a00; --amber-wash: #fbf1dc;
+  --green: #2f6b3a; --green-wash: #e9f4ec;
+  --brand: var(--ink);
+  --p0: oklch(0.52 0.18 268); --p1: oklch(0.5 0.1 175); --p2: oklch(0.53 0.15 45); --p3: oklch(0.52 0.18 305);
+  --p4: oklch(0.52 0.19 0); --p5: oklch(0.5 0.1 220); --p6: oklch(0.5 0.1 85); --p7: oklch(0.5 0.13 140);
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
+  --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
+  --rule: #3a454c; --rule-strong: #4b575f;
+  --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #263548; --ink-line: #3c5272;
+  --red: #f0a29c; --red-wash: #3a1f1d; --amber: #e8c070; --amber-wash: #362b14;
+  --green: #92d3a1; --green-wash: #1b3122;
+  --p0: oklch(0.72 0.13 268); --p1: oklch(0.74 0.11 175); --p2: oklch(0.76 0.13 50); --p3: oklch(0.72 0.14 305);
+  --p4: oklch(0.72 0.15 0); --p5: oklch(0.74 0.1 220); --p6: oklch(0.8 0.12 90); --p7: oklch(0.74 0.13 140);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+  --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
+  --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
+  --rule: #3a454c; --rule-strong: #4b575f;
+  --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #263548; --ink-line: #3c5272;
+  --red: #f0a29c; --red-wash: #3a1f1d; --amber: #e8c070; --amber-wash: #362b14;
+  --green: #92d3a1; --green-wash: #1b3122;
+  --p0: oklch(0.72 0.13 268); --p1: oklch(0.74 0.11 175); --p2: oklch(0.76 0.13 50); --p3: oklch(0.72 0.14 305);
+  --p4: oklch(0.72 0.15 0); --p5: oklch(0.74 0.1 220); --p6: oklch(0.8 0.12 90); --p7: oklch(0.74 0.13 140);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  color-scheme: dark;
+  }
+}
+
+:root {
+  --radius: 8px;
+  --background: var(--paper);
+  --foreground: var(--graphite);
+  --card: var(--sheet);
+  --card-foreground: var(--graphite);
+  --popover: var(--sheet);
+  --popover-foreground: var(--graphite);
+  --primary: var(--ink);
+  --primary-foreground: var(--sheet);
+  --secondary: var(--paper-deep);
+  --secondary-foreground: var(--graphite);
+  --muted: var(--paper-deep);
+  --muted-foreground: var(--pencil);
+  --hover: var(--ink-wash);
+  --hover-foreground: var(--ink-strong);
+  --destructive: var(--red);
+  --destructive-foreground: var(--sheet);
+  --success: var(--green);
+  --success-soft: var(--green-wash);
+  --warning: var(--amber);
+  --warning-soft: var(--amber-wash);
+  --danger-soft: var(--red-wash);
+  --border: var(--rule);
+  --input: var(--rule-strong);
+  --ring: var(--ink);
+  --sidebar: var(--paper-deep);
+  --sidebar-foreground: var(--graphite);
+  --sidebar-muted: var(--pencil);
+  --sidebar-accent: color-mix(in srgb, var(--brand) 13%, var(--paper-deep));
+  --sidebar-border: var(--rule);
+  --sidebar-primary: var(--ink);
+  --status-good: #0aac23; --status-warning: #fbb315; --status-critical: #dc3c3d;
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-3);
+  --chart-3: oklch(0.72 0.15 70);
+  --chart-4: oklch(0.62 0.19 25);
+  --chart-5: oklch(0.6 0.15 310);
+}
+
+@theme inline {
+  --font-sans: "Public Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4 Variable", Charter, "Bitstream Charter", Cambria, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--hover-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --animate-in: enter 150ms ease-out;
+  --animate-pane: pane 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes enter { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@keyframes pane { from { opacity: 0.4; transform: translateX(16px); } }
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "kern"; font-optical-sizing: auto; }
+  /* Page titles and the names of real things take the serif, as in Insights. */
+  h1 { @apply font-serif; letter-spacing: -0.015em; }
+  html[data-text="large"] { --zoom: 1.12; }
+  html[data-text="larger"] { --zoom: 1.25; }
+  body { zoom: var(--zoom, 1); }
+  [hidden] { display: none !important; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  ::selection { background: color-mix(in oklch, var(--primary) 25%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent; }
+  dialog::backdrop { background: rgb(20 24 28 / 0.45); }
+  body:has(dialog[open]) { overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+}
+
+/* Avatar and project colours, chosen by a stable number per person or project. */
+.tone-0 { --tone: var(--p0); } .tone-1 { --tone: var(--p1); } .tone-2 { --tone: var(--p2); } .tone-3 { --tone: var(--p3); }
+.tone-4 { --tone: var(--p4); } .tone-5 { --tone: var(--p5); } .tone-6 { --tone: var(--p6); } .tone-7 { --tone: var(--p7); }
+
+/* The rich-text editor and its read-only view. */
+@layer components {
+  .prose-docket { @apply text-sm leading-relaxed; overflow-wrap: anywhere; }
+  .prose-docket > * + * { margin-top: 0.5em; }
+  .prose-docket h1 { @apply text-xl font-semibold; }
+  .prose-docket h2 { @apply text-lg font-semibold; }
+  .prose-docket h3 { @apply text-base font-semibold; }
+  .prose-docket ul { @apply list-disc pl-5; }
+  .prose-docket ol { @apply list-decimal pl-5; }
+  .prose-docket li > p { margin: 0; }
+  .prose-docket li + li { margin-top: 0.15em; }
+  .prose-docket ul[data-type="taskList"] { @apply list-none pl-0; }
+  .prose-docket ul[data-type="taskList"] li { @apply flex items-start gap-2; }
+  .prose-docket ul[data-type="taskList"] li > label { @apply mt-0.5 shrink-0; }
+  .prose-docket ul[data-type="taskList"] li > div { @apply flex-1; }
+  .prose-docket ul[data-type="taskList"] li[data-checked="true"] > div { @apply text-muted-foreground line-through; }
+  .prose-docket blockquote { @apply border-l-2 border-border pl-3 text-muted-foreground; }
+  .prose-docket code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }
+  .prose-docket pre { @apply rounded-md bg-muted p-3 font-mono text-xs; overflow-x: auto; }
+  .prose-docket pre code { @apply bg-transparent p-0; }
+  .prose-docket a { @apply text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary; }
+  .prose-docket hr { @apply my-3 border-border; }
+  .prose-docket .mention { @apply rounded bg-accent px-1 py-px font-medium text-accent-foreground; }
+  .ProseMirror { outline: none; white-space: pre-wrap; word-wrap: break-word; }
+  .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder); @apply pointer-events-none float-left h-0 text-muted-foreground;
+  }
+  .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
+  .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+}
+
+/* The school's colours across the top, as on Insights' own bar (not in dark, where the strip would glare). */
+.brand-strip { box-shadow: inset 0 3px 0 var(--brand), inset 0 5px 0 var(--accent, var(--brand)); }
+.brand-strip:where([data-theme="dark"] *) { box-shadow: none; }
+@media (prefers-color-scheme: dark) { .brand-strip:where([data-theme="system"] *) { box-shadow: none; } }
+/* A larger text size zooms the page, so a full-height frame has to divide by it. */
+.h-dvh { height: calc(100dvh / var(--zoom, 1)); }
+.min-h-dvh { min-height: calc(100dvh / var(--zoom, 1)); }

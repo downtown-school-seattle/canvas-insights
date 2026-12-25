@@ -965,6 +965,28 @@ def demo_expected_questions():
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/expected")
 
 
+# --- Docket ----------------------------------------------------------------------------------------
+
+
+@app.route("/demo/docket")
+def demo_docket():
+    from docket import bridge, demo as docket_demo
+    from insights import settings_store as ss
+
+    _seed_curriculum()   # it writes the settings document whole, so first
+    ss.forget()
+    if not ss.school().docket_on:
+        ss.save("admins", {"docket_on": True}, "Demo")
+        ss.forget()
+    if not bridge.store().find("teams"):
+        groups = docket_demo.groups("example.org", "taylor@example.org")
+        app.extensions["docket"]["groups"] = groups
+        docket_demo.seed(bridge.store(), "example.org", "taylor@example.org", groups)
+    out = _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/docket")
+    session["docket_staff"] = True
+    return out
+
+
 @app.route("/demo/course-setup")
 def demo_course_setup():
     _rollover_seed()

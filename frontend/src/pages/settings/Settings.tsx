@@ -210,7 +210,7 @@ const INDEX: Record<string, [string, string][]> = {
   expected: [["What's expected", "assignment card how long how much enough pragmatics literal switch"], ["Instruction words", "glossary annotate summarize meaning"],
     ["Words that get a second look", "everything thoroughly literal nudge"], ["Tags that mean clear, explicit directions", "differentiation accommodations"]],
   evals: [["Course evaluations", "reviewers responses questions terms"]],
-  admins: [["start|Getting started", "steps setup"], ["What Insights does here", "features switch off menu"], ["Setup check", "canvas storage nightly job"],
+  admins: [["start|Getting started", "steps setup"], ["What Insights does here", "features switch off menu"], ["Docket", "tasks projects team board todo asana jira"], ["Setup check", "canvas storage nightly job"],
     ["About your school", "name time zone menu label school year month"], ["Dates on the year ribbon", "breaks exams events terms weeks calendar holidays"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"],
     ["Messages and emails", "students messages calendar invites summary email digest reminders"], ["Slack", "slack messages notifications bot token workspace"], ["Links to pages", "copy link canvas link"],
     ["former|Former students", "graduated left delete download records still current"], ["people-attendance|Attendance alerts", "dean absences tardies"],

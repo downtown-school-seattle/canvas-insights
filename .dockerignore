@@ -11,3 +11,7 @@ school.toml
 .env
 frontend/node_modules
 insights/static/app
+insights/static/docket
+docket/tests
+docket/web/node_modules
+docket/web/.build

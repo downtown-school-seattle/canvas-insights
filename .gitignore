@@ -12,3 +12,4 @@ node_modules/
 quality/
 frontend/node_modules/
 insights/static/app/
+insights/static/docket/

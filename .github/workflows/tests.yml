@@ -40,6 +40,23 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  # Docket's own screens (docket/web): types, and that they build.
+  docket:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docket/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docket/web/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+
   # Every demo page at desktop and phone width: accessibility (axe-core),
   # console errors, and phone layout. Screenshots are kept with the run.
   quality:
@@ -57,6 +74,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build the new look, so its pages are checked too
         run: cd frontend && npm ci --no-audit --no-fund && npm run build
+      - name: Build Docket's screens
+        run: cd docket/web && npm ci --ignore-scripts --no-audit --no-fund && npm run build
       - run: pip install --require-hashes -r requirements.txt
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium

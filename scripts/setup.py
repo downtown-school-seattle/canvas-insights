@@ -6,6 +6,7 @@
     python3 scripts/setup.py autodeploy deploy each new release from GitHub by itself
     python3 scripts/setup.py notices    add the job that emails teachers right away
     python3 scripts/setup.py blackbaud  enter or change Blackbaud's SKY API keys (optional)
+    python3 scripts/setup.py docket     make the database for Docket, team tasks for staff (optional)
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -280,11 +281,13 @@ def make_secrets(project: str, app_sa: str) -> None:
 # once they exist, so a deploy never drops them.
 BLACKBAUD_SECRETS = {"BLACKBAUD_CLIENT_SECRET": "insights-blackbaud-secret",
                      "BLACKBAUD_SUBSCRIPTION_KEY": "insights-blackbaud-key"}
+# Optional: the Google client Docket connects people's calendars with (docs/DOCKET.md).
+DOCKET_SECRETS = {"DOCKET_GOOGLE_CLIENT_SECRET": "insights-docket-google-secret"}
 
 
 def deploy_app(project: str, region: str, app_sa: str) -> None:
     wanted = dict(SECRETS)
-    wanted.update({k: v for k, v in BLACKBAUD_SECRETS.items() if secret_exists(project, v)})
+    wanted.update({k: v for k, v in {**BLACKBAUD_SECRETS, **DOCKET_SECRETS}.items() if secret_exists(project, v)})
     gcloud("run", "deploy", "canvas-insights", "--source", str(ROOT), "--region", region,
            "--allow-unauthenticated", "--service-account", app_sa, "--env-vars-file", str(ENV),
            "--set-secrets", ",".join(f"{k}={v}:latest" for k, v in wanted.items()), project=project)
@@ -371,6 +374,56 @@ def blackbaud() -> None:
            "--update-secrets", ",".join(f"{k}={v}:latest" for k, v in BLACKBAUD_SECRETS.items()), project=project)
     say("\nDone. In Insights, open Blackbaud → Setup and carry on from step 4 (allow the application in "
         "your school's Blackbaud), then Connect.")
+
+
+def docket() -> None:
+    """Make the database Docket keeps to itself, tell the app about it, and
+    (optionally) add the Google client people connect their calendars with."""
+    project, region, _ = choose_project()
+    env = read_env()
+    tool = env.get("TOOL_BASE_URL", "https://<your Insights address>")
+    step("Docket's own database")
+    found = quiet(["gcloud", "firestore", "databases", "list", "--project", project, "--format=value(name)"]).stdout or ""
+    if "docket" in [line.strip().rsplit("/", 1)[-1] for line in found.splitlines()]:
+        say("  It's already there.")
+    else:
+        gcloud("firestore", "databases", "create", "--database=docket", f"--location={region}",
+               "--type=firestore-native", project=project)
+        gcloud("firestore", "backups", "schedules", "create", "--database=docket", "--recurrence=daily",
+               "--retention=14d", project=project, check=False)
+    values = {"DOCKET_DATABASE": "docket"}
+    domains = ask("Your school's email domains, separated by spaces (blank: each person's own)",
+                  env.get("DOCKET_DOMAINS", ""), env="DOCKET_DOMAINS")
+    domains = " ".join((domains or "").replace(",", " ").split())
+    if domains:
+        values["DOCKET_DOMAINS"] = domains
+    step("Google Calendar and Drive (optional)")
+    say(f"""  Lets each person put their Docket due dates on their Google Calendar and attach Drive files.
+  docs/DOCKET.md says how to make the client. Its redirect URI is:
+     {tool}/docket/google/callback""")
+    client_id = ask("Google OAuth client ID (blank to skip)", env.get("DOCKET_GOOGLE_CLIENT_ID", ""), env="DOCKET_GOOGLE_CLIENT_ID")
+    more = []
+    if client_id:
+        secret = ask("Its client secret (not shown as you type)", secret=True, env="DOCKET_GOOGLE_CLIENT_SECRET")
+        if not client_id.endswith(".apps.googleusercontent.com") or not secret:
+            sys.exit("The client ID ends in .apps.googleusercontent.com, and the secret can't be empty. "
+                     "Run  python3 scripts/setup.py docket  to try again.")
+        app_sa, _ = accounts(project, region)
+        name = DOCKET_SECRETS["DOCKET_GOOGLE_CLIENT_SECRET"]
+        put_secret(project, name, secret)
+        gcloud("secrets", "add-iam-policy-binding", name, f"--member=serviceAccount:{app_sa}",
+               "--role=roles/secretmanager.secretAccessor", "--format=none", project=project)
+        values["DOCKET_GOOGLE_CLIENT_ID"] = client_id
+        more = ["--update-secrets", f"DOCKET_GOOGLE_CLIENT_SECRET={name}:latest"]
+    write_env(values)
+    # "^;^" lets a value hold commas (gcloud topic escaping).
+    gcloud("run", "services", "update", "canvas-insights", "--region", region,
+           "--update-env-vars", "^;^" + ";".join(f"{k}={v}" for k, v in values.items()), *more, project=project)
+    say(f"""
+Done. Next:
+ 1. In Insights, Settings -> Insights admins -> Docket: turn it on.
+ 2. To give Docket its own place in Canvas's left-hand menu, make its developer key:
+    {tool}/lti/docket.json   (docs/DOCKET.md, step 3)""")
 
 
 def healthy(tool: str) -> bool:
@@ -593,7 +646,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -607,6 +660,8 @@ def main(argv: list[str] | None = None) -> None:
         notices()
     elif a.action == "blackbaud":
         blackbaud()
+    elif a.action == "docket":
+        docket()
     else:
         setup(only_canvas=a.action == "canvas")
 

@@ -1,0 +1,100 @@
+// A team: its projects, its people, and a timeline across its projects.
+import { LockIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
+import { useState } from "react";
+import { del, post } from "@/api";
+import { refresh, setData, useData } from "@/data";
+import { cn } from "@/lib/utils";
+import { Link, navigate, setQuery, usePlace } from "@/router";
+import type { Project, TeamRef } from "@/types";
+import { Avatar, Empty, Name, PageHeader, Problem, ProjectIcon, Spinner, useMe } from "@/components/common";
+import { PeopleList } from "@/components/pickers";
+import { attempt, confirm } from "@/components/toast";
+import { Badge } from "@/components/ui/basics";
+import { Button } from "@/components/ui/button";
+import { Checkbox, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/menus";
+import { TimelineView } from "@/features/Timeline";
+
+interface TeamData {
+  team: TeamRef & { group: string }; members: { email: string; lead: boolean; added: boolean; via_group: boolean }[];
+  projects: Project[]; can_manage: boolean; can_create: boolean; known: string[];
+}
+
+export function TeamPage({ id }: { id: string }) {
+  const me = useMe();
+  const place = usePlace();
+  const tab = place.query.get("tab") || "projects";
+  const path = `/teams/${encodeURIComponent(id)}`;
+  const { data, error, reload } = useData<TeamData>(path);
+  const [lead, setLead] = useState(false);
+  const [adding, setAdding] = useState(false);
+  if (error) return <Problem error={error} retry={reload} />;
+  if (!data) return <Spinner />;
+  const live = data.projects.filter((p) => !p.archived);
+  const old = data.projects.filter((p) => p.archived);
+  const changed = (d: TeamData) => { setData(path, d); refresh("/me"); };
+  return (
+    <div className="flex min-h-full flex-col">
+      <PageHeader title={data.team.name} icon={<span className="flex size-9 items-center justify-center rounded-xl bg-muted"><UsersIcon className="size-5 text-muted-foreground" /></span>}
+        subtitle={`${data.members.length} ${data.members.length === 1 ? "member" : "members"} · ${live.length} project${live.length === 1 ? "" : "s"}`}
+        actions={data.can_create && <Button size="sm" onClick={() => navigate("/projects/new?team=" + data.team.id)}><PlusIcon />New project</Button>}>
+        <nav className="-mb-px mt-3 flex gap-1">
+          {[["projects", "Projects"], ["members", "Members"], ["timeline", "Timeline"]].map(([k, l]) => (
+            <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setQuery({ tab: k === "projects" ? null : k })}
+              className={cn("h-9 border-b-2 border-transparent px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground", tab === k && "border-primary text-foreground")}>{l}</button>
+          ))}
+        </nav>
+      </PageHeader>
+      <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
+        {tab === "projects" && (live.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {live.map((p) => (
+              <Link key={p.key} to={"/p/" + p.key} className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-foreground shadow-xs transition-shadow hover:shadow-md hover:no-underline">
+                <div className="flex items-center gap-3"><ProjectIcon code={p.key} size="md" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{p.name}</span><span className="text-xs text-muted-foreground">{p.key}</span></span>
+                  {p.visibility === "private" && <LockIcon className="size-3.5 text-muted-foreground" aria-label="Private" />}</div>
+                {p.description && <p className="line-clamp-2 text-[13px] text-muted-foreground">{p.description}</p>}
+              </Link>
+            ))}
+          </div>
+        ) : <Empty title="No projects yet">{data.can_create ? "Start one with New project." : "When a lead starts one, it shows here."}</Empty>)}
+        {tab === "projects" && old.length > 0 && (
+          <details className="text-[13px]"><summary className="cursor-pointer text-muted-foreground">{old.length} archived project{old.length === 1 ? "" : "s"}</summary>
+            <ul className="mt-2 flex flex-col gap-1">{old.map((p) => <li key={p.key}><Link to={"/p/" + p.key}>{p.name}</Link></li>)}</ul></details>
+        )}
+        {tab === "members" && (
+          <div className="max-w-3xl rounded-xl border bg-card">
+            <div className="flex items-center gap-3 border-b p-4">
+              <p className="flex-1 text-[13px] text-muted-foreground">{data.team.group ? `Everyone in ${data.team.group} is a member automatically.` : "Members can edit the team's open projects. Leads can also add people and start projects."}</p>
+              {data.can_manage && (
+                <Popover open={adding} onOpenChange={setAdding}>
+                  <PopoverTrigger asChild><Button size="sm"><PlusIcon />Add member</Button></PopoverTrigger>
+                  <PopoverContent align="end" className="w-80 p-0">
+                    <PeopleList people={data.known.filter((k) => !data.members.some((m) => m.email === k))} chosen={[]} allowAny single placeholder="Name or school email"
+                      onToggle={(e) => void attempt(async () => { changed(await post<TeamData>(`${path}/members`, { email: e, lead })); setAdding(false); })} />
+                    <label className="flex items-center gap-2 border-t p-3 text-[13px]"><Checkbox checked={lead} onCheckedChange={(v) => setLead(!!v)} />Add as a lead</label>
+                  </PopoverContent>
+                </Popover>
+              )}
+            </div>
+            <ul>
+              {data.members.map((m) => (
+                <li key={m.email} className="flex items-center gap-3 border-b px-4 py-3 last:border-0">
+                  <Avatar email={m.email} size="lg" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 text-[13px] font-medium"><Name email={m.email} />{m.lead && <Badge variant="accent">Lead</Badge>}{m.email === me.me && <Badge variant="outline">You</Badge>}</p>
+                    <p className="truncate text-xs text-muted-foreground">{m.email}{m.via_group ? " · from the team's group" : ""}</p>
+                  </div>
+                  {data.can_manage && m.added && (
+                    <Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.email}`} onClick={async () => {
+                      if (await confirm(`Remove ${m.email} from the team?`, "Projects they were added to directly stay as they are.", "Remove")) void attempt(async () => changed(await del<TeamData>(`${path}/members/${encodeURIComponent(m.email)}`)));
+                    }}><XIcon /></Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {tab === "timeline" && <TimelineView path={`${path}/timeline`} editable={false} />}
+      </div>
+    </div>
+  );
+}
