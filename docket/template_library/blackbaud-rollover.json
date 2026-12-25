@@ -1,0 +1,194 @@
+{
+  "name": "Blackbaud year-end rollover",
+  "summary": "Spring to August in Blackbaud's education management: years and terms, people, rollovers, the switch to the new year.",
+  "category": "Student information system",
+  "key": "BBR",
+  "description": "Everything that moves Blackbaud's education management (the Hub) from one school year to the next, in the order Blackbaud needs it: school years and terms first, then people, then rollovers, then the switch to the new year, then checks before families and students come back.\n\nOne rule runs through it: for each kind of data, choose one way to bring it forward (roll over, import, or enter by hand), never two, or it duplicates. And make the new year current only after every rollover and import is done.\n\nThe year you choose is the one you're rolling into: choose 2027-28 in spring 2027.",
+  "dates": "school_year",
+  "cycle_start": 2,
+  "roles": [
+    {"id": "academics", "name": "Academic dean or registrar", "hint": "Platform manager for years, terms, courses and rollovers"},
+    {"id": "data", "name": "Data and operations manager", "hint": "Imports, group access, the resource board"},
+    {"id": "tech", "name": "Technology lead", "hint": "Users, accounts, sign-in and integrations"},
+    {"id": "admissions", "name": "Admissions director", "hint": "Candidates and enrolled students"}
+  ],
+  "sections": ["Years and terms", "People", "Students", "Rollovers and imports", "Sign-in and integrations",
+               "Switch to the new year", "Before launch"],
+  "milestones": [
+    {"name": "Last day of classes (check the date)", "when": "06-12"},
+    {"name": "New year made current", "when": "08-10"}
+  ],
+  "tasks": [
+    {
+      "id": "years", "title": "Review upcoming school years and terms", "section": "Years and terms",
+      "role": "academics", "due": "03-15", "priority": "high", "labels": ["setup"],
+      "description": "Confirm next year exists with the right term dates for academics, activities and advisory. Terms must exist before courses, activities and advisories can be set up. Create years further ahead only if incoming students' records need them."
+    },
+    {
+      "id": "requests", "title": "Set up course requests for next year", "section": "Years and terms",
+      "role": "academics", "due": "02-15", "labels": ["setup"],
+      "description": "If students make course requests in Blackbaud: signup dates and the fewest and most requests each student makes."
+    },
+    {
+      "id": "publish", "title": "Publish next year and its terms", "section": "Years and terms",
+      "role": "academics", "due": "04-01", "labels": ["setup"], "waits_on": ["years"],
+      "description": "Publishing lets people see next year's courses and groups. Don't publish while schedules or groups are unfinished."
+    },
+    {
+      "id": "defaults", "title": "Check term defaults and access windows", "section": "Years and terms",
+      "role": "academics", "due": "04-15", "labels": ["setup"], "waits_on": ["years"],
+      "description": "Gradebook, grading, report card and class page access windows. Compare with this year's settings instead of copying them blindly; dates in one term set can't overlap."
+    },
+    {
+      "id": "decide", "title": "Decide what's rolled over, imported or entered by hand", "section": "Rollovers and imports",
+      "role": "academics", "due": "04-15", "priority": "high", "labels": ["rollover"],
+      "description": "For each area (academics, activities, advisory, gradebook, grading, course requests), choose one way. Rolling over and importing the same data duplicates it. Write the decision down: the rest of the rollover follows it."
+    },
+    {
+      "id": "users", "title": "Add and update users and roles", "section": "People",
+      "role": "tech", "due": "05-15", "labels": ["people"],
+      "description": "New hires, role changes, and who holds manager roles. Check that whoever does each rollover task has the platform manager access it needs."
+    },
+    {
+      "id": "contact", "title": "Collect departing employees' personal contact details", "section": "People",
+      "role": "data", "due": "06-05", "labels": ["people"],
+      "description": "Before their school accounts change: a personal email for tax forms, records and keeping in touch."
+    },
+    {
+      "id": "staff", "title": "Update faculty and staff records", "section": "People",
+      "role": "tech", "due": "06-19", "labels": ["people"], "waits_on": ["users"],
+      "description": "For people joining, changing roles or leaving: email, persona, contact card, departments and groups, manager permissions."
+    },
+    {
+      "id": "withdraw-staff", "title": "Schedule departing employees' move to Past Teacher/Staff", "section": "People",
+      "role": "tech", "due": "06-26", "priority": "high", "labels": ["people"], "waits_on": ["contact", "staff"],
+      "description": "Not too early: they keep access until grading, records and handover are done. Set a date for each person, then move them (one at a time or in bulk)."
+    },
+    {
+      "id": "new-staff", "title": "Add new faculty and staff", "section": "People",
+      "role": "tech", "due": "07-31", "labels": ["people"],
+      "description": "Once each hire is confirmed."
+    },
+    {
+      "id": "past-access", "title": "Review what past faculty and staff can still see", "section": "Before launch",
+      "role": "tech", "due": "08-19", "labels": ["people"], "waits_on": ["withdraw-staff"],
+      "description": "Spot-check a few people moved to Past Teacher/Staff: access should fit records, privacy and alumni needs."
+    },
+    {
+      "id": "graduate", "title": "Graduate seniors", "section": "Students",
+      "role": "academics", "due": "06-15", "priority": "high", "labels": ["students"],
+      "description": "Once grades and records are final. Coordinate with when their school accounts change."
+    },
+    {
+      "id": "grad-emails", "title": "Add graduates' personal emails and invite them back", "section": "Students",
+      "role": "data", "due": "06-19", "labels": ["students"], "waits_on": ["graduate"],
+      "description": "So alumni can still sign in (transcripts, forms) after their school email ends."
+    },
+    {
+      "id": "withdraw", "title": "Withdraw students who aren't returning", "section": "Students",
+      "role": "academics", "due": "06-15", "labels": ["students"],
+      "description": "Once enrollment decisions are final. Coordinate with records and account timing."
+    },
+    {
+      "id": "promote", "title": "Promote returning students", "section": "Students",
+      "role": "academics", "due": "06-19", "labels": ["students"], "waits_on": ["withdraw"]
+    },
+    {
+      "id": "admissions", "title": "Settle admissions records", "section": "Students",
+      "role": "admissions", "due": "07-01", "labels": ["students"],
+      "description": "Accepted students enrolled, candidates not coming made inactive or moved to Past Candidate, so incoming students can be made current students in August."
+    },
+    {
+      "id": "student-emails", "title": "Decide when incoming students' school emails go live", "section": "Students",
+      "role": "tech", "due": "06-26", "labels": ["students", "accounts"],
+      "description": "Make the accounts in June or August, but don't turn them on until the school is ready for students and families to use them."
+    },
+    {
+      "id": "r-academics", "title": "Run the academics rollover, if rolling over", "section": "Rollovers and imports",
+      "role": "academics", "due": "07-10", "priority": "high", "labels": ["rollover"], "waits_on": ["decide", "publish"],
+      "description": "Academics comes first. Don't run it after Generate Master Schedule. Afterwards, check sections, identifiers, page settings, teachers, rooms, blocks and schedules."
+    },
+    {
+      "id": "r-activities", "title": "Run the activities rollover, if rolling over", "section": "Rollovers and imports",
+      "role": "academics", "due": "07-15", "labels": ["rollover"], "waits_on": ["r-academics"],
+      "description": "Only the activities that continue. Then check leaders, rooms, blocks, schedules and page settings."
+    },
+    {
+      "id": "r-advisory", "title": "Run the advisory rollover, if rolling over", "section": "Rollovers and imports",
+      "role": "academics", "due": "07-15", "labels": ["rollover"], "waits_on": ["r-academics"],
+      "description": "If that's cleaner than rebuilding advisories. Then check advisors, advisees, rooms, blocks and page settings."
+    },
+    {
+      "id": "r-gradebook", "title": "Run the gradebook rollover", "section": "Rollovers and imports",
+      "role": "academics", "due": "07-20", "labels": ["rollover"], "waits_on": ["r-academics"]
+    },
+    {
+      "id": "r-grading", "title": "Run the grading rollover", "section": "Rollovers and imports",
+      "role": "academics", "due": "07-22", "labels": ["rollover"], "waits_on": ["r-gradebook"],
+      "description": "Marking periods, grade formulas, report cards, academic performance and averages. Check report card access against the school calendar."
+    },
+    {
+      "id": "imports", "title": "Import what wasn't rolled over", "section": "Rollovers and imports",
+      "role": "data", "due": "07-31", "labels": ["rollover"], "waits_on": ["decide"],
+      "description": "Only data that wasn't rolled over. Keep a note of what was imported and when, for tracking down duplicates or gaps later."
+    },
+    {
+      "id": "tokens", "title": "Review API access and tokens", "section": "Sign-in and integrations",
+      "role": "tech", "due": "08-03", "labels": ["integrations"],
+      "description": "Find tokens expiring soon (some expire every year), revoke ones no longer used, and update the apps that connect."
+    },
+    {
+      "id": "sso", "title": "Review single sign-on for Blackbaud ID", "section": "Sign-in and integrations",
+      "role": "tech", "due": "08-03", "labels": ["integrations"],
+      "description": "Check that certificates and keys won't expire during the year, and that at least one organization admin signs in with an email outside the school's domain, so a sign-in problem can't lock everyone out."
+    },
+    {
+      "id": "notify", "title": "Review the emergency notification integration", "section": "Sign-in and integrations",
+      "role": "tech", "due": "08-07", "labels": ["integrations"],
+      "description": "Before start-of-year messages go out: the sync and settings of the system that texts and emails families. Test with a few people."
+    },
+    {
+      "id": "current", "title": "Make next year the current school year", "section": "Switch to the new year",
+      "role": "academics", "due": "08-10", "priority": "high", "labels": ["cutover"],
+      "waits_on": ["r-activities", "r-advisory", "r-grading", "imports", "promote", "graduate"],
+      "description": "Only once every rollover and import is done and the team agrees it's ready."
+    },
+    {
+      "id": "spot-check", "title": "Spot-check access right after the switch", "section": "Switch to the new year",
+      "role": "academics", "due": "08-10", "priority": "high", "labels": ["cutover"], "waits_on": ["current"],
+      "description": "Sign in as (or look at) one returning student, one incoming student, one parent, one teacher and one advisor: right year, right courses and groups, right access.",
+      "checklist": ["A returning student", "An incoming student", "A parent", "A teacher", "An advisor"]
+    },
+    {
+      "id": "reclassify", "title": "Make incoming students current students", "section": "Switch to the new year",
+      "role": "data", "due": "08-12", "labels": ["students"], "waits_on": ["current", "admissions"]
+    },
+    {
+      "id": "integrations", "title": "Check every integration after the switch", "section": "Switch to the new year",
+      "role": "tech", "due": "08-17", "labels": ["integrations"], "waits_on": ["current"],
+      "description": "Each connected system (learning management, notifications, college counseling, ID cards) is pulling the right students, employees, roles and contact details."
+    },
+    {
+      "id": "group-access", "title": "Turn on and check group page access", "section": "Before launch",
+      "role": "data", "due": "08-14", "labels": ["access"], "waits_on": ["current"],
+      "description": "Group page access has to be turned on for rolled-over groups. Then check academics, activities and advisory show students, families and faculty what they should see before school starts."
+    },
+    {
+      "id": "resource-board", "title": "Update the resource board", "section": "Before launch",
+      "role": "data", "due": "08-07", "labels": ["content"],
+      "description": "Tiles, links and who can see each."
+    },
+    {
+      "id": "content", "title": "Review public and private content", "section": "Before launch",
+      "role": "tech", "due": "08-17", "labels": ["content"],
+      "description": "Remove what's out of date, family- and student-facing content first. Public content is visible to anyone signed in."
+    },
+    {
+      "id": "validate", "title": "Check every rolled-over area before launch", "section": "Before launch",
+      "role": "academics", "due": "08-19", "priority": "high", "labels": ["cutover"],
+      "waits_on": ["spot-check", "group-access"],
+      "description": "Only the areas the school uses: records, dates, access, grade settings and page settings.",
+      "checklist": ["Academics", "Activities", "Advisory", "Gradebook", "Grading and report cards", "Course requests"]
+    }
+  ]
+}

@@ -756,6 +756,62 @@ def import_jira():
     return reply(done)
 
 
+# --- Templates (project_templates.py) ------------------------------------------------------
+
+def _template_request() -> tuple[dict, str | None, dict | None]:
+    data = body()
+    target = data.get("project") or None
+    new = data.get("new") if not target else None
+    if not target and not isinstance(new, dict):
+        raise Invalid("Choose a project to add these to, or a team for a new one.")
+    return data, target, new
+
+
+@api.get("/templates")
+def templates():
+    d = docket()
+    return reply({"templates": [{"id": t["id"], "name": t["name"], "summary": t["summary"], "category": t["category"],
+                                 "dates": t["dates"], "built_in": t["built_in"], "tasks": len(t["tasks"]),
+                                 "roles": [r["name"] for r in t["roles"]], "sections": t["sections"],
+                                 "can_delete": not t["built_in"] and (d.admin or t.get("saved_by") == d.me)}
+                                for t in d.templates()]})
+
+
+@api.post("/templates/preview")
+def template_preview():
+    data, target, new = _template_request()
+    d = docket()
+    names = Names(d)
+    out = d.template_preview(str(data.get("template") or ""), data.get("year"), data.get("start"), target, new)
+    names.many(out["candidates"])
+    return reply(out, names)
+
+
+@api.post("/templates/start")
+def start_template():
+    data, target, new = _template_request()
+    people = data.get("people") or {}
+    skip = data.get("skip") or []
+    if not isinstance(people, dict) or not isinstance(skip, list):
+        raise Invalid("People must be roles and addresses; skip a list of tasks.")
+    done = docket().start_template(str(data.get("template") or ""), data.get("year"), data.get("start"), target, new,
+                                   people, [str(x) for x in skip])
+    return reply(done, status=201)
+
+
+@api.post("/projects/<key>/template")
+def save_template(key):
+    data = body()
+    return reply(docket().save_template(key, data.get("name"), data.get("summary", ""), data.get("dates", "school_year")),
+                 status=201)
+
+
+@api.delete("/templates/<template_id>")
+def delete_template(template_id):
+    docket().delete_template(template_id)
+    return reply({"ok": True})
+
+
 @api.get("/tasks/<key>/drive")
 def search_drive(key):
     """Files in the person's own Google Drive to attach to this task: names and links only."""

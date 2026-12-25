@@ -60,7 +60,10 @@ export function NewProject() {
           ]} />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          <Link to="/import/jira" className="mr-auto text-[13px]">Or import a project from Jira</Link>
+          <span className="mr-auto flex flex-col gap-1 text-[13px]">
+            <Link to="/templates">Or start from a template</Link>
+            <Link to="/import/jira">Or import a project from Jira</Link>
+          </span>
           <Button variant="outline" onClick={() => history.back()}>Cancel</Button><Button type="submit" disabled={!name.trim() || !code}>Create project</Button>
         </div>
       </form>

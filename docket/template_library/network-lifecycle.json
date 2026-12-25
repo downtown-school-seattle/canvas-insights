@@ -1,0 +1,104 @@
+{
+  "name": "Network, cameras and door access",
+  "summary": "Look after the building's network and security systems: equipment end-of-life, summer updates, backups, battery and failover tests, access reviews.",
+  "category": "Technology",
+  "key": "NET",
+  "description": "The yearly care of switches, firewalls, Wi-Fi, battery backups, cameras, recorders and door access: keep the equipment list honest, plan replacements before things fail, do the disruptive work in summer, and check every month that alerts still reach someone.\n\nThe year you choose is the school year the work gets ready for: choose 2027-28 to plan in early 2027 and do the summer work that July.\n\nKeep the equipment list (model, serial, type, where it is, purchase date, cost, warranty, end of support, planned replacement year) with the network diagram. Keep passwords and door codes in the password manager, never in tasks.",
+  "dates": "school_year",
+  "cycle_start": 1,
+  "roles": [
+    {"id": "tech", "name": "Technology lead", "hint": "Owns the network and its plan"},
+    {"id": "support", "name": "Technology support", "hint": "Hands-on checks and updates"},
+    {"id": "facilities", "name": "Facilities lead", "hint": "Building, power, doors and cameras"},
+    {"id": "finance", "name": "Business office", "hint": "Budget and renewals"}
+  ],
+  "sections": ["Plan and budget", "Summer work", "Security and access", "Renewals", "All year"],
+  "milestones": [
+    {"name": "Summer network work window opens", "when": "06-22"},
+    {"name": "Network ready for staff", "when": "08-14"}
+  ],
+  "tasks": [
+    {
+      "id": "inventory", "title": "Update the network equipment list", "section": "Plan and budget",
+      "role": "tech", "due": "01-15", "priority": "high", "labels": ["inventory"],
+      "description": "Every switch, firewall, controller, access point, battery backup, power strip, recorder, camera, drive and door controller: model, serial, location, purchase date, warranty and end of support.",
+      "checklist": ["Core network", "Wi-Fi access points", "Battery backups and power", "Cameras and recorders", "Storage drives", "Door access and intercoms"]
+    },
+    {
+      "id": "plan", "title": "Plan replacements for the next three years", "section": "Plan and budget",
+      "role": "tech", "due": "01-31", "labels": ["refresh"], "waits_on": ["inventory"],
+      "description": "Anything past end of support or warranty, out of security updates, or at its replacement year. Battery backups usually need new batteries every 3 to 5 years; drives in recorders wear out too."
+    },
+    {
+      "id": "budget", "title": "Put network replacements into next year's budget", "section": "Plan and budget",
+      "role": "finance", "due": "02-15", "priority": "high", "labels": ["budget"], "waits_on": ["plan"],
+      "description": "Equipment, licenses and support contracts, installation, and money for a surprise failure."
+    },
+    {
+      "id": "order", "title": "Order this summer's replacements", "section": "Plan and budget",
+      "role": "tech", "due": "04-30", "labels": ["refresh"], "waits_on": ["budget"],
+      "description": "Early enough to install in the summer window. Book any outside installer now."
+    },
+    {
+      "id": "backup", "title": "Back up network configurations", "section": "Summer work",
+      "role": "support", "due": "06-24", "priority": "high", "labels": ["backup"],
+      "description": "Firewall, switches, Wi-Fi controller, door access and recorders: export the settings, store them off the devices, and note the firmware each one runs. Do this before any update."
+    },
+    {
+      "id": "firmware", "title": "Update firmware across the network", "section": "Summer work",
+      "role": "support", "due": "07-17", "labels": ["updates"], "waits_on": ["backup"],
+      "description": "One kind of device at a time, reading release notes first. Keep the old versions handy in case an update has to be rolled back."
+    },
+    {
+      "id": "install", "title": "Install replacement equipment", "section": "Summer work",
+      "role": "tech", "due": "07-31", "labels": ["refresh"], "waits_on": ["order", "backup"],
+      "description": "Swap, label, update the equipment list and network diagram, and wipe the old devices before recycling them."
+    },
+    {
+      "id": "failover", "title": "Test failover and the backup controller", "section": "Summer work",
+      "role": "tech", "due": "07-24", "labels": ["resilience"], "waits_on": ["firmware"],
+      "description": "If there's a second firewall, controller or internet line, switch to it on purpose and check everything keeps working, then switch back."
+    },
+    {
+      "id": "ups", "title": "Test battery backups", "section": "Summer work",
+      "role": "facilities", "due": "07-10", "labels": ["power"],
+      "description": "Self-test each one, check battery age and runtime, and that it tells someone when the power goes out. Replace old batteries."
+    },
+    {
+      "id": "wifi", "title": "Walk the building checking Wi-Fi", "section": "Summer work",
+      "role": "support", "due": "08-07", "labels": ["wifi"], "waits_on": ["install"],
+      "description": "Every classroom and shared space, especially rooms that changed. Note weak spots and fix placement or settings before students arrive."
+    },
+    {
+      "id": "admin-review", "title": "Review admin accounts and passwords", "section": "Security and access",
+      "role": "tech", "due": "07-15", "priority": "high", "labels": ["security"],
+      "description": "Every network, camera and door system: only people who still need it have admin, each with their own account and two-step sign-in where the system allows. Change shared or default passwords and keep them in the password manager.",
+      "checklist": ["Firewall", "Switches and Wi-Fi", "Cameras and recorders", "Door access", "Battery backups", "Internet provider portal"]
+    },
+    {
+      "id": "door-audit", "title": "Audit door access cards and codes", "section": "Security and access",
+      "role": "facilities", "due": "06-30", "priority": "high", "labels": ["security", "doors"],
+      "description": "Turn off credentials for everyone who left, check who can open which doors when, and collect cards and keys back."
+    },
+    {
+      "id": "door-schedule", "title": "Set door schedules for the new year", "section": "Security and access",
+      "role": "facilities", "due": "08-21", "labels": ["doors"],
+      "description": "Unlock and lock times from the new year's calendar: school days, events, holidays and breaks."
+    },
+    {
+      "id": "cameras", "title": "Review cameras, storage and who can view footage", "section": "Security and access",
+      "role": "facilities", "due": "08-14", "labels": ["security", "cameras"],
+      "description": "Every camera recording with a clear picture, footage kept as long as the school's policy says (and no longer), drives healthy, and viewing limited to the people the policy names."
+    },
+    {
+      "id": "isp", "title": "Check internet, domain and certificate renewals", "section": "Renewals",
+      "role": "finance", "due": "03-15", "labels": ["renewals"],
+      "description": "Internet service contract, domain names, security certificates, firewall and Wi-Fi licenses and support. Note each renewal date and who gets the warning emails."
+    },
+    {
+      "id": "alerts", "title": "Check network alerts and health", "section": "All year",
+      "role": "support", "due": "01-30", "repeat": "monthly", "labels": ["monitoring"],
+      "description": "Alerts still reach a person, nothing is offline that should be on, drive and battery warnings dealt with, and any updates waiting noted for the next quiet window."
+    }
+  ]
+}

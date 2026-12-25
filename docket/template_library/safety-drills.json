@@ -1,0 +1,253 @@
+{
+  "name": "Safety drills and emergency readiness",
+  "summary": "A drill every month, the emergency plan, training and supplies, for one school year.",
+  "category": "Safety",
+  "key": "SAFE",
+  "description": "The school year's safety work: a drill every month (evacuation, lockdown, shelter-in-place and earthquake), the emergency operations plan, staff training, and emergency supplies.\n\nIn Washington, RCW 28A.320.125 asks public schools for at least one safety-related drill each month school is in session (summer school too), covering shelter-in-place, lockdown and evacuation, plus an earthquake drill using drop, cover and hold, and to record the date, time and type of each. Lockdown drills may not include live simulations of active shooter scenarios. Many independent schools follow the same practice.",
+  "dates": "school_year",
+  "cycle_start": 7,
+  "roles": [
+    {"id": "safety", "name": "Safety lead", "hint": "Plans and runs drills; keeps the emergency plan"},
+    {"id": "head", "name": "Head of school", "hint": "Approves the plan; leads the emergency response team"},
+    {"id": "tech", "name": "Technology lead", "hint": "Mass notification, door access and cameras"},
+    {"id": "office", "name": "Front office", "hint": "Attendance lists, visitors and the drill log"}
+  ],
+  "sections": ["Before school starts", "Drills", "Plans and training", "End of year"],
+  "milestones": [
+    {"name": "Great ShakeOut (third Thursday of October: check the date)", "when": "10-15"}
+  ],
+  "tasks": [
+    {
+      "id": "eop", "title": "Review and update the emergency operations plan", "section": "Before school starts",
+      "role": "safety", "due": "08-01", "priority": "high", "labels": ["plan"],
+      "description": "Walk through the plan with the head of school, and with local emergency responders where you can. Update anything that changed over the year: people, rooms, phone trees, assembly points, off-site evacuation location.",
+      "checklist": [
+        "Update names and backups for each role (incident commander, attendance, sweeps, first aid, communications)",
+        "Check the evacuation route maps and the assembly point, and the off-site location",
+        "Check the reunification plan: how students are released to families after a serious emergency",
+        "Update emergency contacts for first responders, building management and neighbors",
+        "Share the updated plan with staff"
+      ]
+    },
+    {
+      "id": "calendar", "title": "Set the year's drill calendar", "section": "Before school starts",
+      "role": "safety", "due": "08-07", "priority": "high", "labels": ["drills"], "waits_on": ["eop"],
+      "description": "Choose a date and time for each month's drill and put them on the faculty calendar, so teachers can plan labs and tests around them.",
+      "checklist": [
+        "One drill every month school is in session, summer sessions included",
+        "Cover evacuation, lockdown, shelter-in-place and earthquake (drop, cover and hold) over the year",
+        "Hold the October earthquake drill near the Great ShakeOut",
+        "Vary the times: class, passing time, lunch, clubs, after school",
+        "Mix announced, semi-announced and unannounced drills",
+        "Check the dates against testing, trips and big events",
+        "Add every drill to the faculty calendar"
+      ]
+    },
+    {
+      "id": "roles", "title": "Confirm evacuation roles and backups", "section": "Before school starts",
+      "role": "safety", "due": "08-18", "labels": ["drills"], "waits_on": ["eop"],
+      "description": "Who sweeps bathrooms and shared spaces, who brings attendance lists and the sign-in list, who checks the assembly point, and who covers for each when they're out.",
+      "checklist": [
+        "Name a person and a backup for each sweep area",
+        "Decide how to get a current attendance list at the assembly point",
+        "Decide how visitors and students not signed in are accounted for"
+      ]
+    },
+    {
+      "id": "supplies", "title": "Check emergency supplies and first aid", "section": "Before school starts",
+      "role": "safety", "due": "08-10", "labels": ["supplies"],
+      "checklist": [
+        "Water and food (at least a day's supply) and their expiry dates",
+        "Flashlights, radios and batteries (or wind-up)",
+        "First aid kits in each go-bag",
+        "AED: status light, pad and battery expiry dates",
+        "Epinephrine auto-injectors and student medications: expiry dates",
+        "Classroom go-bags or emergency folders with attendance sheets"
+      ]
+    },
+    {
+      "id": "notify", "title": "Update the mass notification system", "section": "Before school starts",
+      "role": "tech", "due": "08-14", "labels": ["communications"],
+      "description": "Make sure the system that texts and emails families and staff in an emergency has this year's people, and that you can reach students who are off campus.",
+      "checklist": [
+        "Sync this year's students, families and staff",
+        "Remove people who have left",
+        "Check the message templates for lockdown, shelter-in-place, evacuation and all clear",
+        "Send a test to the safety team"
+      ]
+    },
+    {
+      "id": "training", "title": "Train staff on drill and emergency responses", "section": "Before school starts",
+      "role": "safety", "due": "08-20", "priority": "high", "labels": ["training"], "waits_on": ["roles"],
+      "description": "Before students arrive: what to do in an evacuation, lockdown, shelter-in-place and earthquake, where the supplies are, and how alerts reach staff. Substitutes and temporary staff need this too.",
+      "checklist": [
+        "Walk through each response and its signal",
+        "Show where emergency supplies, first aid and the AED are",
+        "Explain how emergency alerts reach staff and families",
+        "Give substitutes a one-page summary"
+      ]
+    },
+    {
+      "id": "placards", "title": "Post safety placards and evacuation maps in every room", "section": "Before school starts",
+      "role": "office", "due": "08-21", "labels": ["supplies"]
+    },
+    {
+      "id": "orientation", "title": "Safety orientation for new students", "section": "Before school starts",
+      "role": "safety", "due": "09-10", "labels": ["training"],
+      "description": "New students learn the responses for evacuation, lockdown, shelter-in-place and earthquake before the first drill."
+    },
+    {
+      "id": "aed", "title": "Monthly AED and first aid check", "section": "Plans and training",
+      "role": "safety", "due": "09-30", "repeat": "monthly", "labels": ["supplies"],
+      "checklist": ["AED status light shows ready", "Pads and battery in date", "First aid kits restocked"]
+    },
+    {
+      "id": "d-sep-evac", "title": "September drill: evacuation (announced)", "section": "Drills",
+      "role": "safety", "due": "09-14", "labels": ["drills", "evacuation"], "waits_on": ["calendar", "training"],
+      "description": "The year's first drill: announced, so new students and staff learn the route and the assembly point.",
+      "checklist": [
+        "Tell staff the date and time",
+        "If you use the fire alarm: tell the alarm monitoring company before the drill, and end the test window after",
+        "Notify off-campus students through the mass notification system",
+        "Run the drill: sweep bathrooms and shared spaces, take attendance at the assembly point",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff: what to fix before the next one"
+      ]
+    },
+    {
+      "id": "d-sep-lockdown", "title": "September drill: lockdown (announced)", "section": "Drills",
+      "role": "safety", "due": "09-30", "labels": ["drills", "lockdown"], "waits_on": ["calendar", "training"],
+      "description": "Keep it trauma-informed and age appropriate: no live simulation or reenactment of an active shooter.",
+      "checklist": [
+        "Tell staff the date and time, and what students will be told",
+        "Check that every classroom door locks and windows can be covered",
+        "Send the lockdown and all-clear messages through the mass notification system",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-oct-quake", "title": "October drill: earthquake, then evacuation", "section": "Drills",
+      "role": "safety", "due": "10-15", "labels": ["drills", "earthquake"], "waits_on": ["calendar"],
+      "description": "Drop, cover and hold on, then evacuate once the shaking stops. Close to the Great ShakeOut, so families hear about it at home too.",
+      "checklist": [
+        "Tell staff the date and time",
+        "Drop, cover and hold on for at least a minute",
+        "Evacuate: sweep, take attendance at the assembly point",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-nov-shelter", "title": "November drill: shelter-in-place (announced)", "section": "Drills",
+      "role": "safety", "due": "11-17", "labels": ["drills", "shelter"], "waits_on": ["calendar"],
+      "checklist": [
+        "Tell staff the date and time",
+        "Send the shelter-in-place and all-clear messages",
+        "Check that people in shared spaces know where to go",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-dec-evac", "title": "December drill: evacuation (unannounced)", "section": "Drills",
+      "role": "safety", "due": "12-07", "labels": ["drills", "evacuation"], "waits_on": ["calendar"],
+      "description": "At a different time of day from September's (during clubs or passing time, say).",
+      "checklist": [
+        "Tell the alarm monitoring company before the drill, and end the test window after",
+        "Notify off-campus students through the mass notification system",
+        "Run the drill: sweep, take attendance at the assembly point",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-jan-lockdown", "title": "January drill: lockdown", "section": "Drills",
+      "role": "safety", "due": "01-12", "labels": ["drills", "lockdown"], "waits_on": ["calendar"],
+      "description": "Keep it trauma-informed and age appropriate: no live simulation or reenactment of an active shooter.",
+      "checklist": [
+        "Tell staff the week, if not the day",
+        "Send the lockdown and all-clear messages",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-feb-shelter", "title": "February drill: shelter-in-place (unannounced)", "section": "Drills",
+      "role": "safety", "due": "02-09", "labels": ["drills", "shelter"], "waits_on": ["calendar"],
+      "checklist": [
+        "Send the shelter-in-place and all-clear messages",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-mar-evac", "title": "March drill: evacuation (after school)", "section": "Drills",
+      "role": "safety", "due": "03-11", "labels": ["drills", "evacuation"], "waits_on": ["calendar"],
+      "description": "After school, when students are in clubs, practices and study spaces instead of classes.",
+      "checklist": [
+        "Tell the alarm monitoring company before the drill, and end the test window after",
+        "Account for everyone without class attendance: clubs, coaches, sign-out lists",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-apr-quake", "title": "April drill: earthquake, then evacuation (at lunch)", "section": "Drills",
+      "role": "safety", "due": "04-21", "labels": ["drills", "earthquake"], "waits_on": ["calendar"],
+      "description": "At lunch, when students aren't with a teacher: they decide where to drop, cover and hold on.",
+      "checklist": [
+        "Drop, cover and hold on, then evacuate once it's safe",
+        "Take attendance at the assembly point",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "d-may-evac", "title": "May drill: evacuation (unannounced)", "section": "Drills",
+      "role": "safety", "due": "05-18", "labels": ["drills", "evacuation"], "waits_on": ["calendar"],
+      "checklist": [
+        "Tell the alarm monitoring company before the drill, and end the test window after",
+        "Notify off-campus students through the mass notification system",
+        "Record the date, time, type and how long it took in the drill log",
+        "Debrief with staff"
+      ]
+    },
+    {
+      "id": "tabletop", "title": "Tabletop exercise with the emergency response team", "section": "Plans and training",
+      "role": "head", "due": "01-20", "labels": ["training"],
+      "description": "Talk through a scenario the drills don't cover (a medical emergency, a threat called in, a power outage, a death in the community), step by step, using the plan. Note what the plan doesn't answer.",
+      "checklist": [
+        "Choose a scenario",
+        "Walk through who does what, minute by minute",
+        "List gaps in the plan and who will fix each"
+      ]
+    },
+    {
+      "id": "reunify", "title": "Review the family reunification plan", "section": "Plans and training",
+      "role": "head", "due": "03-01", "labels": ["plan"],
+      "description": "How students are released to families when it isn't safe to send them home on their own: where, who checks identification, how families are told."
+    },
+    {
+      "id": "responders", "title": "Meet the local police and fire liaisons", "section": "Plans and training",
+      "role": "safety", "due": "10-30", "labels": ["plan"],
+      "description": "Share the building's layout and the emergency plan, and check how the school reaches them."
+    },
+    {
+      "id": "restock", "title": "Restock emergency supplies", "section": "Plans and training",
+      "role": "safety", "due": "04-15", "labels": ["supplies"],
+      "description": "Replace whatever expires before next fall, so the summer check only finds what's new."
+    },
+    {
+      "id": "log", "title": "Review the drill log and debriefs", "section": "End of year",
+      "role": "safety", "due": "06-10", "labels": ["drills"],
+      "description": "Check that every month has a drill recorded, with its date, time and type, and collect what the debriefs said to fix.",
+      "waits_on": ["d-may-evac"]
+    },
+    {
+      "id": "nextyear", "title": "Note changes for next year's plan", "section": "End of year",
+      "role": "safety", "due": "06-17", "labels": ["plan"], "waits_on": ["log"],
+      "description": "What to change in the plan, the training and the drill calendar, so August starts from it."
+    }
+  ]
+}

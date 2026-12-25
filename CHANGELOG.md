@@ -16,6 +16,13 @@ under **Unreleased**; a test checks that each one is signed.
   can include your Docket due dates (tick it in Your settings). On the runbook, Make a Docket project turns
   the duties you tick into one project, with their owners and dates. Also fixed: the project, assignee,
   date and priority choices in Docket's New task window opened behind it. Shows only where Docket is on.
+- Docket templates: **Create → Project from a template** starts the year's recurring work as a project,
+  with sections, tasks, checklists, dependencies, milestones and dates for the chosen school year (or from
+  someone's first or last day). Comes with eight: safety drills and emergency readiness, the Blackbaud
+  year-end rollover, accounts and access at year end, vendors and software contracts, student and staff
+  devices, network, cameras and door access, a new staff member, and a staff member leaving. Roles become
+  people when it's started, and each person hears once. A lead can save any project as one of the school's
+  own templates. Built-in templates name no one and hold no codes or account numbers.
   Upgrading: nothing to do. *(Hudson)*
 
 - Add to Docket: a button on the school-year runbook, course rollover, course setup, handovers and the course
