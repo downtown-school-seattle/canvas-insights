@@ -82,7 +82,7 @@ html[data-theme="dark"] .pl-page .planner { --english: #e08d81; --language: #a68
 .pl-page .blk.st-none .blk-name { text-decoration: line-through; }
 .pl-page .blk-name { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; overflow-wrap: anywhere; }
 .pl-page .blk-sub, .pl-page .blk-tag { font-size: var(--fs-sm); color: var(--graphite-soft); font-variant-numeric: tabular-nums; }
-.pl-page .blk-tag { color: color-mix(in srgb, var(--c) 75%, var(--graphite)); }
+.pl-page .blk-tag { color: color-mix(in srgb, var(--c) 55%, var(--graphite)); }
 /* In dark mode the light text carries more of the mix, or the tag sinks into its block. */
 html[data-theme="dark"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 35%, var(--graphite)); }
 @media (prefers-color-scheme: dark) { html[data-theme="system"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 35%, var(--graphite)); } }

@@ -78,7 +78,7 @@ html[data-theme="dark"] .planner { --english: #e08d81; --language: #a689e0; --ma
 .blk.st-none .blk-name { text-decoration: line-through; }
 .blk-name { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; overflow-wrap: anywhere; }
 .blk-sub, .blk-tag { font-size: var(--fs-sm); color: var(--graphite-soft); font-variant-numeric: tabular-nums; }
-.blk-tag { color: color-mix(in srgb, var(--c) 75%, var(--graphite)); }
+.blk-tag { color: color-mix(in srgb, var(--c) 55%, var(--graphite)); }
 .blk-note { font-size: var(--fs-sm); font-style: italic; color: var(--graphite-soft); }
 .blk-x {
   position: absolute; top: 2px; right: 2px; width: 30px; height: 30px; border: 0; border-radius: 4px;
