@@ -26,6 +26,8 @@
   color-scheme: light;
 }
 
+html[data-density="compact"] { --field-h: 30px; }
+
 html[data-theme="dark"] {
   --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
   --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
@@ -55,6 +57,7 @@ html[data-theme="dark"] {
 
 :root {
   --radius: 8px;
+  --field-h: 34px;  /* the height of buttons and fields, as in Insights (30px when someone picks compact) */
   --background: var(--paper);
   --foreground: var(--graphite);
   --card: var(--sheet);

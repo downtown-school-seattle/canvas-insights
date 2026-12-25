@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket opens faster: its first download is about half what it was (about 205 KB compressed, from 385 KB).
+  The text editor, the calendar, timeline and dashboard views, the date picker's calendar and the screens
+  used less often (templates, Jira import, meeting notes, settings, admin, goals, workload, teams) now load
+  the first time they're opened. Docket's buttons and fields are now the same size and shape as Insights'
+  (34px tall, 30px with compact spacing in Your settings; the same corners and focus ring), and Docket follows
+  the compact setting too. Unused pieces were removed. The automatic quality check now really checks Docket
+  in dark mode (Docket set its own theme after the check had picked dark). Upgrading: nothing to do.
+  *(Hudson)*
 - On phones, lists with three or more filters fold them (and the sort) behind one **Filters and sort**
   button, so the first rows show straight away; the search box stays out. Short lists, such as Students,
   now sit in a card that fits them, so rows (and the row open beside the list) reach the card's edges.

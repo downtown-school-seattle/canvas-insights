@@ -29,7 +29,7 @@ export function TopBar({ me, onMenu, onToggleSidebar, onSearch, onHelp, onCreate
       </Tooltip>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" className="rounded-full px-3"><PlusIcon />Create</Button>
+          <Button size="sm" className="px-3"><PlusIcon />Create</Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-52">
           <DropdownMenuItem onSelect={onCreateTask}><CircleCheckIcon />Task<DropdownMenuShortcut>Tab Q</DropdownMenuShortcut></DropdownMenuItem>
@@ -43,7 +43,7 @@ export function TopBar({ me, onMenu, onToggleSidebar, onSearch, onHelp, onCreate
       </DropdownMenu>
       <div className="flex flex-1 justify-center px-2">
         <button type="button" onClick={onSearch}
-          className="flex h-8 w-full max-w-md items-center gap-2 rounded-full border bg-muted/60 px-3 text-[13px] text-muted-foreground transition-colors hover:bg-muted max-sm:size-8 max-sm:max-w-none max-sm:justify-center max-sm:px-0 max-sm:flex-none max-sm:ml-auto">
+          className="flex h-(--field-h) w-full max-w-md items-center gap-2 rounded-[7px] border border-input bg-card px-3 text-[13px] text-muted-foreground transition-colors hover:bg-muted max-sm:size-(--field-h) max-sm:max-w-none max-sm:justify-center max-sm:px-0 max-sm:flex-none max-sm:ml-auto">
           <SearchIcon className="size-4 shrink-0" /><span className="flex-1 text-left max-sm:sr-only">Search</span>
           <Kbd className="max-sm:hidden">Ctrl K</Kbd>
         </button>

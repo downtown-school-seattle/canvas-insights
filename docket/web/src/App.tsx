@@ -1,6 +1,6 @@
 // The whole app: the frame (sidebar, top bar), which screen each address shows, and the
 // task pane that slides over whatever you were looking at.
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { type ApiError, onApiProblem } from "./api";
 import { useData } from "./data";
 import { cn } from "./lib/utils";
@@ -21,18 +21,23 @@ import { Home } from "./pages/Home";
 import { MyTasks } from "./pages/MyTasks";
 import { Inbox } from "./pages/Inbox";
 import { Requests } from "./pages/Requests";
-import { MeetingNotes } from "./pages/MeetingNotes";
-import { SearchPage } from "./pages/Search";
 import { ProjectPage } from "./pages/Project";
-import { ProjectSettings } from "./pages/ProjectSettings";
-import { NewProject } from "./pages/NewProject";
-import { TeamPage } from "./pages/Team";
-import { GoalPage, Goals } from "./pages/Goals";
-import { Workload } from "./pages/Workload";
-import { SettingsPage } from "./pages/Settings";
-import { JiraImport } from "./pages/JiraImport";
-import { StartTemplate, Templates } from "./pages/Templates";
-import { AdminPeople, AdminTeams } from "./pages/Admin";
+
+// Screens used less often load when first opened, so Docket starts quickly.
+const MeetingNotes = lazy(() => import("./pages/MeetingNotes").then((x) => ({ default: x.MeetingNotes })));
+const SearchPage = lazy(() => import("./pages/Search").then((x) => ({ default: x.SearchPage })));
+const ProjectSettings = lazy(() => import("./pages/ProjectSettings").then((x) => ({ default: x.ProjectSettings })));
+const NewProject = lazy(() => import("./pages/NewProject").then((x) => ({ default: x.NewProject })));
+const TeamPage = lazy(() => import("./pages/Team").then((x) => ({ default: x.TeamPage })));
+const Workload = lazy(() => import("./pages/Workload").then((x) => ({ default: x.Workload })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((x) => ({ default: x.SettingsPage })));
+const JiraImport = lazy(() => import("./pages/JiraImport").then((x) => ({ default: x.JiraImport })));
+const GoalPage = lazy(() => import("./pages/Goals").then((x) => ({ default: x.GoalPage })));
+const Goals = lazy(() => import("./pages/Goals").then((x) => ({ default: x.Goals })));
+const StartTemplate = lazy(() => import("./pages/Templates").then((x) => ({ default: x.StartTemplate })));
+const Templates = lazy(() => import("./pages/Templates").then((x) => ({ default: x.Templates })));
+const AdminPeople = lazy(() => import("./pages/Admin").then((x) => ({ default: x.AdminPeople })));
+const AdminTeams = lazy(() => import("./pages/Admin").then((x) => ({ default: x.AdminTeams })));
 
 function Screen({ path }: { path: string }) {
   let m: RegExpMatchArray | null;
@@ -131,7 +136,7 @@ export function App() {
             <TopBar me={me} onMenu={() => setDrawer(true)} onToggleSidebar={() => setCollapsed((c) => !c)}
               onSearch={() => setPalette(true)} onHelp={() => setHelp(true)} onCreateTask={() => setCreating(true)} />
             <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
-              <Screen key={backgroundPath} path={backgroundPath} />
+              <Suspense fallback={<Spinner />}><Screen key={backgroundPath} path={backgroundPath} /></Suspense>
             </main>
             {taskKey && <TaskPane key={taskKey} taskKey={taskKey} onClose={() => navigate(place.background || behind(taskKey, me.own_key))} />}
           </div>
