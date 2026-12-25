@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Controls look the same everywhere. Every tick box and choice is now in the school's colour (some were
+  the browser's own blue), the boxes some older pages draw themselves have the kit's corners, and password
+  boxes (like Slack's token) match the other fields. The second line under a name in lists (a term, a note)
+  now comes from one shared style. The automatic quality check now fails a page whose fields aren't shaped
+  or sized like the kit's, or whose tick boxes aren't in the school's colour, so it stays this way.
+  Upgrading: nothing to do. *(Hudson)*
 - Docket opens faster: its first download is about half what it was (about 205 KB compressed, from 385 KB).
   The text editor, the calendar, timeline and dashboard views, the date picker's calendar and the screens
   used less often (templates, Jira import, meeting notes, settings, admin, goals, workload, teams) now load

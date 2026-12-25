@@ -58,6 +58,7 @@ html[data-theme="dark"] {
 :root {
   --radius: 8px;
   --field-h: 34px;  /* the height of buttons and fields, as in Insights (30px when someone picks compact) */
+  accent-color: var(--ink);  /* tick boxes and choices in the school's colour, not the browser's blue */
   --background: var(--paper);
   --foreground: var(--graphite);
   --card: var(--sheet);
