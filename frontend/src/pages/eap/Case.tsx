@@ -116,7 +116,7 @@ function Steps({ c, steps, canTick }: { c: any; steps: any[]; canTick: boolean }
       <li key={a.id} className={a.done ? "done" : undefined}>
         <input type="checkbox" checked={!!a.done} disabled={!canTick} aria-label={`Done: ${a.text}`} onChange={(e) => tick(a, e.target.checked)} />
         <div><span className="ea-step-text">{a.text}</span>
-          <span className="u-muted u-small" style={{ display: "block" }}>{[OWNERS[a.owner] && !canTick ? OWNERS[a.owner] : "", a.due ? `by ${day(a.due)}` : "", a.done && a.done_at ? `done ${shortDate(a.done_at)}` : ""].filter(Boolean).join(", ")}</span></div>
+          <span className="u-muted u-small u-line">{[OWNERS[a.owner] && !canTick ? OWNERS[a.owner] : "", a.due ? `by ${day(a.due)}` : "", a.done && a.done_at ? `done ${shortDate(a.done_at)}` : ""].filter(Boolean).join(", ")}</span></div>
       </li>
     ))}</ul>
   );
@@ -176,7 +176,7 @@ function PlanCard({ base, c }: { base: any; c: any }) {
           <h3 className="ea-sub">Immediate steps</h3>
           {c.actions.length ? <Steps c={c} steps={c.actions} canTick={false} /> : <p className="u-muted">Your team is putting the steps together.</p>}
           <h3 className="ea-sub">Procedures</h3>
-          {all.length ? <ul className="ea-procs">{all.map((p: string) => <li key={p}>{p}{c.procedure_details?.[p] ? <span className="u-muted u-small" style={{ display: "block" }}>{c.procedure_details[p]}</span> : null}</li>)}</ul> : <p className="u-muted">None set.</p>}
+          {all.length ? <ul className="ea-procs">{all.map((p: string) => <li key={p}>{p}{c.procedure_details?.[p] ? <span className="u-muted u-small u-line">{c.procedure_details[p]}</span> : null}</li>)}</ul> : <p className="u-muted">None set.</p>}
           <h3 className="ea-sub">Longer term</h3>
           <p className={c.long_term ? "ea-text" : "u-muted"}>{c.long_term || "Not written yet."}</p>
         </div>
@@ -200,7 +200,7 @@ function PlanCard({ base, c }: { base: any; c: any }) {
         {list.length ? <ul className="ea-steps edit">{list.map((a, i) => (
           <li key={a.id || `n${i}`} className={a.done ? "done" : undefined}>
             <input type="checkbox" checked={!!a.done} aria-label={`Done: ${a.text}`} onChange={(e) => { setList(list.map((x, n) => (n === i ? { ...x, done: e.target.checked } : x))); mark(); }} />
-            <div><span className="ea-step-text">{a.text}</span><span className="u-muted u-small" style={{ display: "block" }}>{OWNERS[a.owner]}{a.due ? `, by ${day(a.due)}` : ""}{a.done && a.done_at ? `, done ${shortDate(a.done_at)}` : ""}</span></div>
+            <div><span className="ea-step-text">{a.text}</span><span className="u-muted u-small u-line">{OWNERS[a.owner]}{a.due ? `, by ${day(a.due)}` : ""}{a.done && a.done_at ? `, done ${shortDate(a.done_at)}` : ""}</span></div>
             <Button variant="quiet" size="small" onClick={() => { setList(list.filter((_, n) => n !== i)); mark(); }}>Remove</Button>
           </li>
         ))}</ul> : <p className="u-muted">No actions yet. Add the immediate corrective steps agreed at the meeting.</p>}
@@ -247,8 +247,8 @@ function Times({ base, c }: { base: any; c: any }) {
           <li key={x.id}>
             <div>
               <strong>{label(x)}</strong>
-              <span className="u-small" style={{ display: "block" }}>{x.weekly_until ? `Every ${new Date(x.date + "T12:00").toLocaleDateString(undefined, { weekday: "long" })} from ${day(x.date)} to ${day(x.weekly_until)}` : day(x.date)}, {clock(x.start)} ({x.minutes} min){x.where ? `, ${x.where}` : ""}</span>
-              <span className="u-muted u-small" style={{ display: "block" }}>{stu ? (x.in_canvas ? "In your Canvas Calendar" : "")
+              <span className="u-small u-line">{x.weekly_until ? `Every ${new Date(x.date + "T12:00").toLocaleDateString(undefined, { weekday: "long" })} from ${day(x.date)} to ${day(x.weekly_until)}` : day(x.date)}, {clock(x.start)} ({x.minutes} min){x.where ? `, ${x.where}` : ""}</span>
+              <span className="u-muted u-small u-line">{stu ? (x.in_canvas ? "In your Canvas Calendar" : "")
                 : [x.in_canvas ? "On their Canvas Calendar" : c.shared_with_student ? "Goes on their Canvas Calendar next time they open Insights" : "Goes on their Canvas Calendar when you share the plan", x.invited?.length ? "Google Calendar invite sent" : ""].filter(Boolean).join(". ")}</span>
             </div>
             {t ? <Button variant="quiet" size="small" onClick={() => call(`/times/${x.id}/cancel`, {}, "Cancelled.")}>Cancel</Button> : null}

@@ -39,7 +39,7 @@ export function Teachers() {
           tools={!locked ? <Button variant="primary" onClick={() => open("teacher:new")}>Add a teacher</Button> : null}
           empty="No teachers yet. Add them here, or start the year from this year's courses on the Overview."
           columns={[
-            { key: "n", label: "Teacher", rowHeader: true, sort: (t) => t.name, render: (t) => <><Hl>{t.name}</Hl>{t.note ? <span className="u-fine" style={{ display: "block" }}>{t.note}</span> : null}</> },
+            { key: "n", label: "Teacher", rowHeader: true, sort: (t) => t.name, render: (t) => <><Hl>{t.name}</Hl>{t.note ? <span className="u-fine u-line">{t.note}</span> : null}</> },
             { key: "c", label: "Courses", sort: (t) => (teaching[t.id] || []).length, render: (t) => (teaching[t.id] || []).length ? <span className="u-small">{teaching[t.id].join(", ")}</span> : <Tag tone="amber">None yet</Tag> },
             { key: "m", label: "Most sections", num: true, sort: (t) => t.max_sections, render: (t) => t.max_sections || <span className="u-muted">Supervision only</span> },
             { key: "a", label: "Away", sort: (t) => t.unavailable.length, render: (t) => <span className="u-small">{t.unavailable.map(names.block).join(", ")}</span> },

@@ -28,7 +28,7 @@ export function Questionnaires({ base }: { base: any }) {
           empty="None yet. Start one from scratch or from one of the starting points." findText={(q: any) => q.title} findLabel="Find a questionnaire"
           columns={[
             { key: "t", label: "Questionnaire", rowHeader: true, sort: (q: any) => q.title, render: (q: any) => <><Link to={`/counseling/form/${q.id}/responses`} onClick={(e) => e.stopPropagation()}><Hl>{q.title}</Hl></Link>
-              <span className="u-fine" style={{ display: "block" }}>{q.class_of.length ? q.class_of.map((y: number) => `Class of ${y}`).join(", ") : "Every class year"}{q.due ? `, due ${day(q.due)}` : ""}</span></> },
+              <span className="u-fine u-line">{q.class_of.length ? q.class_of.map((y: number) => `Class of ${y}`).join(", ") : "Every class year"}{q.due ? `, due ${day(q.due)}` : ""}</span></> },
             { key: "s", label: "Status", sort: (q: any) => order[q.status], render: (q: any) => <Tag tone={STATE[q.status][1]}>{STATE[q.status][0]}</Tag> },
             { key: "e", label: "", render: (q: any) => <Button variant="quiet" size="small" onClick={(e) => { e.stopPropagation(); nav(`/counseling/form/${q.id}/edit`); }}>Edit</Button> },
           ]} />

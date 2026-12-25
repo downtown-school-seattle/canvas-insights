@@ -155,10 +155,10 @@ export function StudentsView({ run, open, selected }: { run: Run; open: (v: stri
         tools={<Select auto value={only} onChange={setOnly} aria-label="Show" options={[["", "Everyone"], ["unmet", "Missing a request"], ["req", "Missing a required course"], ["alt", "Given an alternate"]]} />}
         columns={[
           { key: "n", label: "Student", rowHeader: true, sort: (r) => r.name, render: (r) => <><Hl>{r.name}</Hl>{r.grade ? <span className="u-fine"> {r.grade}</span> : null}</> },
-          ...D.setup.blocks.map((b) => ({ key: "b" + b.id, label: b.name, render: (r: typeof rows[number]) => <span className="u-small">{r.sections.map((k) => secs[k]).filter((s) => s && s.block === b.id).map((s) => <span key={s.id} style={{ display: "block" }}>{s.name}{s.term !== "Y" ? ` (${s.term})` : ""}</span>)}</span> })),
+          ...D.setup.blocks.map((b) => ({ key: "b" + b.id, label: b.name, render: (r: typeof rows[number]) => <span className="u-small">{r.sections.map((k) => secs[k]).filter((s) => s && s.block === b.id).map((s) => <span key={s.id} className="u-line">{s.name}{s.term !== "Y" ? ` (${s.term})` : ""}</span>)}</span> })),
           { key: "u", label: "Not met, or an alternate", sort: (r) => r.unmet.length * 10 + r.alternates.length, render: (r) => <span className="u-small">
-            {r.unmet.map((u) => <span key={u.course} className={u.required ? "sc-unmet req" : "sc-unmet"} title={u.reason} style={{ display: "block" }}>{names.course(u.course)}</span>)}
-            {r.alternates.map((a) => <span key={a.asked} className="u-muted" style={{ display: "block" }}>{names.course(a.got)} for {names.course(a.asked)}</span>)}</span> },
+            {r.unmet.map((u) => <span key={u.course} className={u.required ? "sc-unmet req u-line" : "sc-unmet u-line"} title={u.reason}>{names.course(u.course)}</span>)}
+            {r.alternates.map((a) => <span key={a.asked} className="u-muted u-line">{names.course(a.got)} for {names.course(a.asked)}</span>)}</span> },
         ]} />
     </Sheet>
   );
@@ -403,7 +403,7 @@ function StudentPanel({ run, adj, sid, onClose, open, canEdit }: { run: Run; adj
           <ul className="sc-panel-list">
             {st.unmet.map((u) => (
               <li key={u.course}>
-                <span><strong>{names.course(u.course)}</strong> {u.required ? <Tag tone="red">Required</Tag> : null}<span className="u-fine" style={{ display: "block" }}>{u.reason}</span></span>
+                <span><strong>{names.course(u.course)}</strong> {u.required ? <Tag tone="red">Required</Tag> : null}<span className="u-fine u-line">{u.reason}</span></span>
                 {canEdit ? <PutIn run={run} adj={adj} sid={sid} course={u.course} /> : null}
               </li>
             ))}

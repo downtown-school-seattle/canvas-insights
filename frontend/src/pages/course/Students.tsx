@@ -51,7 +51,7 @@ export function Students() {
           </div>}
           empty="No students have this flag."
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.current_score !== null && s.current_score < t.low_grade ? "red" : undefined} toneLabel="low grade"><Hl>{s.name}</Hl>{s.sections.length ? <span className="u-fine" style={{ display: "block" }}>{s.sections.join(", ")}</span> : null}</Who> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.current_score !== null && s.current_score < t.low_grade ? "red" : undefined} toneLabel="low grade"><Hl>{s.name}</Hl>{s.sections.length ? <span className="u-fine u-line">{s.sections.join(", ")}</span> : null}</Who> },
             ...(withTags ? [{ key: "tags", label: "Tags", sort: (s: Student) => (s.diff_tags.length ? "0" + s.diff_tags.join() : "1"), render: (s: Student) => <DiffTags keys={s.diff_tags} limit={2} /> }] : []),
             { key: "grade", label: "Canvas grade", num: true, sort: (s) => (s.current_score === null ? -1 : s.current_score), render: (s) => <span className={s.current_score !== null && s.current_score < t.low_grade ? "co-hot" : ""}>{pct(s.current_score)}</span> },
             { key: "avg", label: tag === "all" ? "Average" : `${tagLabel} avg`, num: true, sort: (s) => average(tagged(s)) ?? -1,

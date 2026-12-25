@@ -62,7 +62,7 @@ function List() {
             {list.advising ? <Check checked={mine} onChange={setMine}>My advisees</Check> : null}
           </>}
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.name, render: (s) => <Who name={s.name || ""} tone={undefined}><Hl>{s.name || `Student ${s.id}`}</Hl>{s.mine ? <> <Tag tone="ink">Advisee</Tag></> : null}{s.email ? <span className="u-fine" style={{ display: "block" }}><Hl>{s.email}</Hl></span> : null}</Who> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.name, render: (s) => <Who name={s.name || ""} tone={undefined}><Hl>{s.name || `Student ${s.id}`}</Hl>{s.mine ? <> <Tag tone="ink">Advisee</Tag></> : null}{s.email ? <span className="u-fine u-line"><Hl>{s.email}</Hl></span> : null}</Who> },
             { key: "year", label: "Class of", num: true, sort: (s) => s.class_of || 0, render: (s) => s.class_of || "" },
           ]} />
       </Sheet>

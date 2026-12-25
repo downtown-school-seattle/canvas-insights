@@ -239,7 +239,8 @@ export function Empty({ title, children }: { title?: ReactNode; children?: React
   return <div className="u-empty">{title ? <strong>{title}</strong> : null}{children}</div>;
 }
 
-export function Skeleton({ lines = 6 }: { lines?: number }) {
+// The grey lines shown while a page loads (used by Loading).
+function Skeleton({ lines = 6 }: { lines?: number }) {
   return <div className="u-skel" aria-hidden="true">{Array.from({ length: lines }, (_, i) => <span key={i} />)}</div>;
 }
 
