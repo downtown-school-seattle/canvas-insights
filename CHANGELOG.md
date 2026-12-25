@@ -9,6 +9,39 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+## v1.3.0 (2026-12-24)
+
+Changes by Hudson.
+
+### Upgrading
+
+Everything below in one place; each entry also says what it needs. Nothing here is required to keep
+Insights working: every new part stays off, or optional, until someone sets it up.
+
+- **Canvas, the API key, only if it enforces scopes:** for What's expected, add
+  `url:GET|/api/v1/courses/:course_id/assignments/:id` and `url:GET|/api/v1/courses/:course_id/users`
+  (and to `API_SCOPES`). The Setup check now tests both.
+- **Optional, Docket** (team tasks for faculty and staff): `python3 scripts/setup.py docket`, then
+  docs/DOCKET.md, and turn it on in Settings → Insights admins. A second LTI developer key gives it its own
+  item in Canvas's left-hand menu.
+- **Optional, Slack:** Settings → Insights admins → Slack: make the app from the manifest shown there and
+  paste its bot token.
+- **Optional, the accounts check's Google side:** in the Google Admin console (Security → API controls →
+  Manage domain-wide delegation), give the web app's client ID
+  `https://www.googleapis.com/auth/admin.directory.user.readonly`, then choose a Workspace admin under
+  Admin → Accounts check.
+- **Optional, Veracross instead of Blackbaud:** docs/VERACROSS.md.
+- **Optional, official notes pilot:** the support team picks the Blackbaud advanced list that holds official
+  notes, in Settings.
+- **Running from a checkout without Docker:** run `npm ci && npm run build` in `frontend/` once and after
+  each update, or the classic pages show. Docker and Cloud Build need nothing.
+- **GitHub and Google Cloud settings** only an admin can change: docs/REPO-SECURITY.md.
+- **Settings → Insights admins → Setup check** afterwards says whether anything is still missing.
+
+### Changes
+
+- Docket's date picker: when today was the chosen day, its number was blue on blue and couldn't be seen.
+  Docket also moves to react-day-picker 10 and TypeScript 7. *(Hudson)*
 - Docket: tasks from meeting notes. Paste notes (Create → Tasks from meeting notes, or a project's menu)
   and Docket finds the action items: checkboxes, "Action:" lines, anything under "Next steps", and "Maya
   will …". It fills in who and when ("by Friday", "due 1/15"), you check and fix each one, and they're added
