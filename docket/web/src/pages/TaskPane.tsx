@@ -1,6 +1,6 @@
 // The task pane: slides in over the page you're on, with every field changed in place.
 import {
-  CornerUpLeftIcon,
+  ClipboardListIcon, CornerUpLeftIcon, StampIcon,
   BellIcon, BellOffIcon, CalendarIcon, CheckIcon, ChevronRightIcon, CircleDotIcon, DiamondIcon, ExternalLinkIcon,
   FlagIcon, FolderIcon, GitBranchIcon, LinkIcon, LockIcon,
   MoreHorizontalIcon, NetworkIcon, PaperclipIcon, PlusIcon, RepeatIcon, Share2Icon, TagIcon, Trash2Icon,
@@ -8,21 +8,21 @@ import {
  HardDriveIcon,} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addTask, canComment, canEdit, taskAction, toggleDone, updateTask, uploadFile } from "@/actions";
-import { del } from "@/api";
-import { mutate, refresh, useData } from "@/data";
+import { del, put } from "@/api";
+import { mutate, refresh, setData, useData } from "@/data";
 import { ago, exact, short } from "@/dates";
 import { cn } from "@/lib/utils";
 import { useNames } from "@/names";
 import { href, Link, TaskLink } from "@/router";
 import type { Comment, DocNode, ProjectData, TaskDetail } from "@/types";
 import { Avatar, AvatarStack, LabelChip, Name, PriorityBadge, Problem, ProjectIcon, Spinner, StatusBadge, StatusDot, useMe } from "@/components/common";
-import { AssigneeField, ChoiceList, DateField, FieldPopover, LabelList } from "@/components/pickers";
+import { AssigneeField, ChoiceList, DateField, FieldPopover, LabelList, PeopleList } from "@/components/pickers";
 import { RichEditor, RichView, docIsEmpty, type RichEditorHandle } from "@/components/rich";
 import { attempt, confirm, toast } from "@/components/toast";
-import { Input } from "@/components/ui/basics";
+import { Badge, Input, Textarea } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tooltip,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger, Tooltip,
 } from "@/components/ui/menus";
 import { DoneCircle } from "@/features/TaskTable";
 import { DriveSearch } from "@/features/DriveSearch";
@@ -124,7 +124,7 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
         <div className="flex flex-col gap-5 px-5 pt-4 pb-6 md:px-6">
           <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             {p.own ? <Link to="/my-tasks" className="text-muted-foreground hover:text-foreground">My tasks</Link>
-              : <Link to={"/p/" + p.key} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"><ProjectIcon code={p.key} size="xs" />{p.name}</Link>}
+              : <Link to={"/p/" + p.key} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"><ProjectIcon code={p.key} size="sm" />{p.name}</Link>}
             {d.parent && <><ChevronRightIcon className="size-3" /><TaskLink taskKey={d.parent.key} className="max-w-[18rem] truncate text-muted-foreground hover:text-foreground">{d.parent.title}</TaskLink></>}
             <ChevronRightIcon className="size-3" /><span className="font-mono">{t.key}</span>
           </div>
@@ -149,7 +149,7 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
             {!p.own && (
               <Field icon={<FolderIcon />} label="Project">
                 <div className="flex flex-wrap items-center gap-1">
-                  <Link to={"/p/" + p.key} className="inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-foreground hover:bg-muted hover:no-underline"><ProjectIcon code={p.key} size="xs" />{p.name}</Link>
+                  <Link to={"/p/" + p.key} className="inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-foreground hover:bg-muted hover:no-underline"><ProjectIcon code={p.key} size="sm" />{p.name}</Link>
                   {!t.parent_id && p.sections.length > 0 && (
                     <FieldPopover label="Section" disabled={!editable} width="w-56"
                       trigger={<span className="text-muted-foreground">{p.sections.find((s) => s.id === t.section_id)?.name || "Untitled section"}<ChevronRightIcon className="ml-0.5 inline size-3 rotate-90" /></span>}>
@@ -201,6 +201,12 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
                 <a href={t.source.href} className="px-1.5 text-[13px]">{t.source.label}</a>
               </Field>
             )}
+            {t.requested_by && (
+              <Field icon={<ClipboardListIcon />} label="Asked by">
+                <span className="flex items-center gap-1.5 px-1.5 text-[13px]"><Avatar email={t.requested_by} /><Name email={t.requested_by} />{t.request_form && <span className="text-muted-foreground">· {t.request_form}</span>}</span>
+              </Field>
+            )}
+            {!p.own && !t.parent_id && (t.approval || (editable && !done)) && <ApprovalField d={d} editable={editable && !done} />}
           </dl>
 
           <section aria-label="Description" className="flex flex-col gap-1.5">
@@ -224,13 +230,58 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
         {commentable && <Composer d={d} />}
         <div className="flex items-center gap-2 px-5 py-2 text-xs text-muted-foreground md:px-6">
           <span>Followers</span>
-          <AvatarStack emails={t.watchers} max={6} size="xs" />
+          <AvatarStack emails={t.watchers} max={6} size="sm" />
           <Button variant="ghost" size="sm" className="ml-auto h-6 text-xs" onClick={() => void taskAction(t.key, "/watch", { on: !d.watching })}>
             {d.watching ? <><BellOffIcon />Leave</> : <><BellIcon />Follow</>}
           </Button>
         </div>
       </footer>
     </>
+  );
+}
+
+const APPROVAL_WORDS = { waiting: "Waiting", approved: "Approved", sent_back: "Sent back" } as const;
+const APPROVAL_LOOK = { waiting: "warning", approved: "success", sent_back: "danger" } as const;
+
+/** Ask one person to approve this task. They see it on their Requests page even without the project. */
+function ApprovalField({ d, editable }: { d: TaskDetail; editable: boolean }) {
+  const t = d.task;
+  const a = t.approval;
+  const [who, setWho] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const send = (to: string | null) => void attempt(async () => {
+    setData(`/tasks/${t.key}`, await put<TaskDetail>(`/tasks/${t.key}/approval`, { to, note }));
+    setWho(null); setNote("");
+  }, to ? "Asked for approval." : "Took back the ask.");
+  return (
+    <Field icon={<StampIcon />} label="Approval">
+      <div className="flex min-w-0 flex-col gap-1 px-1.5 py-1 text-[13px]">
+        {a && (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={APPROVAL_LOOK[a.state]}>{APPROVAL_WORDS[a.state]}</Badge>
+            <Name email={a.to} />
+            {a.reply && <span className="text-muted-foreground">“{a.reply}”</span>}
+          </span>
+        )}
+        {editable && (who === null ? (
+          <span className="flex gap-1">
+            <Popover onOpenChange={(open) => { if (!open) setWho(null); }}>
+              <PopoverTrigger asChild><Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground">{a ? "Ask again" : "Ask someone to approve"}</Button></PopoverTrigger>
+              <PopoverContent align="start" className="w-80 p-0">
+                <PeopleList people={d.people} chosen={[]} allowAny single placeholder="Who approves? Name or school email" onToggle={(e) => setWho(e)} />
+              </PopoverContent>
+            </Popover>
+            {a?.state === "waiting" && <Button variant="ghost" size="sm" className="w-fit text-muted-foreground" onClick={() => send(null)}>Take back</Button>}
+          </span>
+        ) : (
+          <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); send(who); }}>
+            <span>Ask <Name email={who} /> to approve. They'll see the title, description and dates, nothing else in the project.</span>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} placeholder="A note for them (optional)" />
+            <span className="flex gap-1.5"><Button type="submit" size="sm">Ask</Button><Button type="button" variant="ghost" size="sm" onClick={() => setWho(null)}>Cancel</Button></span>
+          </form>
+        ))}
+      </div>
+    </Field>
   );
 }
 

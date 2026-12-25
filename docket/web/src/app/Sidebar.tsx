@@ -1,6 +1,6 @@
 // The sidebar, laid out as in Asana, in Insights' colours and with the school's logo: where you are, your projects by team, and admin.
 import {
-  ArrowLeftIcon, BarChart3Icon, ChevronDownIcon, CircleCheckIcon, HomeIcon, InboxIcon, LockIcon, PlusIcon, SettingsIcon, ShieldIcon,
+  ArrowLeftIcon, BarChart3Icon, ChevronDownIcon, CircleCheckIcon, ClipboardListIcon, HomeIcon, InboxIcon, LockIcon, PlusIcon, SettingsIcon, ShieldIcon,
   TargetIcon, UsersIcon, XIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -58,6 +58,7 @@ export function Sidebar({ me, path, onClose, className }: { me: Me; path: string
           <Item to="/my-tasks" icon={<CircleCheckIcon />} label="My tasks" current={path === "/my-tasks"} />
           <Item to="/inbox" icon={<InboxIcon />} label="Inbox" current={path === "/inbox"}
             extra={me.unread ? <span className="rounded-full bg-sidebar-primary px-1.5 text-[11px] font-semibold text-sidebar tabular-nums" aria-label={`${me.unread} unread`}>{me.unread}</span> : null} />
+          {!me.guest && <Item to="/requests" icon={<ClipboardListIcon />} label="Requests" current={path === "/requests"} />}
         </div>
         {!me.guest && (
           <Group title="Overview">

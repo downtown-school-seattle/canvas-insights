@@ -1,11 +1,11 @@
 // Inbox: assignments, mentions and changes on tasks you follow.
-import { AtSignIcon, CheckCheckIcon, CheckCircle2Icon, MessageSquareIcon, UserPlusIcon, BellIcon } from "lucide-react";
+import { AtSignIcon, CheckCheckIcon, CheckCircle2Icon, ClipboardListIcon, StampIcon, MessageSquareIcon, UserPlusIcon, BellIcon } from "lucide-react";
 import { useState } from "react";
 import { post } from "@/api";
 import { mutate, refresh, useData } from "@/data";
 import { ago, exact } from "@/dates";
 import { cn } from "@/lib/utils";
-import { openTask } from "@/router";
+import { navigate, openTask } from "@/router";
 import { AllDone, PageHeader, Problem, Spinner } from "@/components/common";
 import { attempt } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ interface Item { id: string; text: string; task_key: string; at: string; read: b
 const ICON: Record<string, React.ReactNode> = {
   assigned: <UserPlusIcon className="size-4 text-primary" />, mentioned: <AtSignIcon className="size-4 text-chart-5" />,
   comment: <MessageSquareIcon className="size-4 text-muted-foreground" />, done: <CheckCircle2Icon className="size-4 text-success" />,
+  request: <ClipboardListIcon className="size-4 text-primary" />, approval: <StampIcon className="size-4 text-warning" />,
 };
 
 export function Inbox() {
@@ -26,11 +27,12 @@ export function Inbox() {
       mutate<{ items: Item[] }>("/inbox", (d) => ({ ...d, items: d.items.map((x) => (x.id === i.id ? { ...x, read: true } : x)) }));
       void post(`/inbox/${i.id}/read`).then(() => refresh("/me"));
     }
-    openTask(i.task_key);
+    if (i.kind === "request" || i.kind === "approval") navigate("/requests" + (i.kind === "approval" ? "?tab=approve" : "?tab=mine"));
+    else openTask(i.task_key);
   };
   return (
     <div className="flex min-h-full flex-col">
-      <PageHeader title="Inbox" subtitle="Assignments, mentions, and changes on tasks you follow."
+      <PageHeader title="Inbox" subtitle="Assignments, mentions, requests, approvals, and changes on tasks you follow."
         actions={unread > 0 && <Button variant="outline" size="sm" onClick={() => void attempt(async () => { await post("/inbox/read"); refresh(); })}><CheckCheckIcon />Mark all read</Button>}>
         <div className="mt-3 -mb-px flex gap-1">
           {([["all", "Activity"], ["unread", `Unread${unread ? ` (${unread})` : ""}`]] as const).map(([k, l]) => (

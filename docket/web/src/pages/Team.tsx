@@ -1,7 +1,7 @@
 // A team: its projects, its people, and a timeline across its projects.
 import { LockIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import { useState } from "react";
-import { del, post } from "@/api";
+import { del, post, put } from "@/api";
 import { refresh, setData, useData } from "@/data";
 import { cn } from "@/lib/utils";
 import { Link, navigate, setQuery, usePlace } from "@/router";
@@ -9,7 +9,7 @@ import type { Project, TeamRef } from "@/types";
 import { Avatar, Empty, Name, PageHeader, Problem, ProjectIcon, Spinner, useMe } from "@/components/common";
 import { PeopleList } from "@/components/pickers";
 import { attempt, confirm } from "@/components/toast";
-import { Badge } from "@/components/ui/basics";
+import { Badge, FieldRow, Input, NativeSelect, Textarea } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/menus";
 import { TimelineView } from "@/features/Timeline";
@@ -17,7 +17,9 @@ import { TimelineView } from "@/features/Timeline";
 interface TeamData {
   team: TeamRef & { group: string }; members: { email: string; lead: boolean; added: boolean; via_group: boolean }[];
   projects: Project[]; can_manage: boolean; can_create: boolean; known: string[];
+  forms: RequestForm[];
 }
+interface RequestForm { id?: string; name: string; intro: string; project: string; approver: string | null; approval?: boolean }
 
 export function TeamPage({ id }: { id: string }) {
   const me = useMe();
@@ -38,7 +40,7 @@ export function TeamPage({ id }: { id: string }) {
         subtitle={`${data.members.length} ${data.members.length === 1 ? "member" : "members"} · ${live.length} project${live.length === 1 ? "" : "s"}`}
         actions={data.can_create && <Button size="sm" onClick={() => navigate("/projects/new?team=" + data.team.id)}><PlusIcon />New project</Button>}>
         <nav className="-mb-px mt-3 flex gap-1">
-          {[["projects", "Projects"], ["members", "Members"], ["timeline", "Timeline"]].map(([k, l]) => (
+          {[["projects", "Projects"], ["members", "Members"], ["requests", "Requests"], ["timeline", "Timeline"]].map(([k, l]) => (
             <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setQuery({ tab: k === "projects" ? null : k })}
               className={cn("h-9 border-b-2 border-transparent px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground", tab === k && "border-primary text-foreground")}>{l}</button>
           ))}
@@ -93,8 +95,72 @@ export function TeamPage({ id }: { id: string }) {
             </ul>
           </div>
         )}
+        {tab === "requests" && <RequestForms data={data} path={path} onSaved={changed} />}
         {tab === "timeline" && <TimelineView path={`${path}/timeline`} editable={false} />}
       </div>
+    </div>
+  );
+}
+
+/** The forms anyone on staff can use to ask this team for something, each sending to one of its projects. */
+function RequestForms({ data, path, onSaved }: { data: TeamData; path: string; onSaved: (d: TeamData) => void }) {
+  const live = data.projects.filter((p) => !p.archived);
+  const [rows, setRows] = useState<RequestForm[] | null>(null);
+  const editing = rows !== null;
+  const list = rows ?? data.forms;
+  const change = (i: number, c: Partial<RequestForm>) => setRows(list.map((r, j) => (j === i ? { ...r, ...c } : r)));
+  const save = () => void attempt(async () => {
+    onSaved(await put<TeamData>(`${path}/forms`, { forms: list.map((r) => ({ ...r, approver: r.approver || null })) }));
+    setRows(null);
+  }, "Request forms saved.");
+  if (!data.can_manage && !data.forms.length) return <Empty title="No request forms">A lead can add forms here, so people across school can ask {data.team.name} for things.</Empty>;
+  return (
+    <div className="flex max-w-3xl flex-col gap-3">
+      <p className="text-[13px] text-muted-foreground">
+        Anyone on staff can ask {data.team.name} for something from <Link to="/requests">Requests</Link>. Each request becomes a task in the form's project, and the person who asked sees only its status, who has it and its date.
+      </p>
+      {list.map((f, i) => editing ? (
+        <div key={f.id || i} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FieldRow label="Form name"><Input value={f.name} maxLength={80} onChange={(e) => change(i, { name: e.target.value })} placeholder="Tech help" /></FieldRow>
+            <FieldRow label="Sends to">
+              <NativeSelect value={f.project} onChange={(e) => change(i, { project: e.target.value })}>
+                {live.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+              </NativeSelect>
+            </FieldRow>
+          </div>
+          <FieldRow label="What to tell people" hint="Optional"><Textarea value={f.intro} maxLength={600} rows={2} onChange={(e) => change(i, { intro: e.target.value })} placeholder="Say which room, and how urgent it is." /></FieldRow>
+          <FieldRow label="Who approves" hint="Optional: requests wait for this person's yes">
+            <Input type="email" value={f.approver || ""} onChange={(e) => change(i, { approver: e.target.value })} placeholder="School email" />
+          </FieldRow>
+          <Button variant="ghost" size="sm" className="w-fit text-muted-foreground" onClick={() => setRows(list.filter((_, j) => j !== i))}><XIcon />Remove this form</Button>
+        </div>
+      ) : (
+        <div key={f.id || i} className="flex items-start gap-3 rounded-xl border bg-card px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-medium">{f.name}</p>
+            <p className="text-xs text-muted-foreground">Sends to {live.find((p) => p.key === f.project)?.name || f.project}{f.approver ? <> · approved by <Name email={f.approver} /></> : f.approval ? " · needs approval" : ""}</p>
+            {f.intro && <p className="mt-1 text-[13px] text-muted-foreground">{f.intro}</p>}
+          </div>
+        </div>
+      ))}
+      {data.can_manage && (
+        <div className="flex flex-wrap gap-2">
+          {editing ? (
+            <>
+              <Button size="sm" variant="outline" disabled={!live.length || list.length >= 12}
+                onClick={() => setRows([...list, { name: "", intro: "", project: live[0]?.key || "", approver: null }])}><PlusIcon />Add a form</Button>
+              <Button size="sm" onClick={save}>Save forms</Button>
+              <Button size="sm" variant="ghost" onClick={() => setRows(null)}>Cancel</Button>
+            </>
+          ) : (
+            <Button size="sm" variant="outline" disabled={!live.length} onClick={() => setRows(list.length ? list : [{ name: "", intro: "", project: live[0]?.key || "", approver: null }])}>
+              {list.length ? "Change forms" : <><PlusIcon />Add a request form</>}
+            </Button>
+          )}
+          {!live.length && <span className="self-center text-xs text-muted-foreground">Start a project first: forms send to one.</span>}
+        </div>
+      )}
     </div>
   );
 }

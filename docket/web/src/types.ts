@@ -35,6 +35,8 @@ export interface DocNode { type: string; attrs?: Record<string, any>; content?: 
 export interface FullTask extends Task {
   description: string; description_doc: DocNode | null; checklist: { text: string; done: boolean }[]; links: Link[]; watchers: string[];
   created_by: string; repeated_to: string | null; source: { label: string; href: string } | null;
+  requested_by: string | null; request_form: string;
+  approval: { to: string; asked_by: string; asked_at: string; note: string; state: "waiting" | "approved" | "sent_back"; decided_at: string | null; reply: string } | null;
 }
 export interface Comment { id: string; author: string; body: string; doc: DocNode | null; created: string; edited: string | null }
 export interface SchoolDate { name: string; kind: "break" | "exams" | "event"; start: string; end: string }
