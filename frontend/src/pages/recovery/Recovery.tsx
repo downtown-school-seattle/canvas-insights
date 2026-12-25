@@ -384,7 +384,7 @@ function StudentView({ p, set }: { p: any; set: (p: any) => void }) {
                 <input type="checkbox" checked={!!i.student_done} aria-label={`Done: ${i.name}`} onChange={(e) => tick(i, e.target.checked)} />
                 <div>
                   <span className="rc-name"><Kind kind={i.kind} />{url ? <a href={url} target="_blank" rel="noopener">{i.name}</a> : i.name}{i.decision === "modified" ? <Tag>Modified</Tag> : null}</span>
-                  <span className="u-muted u-small" style={{ display: "block" }}>{i.course}{i.due ? `, by ${day(i.due)}` : ""}</span>
+                  <span className="u-muted u-small u-line">{i.course}{i.due ? `, by ${day(i.due)}` : ""}</span>
                   {i.note ? <span className="rc-note">{i.note}</span> : null}
                 </div>
               </li>
@@ -531,7 +531,7 @@ function NewPlan() {
           <legend className="u-label">Why</legend>
           {([["absence", "Coming back from a long absence", "A hospital stay, a family crisis: more than a few days out."], ["transfer", "Joining mid-year", "A new student starting partway through a term."]] as const).map(([v, t, h]) => (
             <label key={v} className={cx("rc-why-opt", kind === v && "on")}><input type="radio" name="rc-kind" checked={kind === v} onChange={() => setKind(v)} />
-              <span><strong>{t}</strong><span className="u-muted u-small" style={{ display: "block" }}>{h}</span></span></label>
+              <span><strong>{t}</strong><span className="u-muted u-small u-line">{h}</span></span></label>
           ))}
         </fieldset>
         <div><span className="u-label">Student</span>

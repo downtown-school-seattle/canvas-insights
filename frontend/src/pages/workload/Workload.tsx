@@ -74,7 +74,7 @@ function Grid({ d, openDay, onOpen }: { d: any; openDay: string | null; onOpen: 
     <>{weeks.map((w) => (
       <Sheet flush key={w[0]}>
         <div className="u-table-wrap"><table className="u-table wl-table">
-          <thead><tr><th scope="col">Students with major work due</th>{w.map((x) => <th key={x} scope="col" className={x === openDay ? "open" : undefined}>{dayName(x)}<span className="u-fine" style={{ display: "block" }}>{plural(d.grid[x].items.length, "item")}</span></th>)}</tr></thead>
+          <thead><tr><th scope="col">Students with major work due</th>{w.map((x) => <th key={x} scope="col" className={x === openDay ? "open" : undefined}>{dayName(x)}<span className="u-fine u-line">{plural(d.grid[x].items.length, "item")}</span></th>)}</tr></thead>
           <tbody>{rows.map(([label, busy, heavy]) => (
             <tr key={label}><th scope="row">{label}</th>{w.map((x) => {
               const n = busy(x), h = heavy(x);

@@ -122,11 +122,11 @@ function Progress({ d, queryKey }: { d: any; queryKey: string }) {
           pick={{ has: (c: any) => picked.has(c.id), label: (c: any) => c.name,
             set: (rows: any[], on: boolean) => { const n = new Set(picked); rows.forEach((c) => (on ? n.add(c.id) : n.delete(c.id))); setPicked(n); } }}
           columns={[
-            { key: "n", label: "Course", rowHeader: true, sort: (c: any) => c.name, render: (c: any) => <>{safeUrl(d.canvas) ? <a href={`${d.canvas}/courses/${c.id}`} target="_top"><Hl>{c.name}</Hl></a> : <Hl>{c.name}</Hl>}<span className="u-fine" style={{ display: "block" }}>{[c.code, c.term].filter(Boolean).join(", ")}</span></> },
+            { key: "n", label: "Course", rowHeader: true, sort: (c: any) => c.name, render: (c: any) => <>{safeUrl(d.canvas) ? <a href={`${d.canvas}/courses/${c.id}`} target="_top"><Hl>{c.name}</Hl></a> : <Hl>{c.name}</Hl>}<span className="u-fine u-line">{[c.code, c.term].filter(Boolean).join(", ")}</span></> },
             { key: "t", label: "Teachers", className: "u-w-m", sort: (c: any) => c.teachers.join(", "), render: (c: any) => <Hl>{c.teachers.join(", ") || "—"}</Hl> },
             { key: "d", label: "Done", className: "u-w-m", sort: (c: any) => (c.done == null ? -1 : c.done / (c.total || 1)), render: (c: any) => c.done == null ? <span className="u-muted u-small">Not checked yet</span>
-              : <><Tag tone={c.done >= c.total ? "green" : "amber"}>{c.done} of {c.total}</Tag>{c.checked_at ? <span className="u-fine" style={{ display: "block" }}>checked {ago(c.checked_at)}</span> : null}</> },
-            { key: "l", label: "Left", render: (c: any) => <span className={cx("u-small", !c.left.length && "u-muted")}><Hl>{c.left.join(", ")}</Hl>{c.reminded_at ? <span className="u-fine" style={{ display: "block" }}>reminded {ago(c.reminded_at)}</span> : null}</span> },
+              : <><Tag tone={c.done >= c.total ? "green" : "amber"}>{c.done} of {c.total}</Tag>{c.checked_at ? <span className="u-fine u-line">checked {ago(c.checked_at)}</span> : null}</> },
+            { key: "l", label: "Left", render: (c: any) => <span className={cx("u-small", !c.left.length && "u-muted")}><Hl>{c.left.join(", ")}</Hl>{c.reminded_at ? <span className="u-fine u-line">reminded {ago(c.reminded_at)}</span> : null}</span> },
           ]} />
       </Sheet>
       <p className="u-fine">A course is checked when its teacher opens Insights in it, or here. Teachers' own ticks count as soon as they make them.</p>

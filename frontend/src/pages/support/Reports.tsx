@@ -37,7 +37,7 @@ export function Reports({ date }: { date: (iso?: string) => string }) {
             <Button variant="quiet" onClick={copy}>Copy a list for teachers</Button>
           </>}
           columns={[
-            { key: "name", label: "Course", rowHeader: true, sort: (x) => x.name, render: (x) => <><Hl>{x.name}</Hl><span className="u-fine" style={{ display: "block" }}><Hl>{x.teachers.join(", ") || "No teacher listed"}</Hl></span></> },
+            { key: "name", label: "Course", rowHeader: true, sort: (x) => x.name, render: (x) => <><Hl>{x.name}</Hl><span className="u-fine u-line"><Hl>{x.teachers.join(", ") || "No teacher listed"}</Hl></span></> },
             { key: "state", label: "To fix", sort: (x) => fixN(x), render: (x) => <span className="u-chips">{x.ready ? <Tag tone="green">Ready</Tag> : d.fix.filter((k: string) => x.counts[k]).map((k: string) => <Tag key={k} tone="amber">{x.counts[k]} {d.labels[k].toLowerCase()}</Tag>)}
               {d.look.filter((k: string) => x.counts[k]).map((k: string) => <Tag key={k}>{x.counts[k]} {d.labels[k].toLowerCase()}</Tag>)}</span> },
             { key: "what", label: "What", render: (x) => (

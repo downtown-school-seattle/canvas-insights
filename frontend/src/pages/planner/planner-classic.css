@@ -94,7 +94,7 @@ html[data-theme="dark"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 3
 .pl-page .blk-form label { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .pl-page .blk-form label.check { justify-content: flex-start; }
 .pl-page .blk-form select, .pl-page .blk-form input[type="number"], .pl-page .blk-form input[type="text"] {
-  border: 1px solid var(--rule-strong); border-radius: 6px; padding: 4px 6px; background: var(--sheet); font-size: var(--fs-sm); min-width: 0;
+  border: 1px solid var(--rule-strong); border-radius: 7px; padding: 4px 6px; background: var(--sheet); font-size: var(--fs-sm); min-width: 0;
 }
 .pl-page .blk-form input[type="number"] { width: 70px; }
 .pl-page .blk-form .status { margin: 0; }
@@ -118,7 +118,7 @@ html[data-theme="dark"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 3
 .pl-page .add-course[open] > summary { border-style: solid; background: var(--ink-wash); }
 .pl-page .add-course .pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .pl-page .add-course input[type="search"], .pl-page .other-course input, .pl-page .other-course select, .pl-page .decide textarea {
-  width: 100%; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 6px 8px; background: var(--sheet); font-size: var(--fs-md); min-width: 0;
+  width: 100%; border: 1px solid var(--rule-strong); border-radius: 7px; padding: 6px 8px; background: var(--sheet); font-size: var(--fs-md); min-width: 0;
 }
 .pl-page .pick-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); }
 .pl-page .pick-group > ul { list-style: none; margin: 0; padding: 0; }
@@ -223,7 +223,7 @@ html[data-theme="dark"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 3
 .pl-page .cat-row { grid-template-columns: 90px minmax(140px, 2fr) minmax(120px, 1fr) 70px 36px 70px 100px 56px 64px 80px; }
 .pl-page .req-row.head, .pl-page .cat-row.head { font-size: var(--fs-sm); color: var(--pencil); font-weight: 600; }
 .pl-page .req-row input, .pl-page .cat-row input[type="text"], .pl-page .cat-row input[type="number"], .pl-page .cat-row select {
-  width: 100%; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 5px 8px; background: var(--sheet); font-size: var(--fs-md);
+  width: 100%; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 7px; padding: 5px 8px; background: var(--sheet); font-size: var(--fs-md);
 }
 .pl-page .cat-row input[type="checkbox"] { justify-self: center; }
 

@@ -62,7 +62,9 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 
 button, select, input { font: inherit; color: inherit; }
 /* A plain select still looks like a field (pages style their own on top). */
-:where(select) { border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sheet); color: var(--graphite); padding: 3px 6px; }
+/* Tick boxes and choices in the school's colour, not the browser's own blue. */
+html { accent-color: var(--ink); }
+:where(select) { border: 1px solid var(--rule-strong); border-radius: 7px; background: var(--sheet); color: var(--graphite); padding: 3px 6px; }
 button { cursor: pointer; }
 
 .app { max-width: 1120px; margin: 0 auto; padding: 20px 20px 56px; }
@@ -933,7 +935,7 @@ table.mix th[scope="row"] { font-weight: 400; }
 .advisee-table { max-height: 520px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--radius); }
 .advisee-table th, .advisee-table td { padding: 6px 12px; }
 .advisee-table thead th { position: sticky; top: 0; background: var(--sheet); z-index: 1; }
-.advisee-table select { border: 1px solid var(--rule-strong); border-radius: 6px; padding: 4px 6px; font-size: var(--fs-md); max-width: 100%; }
+.advisee-table select { border: 1px solid var(--rule-strong); border-radius: 7px; padding: 4px 6px; font-size: var(--fs-md); max-width: 100%; }
 .advisee-table .pick-cell { width: 32px; }
 .paste-box { margin-top: 14px; }
 .paste-box summary { cursor: pointer; color: var(--ink); }

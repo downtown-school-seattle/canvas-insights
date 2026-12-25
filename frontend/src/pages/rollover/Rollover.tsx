@@ -117,9 +117,9 @@ function All({ d, queryKey }: { d: any; queryKey: string }) {
           columns={[
             { key: "p", label: "Copy", render: (c: any) => can(c) ? <input type="checkbox" aria-label={`Copy into ${c.name}`} checked={picked.has(c.id)} onClick={(e) => e.stopPropagation()}
               onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(c.id); else n.delete(c.id); setPicked(n); }} /> : null },
-            { key: "n", label: "Course", rowHeader: true, sort: (c: any) => c.name, render: (c: any) => <><Hl>{c.name}</Hl><span className="u-fine" style={{ display: "block" }}>{[c.code, c.term].filter(Boolean).join(", ")}</span></> },
+            { key: "n", label: "Course", rowHeader: true, sort: (c: any) => c.name, render: (c: any) => <><Hl>{c.name}</Hl><span className="u-fine u-line">{[c.code, c.term].filter(Boolean).join(", ")}</span></> },
             { key: "t", label: "Teachers", sort: (c: any) => c.teachers.join(", "), render: (c: any) => <Hl>{c.teachers.join(", ") || "—"}</Hl> },
-            { key: "s", label: "Content", sort: (c: any) => Object.keys(STATE).indexOf(c.state), render: (c: any) => <><StateTag s={c.state} />{c.copy?.at ? <span className="u-fine" style={{ display: "block" }}>by {c.copy.by || ""}, {when(c.copy.at)}{c.copy.via === "rosters" ? " (Courses & rosters)" : ""}</span> : null}</> },
+            { key: "s", label: "Content", sort: (c: any) => Object.keys(STATE).indexOf(c.state), render: (c: any) => <><StateTag s={c.state} />{c.copy?.at ? <span className="u-fine u-line">by {c.copy.by || ""}, {when(c.copy.at)}{c.copy.via === "rosters" ? " (Courses & rosters)" : ""}</span> : null}</> },
             { key: "w", label: "Starts with", render: (c: any) => <span className="u-small">{source(c)}</span> },
           ]} />
       </Sheet>

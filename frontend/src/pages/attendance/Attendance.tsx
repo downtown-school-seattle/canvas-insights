@@ -138,7 +138,7 @@ function StudentPanel({ base, id, onClose }: { base: any; id: string; onClose: (
           <thead><tr><th scope="col">Class</th><th scope="col" className="num">Absences</th><th scope="col" className="num">Excused</th><th scope="col" className="num">Tardies</th><th scope="col" className="num">Counted</th><th scope="col">Lines</th><th scope="col" className="num">Last 2 weeks</th><th scope="col">Last</th></tr></thead>
           <tbody>{s.classes.map((c: any, n: number) => (
             <tr key={n} className={cx(c.level && `lv-${c.level}`)}>
-              <th scope="row">{c.course}{c.term ? <span className="u-fine" style={{ display: "block" }}>{c.term}</span> : null}</th>
+              <th scope="row">{c.course}{c.term ? <span className="u-fine u-line">{c.term}</span> : null}</th>
               <td className="num">{c.absent + c.excused}</td><td className="num">{c.excused}</td><td className="num">{c.tardy}</td>
               <td className="num"><strong>{c.count}</strong> <LevelTag level={c.level} /></td>
               <td className="u-fine">watch {c.watch}, alert {c.alert}</td>

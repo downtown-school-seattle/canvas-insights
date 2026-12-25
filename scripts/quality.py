@@ -148,6 +148,20 @@ LAYOUT = """() => {
   for (const row of main.querySelectorAll(".u-tabs.u-ti")) {
     if (visible(row) && getComputedStyle(row).position === "static") add("tab underline not under its tabs", row);
   }
+  // Controls drawn off the kit: a bordered field with other corners or height than the kit's,
+  // or a tick box in the browser's own colour instead of the school's.
+  const fieldSel = "select, textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range])";
+  for (const f of document.querySelectorAll(`#main :is(${fieldSel}), .u-panel :is(${fieldSel})`)) {
+    if (!visible(f) || f.closest(".u-search")) continue;
+    const cs = getComputedStyle(f);
+    if (parseFloat(cs.borderTopWidth) === 0 || cs.borderTopStyle === "none") continue;
+    if (!["7px", "8px"].includes(cs.borderTopLeftRadius)) add("field not shaped like the kit's", f, ` (corners ${cs.borderTopLeftRadius})`);
+    const h = f.getBoundingClientRect().height;
+    if (f.tagName !== "TEXTAREA" && (h < 28 || h > 40)) add("field not the kit's height", f, ` (${Math.round(h)}px)`);
+  }
+  for (const b of document.querySelectorAll("#main input[type=checkbox], #main input[type=radio], .u-panel input[type=checkbox], .u-panel input[type=radio]")) {
+    if (visible(b) && getComputedStyle(b).accentColor === "auto") add("tick box in the browser's colours", b.closest("label") || b);
+  }
   return out;
 }"""
 

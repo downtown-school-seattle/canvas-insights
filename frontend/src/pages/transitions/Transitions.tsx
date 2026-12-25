@@ -250,7 +250,7 @@ function NewChecklist({ reasons }: { reasons: Record<string, string[]> }) {
         <fieldset className="tr-kinds"><legend className="u-label">Who</legend>
           {KINDS.map(([v, t, h]) => (
             <label key={v} className={cx("tr-kind", kind === v && "on")}><input type="radio" name="tr-kind" checked={kind === v} onChange={() => { setKind(v); setWho(null); setReason(""); }} />
-              <span><strong>{t}</strong><span className="u-muted u-small" style={{ display: "block" }}>{h}</span></span></label>
+              <span><strong>{t}</strong><span className="u-muted u-small u-line">{h}</span></span></label>
           ))}
         </fieldset>
         <div><span className="u-label">{kind === "staff" ? "Person" : "Student"}</span>

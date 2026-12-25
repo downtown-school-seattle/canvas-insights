@@ -72,6 +72,7 @@ html[data-density="compact"] .u-sheet-body { padding: 12px 14px; }
 .u-fine { font-size: var(--fs-xs); color: var(--pencil); }
 .u-num { font-variant-numeric: tabular-nums; }
 .u-nowrap { white-space: nowrap; }
+.u-line { display: block; }  /* a second line under a name or title, such as a term or note */
 .u-hide { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* --- Buttons ------------------------------------------------------------------------ */
@@ -121,13 +122,15 @@ input[type="file"]:focus-visible { outline: 2px solid var(--ink); outline-offset
 .u-select.auto { width: auto; max-width: 100%; text-overflow: ellipsis; }
 /* Boxes drawn without the kit's classes (older pages, small inline pickers) get the same look,
    at low weight so a page's own sizing rules still win. */
-:where(#main) :is(select, textarea, input:is([type="text"], [type="number"], [type="email"], [type="search"], [type="date"], [type="time"], [type="url"])):not(.u-input, .u-select, .u-textarea) {
+:where(#main) :is(select, textarea, input:is([type="text"], [type="number"], [type="email"], [type="search"], [type="date"], [type="time"], [type="url"], [type="password"])):not(.u-input, .u-select, .u-textarea) {
   min-height: var(--u-field-h); padding: 5px 10px; border: 1px solid var(--rule-strong); border-radius: 7px; background-color: var(--sheet);
   color: var(--graphite); font: inherit; font-size: var(--fs-md); }
 :where(#main) select:not(.u-select) { padding-right: 28px; appearance: none; cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--pencil) 50%), linear-gradient(135deg, var(--pencil) 50%, transparent 50%);
   background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 :where(#main) :is(select, textarea, input):not(.u-input, .u-select, .u-textarea):focus-visible { outline: none; border-color: var(--ink); box-shadow: var(--u-ring); }
+/* Tick boxes and choices in the school's colour everywhere, not the browser's own blue. */
+:root { accent-color: var(--ink); }
 .u-textarea { min-height: 80px; resize: vertical; line-height: 1.45; }
 .u-search { position: relative; }
 .u-search .u-input { padding-left: 32px; }
