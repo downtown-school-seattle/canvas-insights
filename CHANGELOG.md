@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- On phones, lists with three or more filters fold them (and the sort) behind one **Filters and sort**
+  button, so the first rows show straight away; the search box stays out. Short lists, such as Students,
+  now sit in a card that fits them, so rows (and the row open beside the list) reach the card's edges.
+  Upgrading: nothing to do. *(Hudson)*
 ## v1.3.0 (2026-12-24)
 
 Changes by Hudson.

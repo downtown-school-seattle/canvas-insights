@@ -9,12 +9,12 @@
 // opening it needs (`prefetch`), and opening a row carries its name across
 // to the side panel's title where the browser can animate that.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, Fragment, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "react-router";
 import { SearchBox, cx, plural } from "./basics";
 import { useStored } from "../lib/state";
-import { setTurn } from "./panel";
+import { setTurn, useMedia } from "./panel";
 
 // When someone last clicked or typed: data that changes right after that is their own doing, not news.
 let lastTouch = 0;
@@ -186,25 +186,38 @@ export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findT
     }
   };
 
+  // On a phone, three or more filters (with the sort) fold into one Filters button, so the first rows
+  // show without scrolling past a stack of boxes. The search box stays out, since it's used most.
+  const phone = useMedia("(max-width: 600px)");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const toolList = Children.toArray(isValidElement<{ children?: ReactNode }>(tools) && tools.type === Fragment ? tools.props.children : tools);
+  const phoneSort = stack && columns.some((c) => c.sort);
+  const fold = phone && toolList.length + (phoneSort ? 1 : 0) >= 3;
+  const sortBox = phoneSort ? (
+    <label className="u-phone-sort">
+      <span className="u-hide">Sort by</span>
+      <select value={sort ? `${sort.dir === -1 ? "-" : ""}${sort.key}` : ""} onChange={(e) => { const v = e.target.value; setSort(v ? { key: v.replace(/^-/, ""), dir: v.startsWith("-") ? -1 : 1 } : null); }}>
+        <option value="">Sort: as listed</option>
+        {columns.filter((c) => c.sort && labelText(c.label)).flatMap((c) => [
+          <option key={c.key} value={c.key}>{`Sort: ${labelText(c.label)}${c.num ? ", low first" : ""}`}</option>,
+          <option key={`-${c.key}`} value={`-${c.key}`}>{`Sort: ${labelText(c.label)}${c.num ? ", high first" : ", Z to A"}`}</option>,
+        ])}
+      </select>
+    </label>
+  ) : null;
+
   return (
     <FindCtx.Provider value={q}>
       {(findText || tools) ? (
         <div className="u-table-tools">
           {findText ? <SearchBox value={q} onChange={setQ} label={findLabel} onKeyDown={onKey} /> : null}
-          {tools}
+          {fold ? (
+            <details className="u-filters" open={filtersOpen} onToggle={(e) => setFiltersOpen((e.currentTarget as HTMLDetailsElement).open)}>
+              <summary className="u-filters-button">Filters and sort</summary>
+              <div className="u-filters-body">{tools}{sortBox}</div>
+            </details>
+          ) : <>{tools}{sortBox}</>}
           {waiting ? <button type="button" className="u-updates" onClick={() => take(waiting)}>Updates: show them</button> : null}
-          {stack && columns.some((c) => c.sort) ? (
-            <label className="u-phone-sort">
-              <span className="u-hide">Sort by</span>
-              <select value={sort ? `${sort.dir === -1 ? "-" : ""}${sort.key}` : ""} onChange={(e) => { const v = e.target.value; setSort(v ? { key: v.replace(/^-/, ""), dir: v.startsWith("-") ? -1 : 1 } : null); }}>
-                <option value="">Sort: as listed</option>
-                {columns.filter((c) => c.sort && labelText(c.label)).flatMap((c) => [
-                  <option key={c.key} value={c.key}>{`Sort: ${labelText(c.label)}${c.num ? ", low first" : ""}`}</option>,
-                  <option key={`-${c.key}`} value={`-${c.key}`}>{`Sort: ${labelText(c.label)}${c.num ? ", high first" : ", Z to A"}`}</option>,
-                ])}
-              </select>
-            </label>
-          ) : null}
           <span className="u-table-count">{filtered.length === rows.length ? plural(rows.length, noun[0], noun[1]) : `${filtered.length} of ${plural(rows.length, noun[0], noun[1])}`}</span>
         </div>
       ) : null}
