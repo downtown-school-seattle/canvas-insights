@@ -14,6 +14,10 @@ under **Unreleased**; a test checks that each one is signed.
   will …". It fills in who and when ("by Friday", "due 1/15"), you check and fix each one, and they're added
   together, labelled meeting. Plain rules, no AI, and the notes aren't kept. Upgrading: nothing to do.
   *(Hudson)*
+- Setup check covers more: Slack (connected, or why messages stopped), Veracross when it's chosen, the
+  accounts check's Google access (naming the scope to add if it's refused), Docket's database, and the two
+  Canvas reads What's expected uses. docs/SETUP.md has a short list for before the first real day.
+  Upgrading: nothing to do. *(Hudson)*
 - Docket requests and approvals. A team's leads add request forms (Tech help, Facilities, Buy software)
   on the team's new Requests tab; anyone on staff fills one in from Requests in the menu, and it becomes a
   task in the team's project. The person who asked follows it under My requests, seeing only its status,
