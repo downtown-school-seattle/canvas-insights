@@ -75,3 +75,5 @@
 .ts-note.g-learning { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
 .ts-note.g-kudos { fill: var(--green); }
 .ts-key .k-note { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+/* On the tinted "Now" line the usual muted grey is too faint (in dark especially): a step darker. */
+.pr-now .u-muted { color: var(--graphite-soft); }
