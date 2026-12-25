@@ -131,3 +131,32 @@ def test_matching_is_word_for_word(desk_app):  # noqa: F811
         assert "annotate" not in text.split("Re-")[0].lower()
         assert expected._found("discussion", text) and not expected._found("discuss", text)
         assert expected._found("all of it", "Read all\nof it.")
+
+
+def test_cards_come_with_next_years_copy_of_a_course(desk_app, fake):  # noqa: F811
+    """Last year's cards and word meanings go to the copied assignments, by name,
+    once, and never over a card a teacher has started."""
+    from insights import rollover
+
+    switch(desk_app, expected_teachers=True)
+    store = desk_app.extensions["request_store"]
+    last_year = 9001
+    store.put(expected.CARDS, f"{last_year}-41", {"course_id": last_year, "assignment_id": 41, "name": "Graphing project  draft",
+                                                   "minutes": 40, "enough": "2–3 notes a graph", "answers": [{"q": "x", "a": "y"}], "by": "Taylor Teacher"})
+    store.put(expected.CARDS, f"{last_year}-42", {"course_id": last_year, "assignment_id": 42, "name": "Exit tickets", "minutes": 5})
+    store.put(expected.CARDS, f"{last_year}-43", {"course_id": last_year, "assignment_id": 43, "name": "Gone this year", "minutes": 9})
+    store.put(expected.OVERRIDES, f"{last_year}-annotate", {"course_id": last_year, "word": "Annotate", "meaning": "One note per page."})
+    store.put(expected.CARDS, f"{COURSE_ID}-8", {"course_id": COURSE_ID, "assignment_id": 8, "minutes": 3})    # already started
+    with desk_app.app_context():
+        rollover.record_copy(COURSE_ID, last_year, "Algebra 1 (last year)", 77, "kept", "Avery", "rollover")
+    t = teacher_at(desk_app, fake, DRAFT)
+    assert t.get(API + "?edit=1").get_json()["card"]["minutes"] == 0       # the copy hasn't finished
+    store.update(rollover.COPIES, str(COURSE_ID), lambda x: {**x, "state": "completed"})
+    card = t.get(API + "?edit=1").get_json()["card"]
+    assert card["minutes"] == 40 and card["enough"] == "2–3 notes a graph" and card["answers"] == []
+    assert store.get(expected.CARDS, f"{COURSE_ID}-8")["minutes"] == 3      # the teacher's own stays
+    assert store.get(expected.OVERRIDES, f"{COURSE_ID}-annotate")["meaning"] == "One note per page."
+    assert store.get(rollover.COPIES, str(COURSE_ID))["wx_cards"] == 1
+    # Once: emptying the card doesn't bring last year's back.
+    t.post(API, {"minutes": 0})
+    assert t.get(API + "?edit=1").get_json()["card"]["minutes"] == 0
