@@ -166,7 +166,8 @@ def test_settings_come_from_the_environment(tool_key_pem):
 # --- The school's look -------------------------------------------------------------------------
 
 
-def test_docket_wears_the_schools_colors_logo_and_each_persons_theme():
+def test_docket_wears_the_schools_colors_logo_and_each_persons_theme(monkeypatch):
+    monkeypatch.setattr(bridge, "bundle", lambda: {"js": "app-1.js", "css": "app-1.css"})  # built or not
     store = MemoryStore()
     lee = make(store, "lee@school.org", school=SchoolSettings(docket_on=True, brand_color="#14532d", accent_color="#c99700",
                                                               logo_source="upload"))
@@ -176,8 +177,7 @@ def test_docket_wears_the_schools_colors_logo_and_each_persons_theme():
     page = lee.get("/").text
     assert 'data-theme="dark"' in page and "/school/theme.css?v=" in page and "/school/logo?v=e1" in page
     # The theme comes after Docket's own styles, so the school's colors win.
-    built = page.find("/static/docket/")
-    assert built == -1 or built < page.index("/school/theme.css")
+    assert page.index("/static/docket/app-1.css") < page.index("/school/theme.css")
     me = lee.get("/api/me").json
     assert me["logo"] == "/school/logo?v=e1" and me["theme"] == "dark"
     [prefs] = meta.all("people_prefs")   # the one choice Insights' Your settings shows too
