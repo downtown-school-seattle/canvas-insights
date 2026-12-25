@@ -29,6 +29,7 @@ import { GoalPage, Goals } from "./pages/Goals";
 import { Workload } from "./pages/Workload";
 import { SettingsPage } from "./pages/Settings";
 import { JiraImport } from "./pages/JiraImport";
+import { StartTemplate, Templates } from "./pages/Templates";
 import { AdminPeople, AdminTeams } from "./pages/Admin";
 
 function Screen({ path }: { path: string }) {
@@ -42,6 +43,8 @@ function Screen({ path }: { path: string }) {
   if (path === "/people") return <Workload />;
   if (path === "/settings" || path.startsWith("/settings/")) return <SettingsPage />;
   if (path === "/import/jira") return <JiraImport />;
+  if (path === "/templates") return <Templates />;
+  if ((m = path.match(/^\/templates\/([^/]+)$/))) return <StartTemplate key={m[1]} id={decodeURIComponent(m[1])} />;
   if (path === "/admin") return <AdminTeams />;
   if (path === "/admin/people") return <AdminPeople />;
   if (path === "/projects/new") return <NewProject />;

@@ -1,0 +1,115 @@
+{
+  "name": "Student and staff devices",
+  "summary": "Laptops, Chromebooks and tablets from budget to recycling: refresh plan, leases, summer collection and re-imaging, August deployment.",
+  "category": "Technology",
+  "key": "DEV",
+  "description": "The yearly cycle for the school's computers and tablets: plan and budget the refresh in winter, order in spring, collect and re-image in summer, hand out in August, and keep the asset list true all year.\n\nThe year you choose is the school year the devices are for: choose 2027-28 to plan in early 2027 and deploy that August.\n\nKeep one asset list (tag, serial, model, who has it, room, purchase or lease, warranty end, replacement year, condition, last checked) and update it as each task is done, not at the end.",
+  "dates": "school_year",
+  "cycle_start": 1,
+  "roles": [
+    {"id": "tech", "name": "Technology lead", "hint": "Plans the refresh and runs device management"},
+    {"id": "support", "name": "Technology support", "hint": "Collects, repairs, images and hands out devices"},
+    {"id": "finance", "name": "Business office", "hint": "Budget, leases, purchase orders"},
+    {"id": "office", "name": "Front office", "hint": "Loaners and family communication"}
+  ],
+  "sections": ["Plan and budget", "Leases and orders", "Summer collection", "Get ready", "Hand out", "All year"],
+  "milestones": [
+    {"name": "Last day of classes (check the date)", "when": "06-12"},
+    {"name": "Devices ready for the first day", "when": "08-28"}
+  ],
+  "tasks": [
+    {
+      "id": "refresh", "title": "Work out what needs replacing", "section": "Plan and budget",
+      "role": "tech", "due": "01-20", "priority": "high", "labels": ["refresh"],
+      "description": "From the asset list: devices at their replacement year, past warranty, out of operating system updates, or in poor condition. Add new staff and enrollment changes."
+    },
+    {
+      "id": "budget", "title": "Put the device refresh into next year's budget", "section": "Plan and budget",
+      "role": "finance", "due": "02-15", "priority": "high", "labels": ["budget"], "waits_on": ["refresh"],
+      "description": "Buy or lease, quantities, accessories (chargers, cases, docks, monitors), warranty, and money set aside for repairs and loaners."
+    },
+    {
+      "id": "lease-dates", "title": "Check lease end and notice dates", "section": "Leases and orders",
+      "role": "finance", "due": "01-31", "priority": "high", "labels": ["leases"],
+      "description": "For each lease (computers, copiers, displays): end date, the last day to give notice, buyout price, and what happens if nothing is done (often an automatic extension). Put the notice dates on the calendar now.",
+      "checklist": ["Computer leases", "Copier and printer leases", "Display or interactive board leases"]
+    },
+    {
+      "id": "lease-decide", "title": "Decide on each ending lease", "section": "Leases and orders",
+      "role": "tech", "due": "03-01", "labels": ["leases"], "waits_on": ["lease-dates", "refresh"],
+      "description": "Return, buy out or renew, and send the notice before the deadline. Returned devices need wiping and removing from device management, and the lessor's return checklist."
+    },
+    {
+      "id": "quotes", "title": "Get quotes and order new devices", "section": "Leases and orders",
+      "role": "tech", "due": "04-15", "labels": ["refresh"], "waits_on": ["budget"],
+      "description": "Order early enough to have them in hand by mid-July. Ask the vendor to enroll them in device management at purchase so they set themselves up."
+    },
+    {
+      "id": "notify", "title": "Tell families and staff about device collection", "section": "Summer collection",
+      "role": "office", "due": "05-20", "labels": ["collection"],
+      "description": "What to return, when and where, chargers included; what happens to devices of graduating and departing students and staff; how damaged or lost devices are handled."
+    },
+    {
+      "id": "collect", "title": "Collect devices at the end of the year", "section": "Summer collection",
+      "role": "support", "due": "06-12", "priority": "high", "labels": ["collection"], "waits_on": ["notify"],
+      "description": "Check each one in against the asset list: tag, charger, condition. Note damage, missing items and who still has a device.",
+      "checklist": ["Students", "Departing staff", "Carts and loaners", "Chase devices not returned"]
+    },
+    {
+      "id": "reconcile", "title": "Reconcile the asset list", "section": "Summer collection",
+      "role": "support", "due": "06-26", "labels": ["inventory"], "waits_on": ["collect"],
+      "description": "Every device found and recorded with its condition and where it is. Devices with missing or unreadable tags get new ones. Compare with device management: anything it sees that the list doesn't, or the reverse."
+    },
+    {
+      "id": "repair", "title": "Repair, or send for warranty repair", "section": "Summer collection",
+      "role": "support", "due": "07-15", "labels": ["repair"], "waits_on": ["reconcile"],
+      "description": "Batteries, keyboards, screens and chargers. Decide whether repair is worth it for devices near their replacement year."
+    },
+    {
+      "id": "retire", "title": "Retire and recycle old devices", "section": "Summer collection",
+      "role": "support", "due": "07-31", "labels": ["retire"], "waits_on": ["reconcile"],
+      "description": "Wipe each one and remove it from device management and the school's accounts, then recycle with a certified recycler and keep the certificate of data destruction. Mark each one retired on the asset list.",
+      "checklist": ["Wiped", "Removed from device management", "Recycled with a certificate", "Marked retired on the list"]
+    },
+    {
+      "id": "reimage", "title": "Wipe and set up devices that are staying", "section": "Get ready",
+      "role": "support", "due": "08-07", "labels": ["setup"], "waits_on": ["reconcile"],
+      "description": "Reset, update the operating system, and check device management applies the right settings, apps and restrictions for students or staff."
+    },
+    {
+      "id": "receive", "title": "Receive and enroll new devices", "section": "Get ready",
+      "role": "support", "due": "08-07", "labels": ["setup"], "waits_on": ["quotes"],
+      "description": "Tag each one, add it to the asset list, and check it enrolled in device management with encryption on."
+    },
+    {
+      "id": "assign", "title": "Assign devices to students and staff", "section": "Get ready",
+      "role": "tech", "due": "08-14", "labels": ["setup"], "waits_on": ["reimage", "receive"],
+      "description": "From next year's student and staff lists: who gets what, updated on the asset list and in device management."
+    },
+    {
+      "id": "agreement", "title": "Update the device agreement for families", "section": "Get ready",
+      "role": "tech", "due": "07-31", "labels": ["policy"],
+      "description": "Care, acceptable use, what to do about damage or loss, and any fees."
+    },
+    {
+      "id": "staff-out", "title": "Hand out staff devices", "section": "Hand out",
+      "role": "support", "due": "08-20", "labels": ["deploy"], "waits_on": ["assign"],
+      "description": "Before staff start their in-service days, with sign-in tested."
+    },
+    {
+      "id": "student-out", "title": "Hand out student devices", "section": "Hand out",
+      "role": "support", "due": "08-28", "priority": "high", "labels": ["deploy"], "waits_on": ["assign", "agreement"],
+      "description": "In the first days, with students signing in while support is in the room. Record who got which device."
+    },
+    {
+      "id": "loaners", "title": "Check the loaner cart", "section": "All year",
+      "role": "support", "due": "09-30", "repeat": "monthly", "labels": ["loaners"],
+      "description": "Everything charged, updated and accounted for, and loaners still out followed up."
+    },
+    {
+      "id": "spot-check", "title": "Mid-year spot check of the asset list", "section": "All year",
+      "role": "support", "due": "01-15", "labels": ["inventory"],
+      "description": "Look at a sample of devices in rooms and on carts against the list. Fix what's wrong, and check device management for devices not seen in a month."
+    }
+  ]
+}

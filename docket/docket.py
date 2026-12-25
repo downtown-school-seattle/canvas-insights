@@ -927,6 +927,181 @@ class Docket:
         return {"project": p["key"], "created": created, "subtasks": subs, "skipped": skipped,
                 "sections": len(set(section_for.values()))}
 
+    # --- Templates: a school's recurring work, started as a project (project_templates.py).
+
+    def templates(self) -> list[dict]:
+        """Every template this person can start from: Docket's own, then the school's."""
+        from . import project_templates as pt
+        if self.guest or not self.can_use():
+            return []
+        own = sorted(self.store.find("templates"), key=lambda t: t.get("name", "").lower())
+        return list(pt.built_in().values()) + [{**t["template"], "id": t["id"], "built_in": False,
+                                                "saved_by": t.get("saved_by"), "saved": t.get("saved")} for t in own]
+
+    def template(self, template_id: str) -> dict:
+        found = next((t for t in self.templates() if t["id"] == template_id), None)
+        if found is None:
+            raise NotFound("There's no template by that name.")
+        return found
+
+    def _template_dates(self, t: dict, year, start) -> tuple[int | None, date | None]:
+        if t["dates"] == "from_start":
+            when = iso_date(start, t.get("start_label") or "Start date")
+            if not when:
+                raise Invalid(f"Choose the {(t.get('start_label') or 'start date').lower()}.")
+            return None, date.fromisoformat(when)
+        try:
+            y = int(year)
+        except (TypeError, ValueError):
+            raise Invalid("Choose the school year.") from None
+        if not 2000 <= y <= 2100:
+            raise Invalid("Choose the school year.")
+        return y, None
+
+    def template_preview(self, template_id, year=None, start=None, project_key=None, new: dict | None = None) -> dict:
+        """What starting a template would make, with its dates worked out and a
+        suggested person for each role. Nothing is written."""
+        from . import project_templates as pt
+        t = self.template(template_id)
+        p, candidates = self._import_target(project_key, new)
+        y, s = self._template_dates(t, year, start) if (year or start) else (None, None)
+        here = {x.get("template_task") for x in self.store.find("tasks", ("project_id", "==", p["id"]))} if p else set()
+
+        def when(v):
+            return pt.place(t, v, y, s) if (y is not None or s is not None) else None
+        rows = [{"id": x["id"], "title": x["title"], "section": x["section"], "role": x["role"],
+                 "due": when(x["due"]), "subtasks": len(x["subtasks"]), "checklist": len(x["checklist"]),
+                 "repeat": x["repeat"], "already_here": f"{t['id']}/{x['id']}" in here} for x in t["tasks"]]
+        # A role is matched to someone whose address or name it names (the school's own templates keep the address).
+        roles = [{**r, "match": r["hint"] if r["hint"] in candidates else self._match_person(r["name"], candidates)}
+                 for r in t["roles"]]
+        return {"template": {k: t[k] for k in ("id", "name", "summary", "description", "category", "key", "dates",
+                                               "cycle_start", "start_label", "sections", "built_in")},
+                "years": pt.years_for(t, self.today) if t["dates"] == "school_year" else [],
+                "suggested_year": pt.suggested_year(t, self.today),
+                "roles": roles, "candidates": candidates, "tasks": rows,
+                "milestones": [{"name": m["name"], "date": when(m["when"])} for m in t["milestones"]],
+                "counts": {"tasks": len(rows), "subtasks": sum(r["subtasks"] for r in rows),
+                           "checklist": sum(r["checklist"] for r in rows), "already_here": sum(r["already_here"] for r in rows)}}
+
+    def start_template(self, template_id, year=None, start=None, project_key=None, new: dict | None = None,
+                       people: dict | None = None, skip: list | None = None) -> dict:
+        """Make a template's tasks, in a new project or one already going. Tasks made
+        from this template before, in the same project, are skipped, so starting it
+        twice is safe. Each person given tasks hears once, not once a task."""
+        from . import project_templates as pt
+        t = self.template(template_id)
+        p, candidates = self._import_target(project_key, new)
+        y, s = self._template_dates(t, year, start)
+        role_ids = {r["id"] for r in t["roles"]}
+        chosen: dict[str, str | None] = {}
+        for role, address in (people or {}).items():
+            if role not in role_ids:
+                continue
+            if address and address not in candidates:
+                raise Invalid(f"{address} can't be given tasks in this project.")
+            chosen[role] = address or None
+        skipped = set(skip or [])
+        if p is None:
+            p = self.create_project(new["team_id"], new.get("key"), new.get("name"),
+                                    new.get("description") or t["description"], new.get("visibility", "staff"))
+        existing = {x.get("template_task"): x for x in self.store.find("tasks", ("project_id", "==", p["id"]))
+                    if x.get("template_task")}
+        have = {sec["name"].lower(): sec["id"] for sec in self.sections(p)}
+        for name in t["sections"]:
+            if name.lower() not in have and len(have) < MAX_SECTIONS:
+                have[name.lower()] = self.add_section(p["key"], name)["id"]
+        rank = self._last_rank(p)
+        made: dict[str, dict] = {}
+        created = subs = 0
+        notify: dict[str, list[dict]] = {}
+        for x in t["tasks"]:
+            tag = f"{t['id']}/{x['id']}"
+            if tag in existing:
+                made[x["id"]] = existing[tag]
+                continue
+            if x["id"] in skipped:
+                continue
+            who = chosen.get(x["role"]) if x["role"] else None
+            due, begin = pt.place(t, x["due"], y, s), pt.place(t, x["start"], y, s)
+            if begin and due and begin > due:
+                begin = None
+            fields = {"title": x["title"], "description": x["description"], "description_doc": text_doc(x["description"]),
+                      "section_id": have.get((x["section"] or "").lower()), "status": "todo", "priority": x["priority"],
+                      "assignees": [who] if who else [], "start": begin, "due": due, "labels": x["labels"],
+                      "repeat": x["repeat"] if due else "", "checklist": [{"text": c, "done": False} for c in x["checklist"]],
+                      "links": []}
+            rank += 1024.0
+            task = self._insert_task(p, fields, imported={
+                "rank": rank, "created": now(), "updated": now(), "template_task": tag,
+                "watchers": sorted({self.me} | ({who} if who else set())),
+                "history": f"started this from the template \u201c{t['name']}\u201d"})
+            made[x["id"]] = task
+            created += 1
+            if who and who != self.me:
+                notify.setdefault(who, []).append(task)
+            for sub in x["subtasks"]:
+                sub_who = chosen.get(sub["role"]) if sub["role"] else None
+                rank += 1024.0
+                self._insert_task(p, {"title": sub["title"], "description": "", "description_doc": None,
+                                      "section_id": fields["section_id"], "status": "todo", "priority": "normal",
+                                      "assignees": [sub_who] if sub_who else [], "start": None,
+                                      "due": pt.place(t, sub["due"], y, s), "labels": [], "repeat": "", "checklist": [],
+                                      "links": []},
+                                  parent_id=task["id"], imported={
+                                      "rank": rank, "created": now(), "updated": now(), "template_task": f"{tag}/sub",
+                                      "watchers": sorted({self.me} | ({sub_who} if sub_who else set())),
+                                      "history": f"started this from the template \u201c{t['name']}\u201d"})
+                subs += 1
+        # Dependencies, once every task exists.
+        for x in t["tasks"]:
+            task = made.get(x["id"])
+            if task is None or task.get("waits_on") or not x["waits_on"]:
+                continue
+            ids = [made[w]["id"] for w in x["waits_on"] if w in made]
+            if ids:
+                self.store.update("tasks", task["id"], {"waits_on": sorted(set(ids))})
+        have_milestones = {(m["name"], m["date"]) for m in self.milestones(p["key"])}
+        for m in t["milestones"]:
+            when = pt.place(t, m["when"], y, s)
+            if when and (m["name"], when) not in have_milestones:
+                self.store.add("milestones", {"project_id": p["id"], "name": m["name"], "date": when})
+        for person, tasks in notify.items():
+            first = sorted(tasks, key=lambda x: x.get("due") or "9999")[0]
+            self._notify(person, f"{self.full_name(self.me)} started \u201c{t['name']}\u201d in {p['key']} and gave you "
+                                 f"{len(tasks)} {'task' if len(tasks) == 1 else 'tasks'}, first {first['key']}", first, "assigned")
+        self._projects = None
+        audit(self.me, "started template", p["key"], template=t["id"], created=created)
+        return {"project": p["key"], "created": created, "subtasks": subs,
+                "skipped": sum(1 for x in t["tasks"] if f"{t['id']}/{x['id']}" in existing), "notified": len(notify)}
+
+    def save_template(self, key, name, summary="", dates_kind="school_year") -> dict:
+        """Save a project as one of the school's own templates. Leads only: it copies
+        the whole project's plan, and every member of staff will see it."""
+        from . import project_templates as pt
+        p = self.project(key)
+        self.need(p, "lead")
+        if self.guest:
+            raise Forbidden("Guests can't save templates.")
+        if len(self.store.find("templates")) >= pt.MAX_OWN:
+            raise Invalid(f"The school has {pt.MAX_OWN} templates already. Delete one it doesn't use first.")
+        tasks = [x for x in self.store.find("tasks", ("project_id", "==", p["id"]))]
+        t = pt.from_project(p, self.sections(p), tasks, text(name, "Template name", MAX_NAME, required=True),
+                            text(summary, "Summary", MAX_TITLE), dates_kind, self.full_name)
+        template_id = self.store.add("templates", {"template": t, "name": t["name"], "saved_by": self.me, "saved": now(),
+                                                   "from_project": p["key"]})
+        audit(self.me, "saved template", p["key"], template=template_id)
+        return {"id": template_id, "name": t["name"], "tasks": len(t["tasks"])}
+
+    def delete_template(self, template_id) -> None:
+        doc = self.store.get("templates", template_id) if not template_id.startswith("/") else None
+        if doc is None:
+            raise NotFound("There's no template by that name.")
+        if not (self.admin or doc.get("saved_by") == self.me):
+            raise Forbidden("Only whoever saved a template, or an admin, can delete it.")
+        self.store.delete("templates", template_id)
+        audit(self.me, "deleted template", template_id)
+
     # Subtasks: real tasks, one level deep, in the same project as their parent.
 
     def _create_subtask(self, parent_key, title, assignees=None, due=None) -> dict:

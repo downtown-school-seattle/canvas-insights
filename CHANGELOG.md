@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket templates: **Create → Project from a template** starts the year's recurring work as a project,
+  with sections, tasks, checklists, dependencies, milestones and dates for the chosen school year (or from
+  someone's first or last day). Comes with eight: safety drills and emergency readiness, the Blackbaud
+  year-end rollover, accounts and access at year end, vendors and software contracts, student and staff
+  devices, network, cameras and door access, a new staff member, and a staff member leaving. Roles become
+  people when it's started, and each person hears once. A lead can save any project as one of the school's
+  own templates. Built-in templates name no one and hold no codes or account numbers.
+  Upgrading: nothing to do. *(Hudson)*
+
 - Add to Docket: a button on the school-year runbook, course rollover, course setup, handovers and the course
   catalog that makes a Docket task from what's on the page, with its name, date and a link back filled in.
   The page then shows the task and how it's going, and Home has a card with your Docket tasks due this week.

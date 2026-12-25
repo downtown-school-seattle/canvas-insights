@@ -148,7 +148,37 @@ Projects as a **list, board, calendar, timeline or dashboard**; sections,
 subtasks, milestones, labels, repeating tasks, tasks that wait on others,
 several people on a task, comments with @mentions, files and links;
 **My tasks** and an **Inbox**; **Goals** and **Workload**; search
-(Ctrl K); and **importing from Jira** (a CSV export).
+(Ctrl K); **templates**; and **importing from Jira** (a CSV export).
+
+## Templates
+
+**Create → Project from a template** starts a whole project from work the school does every year, with
+its sections, tasks, checklists, dependencies and milestones, and dates worked out for the school year (or,
+for a person joining or leaving, from their first or last day). A date on a weekend moves to the Friday
+before. Each template's tasks belong to roles ("Safety lead", "Technology lead"); choosing who holds each
+role gives them those tasks, and each person hears once, not once a task. Any task can be left out, and a
+project's menu can add a template's tasks to a project already going. Starting the same template twice in
+one project adds nothing the second time.
+
+Docket comes with these, written for any school (`docket/template_library/`):
+
+| Template | Covers |
+| --- | --- |
+| Safety drills and emergency readiness | A drill every month with its checklist and log, the emergency plan, training, supplies, reunification, the end-of-year review |
+| Blackbaud year-end rollover | Years and terms, people, graduating and promoting, rollovers in Blackbaud's order, the switch to the new year, checks before launch |
+| Accounts and access at year end | Closing accounts and handing on files in June, new staff and students and the new year's access in August |
+| Vendors and software contracts | The systems list and owners, renewals 90 days ahead, student data privacy agreements, usage, budget, admin audit |
+| Student and staff devices | The refresh plan and budget, lease notice dates, summer collection, repair and recycling, re-imaging, handing out |
+| Network, cameras and door access | The equipment list and end-of-life dates, summer backups and updates, failover and battery tests, access reviews |
+| New staff member | Paperwork, accounts, device and keys before the first day; welcome, safety and check-ins after |
+| Staff member leaving | Dates, handover and files before the last day; accounts, devices and final pay after |
+
+They name roles, never people, and hold no passwords, codes or account numbers (the repository is public,
+and a test checks). To keep the school's own version, start one, change it to fit, then choose **Save as
+template** in the project's menu (leads only). Saved templates are listed for all staff under **Your
+school's templates**, with the people on the project as roles matched to them again next time; whoever
+saved one, or an admin, can delete it. A built-in template is a JSON file: `docket/project_templates.py`
+explains the format, and the tests check every file.
 
 ## Tasks from things in Insights
 
@@ -184,7 +214,7 @@ it across Insights too. Emails from Docket carry the school's logo and color.
 
 ## What it stores
 
-Teams, projects, tasks, comments, goals, each person's name, email and
+Teams, projects, tasks, comments, goals, the school's own templates, each person's name, email and
 choices, and (encrypted) each person's Google permission if they connect it.
 Notification emails pass through Insights' outbox and are deleted once sent.
 

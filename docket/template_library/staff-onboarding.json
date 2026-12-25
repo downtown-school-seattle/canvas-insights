@@ -1,0 +1,74 @@
+{
+  "name": "New staff member",
+  "summary": "From the signed offer to the end of the first month: accounts, devices, keys, introductions and check-ins.",
+  "category": "People",
+  "description": "Everything that makes someone's first day and first month go well, timed from their start date. Start one for each person, with their name in the project name.\n\nKeep personal and payroll details in the HR system, not in tasks.",
+  "dates": "from_start",
+  "start_label": "First day",
+  "roles": [
+    {"id": "hr", "name": "Human resources", "hint": "Paperwork, payroll and benefits"},
+    {"id": "tech", "name": "Technology lead", "hint": "Accounts and devices"},
+    {"id": "manager", "name": "Their manager", "hint": "Welcome, plan and check-ins"},
+    {"id": "facilities", "name": "Facilities lead", "hint": "Keys, cards and space"}
+  ],
+  "sections": ["Before they start", "First day", "First month"],
+  "tasks": [
+    {
+      "id": "paperwork", "title": "Send new-hire paperwork", "section": "Before they start",
+      "role": "hr", "due": -21, "priority": "high", "labels": ["hr"],
+      "description": "Employment eligibility, tax forms, background check and any required training, with the dates each is due.",
+      "checklist": ["Offer letter signed", "Background check started", "Tax and eligibility forms", "Payroll and benefits enrollment", "Required trainings assigned"]
+    },
+    {
+      "id": "accounts", "title": "Create their accounts", "section": "Before they start",
+      "role": "tech", "due": -7, "priority": "high", "labels": ["accounts"], "waits_on": ["paperwork"],
+      "checklist": ["Email and files", "Identity and device manager", "Student information system", "Learning management system", "Chat", "Groups and shared drives", "Phone or voicemail"]
+    },
+    {
+      "id": "device", "title": "Get their device ready", "section": "Before they start",
+      "role": "tech", "due": -3, "labels": ["devices"],
+      "description": "Set up, enrolled in device management, recorded on the asset list."
+    },
+    {
+      "id": "keys", "title": "Set up keys, card and door access", "section": "Before they start",
+      "role": "facilities", "due": -3, "labels": ["access"]
+    },
+    {
+      "id": "space", "title": "Get their workspace ready", "section": "Before they start",
+      "role": "facilities", "due": -2, "labels": ["space"]
+    },
+    {
+      "id": "plan", "title": "Plan their first two weeks", "section": "Before they start",
+      "role": "manager", "due": -5, "labels": ["welcome"],
+      "description": "Who they meet, what they read, what they'll own first. Tell the team they're coming, and pick a colleague to be their go-to person."
+    },
+    {
+      "id": "welcome", "title": "Welcome them and walk through the building", "section": "First day",
+      "role": "manager", "due": 0, "labels": ["welcome"], "waits_on": ["plan"],
+      "description": "Introductions, the building, emergency exits and where to go in each kind of drill."
+    },
+    {
+      "id": "signin", "title": "Sign in with them and hand over their device", "section": "First day",
+      "role": "tech", "due": 0, "priority": "high", "labels": ["accounts"], "waits_on": ["accounts", "device"],
+      "description": "Set up two-step sign-in together, and show them where to get help."
+    },
+    {
+      "id": "safety", "title": "Go over safety procedures", "section": "First day",
+      "role": "manager", "due": 1, "labels": ["safety"],
+      "description": "Lockdown, evacuation, shelter-in-place and earthquake procedures, how alerts reach them, and their role in drills."
+    },
+    {
+      "id": "week1", "title": "End-of-first-week check-in", "section": "First month",
+      "role": "manager", "due": 4, "labels": ["check-in"]
+    },
+    {
+      "id": "trainings", "title": "Check required trainings are done", "section": "First month",
+      "role": "hr", "due": 21, "labels": ["hr"], "waits_on": ["paperwork"]
+    },
+    {
+      "id": "month1", "title": "One-month check-in", "section": "First month",
+      "role": "manager", "due": 30, "labels": ["check-in"],
+      "description": "What's going well, what's confusing, and anything they still don't have access to."
+    }
+  ]
+}

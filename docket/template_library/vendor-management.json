@@ -1,0 +1,98 @@
+{
+  "name": "Vendors and software contracts",
+  "summary": "A year of looking after the school's vendors: who owns what, renewals before they auto-renew, student data privacy agreements, budget.",
+  "category": "Operations",
+  "key": "VEND",
+  "description": "Keeps the school's software and service vendors in order through the school year: one up-to-date list of systems with an owner and an admin for each, renewals caught 90 days ahead instead of the week they auto-renew, a signed data privacy agreement for every tool that holds student data, and the budget built from what was actually used.\n\nKeep quotes, purchase orders, invoices and signed agreements in one vendor folder, named the same way each year, so the next person can find them.",
+  "dates": "school_year",
+  "cycle_start": 7,
+  "roles": [
+    {"id": "ops", "name": "Operations lead", "hint": "Keeps the vendor list and the renewal calendar"},
+    {"id": "tech", "name": "Technology lead", "hint": "Admins, sign-in, data and integrations"},
+    {"id": "finance", "name": "Business office", "hint": "Purchase orders, invoices, budget"},
+    {"id": "academic", "name": "Academic leader", "hint": "Which classroom tools teachers use and need"}
+  ],
+  "sections": ["The list", "Renewals", "Student data privacy", "Budget", "Clean-up"],
+  "milestones": [
+    {"name": "Budget requests due (check the date)", "when": "02-15"}
+  ],
+  "tasks": [
+    {
+      "id": "inventory", "title": "Bring the systems and vendors list up to date", "section": "The list",
+      "role": "ops", "due": "08-15", "priority": "high", "labels": ["inventory"],
+      "description": "One row per system or service: what it's for, department, who owns the contract, who the admins are, license count, renewal date, cost, support contact, and whether it holds student data.",
+      "checklist": ["Add anything bought or started last year", "Mark what was cancelled", "Every row has a contract owner", "Every row has at least two admins", "Renewal date and cost filled in", "Student data: yes or no"]
+    },
+    {
+      "id": "folder", "title": "Set up this year's vendor folder", "section": "The list",
+      "role": "ops", "due": "08-08", "labels": ["inventory"],
+      "description": "A folder per vendor, for quotes, purchase orders, invoices, contracts and privacy agreements. Named the same way every year."
+    },
+    {
+      "id": "renewal-check", "title": "Check renewals coming up in the next 90 days", "section": "Renewals",
+      "role": "ops", "due": "08-31", "repeat": "monthly", "labels": ["renewals"],
+      "description": "For each one: are we still using it, is the license count right, does it auto-renew, and what's the notice deadline to cancel or change? Get a quote early when the price may change.",
+      "checklist": ["List renewals in the next 90 days", "Ask each owner: keep, change or cancel?", "Note any cancellation notice deadline", "Request quotes", "Purchase order raised for each one kept"]
+    },
+    {
+      "id": "big-renewals", "title": "Plan the big annual renewals", "section": "Renewals",
+      "role": "ops", "due": "10-15", "priority": "high", "labels": ["renewals"], "waits_on": ["inventory"],
+      "description": "The ones the school can't run without (email and productivity suite, student information system, learning management system, safety and notification systems). Multi-year terms, price increases and the reseller to buy through, decided well before the renewal date."
+    },
+    {
+      "id": "dpa-review", "title": "Check every tool with student data has a signed privacy agreement", "section": "Student data privacy",
+      "role": "tech", "due": "09-15", "priority": "high", "labels": ["privacy"], "waits_on": ["inventory"],
+      "description": "For each tool that holds student data: a signed data privacy agreement (a state or national standard agreement where the vendor will sign one), filed in the vendor folder, with its expiry date on the list. Tools teachers started using on their own count too."
+    },
+    {
+      "id": "dpa-requests", "title": "Ask for agreements that are missing or expiring", "section": "Student data privacy",
+      "role": "tech", "due": "10-15", "labels": ["privacy"], "waits_on": ["dpa-review"],
+      "description": "Send the standard agreement to each vendor without one. If a vendor won't sign, decide with the academic leader whether students keep using it."
+    },
+    {
+      "id": "new-tools", "title": "Remind staff how to ask for a new tool", "section": "Student data privacy",
+      "role": "academic", "due": "08-25", "labels": ["privacy"],
+      "description": "Before using a new app or site with students: ask first, so privacy, sign-in and cost are sorted before it's in use."
+    },
+    {
+      "id": "midyear-new", "title": "Review tools added during the year", "section": "Student data privacy",
+      "role": "tech", "due": "01-31", "labels": ["privacy", "inventory"],
+      "description": "Anything new since August: on the list, with an owner, admins and an agreement if it holds student data."
+    },
+    {
+      "id": "usage", "title": "Review what's actually used", "section": "Budget",
+      "role": "tech", "due": "01-15", "labels": ["budget"], "waits_on": ["inventory"],
+      "description": "Sign-in and usage reports where the vendor has them; ask department heads where it doesn't. Unused licenses and duplicate tools are the easiest savings."
+    },
+    {
+      "id": "budget", "title": "Build next year's software and services budget", "section": "Budget",
+      "role": "finance", "due": "02-15", "priority": "high", "labels": ["budget"], "waits_on": ["usage"],
+      "description": "From the list: each renewal at its expected price, known increases, new requests, and what's being dropped."
+    },
+    {
+      "id": "requests", "title": "Collect requests for new tools for next year", "section": "Budget",
+      "role": "academic", "due": "01-31", "labels": ["budget"],
+      "description": "What teachers and departments want to add, with what it replaces and who would own it."
+    },
+    {
+      "id": "invoices", "title": "Match invoices to purchase orders", "section": "Budget",
+      "role": "finance", "due": "09-30", "repeat": "monthly", "labels": ["budget"],
+      "description": "Catch double billing, wrong license counts and price changes no one agreed to."
+    },
+    {
+      "id": "admins", "title": "Audit admin access in every system", "section": "Clean-up",
+      "role": "tech", "due": "06-20", "priority": "high", "labels": ["security"],
+      "description": "Each system has at least two admins who still work here, and no one has admin who doesn't need it. Use school accounts as admins, never personal ones."
+    },
+    {
+      "id": "cancel", "title": "Cancel what the school won't use next year", "section": "Clean-up",
+      "role": "ops", "due": "05-15", "labels": ["renewals"], "waits_on": ["budget"],
+      "description": "Within the notice period. Export any data the school needs to keep first, and ask the vendor to confirm student data is deleted."
+    },
+    {
+      "id": "close-year", "title": "Close out the year's vendor records", "section": "Clean-up",
+      "role": "ops", "due": "06-30", "labels": ["inventory"], "waits_on": ["admins", "cancel"],
+      "description": "The list matches what's running and paid for, with every contract and agreement filed, ready for next year's review."
+    }
+  ]
+}

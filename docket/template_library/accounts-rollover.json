@@ -1,0 +1,88 @@
+{
+  "name": "Accounts and access at year end",
+  "summary": "June and August: close accounts for people leaving, hand their files on, set up next year's staff and students.",
+  "category": "Technology",
+  "key": "ACCT",
+  "description": "The year-end pass through every system people sign in to: email and files, the identity and device manager, the student information system, the learning management system, chat, documentation tools and door access.\n\nOne rule decides what happens when: do it in June if it's about someone leaving, a tool the school stopped using, or anything that shouldn't wait; leave it for August if it depends on the new school year being set up.\n\nWork from one list of people leaving, with their last day, when access ends, any temporary access agreed, device return, and who takes over their files.\n\nThe year you choose is the one you're getting ready for: choose 2027-28 for the June and August around its start.",
+  "dates": "school_year",
+  "cycle_start": 5,
+  "roles": [
+    {"id": "tech", "name": "Technology lead", "hint": "Owns accounts in every system"},
+    {"id": "hr", "name": "Human resources", "hint": "Who is leaving and joining, and when"},
+    {"id": "academics", "name": "Academic dean or registrar", "hint": "Courses, grades and records"},
+    {"id": "facilities", "name": "Facilities lead", "hint": "Keys, cards and door access"}
+  ],
+  "sections": ["June: people leaving", "June: systems", "August: people joining", "August: the new year"],
+  "milestones": [
+    {"name": "Last day of classes (check the date)", "when": "06-12"},
+    {"name": "Staff return (check the date)", "when": "08-24"}
+  ],
+  "tasks": [
+    {
+      "id": "list", "title": "Confirm who is leaving and when access ends", "section": "June: people leaving",
+      "role": "hr", "due": "05-29", "priority": "high", "labels": ["offboarding"],
+      "description": "Each person's last day, when their access should end, any temporary access agreed (to finish grades or hand over), and who takes over their files and responsibilities."
+    },
+    {
+      "id": "files", "title": "Hand over files and ownership", "section": "June: people leaving",
+      "role": "tech", "due": "06-19", "labels": ["offboarding"], "waits_on": ["list"],
+      "description": "Before accounts close: transfer each person's shared drive files, calendars, groups they own, chat channels and workflows, and documentation pages to whoever takes over."
+    },
+    {
+      "id": "lms", "title": "Keep departing teachers' course materials and grades", "section": "June: people leaving",
+      "role": "academics", "due": "06-19", "labels": ["offboarding"], "waits_on": ["list"],
+      "description": "Once grades are final: course materials copied to a colleague or kept in the school's archive, then the teacher removed from courses."
+    },
+    {
+      "id": "close", "title": "Close departing staff accounts", "section": "June: people leaving",
+      "role": "tech", "due": "06-26", "priority": "high", "labels": ["offboarding"], "waits_on": ["files", "lms"],
+      "description": "On each person's agreed date, in every system. Suspend or archive email rather than deleting straight away.",
+      "checklist": ["Email and files: suspended, removed from groups and admin roles", "Identity and device manager: sign-in, groups, admin roles and devices removed", "Student information system: roles updated, moved to past staff", "Learning management system: removed from courses", "Chat: deactivated", "Documentation tools: removed", "Door access: card or code turned off"]
+    },
+    {
+      "id": "devices", "title": "Collect devices, keys and cards from people leaving", "section": "June: people leaving",
+      "role": "facilities", "due": "06-26", "labels": ["offboarding"], "waits_on": ["list"]
+    },
+    {
+      "id": "graduates", "title": "Close or hand over graduating students' accounts", "section": "June: people leaving",
+      "role": "tech", "due": "06-30", "labels": ["students"],
+      "description": "Tell graduates and families the date their school account ends and how to take their work with them (for example, exporting their files). Then suspend, archive or delete per the school's policy."
+    },
+    {
+      "id": "retired", "title": "Close tools the school stopped using", "section": "June: systems",
+      "role": "tech", "due": "06-30", "labels": ["systems"],
+      "description": "Export what the school must keep, remove sign-in and integrations, ask the vendor to delete student data, and mark the tool retired on the systems list."
+    },
+    {
+      "id": "admins", "title": "Review admin roles in every system", "section": "June: systems",
+      "role": "tech", "due": "06-30", "priority": "high", "labels": ["security"], "waits_on": ["close"],
+      "description": "No one leaving keeps admin anywhere, and every system still has two admins."
+    },
+    {
+      "id": "past-access", "title": "Review what past staff can still see", "section": "August: people joining",
+      "role": "tech", "due": "08-07", "labels": ["offboarding"], "waits_on": ["close"],
+      "description": "Temporary access ended on time and nothing was missed: spot-check a few former staff in each system."
+    },
+    {
+      "id": "new-staff", "title": "Set up new staff accounts", "section": "August: people joining",
+      "role": "tech", "due": "08-14", "priority": "high", "labels": ["onboarding"],
+      "description": "Email, groups, the identity and device manager, student information system, learning management system, chat and door access, in time for their first day. A Staff onboarding project for each person keeps the rest on track."
+    },
+    {
+      "id": "new-students", "title": "Turn on incoming students' accounts", "section": "August: the new year",
+      "role": "tech", "due": "08-21", "labels": ["students"],
+      "description": "Created in June or now, turned on once the school is ready for students and families to use them."
+    },
+    {
+      "id": "groups", "title": "Update groups and class access for the new year", "section": "August: the new year",
+      "role": "academics", "due": "08-21", "labels": ["access"],
+      "description": "Grade-level email groups, shared drives, course and advisory rosters, and the resource pages families and students use."
+    },
+    {
+      "id": "cutover", "title": "Check sign-in for each kind of user", "section": "August: the new year",
+      "role": "tech", "due": "08-28", "priority": "high", "labels": ["access"], "waits_on": ["new-staff", "new-students", "groups"],
+      "description": "Once the new year is set up everywhere: one returning student, one new student, one parent, one teacher and one new staff member can sign in and see the right things.",
+      "checklist": ["A returning student", "A new student", "A parent", "A teacher", "A new staff member"]
+    }
+  ]
+}

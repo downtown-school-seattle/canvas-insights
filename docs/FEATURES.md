@@ -725,7 +725,10 @@ each person's notification bell).
 Projects, tasks and who's doing what, for the work around teaching. Off until
 an Insights admin turns it on, only for faculty and staff, and kept in a
 database of its own. **Add to Docket** on the runbook, rollover, course setup, handover and catalog pages
-makes a task that links back, and Home shows what's due this week. [DOCKET.md](DOCKET.md) covers all of it.
+makes a task that links back, and Home shows what's due this week. **Templates** start the year's recurring
+work (safety drills, the Blackbaud rollover, vendors, devices, the network, accounts, staff joining and
+leaving) as a project with dates and people filled in, and a school can save its own.
+[DOCKET.md](DOCKET.md#templates) covers all of it.
 
 ## Guides on involved pages
 

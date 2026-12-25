@@ -1,0 +1,65 @@
+{
+  "name": "Staff member leaving",
+  "summary": "From notice to after the last day: handover, files, accounts, devices and keys.",
+  "category": "People",
+  "description": "A respectful, complete exit for one person, timed from their last day. Start one for each person, with their name in the project name.\n\nAgree any access they keep after their last day (to finish grades or hand over) and its end date before anything is closed.",
+  "dates": "from_start",
+  "start_label": "Last day",
+  "roles": [
+    {"id": "hr", "name": "Human resources", "hint": "Final pay, benefits and exit"},
+    {"id": "tech", "name": "Technology lead", "hint": "Accounts, files and devices"},
+    {"id": "manager", "name": "Their manager", "hint": "Handover"},
+    {"id": "facilities", "name": "Facilities lead", "hint": "Keys and cards"}
+  ],
+  "sections": ["Before they leave", "Last day", "After they leave"],
+  "tasks": [
+    {
+      "id": "dates", "title": "Agree the last day and when access ends", "section": "Before they leave",
+      "role": "hr", "due": -21, "priority": "high", "labels": ["hr"],
+      "description": "The last day, the date each kind of access ends, and any temporary access with its end date. Share with technology and facilities."
+    },
+    {
+      "id": "handover", "title": "Plan the handover", "section": "Before they leave",
+      "role": "manager", "due": -14, "labels": ["handover"],
+      "description": "Who takes over each responsibility, system, group and recurring task, written down and walked through with the people taking them on."
+    },
+    {
+      "id": "contact", "title": "Get their personal contact details", "section": "Before they leave",
+      "role": "hr", "due": -7, "labels": ["hr"],
+      "description": "A personal email for final pay, tax forms and staying in touch."
+    },
+    {
+      "id": "files", "title": "Transfer files and ownership", "section": "Before they leave",
+      "role": "tech", "due": -3, "labels": ["files"], "waits_on": ["handover"],
+      "description": "Files and shared drives, calendars, groups they own, chat channels and workflows, documentation pages and Docket projects they lead."
+    },
+    {
+      "id": "exit", "title": "Exit conversation", "section": "Last day",
+      "role": "hr", "due": 0, "labels": ["hr"]
+    },
+    {
+      "id": "return", "title": "Collect device, keys and card", "section": "Last day",
+      "role": "facilities", "due": 0, "priority": "high", "labels": ["devices", "access"],
+      "checklist": ["Laptop and charger", "Other devices", "Keys", "Access card"]
+    },
+    {
+      "id": "close", "title": "Close their accounts", "section": "After they leave",
+      "role": "tech", "due": 1, "priority": "high", "labels": ["accounts"], "waits_on": ["dates", "files"],
+      "description": "On the agreed date in every system; suspend or archive email rather than deleting straight away.",
+      "checklist": ["Email and files", "Identity and device manager", "Student information system", "Learning management system", "Chat", "Documentation tools", "Door access", "Admin roles anywhere"]
+    },
+    {
+      "id": "device", "title": "Wipe and reassign their device", "section": "After they leave",
+      "role": "tech", "due": 7, "labels": ["devices"], "waits_on": ["return"]
+    },
+    {
+      "id": "final", "title": "Final pay and benefits", "section": "After they leave",
+      "role": "hr", "due": 14, "labels": ["hr"]
+    },
+    {
+      "id": "check", "title": "Check nothing was missed", "section": "After they leave",
+      "role": "tech", "due": 30, "labels": ["accounts"], "waits_on": ["close"],
+      "description": "Temporary access ended, no shared logins still use their account, and email forwarding or auto-replies end when planned."
+    }
+  ]
+}
