@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket design pass. Requests is now **Ask a team** (Insights' own Requests keeps its name); a team's tab
+  for its forms is **Request forms**. Requests gather in a "Requests" section at the top of projects that use
+  sections, meeting-note tasks go into the section you choose, and tasks in no section show last, as **No
+  section**. Approvals waiting on you show on Docket's Home and as a count in the menu. The dashboard draws
+  in Insights' colours (the school's colour, grey, and amber, green and red only for waiting, done and late),
+  and Home is laid out like Insights' Home. On phones: subtitles wrap instead of being cut off, calendar
+  task names get two lines, and every project view fits across the screen. Screen readers now hear names
+  that match what's shown (status words, not codes), and label colours are dark enough to read. The
+  automatic quality check now opens every Docket screen too, on desktop, phone and dark. Upgrading: nothing
+  to do. *(Hudson)*
 ## v1.3.0 (2026-12-24)
 
 Changes by Hudson.

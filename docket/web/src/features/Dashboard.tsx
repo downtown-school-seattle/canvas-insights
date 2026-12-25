@@ -9,7 +9,9 @@ import { Avatar, Problem, Spinner, useMe } from "@/components/common";
 import { Card } from "@/components/ui/basics";
 import { BarList, ChartCard, GroupedBars, LineChart, PartsBar, StatTile } from "./charts";
 
-const S1 = "var(--series-1)", S2 = "var(--series-2)";
+// The same colours Insights' own charts draw with: the school's colour for the work that's moving or
+// done, a quiet grey for totals, and amber, green and red only where they mean waiting, done and late.
+const S1 = "var(--ink)", S2 = "var(--pencil)", WAIT = "var(--amber)", DONE = "var(--green)", LATE = "var(--red)";
 
 export function Dashboard({ projectKey }: { projectKey: string }) {
   const me = useMe();
@@ -19,10 +21,10 @@ export function Dashboard({ projectKey }: { projectKey: string }) {
   const s = data.stats;
   const weeks = s.weeks.map((w) => monthDay(w.week));
   const status = [
-    { label: "To do", value: s.by_status.todo || 0, color: "color-mix(in oklch, var(--muted-foreground) 45%, transparent)" },
+    { label: "To do", value: s.by_status.todo || 0, color: "var(--rule-strong)" },
     { label: "In progress", value: s.by_status.doing || 0, color: S1 },
-    { label: "Waiting", value: s.by_status.waiting || 0, color: "var(--status-warning)" },
-    { label: "Done", value: s.by_status.done || 0, color: "var(--status-good)" },
+    { label: "Waiting", value: s.by_status.waiting || 0, color: WAIT },
+    { label: "Done", value: s.by_status.done || 0, color: DONE },
   ];
   const upcoming = data.milestones.filter((m) => m.date >= me.today).sort((a, b) => a.date.localeCompare(b.date));
   const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
@@ -41,24 +43,24 @@ export function Dashboard({ projectKey }: { projectKey: string }) {
           table={{ head: ["Week of", "All tasks", "Done"], rows: s.weeks.map((w, i) => [weeks[i], w.total, w.done]) }}>
           <LineChart labels={weeks} series={[{ label: "All tasks", color: S2, values: s.weeks.map((w) => w.total) }, { label: "Done", color: S1, values: s.weeks.map((w) => w.done) }]} />
         </ChartCard>
-        <ChartCard title="Made and finished each week" legend={[{ label: "Finished", color: S1 }, { label: "Made", color: S2 }]}
-          table={{ head: ["Week of", "Finished", "Made"], rows: s.weeks.map((w, i) => [weeks[i], w.completed, w.created]) }}>
-          <GroupedBars labels={weeks} series={[{ label: "Finished", color: S1, values: s.weeks.map((w) => w.completed) }, { label: "Made", color: S2, values: s.weeks.map((w) => w.created) }]} />
+        <ChartCard title="Made and finished each week" legend={[{ label: "Made", color: S2 }, { label: "Finished", color: S1 }]}
+          table={{ head: ["Week of", "Made", "Finished"], rows: s.weeks.map((w, i) => [weeks[i], w.created, w.completed]) }}>
+          <GroupedBars labels={weeks} series={[{ label: "Made", color: S2, values: s.weeks.map((w) => w.created) }, { label: "Finished", color: S1, values: s.weeks.map((w) => w.completed) }]} />
         </ChartCard>
         <ChartCard title="Tasks by status" table={{ head: ["Status", "Tasks"], rows: status.map((p) => [p.label, p.value]) }}>
           <PartsBar parts={status} />
         </ChartCard>
-        <ChartCard title="Open tasks by person" legend={[{ label: "On time", color: S1 }, { label: "Overdue", color: "var(--status-critical)" }]}
+        <ChartCard title="Open tasks by person" legend={[{ label: "On time", color: S1 }, { label: "Overdue", color: LATE }]}
           table={{ head: ["Person", "Open", "Overdue"], rows: s.by_person.map((r) => [r.email ? person(r.email).name : "No assignee", r.open, r.overdue]) }}>
-          <BarList parts={[{ label: "On time", color: S1 }, { label: "Overdue", color: "var(--status-critical)" }]}
+          <BarList parts={[{ label: "On time", color: S1 }, { label: "Overdue", color: LATE }]}
             rows={s.by_person.slice(0, 8).map((r) => ({
               key: r.email || "-", values: [r.open - r.overdue, r.overdue],
               label: r.email ? <span className="flex items-center gap-2"><Avatar email={r.email} size="xs" tip={false} /><span className="truncate">{person(r.email).name}</span></span> : <span className="text-muted-foreground">No assignee</span>,
             }))} empty="No open tasks." />
         </ChartCard>
-        <ChartCard title="Tasks by section" legend={[{ label: "Open", color: S1 }, { label: "Done", color: "var(--status-good)" }]}
+        <ChartCard title="Tasks by section" legend={[{ label: "Open", color: S1 }, { label: "Done", color: DONE }]}
           table={{ head: ["Section", "Open", "Done"], rows: s.by_section.map((r) => [r.name, r.open, r.done]) }}>
-          <BarList parts={[{ label: "Open", color: S1 }, { label: "Done", color: "var(--status-good)" }]}
+          <BarList parts={[{ label: "Open", color: S1 }, { label: "Done", color: DONE }]}
             rows={s.by_section.map((r) => ({ key: r.name, label: r.name, values: [r.open, r.done] }))} />
         </ChartCard>
         <Card className="gap-3 px-5 py-4">

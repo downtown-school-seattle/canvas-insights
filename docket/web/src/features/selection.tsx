@@ -66,7 +66,7 @@ export function BulkBar({ people, labels, sections }: { people: string[]; labels
       )}
       {sections && sections.length > 0 && (
         <FieldPopover label="Move to section" width="w-56" trigger={<><FolderInputIcon className="size-4 text-muted-foreground" />Move</>}>
-          {(close) => <ChoiceList choices={[["", "Untitled section"], ...sections.map((s) => [s.id, s.name] as [string, string])]} value={"-"}
+          {(close) => <ChoiceList choices={[["", "No section"], ...sections.map((s) => [s.id, s.name] as [string, string])]} value={"-"}
             onChange={(v) => { close(); void run({ section_id: v || null }); }} />}
         </FieldPopover>
       )}

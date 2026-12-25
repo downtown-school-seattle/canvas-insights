@@ -158,15 +158,16 @@ export function TimelineView({ path, tasks, editable, tools }: { path: string; t
                       const w = Math.max(dayW, (r.span! + (c ? c.endShift - c.startShift : 0)) * dayW);
                       const label = `${r.key} ${r.title}: ${long(addDays(r.start_iso!, c?.startShift || 0))} to ${long(addDays(r.due_iso!, c?.endShift || 0))}${r.late ? ", late" : r.at_risk ? ", at risk" : ""}`;
                       return (
-                        <div role="button" tabIndex={0} aria-label={label} title={label}
+                        <div role="button" tabIndex={0} title={label}
                           className={cx("group/bar absolute top-1.5 flex h-7 touch-none items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-2 text-xs font-medium whitespace-nowrap shadow-xs select-none focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none",
                             BAR[r.status!], editable ? "cursor-grab" : "cursor-pointer", r.late && "ring-2 ring-destructive/70",
                             r.at_risk && "bg-[repeating-linear-gradient(-45deg,transparent_0_6px,color-mix(in_oklch,var(--warning)_18%,transparent)_6px_12px)]",
                             c && "z-10 cursor-grabbing opacity-90 shadow-lg")}
                           style={{ left, width: w }} onPointerDown={(e) => drag(e, r.key!, "move")} onKeyDown={(e) => nudge(e, r.key!)}>
                           {editable && <span className="absolute inset-y-0 left-0 w-2 cursor-ew-resize hover:bg-foreground/10" onPointerDown={(e) => drag(e, r.key!, "start")} aria-hidden="true" />}
-                          <span className="min-w-0 flex-1 truncate">{r.title}</span>
-                          {!!r.assignees?.length && <AvatarStack emails={r.assignees} max={2} size="xs" />}
+                          <span className="sr-only">{label}</span>
+                          <span aria-hidden="true" className="min-w-0 flex-1 truncate">{r.title}</span>
+                          {!!r.assignees?.length && w >= 64 && <span aria-hidden="true" className="contents"><AvatarStack emails={r.assignees} max={2} size="xs" /></span>}
                           {editable && <span className="absolute inset-y-0 right-0 w-2 cursor-ew-resize hover:bg-foreground/10" onPointerDown={(e) => drag(e, r.key!, "end")} aria-hidden="true" />}
                         </div>
                       );

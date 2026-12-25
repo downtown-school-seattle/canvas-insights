@@ -150,19 +150,19 @@ several people on a task, comments with @mentions, files and links;
 **My tasks** and an **Inbox**; **Goals** and **Workload**; search
 (Ctrl K); **templates**; and **importing from Jira** (a CSV export).
 
-## Requests and approvals
+## Ask a team, and approvals
 
-**Requests to a team.** On a team's **Requests** tab, its leads add forms such as "Tech help",
+**Ask a team.** On a team's **Request forms** tab, its leads add forms such as "Tech help",
 "Facilities" or "Buy software or equipment", each sending to one of the team's projects. Anyone on staff
-can fill one in from **Requests** in the menu, whether or not they can open that project. The request
+can fill one in from **Ask a team** in the menu, whether or not they can open that project. The request
 becomes a task there, labelled *request*, with who asked in its description; the team's leads follow it and
-hear about it in their Inbox. The person who asked sees it under **My requests** with only its status, who
+hear about it in their Inbox. The person who asked sees it under **What I've asked** with only its status, who
 has it and its date, and hears in their Inbox when it moves along. They see nothing else of the project,
 not even its comments.
 
 **Approvals.** Anyone who can change a task can ask one person at school to approve it (a field trip, a
 purchase, a letter home): **Approval → Ask someone to approve** in the task. The approver sees it under
-**Requests → To approve** with its title, description, project, dates and the note, even if they can't
+**Ask a team → To approve** with its title, description, project, dates and the note, even if they can't
 open the project, and approves it or sends it back with a reason. While it waits, the task can't be marked
 done. A request form can name an approver, so every request from it waits for their yes first. Every ask
 and decision is in the task's history and Insights' audit log.

@@ -69,7 +69,7 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
       <DropdownMenuContent align="start">
         <DropdownMenuItem onSelect={() => setRenaming(g)}><PencilIcon />Rename section</DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={async () => {
-          if (await confirm(`Delete “${g.title}”?`, g.tasks.length ? `Its ${g.tasks.length} task${g.tasks.length === 1 ? "" : "s"} will stay, in Untitled section.` : "The section is empty.", "Delete section")) {
+          if (await confirm(`Delete “${g.title}”?`, g.tasks.length ? `Its ${g.tasks.length} task${g.tasks.length === 1 ? "" : "s"} will stay, under No section.` : "The section is empty.", "Delete section")) {
             void attempt(async () => { await del(`/projects/${p.key}/sections/${g.sectionId}`); refresh(); });
           }
         }}><Trash2Icon />Delete section</DropdownMenuItem>
@@ -113,9 +113,9 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
         <nav aria-label="Views" className="-mb-px mt-3 flex gap-1 overflow-x-auto">
           {VIEWS.map(([k, label, Icon]) => (
             <button key={k} type="button" aria-current={view === k ? "page" : undefined} onClick={() => setQuery({ view: k === "list" ? null : k, group: null })}
-              className={cn("flex h-9 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground",
+              className={cn("flex h-9 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2 text-[13px] sm:px-2.5 font-medium text-muted-foreground hover:text-foreground",
                 view === k && "border-primary text-foreground")}>
-              <Icon className="size-4" />{label}
+              <Icon className="hidden size-4 sm:block" />{label}
             </button>
           ))}
         </nav>
