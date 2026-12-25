@@ -202,12 +202,26 @@ def check(base: str, out: Path, axe_path: Path, only: str = "", sizes: tuple[str
     return problems
 
 
+SETTLE = """async () => {
+  const end = Date.now() + 3000;
+  while (Date.now() < end) {
+    const moving = document.getAnimations().filter(a => a.playState === "running"
+      && (a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming().iterations : 1) !== Infinity);
+    if (!moving.length) return;
+    await Promise.race([Promise.all(moving.map(a => a.finished.catch(() => null))), new Promise(r => setTimeout(r, 500))]);
+  }
+}"""
+
+
 def look(page, axe: str, out: Path, route: str, size: str, errors: list[str], report: list) -> list[str]:
     problems = []
     # Guides open by themselves on first visits: close them, as a reader would.
     # (Stop it with its own button: the new look draws the panel itself.)
     page.evaluate("document.querySelectorAll('.guide-panel [aria-label=\"Stop the guide\"]').forEach(b => b.click())")
     page.wait_for_timeout(150)
+    # Let fades and slides finish first: text caught halfway through a fade-in is see-through, and axe
+    # then reports a contrast problem that no reader ever sees (it failed now and then on slower runners).
+    page.evaluate(SETTLE)
     name = route.strip("/").replace("/", "-").replace("?", "-").replace("=", "-") or "home"
     page.screenshot(path=str(out / f"{name}-{size}.png"), full_page=True)
     page.evaluate(axe)

@@ -77,3 +77,28 @@ def test_setup_check_names_the_failing_step_and_a_gmail_problem(admin, rapp):  #
     assert lines["email"]["status"] == "ok" and "calendar organizer" in lines["email"]["detail"]
     assert lines["gmail"]["status"] == "fail" and "unauthorized_client" in lines["gmail"]["detail"]
     assert "gmail.send" in lines["gmail"]["fix"]
+
+
+def test_setup_check_covers_the_optional_parts(admin, rapp, monkeypatch):  # noqa: F811
+    from insights import accounts, slack
+    from insights.google import GoogleAuth, GoogleError
+
+    def refused(self, who, scope):
+        raise GoogleError("unauthorized_client: Client is unauthorized to retrieve access tokens")
+    monkeypatch.setattr(GoogleAuth, "delegated_token", refused)
+
+    lines = {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}
+    # Off until a school uses them, each with where to start.
+    assert lines["slack"]["status"] == "skip" and "manifest" in lines["slack"]["fix"]
+    assert lines["accounts"]["status"] == "skip" and lines["docket"]["status"] == "skip"
+    assert "veracross" not in lines  # Blackbaud is the default choice
+    store = rapp.extensions["request_store"]
+    store.put(*slack.DOC, {"sealed": "x", "team": "Hill School", "failing": "token_revoked"})
+    store.put(*accounts.CONFIG, {"google_admin": "it@school.test"})
+    with rapp.app_context():
+        settings_store.save("admins", {"docket_on": True, "sis": "veracross"}, "Test")
+    lines = {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}
+    assert lines["slack"]["status"] == "fail" and "Hill School" in lines["slack"]["detail"]
+    assert lines["accounts"]["status"] == "fail" and accounts.SCOPE in lines["accounts"]["fix"]
+    assert lines["docket"]["status"] == "ok"  # tests keep Docket in memory
+    assert lines["veracross"]["status"] == "warn" and "client ID" in lines["veracross"]["fix"]
