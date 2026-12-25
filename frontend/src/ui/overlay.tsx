@@ -9,11 +9,15 @@ import { Button, cx } from "./basics";
 export function Dialog({ open, onOpenChange, title, description, children, foot, wide }: {
   open: boolean; onOpenChange: (v: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; foot?: ReactNode; wide?: boolean;
 }) {
+  // Whatever had focus gets it back on closing; Radix only does that for its own Trigger.
+  const opener = useRef<Element | null>(null);
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
         <RDialog.Overlay className="u-dialog-overlay" />
-        <RDialog.Content className={cx("u-dialog", wide && "wide")} aria-describedby={description ? undefined : undefined}>
+        <RDialog.Content className={cx("u-dialog", wide && "wide")} aria-describedby={description ? undefined : undefined}
+          onOpenAutoFocus={() => { opener.current = document.activeElement; }}
+          onCloseAutoFocus={() => { if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus(); }}>
           <RDialog.Title className="u-dialog-title">{title}</RDialog.Title>
           {description ? <RDialog.Description className="u-dialog-desc">{description}</RDialog.Description> : <RDialog.Description className="u-hide">{title}</RDialog.Description>}
           {children}

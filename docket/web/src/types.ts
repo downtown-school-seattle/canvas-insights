@@ -34,7 +34,7 @@ export interface Link {
 export interface DocNode { type: string; attrs?: Record<string, any>; content?: DocNode[]; text?: string; marks?: { type: string; attrs?: Record<string, any> }[] }
 export interface FullTask extends Task {
   description: string; description_doc: DocNode | null; checklist: { text: string; done: boolean }[]; links: Link[]; watchers: string[];
-  created_by: string; repeated_to: string | null;
+  created_by: string; repeated_to: string | null; source: { label: string; href: string } | null;
 }
 export interface Comment { id: string; author: string; body: string; doc: DocNode | null; created: string; edited: string | null }
 export interface Milestone { id: string; name: string; date: string }

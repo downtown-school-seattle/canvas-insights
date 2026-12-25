@@ -150,6 +150,30 @@ several people on a task, comments with @mentions, files and links;
 **My tasks** and an **Inbox**; **Goals** and **Workload**; search
 (Ctrl K); and **importing from Jira** (a CSV export).
 
+## Tasks from things in Insights
+
+**Add to Docket** is on these pages, for whoever can already see them:
+
+| Page | The task starts as |
+| --- | --- |
+| School-year runbook, on each duty | The duty's name, date and note, for its owner |
+| Course rollover | Getting the year's courses their content |
+| Course setup | Getting the year's courses set up |
+| Hand over work, once a colleague is chosen | "Hand over a colleague's work", private; neither it nor its link says who |
+| Course catalog | Finishing the catalog |
+
+Everything can be changed before it's added: the project, who it's for, the date, a note, and steps
+(each becomes a subtask). The page then shows "In Docket: SYS-14, In progress" to people who can see that
+task, and the task links back to the page.
+
+Finishing the task doesn't finish anything in Insights; the runbook only points out that the task is
+finished, so someone can mark the duty done. Nothing makes tasks by itself.
+
+Nothing about a student can become a task: those pages have no button, and the server refuses them.
+Changing that is a decision about student records, not only a code change (`docket/links.py` says why).
+
+**Home** has a card with each person's own Docket tasks that are overdue or due in the next week.
+
 ## How it looks
 
 Docket wears the same look as the rest of Insights, with nothing to set up:

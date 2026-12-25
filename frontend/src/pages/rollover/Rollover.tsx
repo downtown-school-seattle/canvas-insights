@@ -9,6 +9,7 @@ import { api } from "../../lib/api";
 import { useStored } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { Button, Check, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput, cx, plural } from "../../ui/basics";
+import { AddToDocket, DocketTasks, useDocketTasks } from "../../ui/docket";
 import { useConfirm } from "../../ui/overlay";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
@@ -31,10 +32,14 @@ export default function Rollover() {
   useEffect(() => { document.title = `Course rollover · ${appName()}`; remember("Course rollover"); }, []);
   const d = q.data;
   const yr = d?.year || "";
+  const inDocket = useDocketTasks("rollover")[yr];
   return (
     <>
       <PageHead kicker="Course rollover" title={d?.manage && !mine ? "Every course" : "Your courses"}
-        actions={(d?.years || []).length > 1 ? <label className="u-row u-small">School year <Select auto value={yr} onChange={setYear} options={d.years.map((y: string) => [y, y] as [string, string])} /></label> : null} />
+        actions={<>
+          {(d?.years || []).length > 1 ? <label className="u-row u-small">School year <Select auto value={yr} onChange={setYear} options={d.years.map((y: string) => [y, y] as [string, string])} /></label> : null}
+          {d?.manage && !mine && yr ? <><DocketTasks tasks={inDocket} /><AddToDocket of={`rollover:${yr}`} /></> : null}
+        </>} />
       {d?.manage ? <nav className="u-tabs" aria-label="Course rollover">
         <Link to="/rollover" aria-current={!mine ? "page" : undefined}>Every course</Link>
         <Link to="/rollover/mine" aria-current={mine ? "page" : undefined}>Your courses</Link>

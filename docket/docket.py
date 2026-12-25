@@ -631,9 +631,10 @@ class Docket:
 
     def create_task(self, key, title, assignee=None, due=None, status="todo", start=None, priority="normal",
                     description="", label_list=None, repeat="", assignees=None, parent=None, section_id=None,
-                    description_doc=None) -> dict:
+                    description_doc=None, source=None) -> dict:
         """A task in a project, or with key OWN_KEY ("TASK"), a task of your own outside any project.
-        With parent (a task's key), a subtask of that task, in the same project."""
+        With parent (a task's key), a subtask of that task, in the same project.
+        source says what in Insights it was made from (links.py, which checks it)."""
         if parent:
             return self._create_subtask(parent, title, assignees if assignees is not None else assignee, due)
         if (key or "").upper() == OWN_KEY:
@@ -656,7 +657,13 @@ class Docket:
                   "status": one_of(status, STATUSES, "Status"), "priority": one_of(priority, PRIORITIES, "Priority"),
                   "assignees": people, "start": start, "due": due, "labels": labels(label_list or []),
                   "repeat": repeat, "checklist": [], "links": []}
+        if source:
+            fields |= {"source": source, "source_kind": source["kind"]}
         return self._insert_task(p, fields)
+
+    def tasks_from(self, kind: str) -> list[dict]:
+        """Tasks made from one kind of thing in Insights, oldest first; only those this person can see."""
+        return sorted(self._visible(self.store.find("tasks", ("source_kind", "==", kind))), key=lambda t: t["created"])
 
     def _number(self, p: dict) -> int:
         if p.get("own"):

@@ -11,6 +11,7 @@ import { AppLink, } from "../../shell/Shell";
 import { remember } from "../../shell/Find";
 import { lastPlace } from "../../shell/motion";
 import { Button, Loading, Notice, PageHead, Tag, plural } from "../../ui/basics";
+import { DocketWeek } from "../../ui/docket";
 import { Menu } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
 import "./home.css";
@@ -194,6 +195,8 @@ export default function Home() {
         ) : null}
       </section>
       </div>
+
+      <DocketWeek />
 
       <section aria-labelledby="hmOpen">
         <h2 id="hmOpen" className="u-section-h">Open</h2>

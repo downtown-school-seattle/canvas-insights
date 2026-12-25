@@ -8,6 +8,7 @@ import { api } from "../../lib/api";
 import { remember } from "../../shell/Find";
 import { AppLink } from "../../shell/Shell";
 import { Button, Empty, Loading, Notice, PageHead, Select, Sheet, Tag, TextArea, TextInput, plural } from "../../ui/basics";
+import { AddToDocket, DocketTasks, useDocketTasks } from "../../ui/docket";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
 import "./runbook.css";
@@ -42,16 +43,16 @@ export default function Runbook() {
         {duties.length && duties.every((x) => x.state === "done" || x.state === "next_year") && duties.some((x) => x.state === "done")
           ? <OnceLine id={`runbook-${d.year}`} text={<Notice tone="ok">Every duty for {d.year} is done. That's the whole year, ticked.</Notice>} /> : null}
         {now.length ? <Sheet tone="ask" title={`Yours, coming due (${now.length})`} hint="Mark each one done when it is: it's done for this school year, and comes round again next year.">
-          <ul className="rb-list">{now.map((x) => <Row key={x.id} x={x} editor={d.editor} />)}</ul>
+          <ul className="rb-list">{now.map((x) => <Row key={x.id} x={x} editor={d.editor} year={d.year} />)}</ul>
         </Sheet> : null}
         {adding ? <Sheet title="A new duty"><Form onDone={() => setAdding(false)} /></Sheet> : null}
         {d.starter.length ? <Starter starter={d.starter} /> : null}
         {months.length ? <Sheet title={`The ${d.year} school year`} hint={d.editor ? "Every duty, in date order. Owners see theirs on Home as they come due, in their summary email, and on the year ribbon." : "Your duties this school year."}>
           {months.map(([m, rows]) => <section key={m} className="rb-month"><h3 className="rb-month-h">{m}</h3>
-            <ul className="rb-list">{rows.map((x) => <Row key={x.id} x={x} editor={d.editor} />)}</ul></section>)}
+            <ul className="rb-list">{rows.map((x) => <Row key={x.id} x={x} editor={d.editor} year={d.year} />)}</ul></section>)}
         </Sheet> : !d.starter.length ? <Empty title="No duties yet">Add the jobs that come round every year, with who does them.</Empty> : null}
         {d.archived.length ? <details className="rb-archived"><summary>Put away ({d.archived.length})</summary>
-          <ul className="rb-list">{d.archived.map((x: Duty) => <Row key={x.id} x={x} editor={d.editor} archived />)}</ul></details> : null}
+          <ul className="rb-list">{d.archived.map((x: Duty) => <Row key={x.id} x={x} editor={d.editor} year={d.year} archived />)}</ul></details> : null}
       </div>
     </div>
   );
@@ -73,8 +74,10 @@ function Starter({ starter }: { starter: any[] }) {
   );
 }
 
-function Row({ x, editor, archived }: { x: Duty; editor: boolean; archived?: boolean }) {
+function Row({ x, editor, year, archived }: { x: Duty; editor: boolean; year: string; archived?: boolean }) {
   const qc = useQueryClient();
+  const inDocket = useDocketTasks("runbook")[`${x.id}@${year}`];
+  const finished = !!inDocket?.length && inDocket.every((t) => t.status === "done") && x.state !== "done";
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState("");
   const send = async (path: string, body: any, said: string, doing: string) => {
@@ -92,11 +95,14 @@ function Row({ x, editor, archived }: { x: Duty; editor: boolean; archived?: boo
         <span className="rb-title">{x.link ? <AppLink href={x.link}>{x.title}</AppLink> : x.title} {archived ? null : tag}</span>
         <span className="u-fine">{x.owners.length ? x.owners.map((o) => o.name).join(", ") : "No owner yet"}{x.done ? `. Done by ${x.done.by}, ${day(x.done.at.slice(0, 10))}` : ""}</span>
         {x.notes ? <span className="rb-notes">{x.notes}</span> : null}
+        {archived ? null : <DocketTasks tasks={inDocket} />}
+        {finished && !archived && x.state !== "next_year" ? <span className="u-fine">Finished in Docket. If that's the whole duty, mark it done here too.</span> : null}
       </div>
       <div className="rb-actions">
         {archived ? <Button size="small" busy={busy === "back"} onClick={() => send("/api/runbook/duties", { id: x.id, archive: false }, "Brought back.", "back")}>Bring back</Button> : <>
           {x.state === "done" ? <Button size="small" variant="quiet" busy={busy === "undo"} onClick={() => send(`/api/runbook/${x.id}/done`, { done: false }, "Marked not done.", "undo")}>Not done yet</Button>
             : x.state === "next_year" ? null : (x.mine || editor) ? <Button size="small" busy={busy === "done"} onClick={() => send(`/api/runbook/${x.id}/done`, { done: true }, "Done for this year.", "done")}>Done</Button> : null}
+          {x.state === "done" ? null : <AddToDocket of={`runbook:${x.id}`} id={`${x.id}@${year}`} size="small" variant="quiet" />}
           {editor ? <Button size="small" variant="quiet" onClick={() => setEditing(true)}>Change</Button> : null}
           {editor ? <Button size="small" variant="quiet" busy={busy === "away"} onClick={() => send("/api/runbook/duties", { id: x.id, archive: true }, "Put away. Bring it back from the list at the bottom.", "away")}>Put away</Button> : null}
         </>}

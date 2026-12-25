@@ -7,6 +7,7 @@ without touching the rest of Insights:
   ``model.py``, ``dates.py``, ``filters.py``, ``timeline.py`` and ``jira.py``
   are its helpers.
 - ``api.py``     the JSON API its screens use, at /docket/api.
+- ``links.py``   tasks made from something in Insights, and Docket on Home.
 - ``web/``       its screens (React), built into insights/static/docket.
 - ``store.py``   its data, in a Firestore database of its own.
 - ``integrations.py`` Google Calendar and Drive, Slack, and email.
@@ -27,6 +28,8 @@ from __future__ import annotations
 def init_app(app) -> None:
     from .api import api
     from .bridge import pages
+    from .links import links
 
     app.register_blueprint(api)
     app.register_blueprint(pages)
+    app.register_blueprint(links)

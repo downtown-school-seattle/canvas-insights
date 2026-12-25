@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Add to Docket: a button on the school-year runbook, course rollover, course setup, handovers and the course
+  catalog that makes a Docket task from what's on the page, with its name, date and a link back filled in.
+  The page then shows the task and how it's going, and Home has a card with your Docket tasks due this week.
+  Nothing about students can become a task, and finishing a task changes nothing in Insights. Shows only
+  where Docket is on. Also, closing any dialog now puts the keyboard back on the button that opened it.
+  Upgrading: nothing to do. *(Hudson)*
+
 - Docket: team tasks and projects for faculty and staff, inside Insights (off until turned on, in Settings →
   Insights admins). Each project as a list, board, calendar, timeline or dashboard; My tasks and an Inbox;
   goals and workload; importing from Jira; Google Calendar and Drive for people who connect them; and
