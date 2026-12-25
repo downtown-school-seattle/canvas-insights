@@ -10,6 +10,7 @@ import { ago } from "../../lib/time";
 import { remember } from "../../shell/Find";
 import { Button, Check, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
 import { Down, Up } from "../../ui/icons";
+import { AddToDocket, DocketTasks, useDocketTasks } from "../../ui/docket";
 import { Dialog } from "../../ui/overlay";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
@@ -25,10 +26,14 @@ export default function CourseSetup() {
   useEffect(() => { document.title = `Course setup · ${appName()}`; remember("Course setup"); }, []);
   const list = tab === "list";
   const d = q.data;
+  const inDocket = useDocketTasks("course_setup")[d?.year || ""];
   return (
     <>
       <PageHead kicker="Course setup" title={list ? "The checklist" : "Every course"}
-        actions={!list && (d?.years || []).length > 1 ? <label className="u-row u-small">School year <Select auto value={d.year} onChange={setYear} options={d.years.map((y: string) => [y, y] as [string, string])} /></label> : null} />
+        actions={list ? null : <>
+          {(d?.years || []).length > 1 ? <label className="u-row u-small">School year <Select auto value={d.year} onChange={setYear} options={d.years.map((y: string) => [y, y] as [string, string])} /></label> : null}
+          {d?.year ? <><DocketTasks tasks={inDocket} /><AddToDocket of={`course_setup:${d.year}`} /></> : null}
+        </>} />
       <nav className="u-tabs" aria-label="Course setup">
         <Link to="/course-setup" aria-current={!list ? "page" : undefined}>Every course</Link>
         <Link to="/course-setup/list" aria-current={list ? "page" : undefined}>The checklist</Link>

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { remember } from "../../shell/Find";
 import { Button, Check, Empty, Loading, Notice, PageHead, Sheet, plural } from "../../ui/basics";
+import { AddToDocket, DocketTasks, useDocketTasks } from "../../ui/docket";
 import { useConfirm } from "../../ui/overlay";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
@@ -33,6 +34,7 @@ export default function Handover() {
   const [inactivate, setInactivate] = useState(false);
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState<any>(null);
+  const inDocket = useDocketTasks("handover")[String(from?.id || "")];
   useEffect(() => { document.title = `Hand over work · ${appName()}`; remember("Hand over work"); }, []);
   useEffect(() => {
     setItems(null); setResult(null);
@@ -66,7 +68,7 @@ export default function Handover() {
   };
   return (
     <div className="ho-page">
-      <PageHead kicker="Admin" title="Hand over work" />
+      <PageHead kicker="Admin" title="Hand over work" actions={from ? <><DocketTasks tasks={inDocket} /><AddToDocket of={`handover:${from.id}`} /></> : null} />
       <div className="u-stack">
         <Sheet title="Who's handing over, and to whom" hint="When a colleague leaves or changes roles. Insights lists everything it has them down for; tick what to move. Letter requests start unticked: a letter is personal, so move one only if the student agrees.">
           <div className="ho-people">

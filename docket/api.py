@@ -199,6 +199,7 @@ def out_task(t: dict, names: Names, full: bool = False) -> dict:
                       for x in links],
             "watchers": names.many(t.get("watchers", [])), "created_by": names(t.get("created_by")),
             "repeated_to": t.get("repeated_to"),
+            "source": {k: t["source"][k] for k in ("label", "href")} if t.get("source") else None,
         })
     return row
 

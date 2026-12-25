@@ -369,6 +369,8 @@ def _as(user_id, name, email, admin=False, student=False, to="/home"):
     session["student"] = student
     if not student:
         session["staff"] = True
+        session["docket_staff"] = True
+        _docket_seed()
     return redirect(to)
 
 
@@ -968,23 +970,29 @@ def demo_expected_questions():
 # --- Docket ----------------------------------------------------------------------------------------
 
 
-@app.route("/demo/docket")
-def demo_docket():
+def _docket_seed():
+    """Docket switched on, with teams, projects and tasks; Taylor and Avery are on it."""
     from docket import bridge, demo as docket_demo
+    from docket.docket import Docket
+    from docket.school import User
     from insights import settings_store as ss
 
-    _seed_curriculum()   # it writes the settings document whole, so first
     ss.forget()
     if not ss.school().docket_on:
         ss.save("admins", {"docket_on": True}, "Demo")
         ss.forget()
-    if not bridge.store().find("teams"):
-        groups = docket_demo.groups("example.org", "taylor@example.org")
-        app.extensions["docket"]["groups"] = groups
-        docket_demo.seed(bridge.store(), "example.org", "taylor@example.org", groups)
-    out = _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/docket")
-    session["docket_staff"] = True
-    return out
+    if bridge.store().find("teams"):
+        return
+    groups = docket_demo.groups("example.org", "taylor@example.org")
+    app.extensions["docket"]["groups"] = groups
+    docket_demo.seed(bridge.store(), "example.org", "taylor@example.org", groups)
+    Docket(bridge.store(), User("taylor@example.org", frozenset({"admin"})), groups, {"example.org"}).add_team_member(
+        next(t["id"] for t in bridge.store().find("teams") if t["name"] == "IT"), "avery@example.org")
+
+
+@app.route("/demo/docket")
+def demo_docket():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/docket")
 
 
 @app.route("/demo/course-setup")

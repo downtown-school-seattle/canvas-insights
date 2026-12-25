@@ -1,5 +1,6 @@
 // The task pane: slides in over the page you're on, with every field changed in place.
 import {
+  CornerUpLeftIcon,
   BellIcon, BellOffIcon, CalendarIcon, CheckIcon, ChevronRightIcon, CircleDotIcon, DiamondIcon, ExternalLinkIcon,
   FlagIcon, FolderIcon, GitBranchIcon, LinkIcon, LockIcon,
   MoreHorizontalIcon, NetworkIcon, PaperclipIcon, PlusIcon, RepeatIcon, Share2Icon, TagIcon, Trash2Icon,
@@ -193,6 +194,11 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
                   {(close) => <ChoiceList choices={[["", "None"], ...d.milestones.map((m) => [m.id, `${m.name} · ${short(m.date, me.today)}`] as [string, string])]}
                     value={t.milestone_id || ""} onChange={(v) => { close(); void set({ milestone_id: v }); }} />}
                 </FieldPopover>
+              </Field>
+            )}
+            {t.source && (
+              <Field icon={<CornerUpLeftIcon />} label="From">
+                <a href={t.source.href} className="px-1.5 text-[13px]">{t.source.label}</a>
               </Field>
             )}
           </dl>

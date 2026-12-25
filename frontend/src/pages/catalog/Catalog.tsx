@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { Button, Check, Labelled, Loading, Notice, PageHead, Sheet, Tag, TextArea, TextInput, plural } from "../../ui/basics";
+import { AddToDocket, DocketTasks, useDocketTasks } from "../../ui/docket";
 import { useConfirm } from "../../ui/overlay";
 import { toast } from "../../ui/toast";
 import "./catalog.css";
@@ -16,10 +17,12 @@ const KEY = "/api/catalog";
 
 export default function Catalog() {
   const q = useQuery<any>({ queryKey: [KEY] });
+  const year = /^\d{4}-\d{2}$/.test(q.data?.config.year || "") ? q.data.config.year : "next";
+  const inDocket = useDocketTasks("catalog")[year];
   useEffect(() => { document.title = `Course catalog · ${appName()}`; remember("Course catalog"); }, []);
   return (
     <>
-      <PageHead kicker="Course catalog" title="Course catalog" actions={<a className="u-btn primary" href="/catalog/view" target="_blank" rel="noopener">Open the catalog</a>} />
+      <PageHead kicker="Course catalog" title="Course catalog" actions={<><DocketTasks tasks={inDocket} />{q.data ? <AddToDocket of="catalog:" id={year} /> : null}<a className="u-btn primary" href="/catalog/view" target="_blank" rel="noopener">Open the catalog</a></>} />
       {q.isPending ? <Loading /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : <Editor key={q.data.config.updated_at || "x"} data={q.data} />}
     </>
   );
