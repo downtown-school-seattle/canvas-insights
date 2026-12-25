@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket and Insights work as one. Docket's notices show in the bell, and reading them there or in Docket's
+  Inbox counts in both. Find (Ctrl K) finds your tasks and projects and starts a new task. Hand over work
+  moves a colleague's open Docket tasks, and can undo it; private tasks are only counted, never shown. The
+  school's breaks, exam weeks and events are on Docket's calendar, timeline and date picker. Calendar links
+  can include your Docket due dates (tick it in Your settings). On the runbook, Make a Docket project turns
+  the duties you tick into one project, with their owners and dates. Also fixed: the project, assignee,
+  date and priority choices in Docket's New task window opened behind it. Shows only where Docket is on.
+  Upgrading: nothing to do. *(Hudson)*
+
 - Add to Docket: a button on the school-year runbook, course rollover, course setup, handovers and the course
   catalog that makes a Docket task from what's on the page, with its name, date and a link back filled in.
   The page then shows the task and how it's going, and Home has a card with your Docket tasks due this week.

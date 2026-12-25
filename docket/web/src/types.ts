@@ -37,10 +37,12 @@ export interface FullTask extends Task {
   created_by: string; repeated_to: string | null; source: { label: string; href: string } | null;
 }
 export interface Comment { id: string; author: string; body: string; doc: DocNode | null; created: string; edited: string | null }
+export interface SchoolDate { name: string; kind: "break" | "exams" | "event"; start: string; end: string }
 export interface Milestone { id: string; name: string; date: string }
 
 export interface Me {
   me: string; admin: boolean; guest: boolean; title: string; insights: string; logo: string; env: string; today: string; unread: number;
+  school_dates: SchoolDate[];
   teams: MeTeam[]; projects: Project[]; own_key: string; can_start_project: boolean;
   google: { enabled: boolean; connected: boolean; calendar: boolean; files: boolean; search: boolean };
   mail: { enabled: boolean; on: boolean }; my_name: string; email_prefs: Record<string, boolean>;

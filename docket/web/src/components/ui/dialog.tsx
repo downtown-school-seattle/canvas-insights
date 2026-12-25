@@ -3,11 +3,15 @@
 // which the app's security headers block).
 import { XIcon } from "lucide-react";
 import * as React from "react";
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
-const Ctx = createContext<{ close: () => void }>({ close: () => {} });
+const Ctx = createContext<{ close: () => void; box?: HTMLElement | null }>({ close: () => {} });
+
+/** Where menus and popovers go: inside the dialog they're opened from, because the browser draws an
+ * open <dialog> over everything else on the page. Undefined outside a dialog (they go on the page). */
+export const useContainer = () => useContext(Ctx).box ?? undefined;
 
 export function Dialog({ open, onOpenChange, children, className, label, side }: {
   open: boolean; onOpenChange: (open: boolean) => void; children: React.ReactNode; className?: string; label: string;
@@ -15,6 +19,7 @@ export function Dialog({ open, onOpenChange, children, className, label, side }:
   side?: "right";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [box, setBox] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -29,7 +34,7 @@ export function Dialog({ open, onOpenChange, children, className, label, side }:
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} aria-label={label}
+    <dialog ref={(el) => { ref.current = el; setBox(el); }} aria-label={label}
       className={cn(
         "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg overflow-visible rounded-xl border bg-background p-0 text-foreground shadow-2xl backdrop:backdrop-blur-[1px] open:animate-in",
         side === "right" && "mr-0 h-dvh max-h-dvh w-[min(560px,100vw)] max-w-none rounded-none border-y-0 border-r-0 open:animate-pane",
@@ -37,7 +42,7 @@ export function Dialog({ open, onOpenChange, children, className, label, side }:
       onClose={() => onOpenChange(false)}
       onCancel={(e) => { e.preventDefault(); onOpenChange(false); }}
       onMouseDown={(e) => { if (e.target === ref.current) onOpenChange(false); }}>
-      <Ctx.Provider value={{ close: () => onOpenChange(false) }}>
+      <Ctx.Provider value={{ close: () => onOpenChange(false), box }}>
         {open && <div className={cn("flex max-h-[inherit] flex-col overflow-y-auto p-5", side === "right" && "h-full")}>{children}</div>}
       </Ctx.Provider>
     </dialog>

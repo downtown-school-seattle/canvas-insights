@@ -972,6 +972,8 @@ def demo_expected_questions():
 
 def _docket_seed():
     """Docket switched on, with teams, projects and tasks; Taylor and Avery are on it."""
+    from datetime import timedelta
+
     from docket import bridge, demo as docket_demo
     from docket.docket import Docket
     from docket.school import User
@@ -988,6 +990,14 @@ def _docket_seed():
     docket_demo.seed(bridge.store(), "example.org", "taylor@example.org", groups)
     Docket(bridge.store(), User("taylor@example.org", frozenset({"admin"})), groups, {"example.org"}).add_team_member(
         next(t["id"] for t in bridge.store().find("teams") if t["name"] == "IT"), "avery@example.org")
+    # Riley, who hands over their work on /demo/handover: two tasks that can go with it, and a private one that can't.
+    taylor = Docket(bridge.store(), User("taylor@example.org", frozenset({"admin"})), groups, {"example.org"})
+    taylor.store.set("people", "riley@example.org", {"email": "riley@example.org", "name": "Riley Advisor", "guest": False,
+                                                     "member": True, "canvas_id": str(flows_demo.ADVISOR["id"])})
+    for title, days in (("Label the loaner laptops", 9), ("Update the advisor handbook", 30)):
+        taylor.create_task("SYS", title, assignees=["riley@example.org"], due=(taylor.today + timedelta(days=days)).isoformat())
+    Docket(bridge.store(), User("riley@example.org", frozenset({"staff"})), groups, {"example.org"}).create_task(
+        "TASK", "Something of Riley's own", assignees=["riley@example.org"])
 
 
 @app.route("/demo/docket")

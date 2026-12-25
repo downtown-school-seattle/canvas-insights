@@ -8,9 +8,10 @@ import { api } from "../../lib/api";
 import { remember } from "../../shell/Find";
 import { AppLink } from "../../shell/Shell";
 import { Button, Empty, Loading, Notice, PageHead, Select, Sheet, Tag, TextArea, TextInput, plural } from "../../ui/basics";
-import { AddToDocket, DocketTasks, useDocketTasks } from "../../ui/docket";
+import { AddToDocket, DocketTasks, hasDocket, useDocketTasks } from "../../ui/docket";
 import { PersonSearch } from "../../ui/pick";
 import { toast } from "../../ui/toast";
+import { Season } from "./Season";
 import "./runbook.css";
 import { appName } from "../../lib/boot";
 import { OnceLine } from "../../ui/surprise";
@@ -24,6 +25,7 @@ const day = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefine
 export default function Runbook() {
   const q = useQuery<any>({ queryKey: KEY });
   const [adding, setAdding] = useState(false);
+  const [season, setSeason] = useState(false);
   useEffect(() => { document.title = `School-year runbook · ${appName()}`; remember("School-year runbook"); }, []);
   if (q.isPending) return <><PageHead kicker="Admin" title="School-year runbook" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Admin" title="School-year runbook" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
@@ -38,7 +40,10 @@ export default function Runbook() {
   }
   return (
     <div className="rb-page">
-      <PageHead kicker="Admin" title="School-year runbook" actions={d.editor ? <Button onClick={() => setAdding(true)}>Add a duty</Button> : null} />
+      <PageHead kicker="Admin" title="School-year runbook" actions={d.editor ? <>
+        {hasDocket() && duties.length ? <Button onClick={() => setSeason(true)}>Make a Docket project</Button> : null}
+        <Button onClick={() => setAdding(true)}>Add a duty</Button></> : null} />
+      {season ? <Season onClose={() => setSeason(false)} /> : null}
       <div className="u-stack">
         {duties.length && duties.every((x) => x.state === "done" || x.state === "next_year") && duties.some((x) => x.state === "done")
           ? <OnceLine id={`runbook-${d.year}`} text={<Notice tone="ok">Every duty for {d.year} is done. That's the whole year, ticked.</Notice>} /> : null}
@@ -76,8 +81,12 @@ function Starter({ starter }: { starter: any[] }) {
 
 function Row({ x, editor, year, archived }: { x: Duty; editor: boolean; year: string; archived?: boolean }) {
   const qc = useQueryClient();
-  const inDocket = useDocketTasks("runbook")[`${x.id}@${year}`];
-  const finished = !!inDocket?.length && inDocket.every((t) => t.status === "done") && x.state !== "done";
+  // This year's tasks for it, and next year's once somebody plans ahead.
+  const nextYear = `${Number(year.slice(0, 4)) + 1}-${String(Number(year.slice(0, 4)) + 2).slice(-2)}`;
+  const all = useDocketTasks("runbook");
+  const thisTime = all[`${x.id}@${year}`] || [];
+  const inDocket = [...thisTime, ...(all[`${x.id}@${nextYear}`] || [])];
+  const finished = !!thisTime.length && thisTime.every((t) => t.status === "done") && x.state !== "done";
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState("");
   const send = async (path: string, body: any, said: string, doing: string) => {
@@ -102,7 +111,7 @@ function Row({ x, editor, year, archived }: { x: Duty; editor: boolean; year: st
         {archived ? <Button size="small" busy={busy === "back"} onClick={() => send("/api/runbook/duties", { id: x.id, archive: false }, "Brought back.", "back")}>Bring back</Button> : <>
           {x.state === "done" ? <Button size="small" variant="quiet" busy={busy === "undo"} onClick={() => send(`/api/runbook/${x.id}/done`, { done: false }, "Marked not done.", "undo")}>Not done yet</Button>
             : x.state === "next_year" ? null : (x.mine || editor) ? <Button size="small" busy={busy === "done"} onClick={() => send(`/api/runbook/${x.id}/done`, { done: true }, "Done for this year.", "done")}>Done</Button> : null}
-          {x.state === "done" ? null : <AddToDocket of={`runbook:${x.id}`} id={`${x.id}@${year}`} size="small" variant="quiet" />}
+          {x.state === "done" ? null : <AddToDocket of={`runbook:${x.id}`} id={`${x.id}@${x.state === "next_year" ? nextYear : year}`} size="small" variant="quiet" />}
           {editor ? <Button size="small" variant="quiet" onClick={() => setEditing(true)}>Change</Button> : null}
           {editor ? <Button size="small" variant="quiet" busy={busy === "away"} onClick={() => send("/api/runbook/duties", { id: x.id, archive: true }, "Put away. Bring it back from the list at the bottom.", "away")}>Put away</Button> : null}
         </>}

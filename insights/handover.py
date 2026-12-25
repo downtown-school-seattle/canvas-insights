@@ -6,7 +6,9 @@ the first person: advisees, the Settings areas and lists they're named on,
 academic support plans they advise or were asked for input on, work
 recovery plans and planned absences still waiting on their classes,
 accommodated tests in their classes, letter requests, asks from the support
-meeting, runbook duties, and their current Canvas courses. Each is ticked
+meeting, runbook duties, their open Docket tasks (only ones the person doing
+this could change in Docket; the rest are just counted, see
+docket/together.py), and their current Canvas courses. Each is ticked
 (letter requests aren't: a letter is personal, so move one only if the
 student agrees). Applying moves the ticked ones and keeps a record of what
 each looked like before, so the whole handover can be undone.
@@ -36,7 +38,7 @@ HANDOVERS = "handovers"
 GROUPS = [("advisees", "Advisees"), ("lists", "Named in Settings"), ("eap", "Academic support plans"),
           ("recovery", "Work recovery plans"), ("absences", "Planned absences waiting on them"),
           ("bookings", "Accommodated tests in their classes"), ("asks", "Asks from the support meeting"),
-          ("duties", "Runbook duties"), ("letters", "Letter requests"), ("courses", "Canvas courses they teach")]
+          ("duties", "Runbook duties"), ("docket", "Docket tasks"), ("letters", "Letter requests"), ("courses", "Canvas courses they teach")]
 
 
 def _store():
@@ -131,6 +133,8 @@ def gather(pid: int) -> list[dict]:
     for d in store.all(DUTIES):
         if not d.get("archived") and any(o.get("id") == pid for o in d.get("owners") or []):
             add("duties", d["id"], d.get("title", ""))
+    for t in _docket_tasks(pid)[0]:
+        add("docket", t["key"], t["title"], ", ".join(x for x in (t["key"], t["project"], t["due"] and f"due {t['due']}") if x))
     for d in store.query("counsel_students", "rec_teacher_ids", "array-contains", pid):
         for r in d.get("recs") or []:
             if r.get("teacher_id") == pid and r.get("status") in ("requested", "accepted"):
@@ -141,6 +145,12 @@ def gather(pid: int) -> list[dict]:
         if pid in (c.get("teacher_ids") or []):
             add("courses", str(c.get("course_id")), c.get("name", ""), c.get("code", ""))
     return items
+
+
+def _docket_tasks(pid: int) -> tuple[list[dict], str]:
+    from docket import together
+
+    return together.their_tasks(pid)
 
 
 def _student_names() -> dict[int, str]:
@@ -252,6 +262,11 @@ def move(key: str, old: dict, new: dict, log: list, canvas: dict) -> str:
             return d
         _edit("counsel_students", sid, ch, log)
         return "moved"
+    if group == "docket":
+        from docket import together
+
+        log.append(together.move(ident, o, n))
+        return "moved"
     if group == "courses":
         return _move_course(int(ident), old, new, log, canvas)
     raise LookupError("Unknown item.")
@@ -296,6 +311,10 @@ def _undo(log: list) -> list[str]:
         try:
             if "editors" in entry:
                 ss.save_editors(entry["editors"], entry["before"], (session.get("user") or {}).get("name", ""))
+            elif "docket" in entry:
+                from docket import together
+
+                problems += [p for p in [together.put_back(entry)] if p]
             elif "canvas" in entry:
                 from .desk import _client
 
@@ -369,7 +388,7 @@ def preview():
     if not pid.isdigit():
         return jsonify({"error": "bad", "message": "Choose who it's from."}), 400
     try:
-        return jsonify({"items": gather(int(pid))})
+        return jsonify({"items": gather(int(pid)), "docket_note": _docket_tasks(int(pid))[1]})
     except StoreError:
         return jsonify({"error": "store", "message": "Couldn't read just now. Try again in a minute."}), 503
 
@@ -396,12 +415,16 @@ def apply():
     canvas = {"inactivate": bool(body.get("inactivate"))}
     log: list = []
     done, failed = [], []
-    for k in keys:
-        try:
-            done.append({"key": k, "result": move(k, old, new, log, canvas)})
-        except Exception as e:  # noqa: BLE001 - one item failing never stops the rest
-            current_app.logger.warning("handover %s: %s", k, e)
-            failed.append({"key": k, "message": str(e)[:200] or "Couldn't move it."})
+    from docket import together
+
+    with together.bulk():
+        for k in keys:
+            try:
+                done.append({"key": k, "result": move(k, old, new, log, canvas)})
+            except Exception as e:  # noqa: BLE001 - one item failing never stops the rest
+                current_app.logger.warning("handover %s: %s", k, e)
+                failed.append({"key": k, "message": str(e)[:200] or "Couldn't move it."})
+    together.send_email()
     # Someone handing over their work (leaving, or away) stops sharing a calendar of it.
     from . import feed
 
@@ -427,7 +450,11 @@ def undo(hid: str):
         return jsonify({"error": "missing", "message": "That handover isn't here."}), 404
     if doc.get("undone_at"):
         return jsonify({"error": "done", "message": "That handover was already undone."}), 409
-    problems = _undo(doc.get("log") or [])
+    from docket import together
+
+    with together.bulk():
+        problems = _undo(doc.get("log") or [])
+    together.send_email()
     me = session.get("user") or {}
     _store().put(HANDOVERS, hid, {**doc, "undone_at": _now(), "undone_by": me.get("name", ""), "problems": problems})
     return jsonify({"undone": True, "problems": problems})

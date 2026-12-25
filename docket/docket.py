@@ -31,6 +31,7 @@ import logging
 import re
 import secrets
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from datetime import date, timedelta
 
 from .school import audit
@@ -72,6 +73,21 @@ class Docket:
         self._people: dict[str, dict] | None = None
         self._membership: dict[tuple[str, str], bool] = {}
         self._can_use: bool | None = None
+        self._bulk: dict[str, list[dict]] | None = None
+
+    @contextmanager
+    def in_bulk(self):
+        """Several tasks made or moved in one go: each person given some hears once,
+        and the team's Slack channel doesn't get a line for each."""
+        self._bulk, self.hooks.quiet = {}, True
+        try:
+            yield
+        finally:
+            given, self._bulk, self.hooks.quiet = self._bulk, None, False
+            for person, tasks in given.items():
+                first, n = tasks[0], len(tasks)
+                self._notify(person, f"{self.full_name(self.me)} assigned you " + (first["key"] if n == 1 else
+                             f"{n} tasks, starting with {first['key']}"), first, "assigned")
 
     # --- People -----------------------------------------------------------------
 
@@ -628,6 +644,20 @@ class Docket:
             if t.get("assignees") is None:
                 found.setdefault(t["id"], t)
         return list(found.values())
+
+    def movable(self, address: str) -> tuple[list[dict], int]:
+        """Someone's open tasks that this person could give to someone else, and how many
+        more they have that this person can't change (or can't even see)."""
+        yes, no = [], 0
+        for t in self._assigned_to(address):
+            if t["status"] == "done" or (self._all_projects().get(t.get("project_id")) or {}).get("archived"):
+                continue
+            seen = self._with_project(t)
+            if seen and at_least(seen["project"]["level"], "edit"):
+                yes.append(seen)
+            else:
+                no += 1
+        return sorted(yes, key=_task_order), no
 
     def create_task(self, key, title, assignee=None, due=None, status="todo", start=None, priority="normal",
                     description="", label_list=None, repeat="", assignees=None, parent=None, section_id=None,
@@ -1405,7 +1435,10 @@ class Docket:
         self.store.add("history", {"task_id": task["id"], "actor": self.me, "text": what, "at": now()})
 
     def _notify(self, to: str, message: str, task: dict, kind: str, detail: str = "") -> None:
-        self.store.add("notifications", {"to": to, "text": message, "task_key": task["key"], "at": now(),
+        if self._bulk is not None and kind == "assigned":
+            self._bulk.setdefault(to, []).append(task)
+            return
+        self.store.add("notifications", {"to": to, "text": message, "task_key": task["key"], "title": task["title"], "at": now(),
                                          "read": False, "kind": kind})
         if may_see(self.store, to, task, self.domains, self.groups):
             self.hooks.on("notified", to=to, text=message, task=task, kind=kind, detail=detail)
@@ -1703,7 +1736,7 @@ def send_reminders(store, hooks, today: date, domains=None, groups=None) -> int:
         store.update("tasks", t["id"], {"reminded_for": tomorrow})
         for who in people:
             store.add("notifications", {"to": who, "text": f"{t['key']} is due tomorrow", "task_key": t["key"],
-                                        "at": now(), "read": False, "kind": "due"})
+                                        "title": t["title"], "at": now(), "read": False, "kind": "due"})
             hooks.on("reminder", task=t, project=p, to=who)
             if groups is not None and may_see(store, who, t, domains, groups):
                 hooks.on("notified", to=who, text=f"{t['key']} is due tomorrow", task=t, kind="due")

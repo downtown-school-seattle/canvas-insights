@@ -12,6 +12,7 @@ import { Button, cx, useTween } from "../ui/basics";
 import * as I from "../ui/icons";
 import { Menu, Popover, Tip, type MenuItem } from "../ui/overlay";
 import { toast } from "../ui/toast";
+import { hasDocket, useDocketBell } from "../ui/docket";
 import { YearRibbon } from "./YearRibbon";
 import { Offline, useRememberPlace, useTabIndicator } from "./motion";
 import { Find } from "./Find";
@@ -52,20 +53,26 @@ function Bell() {
   useEffect(() => {
     if (open && list.data?.unread) api("/api/inbox", {}).then(() => queryClient.setQueryData(["/api/inbox?count=1"], { unread: 0 })).catch(() => {});
   }, [open, list.data?.unread]);
-  const n = useTween(count.data?.unread || 0);
+  const docket = useDocketBell(open);
+  const n = useTween((count.data?.unread || 0) + docket.unread);
+  // Insights' notices and Docket's, newest first. If one can't be read, the other still shows.
+  const items = [...(list.data?.items || []).map((m) => ({ ...m, from: m.from ? `from ${m.from}` : "" })), ...docket.items.map((m) => ({ ...m, from: "Docket" }))]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 40);
   return (
     <Popover open={open} onOpenChange={setOpen} label="Notifications" className="u-pop-inbox" trigger={
-      <Button variant="quiet" icon className="u-bell" aria-label={`Notifications${n ? `: ${n} unread` : ""}`} title="What Insights told you lately">
+      <Button variant="quiet" icon className="u-bell" aria-label={`Notifications${n ? `: ${n} unread` : ""}`} title={hasDocket() ? "What Insights and Docket told you lately" : "What Insights told you lately"}>
         <I.Bell />{n ? <span className="u-bell-count" aria-hidden="true">{n < 10 ? n : "9+"}</span> : null}
       </Button>
     }>
       <div className="u-row between" style={{ marginBottom: 6 }}><strong>Notifications</strong><a href="/me" className="u-fine">Email settings</a></div>
       <div className="u-inbox">
-        {list.isPending ? <p className="u-muted">Loading…</p> : list.error ? <p className="u-error">{(list.error as Error).message}</p> :
-          list.data!.items.length ? list.data!.items.map((m, i) => {
-            const inner = <><strong className="u-small">{m.subject}</strong><span className="u-small" style={{ display: "block" }}>{m.body}</span><span className="u-fine">{ago(m.at)}{m.from ? ` · from ${m.from}` : ""}</span></>;
+        {list.error ? <p className="u-error">{(list.error as Error).message}</p> : null}
+        {docket.failed ? <p className="u-error">Docket's notifications couldn't be read just now.</p> : null}
+        {list.isPending || docket.loading ? <p className="u-muted">Loading…</p> :
+          items.length ? items.map((m, i) => {
+            const inner = <><strong className="u-small">{m.subject}</strong><span className="u-small" style={{ display: "block" }}>{m.body}</span><span className="u-fine">{ago(m.at)}{m.from ? ` · ${m.from}` : ""}</span></>;
             return m.link ? <a key={i} href={m.link} target="_top" className={"u-inbox-item" + (m.read ? "" : " unread")}>{inner}</a> : <div key={i} className={"u-inbox-item" + (m.read ? "" : " unread")}>{inner}</div>;
-          }) : <p className="u-muted">Nothing yet. When Insights tells you about something (a request, a plan, a reminder), a copy shows here.</p>}
+          }) : list.error || docket.failed ? null : <p className="u-muted">Nothing yet. When Insights tells you about something (a request, a plan, a reminder), a copy shows here.</p>}
       </div>
     </Popover>
   );

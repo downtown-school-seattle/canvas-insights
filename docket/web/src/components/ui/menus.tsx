@@ -8,6 +8,7 @@ import {
 } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import * as React from "react";
+import { useContainer } from "./dialog";
 import { cn } from "@/lib/utils";
 
 const menuContent = "z-50 min-w-[10rem] overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg animate-in max-h-(--radix-dropdown-menu-content-available-height)";
@@ -23,7 +24,7 @@ export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 export function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={useContainer()}>
       <DropdownMenuPrimitive.Content sideOffset={sideOffset} className={cn(menuContent, className)} {...props} />
     </DropdownMenuPrimitive.Portal>
   );
@@ -69,7 +70,7 @@ export function DropdownMenuSubTrigger({ className, inset, children, ...props }:
 }
 export function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={useContainer()}>
       <DropdownMenuPrimitive.SubContent className={cn(menuContent, "max-h-80", className)} {...props} />
     </DropdownMenuPrimitive.Portal>
   );
@@ -81,7 +82,7 @@ export function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimit
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
 export function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal container={useContainer()}>
       <ContextMenuPrimitive.Content className={cn(menuContent, "max-h-(--radix-context-menu-content-available-height)", className)} {...props} />
     </ContextMenuPrimitive.Portal>
   );
@@ -97,7 +98,7 @@ export function ContextMenuSubTrigger({ className, children, ...props }: React.C
   return <ContextMenuPrimitive.SubTrigger className={cn(menuItem, "data-[state=open]:bg-muted", className)} {...props}>{children}<ChevronRightIcon className="ml-auto size-4" /></ContextMenuPrimitive.SubTrigger>;
 }
 export function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
-  return <ContextMenuPrimitive.Portal><ContextMenuPrimitive.SubContent className={cn(menuContent, "max-h-80", className)} {...props} /></ContextMenuPrimitive.Portal>;
+  return <ContextMenuPrimitive.Portal container={useContainer()}><ContextMenuPrimitive.SubContent className={cn(menuContent, "max-h-80", className)} {...props} /></ContextMenuPrimitive.Portal>;
 }
 
 export const Popover = PopoverPrimitive.Root;
@@ -105,7 +106,7 @@ export const PopoverTrigger = PopoverPrimitive.Trigger;
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 export function PopoverContent({ className, align = "start", sideOffset = 4, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={useContainer()}>
       <PopoverPrimitive.Content align={align} sideOffset={sideOffset} className={cn(
         "z-50 w-72 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-hidden animate-in max-h-(--radix-popover-content-available-height) overflow-y-auto", className)} {...props} />
     </PopoverPrimitive.Portal>
@@ -116,11 +117,12 @@ export function TooltipProvider({ delayDuration = 300, ...props }: React.Compone
   return <TooltipPrimitive.Provider delayDuration={delayDuration} {...props} />;
 }
 export function Tooltip({ children, content, side = "top" }: { children: React.ReactNode; content: React.ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
+  const container = useContainer();
   if (!content) return <>{children}</>;
   return (
     <TooltipPrimitive.Root>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
-      <TooltipPrimitive.Portal>
+      <TooltipPrimitive.Portal container={container}>
         <TooltipPrimitive.Content side={side} sideOffset={5} className="z-50 max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-md animate-in text-balance">
           {content}
         </TooltipPrimitive.Content>

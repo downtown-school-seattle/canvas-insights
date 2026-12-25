@@ -725,7 +725,9 @@ each person's notification bell).
 Projects, tasks and who's doing what, for the work around teaching. Off until
 an Insights admin turns it on, only for faculty and staff, and kept in a
 database of its own. **Add to Docket** on the runbook, rollover, course setup, handover and catalog pages
-makes a task that links back, and Home shows what's due this week. [DOCKET.md](DOCKET.md) covers all of it.
+makes a task that links back, and several runbook duties can become one project. Docket's notices are in the
+bell, its tasks in Find, on Home and in calendar links, its open tasks move in a handover, and the school's
+breaks and exam weeks show on its calendar. [DOCKET.md](DOCKET.md) covers all of it.
 
 ## Guides on involved pages
 

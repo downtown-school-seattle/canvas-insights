@@ -1,5 +1,5 @@
 // Find (Ctrl K / ⌘K): go to a page, a student, something to do, a pinned or
-// recent page. The same choices as the classic pages' quick jump.
+// recent page, and for staff with Docket, their tasks and projects there.
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { api, queryClient } from "../lib/api";
 import { appName, boot } from "../lib/boot";
 import { MAC } from "../lib/time";
 import * as I from "../ui/icons";
+import { NewDocketTask, hasDocket, useDocketFind } from "../ui/docket";
 import { toast } from "../ui/toast";
 import { recess, surprisesOn } from "../lib/surprise";
 
@@ -47,6 +48,8 @@ export function Find({ open, onClose }: { open: boolean; onClose: () => void }) 
   const loc = useLocation();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
+  const [newTask, setNewTask] = useState<string | null>(null);
+  const docket = useDocketFind(q, open);
   const input = useRef<HTMLInputElement>(null);
   const students = useQuery<{ students: { id: string; name: string; email?: string; class_of?: number }[] }>({
     queryKey: ["/api/students"], enabled: open && b.nav.students, staleTime: 120_000,
@@ -87,16 +90,23 @@ export function Find({ open, onClose }: { open: boolean; onClose: () => void }) 
     pages.filter((p) => match(p.text)).forEach((p) => out.push({ group: "Pages", text: p.text, href: p.href }));
     if (t.length >= 2) (students.data?.students || []).filter((s) => match(s.name || "") || (s.email || "").toLowerCase().includes(t)).slice(0, 6)
       .forEach((s) => out.push({ group: "Students", text: s.name, hint: s.class_of ? `Class of ${s.class_of}` : "", href: `/students#${s.id}` }));
+    docket?.tasks.forEach((k) => out.push({ group: "Docket", text: k.title, hint: [k.key, k.project, k.status_label].filter(Boolean).join(" · "), href: k.href }));
+    docket?.projects.forEach((p) => out.push({ group: "Docket", text: p.name, hint: "Project", href: p.href }));
     const allowed = (h: string) => h === "/me" || pages.some((p) => h.split("#")[0].startsWith(p.href.split("#")[0]) && p.href !== "/");
     ACTIONS.filter(([x, h]) => match(x) && allowed(h)).forEach(([x, h]) => out.push({ group: "Do", text: x, href: h }));
+    if (hasDocket() && (!t || match("new docket task"))) out.push({ group: "Do", text: "New Docket task", run: () => setNewTask("") });
+    else if (hasDocket() && t.length >= 3) out.push({ group: "Do", text: `New Docket task: “${q.trim()}”`, run: () => setNewTask(q.trim()) });
     if (!t) readRecent().filter((r) => r.href !== here).slice(0, 5).forEach((r) => out.push({ group: "Lately", text: r.text, href: r.href }));
-    return out.slice(0, 30);
-  }, [q, prefs.data, students.data, b, loc]);
+    return out.slice(0, 36);
+  }, [q, prefs.data, students.data, docket, b, loc]);
 
   useEffect(() => { document.getElementById(`find-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active]);
 
+  if (newTask !== null) return <NewDocketTask title={newTask} onClose={() => setNewTask(null)} />;
   if (!open) return null;
   const choose = async (it: Item) => { if (it.run) { onClose(); await it.run(); } else if (it.href) go(it.href); };
+  const kinds = ["page", ...(b.nav.students ? ["student"] : []), ...(hasDocket() ? ["task"] : [])];
+  const places = `Go to a ${kinds.join(", ")} or action…`;
   let last = "";
   return (
     <>
@@ -105,7 +115,7 @@ export function Find({ open, onClose }: { open: boolean; onClose: () => void }) 
         <div className="u-find-input">
           <I.Search size={18} />
           <input ref={input} type="search" role="combobox" aria-expanded="true" aria-controls="findList" aria-activedescendant={items[active] ? `find-${active}` : undefined}
-            placeholder={b.nav.students ? "Go to a page, student or action…" : "Go to a page or action…"} aria-label="Find" autoComplete="off" value={q}
+            placeholder={places} aria-label="Find" autoComplete="off" value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") { e.preventDefault(); setActive(Math.min(active + 1, items.length - 1)); }

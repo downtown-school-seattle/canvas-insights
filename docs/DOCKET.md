@@ -172,7 +172,28 @@ finished, so someone can mark the duty done. Nothing makes tasks by itself.
 Nothing about a student can become a task: those pages have no button, and the server refuses them.
 Changing that is a decision about student records, not only a code change (`docket/links.py` says why).
 
-**Home** has a card with each person's own Docket tasks that are overdue or due in the next week.
+**Make a Docket project**, on the runbook, turns several duties into one project: tick them (all of August,
+say), and each becomes a task for its owner on its next date. A duty that's done for this year is offered
+for next year. Owners get one notice, not one for each task; anyone who isn't on Docket yet is named, so
+their tasks can be assigned later. In a private project, the owners are let in.
+
+## Docket around Insights
+
+- **Home** has a card with each person's own Docket tasks that are overdue or due in the next week.
+- **The bell** shows Docket's notices with Insights' own. Read in either place, they're read in both.
+- **Find (Ctrl K)** finds tasks and projects the person can see, and starts a new task from any page.
+- **Hand over work** lists a colleague's open Docket tasks with everything else they have, and moves the
+  ticked ones; undoing the handover puts them back. It lists only tasks the person doing it could change in
+  Docket. Private tasks, and tasks in projects they can't change, are only counted: the colleague, or
+  someone on the project, passes those on. Leading a project isn't moved: change that on its Access page.
+- **School dates** (breaks, exam weeks and events from the year ribbon) are on Docket's calendar, timeline
+  and date picker. They only show; nothing stops someone choosing a date in a break.
+- **Calendar links** (Your settings) can include the person's Docket due dates. It's off until they tick it,
+  because task names then show to anyone who can see that calendar. Someone who has also connected Docket
+  to Google Calendar would see those dates twice, so choose one.
+
+The first time someone on staff opens Insights with Docket on, they go on Docket's people list and can be
+given tasks.
 
 ## How it looks
 
