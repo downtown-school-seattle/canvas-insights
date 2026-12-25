@@ -1,13 +1,13 @@
 // The pop-up pickers Asana uses everywhere: people, due dates, labels, and one-of choices.
 import { CalendarIcon, CheckIcon, PlusIcon, UserIcon, XIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { addDays, iso, long, monthDay, parse, short } from "@/dates";
 import { within } from "@/school";
 import { cn } from "@/lib/utils";
 import { useNames } from "@/names";
 import { Avatar, LabelChip, Named, useMe } from "./common";
 import { Button } from "./ui/button";
-import { Calendar } from "./ui/calendar";
+const Calendar = lazy(() => import("./ui/calendar").then((m) => ({ default: m.Calendar })));  // loads with the first date picker opened
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/menus";
 
@@ -107,8 +107,10 @@ export function DatePanel({ value, onChange, close, allowClear = true }: {
         {allowClear && value && <Button variant="ghost" size="sm" className="justify-start font-normal text-destructive" onClick={() => pick(null)}><XIcon /> No date</Button>}
       </div>
       <div>
-        <Calendar mode="single" selected={parse(value) ?? undefined} month={month} onMonthChange={setMonth}
-          modifiers={{ away: breaks }} modifiersClassNames={{ away: "bg-muted" }} onSelect={(d) => d && pick(iso(d))} today={parse(me.today)!} />
+        <Suspense fallback={<div className="h-72 w-64" aria-busy="true" />}>
+          <Calendar mode="single" selected={parse(value) ?? undefined} month={month} onMonthChange={setMonth}
+            modifiers={{ away: breaks }} modifiersClassNames={{ away: "bg-muted" }} onSelect={(d) => d && pick(iso(d))} today={parse(me.today)!} />
+        </Suspense>
         {shown.length > 0 && <ul className="max-w-60 px-3 pb-1 text-xs text-muted-foreground">
           {shown.map((s) => <li key={s.name + s.start}>{s.name}, {s.start === s.end ? monthDay(s.start) : `${monthDay(s.start)} – ${monthDay(s.end)}`}</li>)}</ul>}
       </div>

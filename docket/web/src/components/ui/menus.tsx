@@ -1,10 +1,10 @@
-// shadcn's dropdown menu, popover, tooltip, context menu, tabs, checkbox, switch,
+// shadcn's dropdown menu, popover, tooltip, checkbox, switch,
 // collapsible and progress, on Radix. Menus are non-modal: Radix's modal scroll lock
 // adds an inline <style> tag, which the app's security headers don't allow.
 import {
-  Checkbox as CheckboxPrimitive, Collapsible as CollapsiblePrimitive, ContextMenu as ContextMenuPrimitive,
+  Checkbox as CheckboxPrimitive, Collapsible as CollapsiblePrimitive,
   DropdownMenu as DropdownMenuPrimitive, Popover as PopoverPrimitive, Progress as ProgressPrimitive,
-  Switch as SwitchPrimitive, Tabs as TabsPrimitive, Tooltip as TooltipPrimitive,
+  Switch as SwitchPrimitive, Tooltip as TooltipPrimitive,
 } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import * as React from "react";
@@ -18,7 +18,6 @@ export function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrim
   return <DropdownMenuPrimitive.Root modal={false} {...props} />;
 }
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
-export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
@@ -31,16 +30,6 @@ export function DropdownMenuContent({ className, sideOffset = 4, ...props }: Rea
 }
 export function DropdownMenuItem({ className, inset, variant, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & { inset?: boolean; variant?: "default" | "destructive" }) {
   return <DropdownMenuPrimitive.Item data-inset={inset} data-variant={variant} className={cn(menuItem, inset && "pl-8", className)} {...props} />;
-}
-export function DropdownMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
-  return (
-    <DropdownMenuPrimitive.CheckboxItem className={cn(menuItem, "pl-8", className)} checked={checked} {...props}>
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator><CheckIcon className="size-4 text-primary" /></DropdownMenuPrimitive.ItemIndicator>
-      </span>
-      {children}
-    </DropdownMenuPrimitive.CheckboxItem>
-  );
 }
 export function DropdownMenuRadioItem({ className, children, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
   return (
@@ -76,34 +65,9 @@ export function DropdownMenuSubContent({ className, ...props }: React.ComponentP
   );
 }
 
-export function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
-  return <ContextMenuPrimitive.Root modal={false} {...props} />;
-}
-export const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
-export function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
-  return (
-    <ContextMenuPrimitive.Portal container={useContainer()}>
-      <ContextMenuPrimitive.Content className={cn(menuContent, "max-h-(--radix-context-menu-content-available-height)", className)} {...props} />
-    </ContextMenuPrimitive.Portal>
-  );
-}
-export function ContextMenuItem({ className, variant, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
-  return <ContextMenuPrimitive.Item data-variant={variant} className={cn(menuItem, className)} {...props} />;
-}
-export function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>) {
-  return <ContextMenuPrimitive.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />;
-}
-export const ContextMenuSub = ContextMenuPrimitive.Sub;
-export function ContextMenuSubTrigger({ className, children, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
-  return <ContextMenuPrimitive.SubTrigger className={cn(menuItem, "data-[state=open]:bg-muted", className)} {...props}>{children}<ChevronRightIcon className="ml-auto size-4" /></ContextMenuPrimitive.SubTrigger>;
-}
-export function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
-  return <ContextMenuPrimitive.Portal container={useContainer()}><ContextMenuPrimitive.SubContent className={cn(menuContent, "max-h-80", className)} {...props} /></ContextMenuPrimitive.Portal>;
-}
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
-export const PopoverAnchor = PopoverPrimitive.Anchor;
 export function PopoverContent({ className, align = "start", sideOffset = 4, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
     <PopoverPrimitive.Portal container={useContainer()}>
@@ -131,18 +95,6 @@ export function Tooltip({ children, content, side = "top" }: { children: React.R
   );
 }
 
-export function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
-  return <TabsPrimitive.Root className={cn("flex flex-col gap-2", className)} {...props} />;
-}
-export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn("inline-flex h-8 w-fit items-center rounded-lg bg-muted p-0.5 text-muted-foreground", className)} {...props} />;
-}
-export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
-  return <TabsPrimitive.Trigger className={cn(
-    "inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:data-[state=active]:bg-input/40 [&_svg]:size-4",
-    className)} {...props} />;
-}
-export const TabsContent = TabsPrimitive.Content;
 
 export function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
   return (

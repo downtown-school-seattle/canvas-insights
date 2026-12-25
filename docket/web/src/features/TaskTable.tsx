@@ -9,7 +9,7 @@ import { useWidth } from "@/features/charts";
 import { cn } from "@/lib/utils";
 import { href, Link, openTask, usePlace } from "@/router";
 import type { Task } from "@/types";
-import { DueText, LabelChip, PriorityBadge, ProjectIcon, StatusBadge } from "@/components/common";
+import { DueText, LabelChip, PRIORITY_LABEL, PriorityBadge, ProjectIcon, STATUS_LABEL, StatusBadge } from "@/components/common";
 import { AssigneeField, ChoiceList, DateField, FieldPopover } from "@/components/pickers";
 import { Checkbox } from "@/components/ui/menus";
 import { placement, type Group } from "./grouping";
@@ -210,12 +210,12 @@ function Row({ task, columns, template, people, order, draggable, over, showKey 
             ? <DateField value={task.due} done={done} onChange={(v) => set(v && task.start && v < task.start ? { start: v, due: v } : { due: v })} placeholder="" />
             : <span className="px-1.5"><DueText due={task.due} start={task.start} done={done} /></span>)}
           {c === "priority" && (
-            <FieldPopover label={`Priority: ${({ high: "High", normal: "Medium", low: "Low" } as Record<string, string>)[task.priority] || task.priority}`} disabled={!editable} width="w-40" trigger={task.priority === "normal" ? <span className="px-1 text-muted-foreground/0 group-hover/row:text-muted-foreground/60">—</span> : <PriorityBadge priority={task.priority} />}>
+            <FieldPopover label={`Priority: ${PRIORITY_LABEL[task.priority] || task.priority}`} disabled={!editable} width="w-40" trigger={task.priority === "normal" ? <span className="px-1 text-muted-foreground/0 group-hover/row:text-muted-foreground/60">—</span> : <PriorityBadge priority={task.priority} />}>
               {(close) => <ChoiceList choices={[["high", "High"], ["normal", "Medium"], ["low", "Low"]]} value={task.priority} onChange={(v) => { close(); set({ priority: v }); }} />}
             </FieldPopover>
           )}
           {c === "status" && (
-            <FieldPopover label={`Status: ${({ todo: "To do", doing: "In progress", waiting: "Waiting", done: "Done" } as Record<string, string>)[task.status] || task.status}`} disabled={!editable} width="w-44" trigger={<StatusBadge status={task.status} />}>
+            <FieldPopover label={`Status: ${STATUS_LABEL[task.status]}`} disabled={!editable} width="w-44" trigger={<StatusBadge status={task.status} />}>
               {(close) => <ChoiceList choices={[["todo", "To do"], ["doing", "In progress"], ["waiting", "Waiting"], ["done", "Done"]]} value={task.status}
                 render={(k) => <StatusBadge status={k as Task["status"]} />} onChange={(v) => { close(); set({ status: v }); }} />}
             </FieldPopover>
