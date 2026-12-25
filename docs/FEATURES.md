@@ -63,7 +63,7 @@ sees their own classes.
 
 **The year ribbon**, under the menu bar, shows the school year's weeks:
 terms (from Canvas), the breaks, exam weeks and events an Insights admin marks
-on **Settings → Insights admins → Dates on the year ribbon**, today, and how
+on **Settings → Your school → Dates on the year ribbon**, today, and how
 many summatives fall in each week. Staff can open the Test & project calendar
 at a week.
 
@@ -91,7 +91,7 @@ Insights learns the Canvas link from launches, through the developer key's
 `canvas_tool_id` custom field (`$Canvas.externalTool.global_id`); after
 updating Insights, open the developer key in Canvas and save it again (or
 re-enter the config URL) so Canvas sends the new field. Until then, an admin
-can paste the link from the address bar under Settings → Insights admins →
+can paste the link from the address bar under Settings → Messages and links →
 **Links to pages**.
 
 The first time someone opens Home, a short **New to Insights?** box explains
@@ -100,7 +100,7 @@ find a student (students get their own version). **Got it** hides it for
 good, on every device.
 
 Insights admins can switch off any part the school doesn't use on
-**Settings → Insights admins → What Insights does here**: planned absences,
+**Settings → What Insights does → What Insights does here**: planned absences,
 test bookings, Student support, Scope & sequence, the 4-year planner,
 course evaluations, work recovery, college counseling, academic support, the
 Scheduler, Blackbaud, and AI use disclosures. A switched-off part
@@ -127,7 +127,7 @@ with unsaved changes asks first. Tables sort by any column and find as you
 type, and remember both, with where you were, for the tab. Each view has its
 own address (`/scheduler/courses`, `/scheduler/run/<id>/grid`), so Back and
 Forward move between views and links to a view work. An Insights admin
-chooses the look for the school (**Settings → Insights admins → The new
+chooses the look for the school (**Settings → Your school → The new
 look**, on by default), and each person can choose for themselves on **Your
 settings → Pages**, or from the menu under their initials (**Switch to the
 classic look**). Pages without a new look yet are unchanged, and every page
@@ -295,7 +295,7 @@ the Settings page on purpose. Settings are kept in the Firestore collection
 
 ## Your school's look, and getting started
 
-* **Logo and color** (Settings → Insights admins → Logo and color). The logo
+* **Logo and color** (Settings → Your school → Logo and color). The logo
   is uploaded (PNG, JPEG, GIF, WebP or SVG, under 700 KB; the type is read
   from the file itself, and SVGs with scripts are refused) or copied from a
   web address (https on the public internet only, never a private address,
@@ -310,7 +310,7 @@ the Settings page on purpose. Settings are kept in the Firestore collection
   shade suggested.
 * **Emails** now go as plain text plus an HTML version with the school's
   logo, color and name; mail clients pick whichever they show.
-* **Getting started** (top of Settings → Insights admins): the setup steps
+* **Getting started** (top of Settings → Getting started and admins): the setup steps
   in order, each worked out from what's already set (the school's name
   changed from the default, admins named, someone named for a part,
   departments set, Blackbaud connected, the last setup check with nothing
@@ -405,7 +405,7 @@ of a box students copy into their work.
 
 Kept: which assignments ask for one, what each student wrote with their
 typed name and when, and who submitted without one until they fill it in.
-Switch it off in Settings → Insights admins.
+Switch it off in Settings → What Insights does.
 
 ## What's expected: saying what's often left unsaid
 
@@ -518,11 +518,12 @@ one, and copies only into a course with no modules or assignments that isn't
 getting a blueprint.
 
 * **Every course** (Insights admins, the Canvas tools and Courses & rosters
-  people): each course of the year with its content (empty, copying, copied,
-  copy failed, has content, gets its blueprint), its teachers, and what it'll
-  start with: its teacher's choice, else last year's course of the same code.
-  Tick empty courses and **Copy**. Copies are followed to done or failed; a
-  failed one shows on Home and can be ticked again.
+  people): each course of the year, grouped by its content (still empty,
+  copying now, has content, gets its blueprint), with its teachers and what
+  it'll start with: its teacher's choice, else last year's course of the same
+  code. **Copy content into empty courses** is two steps: tick the courses,
+  then check the summary and **Copy**. Copies are followed to done or failed;
+  a failed one shows on Home and can be copied again.
 * **Ask teachers first** (per year, with a date): Courses & rosters then
   leaves that year's new courses empty, and teachers see "Choose what your
   courses start with" on Home. Each picks last year's course (the school's
@@ -540,7 +541,7 @@ getting a blueprint.
 ## Canvas tools: earlier courses for teachers, and a check-up
 
 Under Academics → **Canvas tools**, for Insights admins, the people named
-for **Canvas tools** on Settings → Insights admins, and the Courses &
+for **Canvas tools** on Settings → Who handles what, and the Courses &
 rosters people. Changes are made with the person's own Canvas sign-in, so
 they need a Canvas admin role.
 
@@ -613,8 +614,7 @@ named for the 4-year planner, Arrivals and exits, or Academic support.
 
 ## Arrivals & exits
 
-For the people named for **Arrivals and exits** on Settings → Insights
-admins (often the registrar and the academic dean), and Insights admins: one
+For the people named for **Arrivals and exits** on Settings → Who handles what (often the registrar and the academic dean), and Insights admins: one
 checklist per student joining or leaving partway through the year, under
 Academics → **Arrivals & exits**. Choose joining or leaving, the student
 (from the 4-year planner's list, people who've opened Insights, or Canvas; an
@@ -759,8 +759,7 @@ are in a guide is kept for the browser tab.
 Insights sends Canvas inbox messages from the person who did something (a
 student planning an absence, a coordinator starting a recovery plan), and
 a daily summary email for staff (sent by the nightly job; see
-[SETUP.md](SETUP.md#nightly-job-reminders-clean-up-and-dashboards)). Under Settings → Insights admins →
-**Messages and emails**:
+[SETUP.md](SETUP.md#nightly-job-reminders-clean-up-and-dashboards)). Under Settings → Messages and links → **Messages and emails**:
 
 - **Messages and calendar invites to students** are off until you turn them
   on, so you can roll Insights out to staff first. Students still see every
@@ -772,7 +771,7 @@ a daily summary email for staff (sent by the nightly job; see
   away.
 
 **Slack.** An Insights admin can connect the school's Slack workspace under
-Settings → Insights admins → **Slack**: make a Slack app from the manifest
+Settings → Messages and links → **Slack**: make a Slack app from the manifest
 Insights shows (it asks only to send messages and to look people up by
 email), install it, and paste its bot token (kept encrypted). Then staff get
 what reaches their notification bell as a direct message from the app too.
@@ -962,7 +961,7 @@ Teachers see only their own classes. Nothing is written to Canvas.
 ## Class attendance: absences by class, with lines that alert advisors
 
 Under Support → **Class attendance**, for Insights admins, the people named
-for **Attendance alerts** on Settings → Insights admins (often the dean of
+for **Attendance alerts** on Settings → Who handles what (often the dean of
 students, counselors and student support), and advisors (their advisees).
 Needs Blackbaud connected and an advanced list of absences and tardies by
 class (see BLACKBAUD.md).
@@ -1608,19 +1607,19 @@ uses AI.
 
 ## Former students
 
-On **Settings → Insights admins → Former students**, admins see students who
+On **Settings → Former students**, admins see students who
 have graduated (their class year has passed) or aren't in any active course,
 from the 4-year planner's last read of Canvas (read every student again
 first). Between terms, when nobody is in a course, only graduates are listed,
 so a current student is never offered. For each, it shows what Insights still
 keeps.
 
-Tick students (or a whole class), choose what to delete (4-year plan and
+In three steps: tick students (or a whole class), choose what to delete (4-year plan and
 profile, absences and test bookings, work recovery, academic support, college
 counseling, class attendance counts, arrivals and exits checklists, schedule
 change requests, AI use disclosures, and the student's own notifications and
-personal settings), **Download their records** as JSON if the school keeps
-them, then **Delete for good**. Deleting the 4-year plan also deletes the
+personal settings), then check the summary, **Download their records** as
+JSON if the school keeps them, and **Delete for good**. Deleting the 4-year plan also deletes the
 last five of those: the student then leaves this list, so nothing else would
 be left where no one could find it. College counseling is unticked to start,
 so past classes stay in Results by college; delete it another year. Each deletion is
@@ -1647,7 +1646,7 @@ planner, so read every student from Canvas there first.
 
 ## Usage: is Insights helping?
 
-Insights admins open **Usage** from Home (or Settings → Insights admins) to
+Insights admins open **Usage** from Home (or Settings → Getting started and admins) to
 see two things:
 
 - **Who opens what:** how many different people opened each part of Insights

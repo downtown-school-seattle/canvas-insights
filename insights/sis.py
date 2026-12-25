@@ -6,7 +6,7 @@ class rosters, advisories, class meeting times, and what changed lately. Each
 system has a provider here that answers in one shape; the rest of Insights
 asks `sis.provider()` and doesn't need to know which system it's talking to.
 
-An Insights admin chooses the system in Settings → Insights admins (Student
+An Insights admin chooses the system in Settings → What Insights does (Student
 records). Some features need something only one system offers (Blackbaud's
 advanced lists, writing attendance back): providers say what they support
 with `supports(feature)`, and those features explain themselves when it's no.

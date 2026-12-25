@@ -10,6 +10,6 @@ Start with the [README](../README.md) for what Insights is and does.
 | A student, teacher, advisor, counselor or curriculum lead | The [how-to guides](guides/README.md), one per task, in the words you'll see on screen. |
 | Giving faculty and staff a shared task list | [Docket](DOCKET.md): what it is, setting it up, and who can do what. |
 | Updating your copy | [Updating](SETUP.md#updating) and the [changelog](../CHANGELOG.md), which lists any step needed in Canvas. |
-| Checking it's set up right | The [setup check](SETUP.md#setup-check), under Settings → Insights admins. |
+| Checking it's set up right | The [setup check](SETUP.md#setup-check), under Settings → Getting started and admins. |
 | Stuck | [Troubleshooting](SETUP.md#troubleshooting). Insights is shared as is, with no support ([README](../README.md#support)). |
 | Changing the code | [CONTRIBUTING.md](../CONTRIBUTING.md). Security problems: [SECURITY.md](../SECURITY.md). |

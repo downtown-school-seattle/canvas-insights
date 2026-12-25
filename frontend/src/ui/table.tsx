@@ -70,7 +70,7 @@ export function Hl({ children }: { children: string | number | null | undefined 
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + q.length)}</mark>{text.slice(at + q.length)}</>;
 }
 
-export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findText, findLabel = "Find", tools, selected, onOpen, rowClass, empty, noun = ["row", "rows"], limit = 400, caption, prefetch, pick }: {
+export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findText, findLabel = "Find", tools, selected, onOpen, rowClass, empty, noun = ["row", "rows"], limit = 400, caption, prefetch, pick, group }: {
   /** Names the table for remembering its sort and find for the tab. */
   id: string;
   rows: R[];
@@ -90,6 +90,8 @@ export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findT
   prefetch?: (r: R) => void;
   /** A tick box on each row, and one in the header that ticks or unticks every row shown (it follows Find). */
   pick?: { has: (r: R) => boolean; set: (rows: R[], on: boolean) => void; label: (r: R) => string; disabled?: (r: R) => boolean };
+  /** Rows in groups, each under a tinted band naming it, in this order; sorting works inside each group. */
+  group?: { of: (r: R) => string; order: string[] };
 }) {
   const columns: Column<R>[] = pick ? [{ key: "__pick", label: "", srLabel: "Tick", className: "u-pick",
     render: (r) => <input type="checkbox" aria-label={pick.label(r)} checked={pick.has(r)} disabled={pick.disabled?.(r)}
@@ -155,8 +157,19 @@ export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findT
         return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * sort!.dir;
       });
     }
+    if (group) {
+      const at = (r: R) => { const i = group.order.indexOf(group.of(r)); return i < 0 ? group.order.length : i; };
+      out = out.map((r, i) => [r, i] as const).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([r]) => r);
+    }
     return out;
-  }, [rows, q, sort, columns, findText]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, sort, columns, findText, group?.order.join("\u0001")]);
+  const groupCount = useMemo(() => {
+    const n = new Map<string, number>();
+    if (group) filtered.forEach((r) => n.set(group.of(r), (n.get(group.of(r)) || 0) + 1));
+    return n;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered]);
 
   useEffect(() => setShown(limit), [q, limit]);
 
@@ -243,9 +256,12 @@ export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findT
               </tr>
             </thead>
             <tbody ref={body}>
-              {filtered.slice(0, shown).map((r) => {
+              {filtered.slice(0, shown).map((r, i, list) => {
                 const k = rowKey(r);
-                return (
+                const g = group ? group.of(r) : "";
+                const band = group && (i === 0 || group.of(list[i - 1]) !== g)
+                  ? <tr key={`g:${g}`} className="u-group"><th scope="colgroup" colSpan={columns.length}>{g}<span className="u-group-n">{groupCount.get(g)}</span></th></tr> : null;
+                return (<Fragment key={k}>{band}
                   <tr key={k} data-key={k} className={cx(onOpen && "clickable", focus === k && "u-row-focus", glow.has(k) && "u-row-changed", rowClass?.(r))} aria-selected={onOpen ? selected === k : undefined}
                     onPointerEnter={prefetch ? () => { clearTimeout(prefetchTimer.current); prefetchTimer.current = window.setTimeout(() => prefetch(r), 120); } : undefined}
                     onPointerLeave={prefetch ? () => clearTimeout(prefetchTimer.current) : undefined}
@@ -258,7 +274,7 @@ export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findT
                     {columns.map((c) => c.rowHeader
                       ? <th key={c.key} scope="row" className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)}>{c.render(r)}</th>
                       : <td key={c.key} data-label={labelText(c.label) || c.srLabel || ""} className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)}>{c.num ? numCell(c.render(r)) : c.render(r)}</td>)}
-                  </tr>
+                  </tr></Fragment>
                 );
               })}
             </tbody>

@@ -1,4 +1,4 @@
-// Settings → Insights admins → Student records: which system the school's
+// Settings → What Insights does → Student records: which system the school's
 // classes, rosters and students come from (Blackbaud or Veracross), and,
 // for Veracross, its connection: the school route and an OAuth application's
 // client ID, secret and scopes. The ID and secret are never shown again.

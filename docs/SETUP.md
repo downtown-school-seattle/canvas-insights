@@ -207,8 +207,7 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    (`assignment_edit`, where teachers switch it on). A key set up before
    these were added: open it (**Edit**) and **Save** so Canvas reads the
    configuration again (with **Paste JSON**, paste the new output first).
-   To leave AI use disclosures out, switch them off in Settings → Insights
-   admins: the spaces then stay empty.
+   To leave AI use disclosures out, switch them off in Settings → Getting started and admins: the spaces then stay empty.
 5. **Save**, then switch the key **ON**.
 6. Note its **client ID**.
 
@@ -334,7 +333,7 @@ whole school:
 1. As a Canvas admin, open **Insights** from Canvas's left-hand menu. The
    first time, Canvas asks you to authorize Insights: choose **Authorize**.
    Insights opens on Home.
-2. Go to **Settings → Insights admins** and choose **Run the setup check**
+2. Go to **Settings → Getting started and admins** and choose **Run the setup check**
    (see [Setup check](#setup-check)). Fix anything it flags.
 3. On the same page, name the **Insights admins**, set your school's name and
    time zone, and switch off any part you won't use. Then work through each
@@ -358,7 +357,7 @@ Each is skipped until it's set up, and one failing doesn't stop the others.
   something is new or due within two days, plus a roundup on Mondays, from
   `REMINDER_SENDER` (or the calendar organizer) through Gmail. Each person
   can choose weekly or none at the bottom of their Home page; admins can turn
-  it off for everyone under Settings → Insights admins → Messages and emails.
+  it off for everyone under Settings → Messages and links → Messages and emails.
   It never goes to students.
 * **Clean-up:** absences and bookings are deleted the number of days after
   they're over set on the Settings page ("How long requests are kept").
@@ -433,8 +432,7 @@ gcloud run jobs add-iam-policy-binding insights-notices --region us-west1 --proj
 
 Insights only knows the address of someone who has opened it, so anyone
 who hasn't yet (and everyone, until this job is set up) gets a Canvas
-message instead. Students always get Canvas messages. Settings → Insights
-admins → Run the setup check shows whether emails are going out.
+message instead. Students always get Canvas messages. Settings → Getting started and admins → Run the setup check shows whether emails are going out.
 
 Then in the Google Admin console (super admin): **Security → Access and data
 control → API controls → Manage domain-wide delegation → Add new**, with the
@@ -573,7 +571,7 @@ doesn't email anyone), or on any error from the nightly job.
 
 ## Setup check
 
-**Settings → Insights admins → Run the setup check** checks this copy of
+**Settings → Getting started and admins → Run the setup check** checks this copy of
 Insights and says how to fix anything that isn't right: the version, storage
 (Firestore), your Canvas sign-in, every Canvas API scope Insights reads with
 (tested live on one course), whether Copy link knows Insights' Canvas link,
@@ -590,7 +588,7 @@ setting up and after each update.
 A short list for the week before teachers and students use Insights for real:
 
 1. **Setup check, as a Canvas admin:** every line ok or skip. A "fail" says what to fix.
-2. **Getting started** (Settings → Insights admins) all ticked: school name, year, colors, who the admins are.
+2. **Getting started** (Settings → Getting started and admins) all ticked: school name, year, colors, who the admins are.
 3. **The nightly and notices jobs** have run once (Setup check shows when), so summary emails and
    reminders go out.
 4. **Try it as each kind of person** in Canvas's Student View and with a teacher account: Home, a
@@ -604,7 +602,7 @@ A short list for the week before teachers and students use Insights for real:
 ## Your school's choices
 
 The first time an Insights admin opens Insights, Home says **Finish setting
-up Insights**: **Settings → Insights admins → Getting started** lists the
+up Insights**: **Settings → Getting started and admins → Getting started** lists the
 steps in order, ticks them off as they're done, and links to each.
 
 **Make it look like your school.** Under **Logo and color**, upload your
@@ -626,7 +624,7 @@ planner's Setup tab.
 
 `SCHOOL_SETTINGS` and `SCHOOL_PROFILE` in `deploy/env.yaml` can also hold
 these choices, as TOML in the format of `school.example.toml`, which is handy
-for setting up a new copy in one go. If they do, **Settings → Insights admins
+for setting up a new copy in one go. If they do, **Settings → Getting started and admins
 → Setup check** lists any choice kept only there; choose **Keep in Insights**
 to copy them into Insights, and then you can remove them from
 `deploy/env.yaml`. (Order, lowest first: Insights' defaults, a profile file
@@ -639,7 +637,7 @@ Read [CHANGELOG.md](../CHANGELOG.md) for the releases since yours, and do any
 **Upgrading** step it lists (new Canvas API scopes, re-saving the LTI key).
 Then pull the release (`git checkout v1.2.0`, say) and run the same
 `gcloud run deploy` commands for the service and the nightly job, and run
-the **Setup check** (Settings → Insights admins).
+the **Setup check** (Settings → Getting started and admins).
 
 The setup script does this for you: `python3 scripts/setup.py update` (or
 `update v1.2.0` for a particular release) shows what's changed since your

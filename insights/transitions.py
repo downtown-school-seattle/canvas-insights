@@ -295,7 +295,7 @@ def steps(doc: dict) -> list[dict]:
                          ticked("advisor", "todo"), manual=True))
         out.append(_step("records", "Records sent",
                          "Transcript and records to the new school, from your student information system. Insights keeps their 4-year plan and history; they move to Former students once they're in no active course.",
-                         ticked("records", "todo"), "/settings#admins/former", manual=True))
+                         ticked("records", "todo"), "/settings/former", manual=True))
     for st in out:
         t = ticks.get(st["key"])
         if t:
@@ -346,7 +346,7 @@ def _staff_steps(doc: dict, ticked, today: date) -> list[dict]:
     out.append(_step("handbook", "Handbook and policies", "Faculty handbook, and anything they sign: acceptable use, safeguarding training, emergency procedures.",
                      ticked("handbook", "todo"), manual=True))
     out.append(_step("insights", "Insights and other tools", "Name them in any Insights lists their role needs (Settings), and walk them through Home.",
-                     ticked("insights", "todo"), "/settings#admins", manual=True, extra={"optional": True}))
+                     ticked("insights", "todo"), "/settings/access", manual=True, extra={"optional": True}))
     try:
         start = date.fromisoformat(doc.get("date") or "")
     except ValueError:

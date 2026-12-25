@@ -84,3 +84,14 @@ describe("DataTable in the address", () => {
   });
 });
 
+
+describe("DataTable groups", () => {
+  it("puts rows under a band for each group, in order, and sorts inside each", () => {
+    render(<DataTable id="g" rows={rows} rowKey={(r) => r.id} group={{ of: (r) => (r.n > 2 ? "Many" : "Few"), order: ["Few", "Many"] }}
+      columns={[{ key: "name", label: "Course", rowHeader: true, sort: (r) => r.name, render: (r) => r.name }, { key: "n", label: "Count", num: true, render: (r) => r.n }]} />);
+    const cells = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("th")!.textContent);
+    expect(cells).toEqual(["Few1", "Biology", "Many2", "Chemistry", "Art"]);
+    fireEvent.click(screen.getByRole("button", { name: /Course/ }));
+    expect(screen.getAllByRole("row").slice(1).map((r) => r.querySelector("th")!.textContent)).toEqual(["Few1", "Biology", "Many2", "Art", "Chemistry"]);
+  });
+});

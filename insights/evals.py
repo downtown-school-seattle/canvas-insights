@@ -1891,7 +1891,7 @@ def remind(tid):
     if not catching_up(term, now):
         raise Refusal(400, "Start a make-up period first, so students can answer when they get the message.")
     if not students_on():
-        raise Refusal(400, "Messages to students are turned off (Settings → Insights admins). Copy their email addresses instead.")
+        raise Refusal(400, "Messages to students are turned off (Settings → Messages and links). Copy their email addresses instead.")
     courses, _ = _missing(tid, now, term)
     ids = sorted({p["id"] for c in courses for p in c["missing"] if p.get("makeup")})
     if (request.get_json(silent=True) or {}).get("only_new"):

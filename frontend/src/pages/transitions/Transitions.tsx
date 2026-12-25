@@ -10,6 +10,7 @@ import { useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { Button, Check, Labelled, Loading, Notice, PageHead, Progress, Select, Sheet, Tag, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
+import { Steps } from "../../ui/steps";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, type Person } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
@@ -244,37 +245,42 @@ function NewChecklist({ reasons }: { reasons: Record<string, string[]> }) {
   useUnsavedGuard((!!who || !!note) && !busy);
   const KINDS = [["arrival", "A student joining mid-year", "A new student starting partway through a term."], ["exit", "A student leaving", "Withdrawing or transferring out before the end of the year."],
     ["staff", "New staff", "A teacher or staff member joining: accounts, courses, a mentor, sign-offs and 30/60/90-day check-ins."]];
+  const start = async () => {
+    if (!who) { setProblem(kind === "staff" ? "Choose the person first." : "Choose the student first."); return; }
+    setBusy(true);
+    try {
+      const out = await api<any>(LIST, { kind, student_id: who.id, student_name: who.name, date, note, reason: kind === "staff" ? "" : reason });
+      await qc.invalidateQueries({ queryKey: [LIST] });
+      setBusy(false);
+      nav(`/transitions/case/${out.id}`);
+    } catch (e) { setProblem((e as Error).message); setBusy(false); }
+  };
   return (
-    <Sheet>
-      <div className="u-stack tr-new">
-        <fieldset className="tr-kinds"><legend className="u-label">Who</legend>
-          {KINDS.map(([v, t, h]) => (
-            <label key={v} className={cx("tr-kind", kind === v && "on")}><input type="radio" name="tr-kind" checked={kind === v} onChange={() => { setKind(v); setWho(null); setReason(""); }} />
-              <span><strong>{t}</strong><span className="u-muted u-small u-line">{h}</span></span></label>
-          ))}
-        </fieldset>
-        <div><span className="u-label">{kind === "staff" ? "Person" : "Student"}</span>
-          <PersonSearch key={kind} endpoint={kind === "staff" ? "/api/people" : "/api/transitions/students"} listKey={kind === "staff" ? "people" : "students"} label={kind === "staff" ? "Person" : "Student"}
-            placeholder={kind === "staff" ? "Type their name" : "Type a student's name"} value={who} onChange={setWho}
-            freeText={kind !== "exit" ? (t) => `Not in Canvas yet: use “${t}”` : undefined} /></div>
-        <div className="u-form-grid">
-          <Labelled label={kind === "exit" ? "Last day" : "First day"}>{(i) => <TextInput id={i} type="date" value={date} onChange={setDate} />}</Labelled>
-          {reasons[kind] ? <Labelled label="Why" hint="Optional. Counted in Over the years.">{(i) => <Select id={i} value={reason} onChange={setReason}
-            options={[["", "Not given"], ...reasons[kind].map((r: string) => [r, r] as const)] as const} />}</Labelled> : null}
-        </div>
-        <Labelled label="Notes" hint="Seen by the people who handle arrivals and exits." wide>{(i) => <TextArea id={i} rows={3} value={note} onChange={setNote} placeholder="Anything the others handling this should know: their last school, a family contact, records requested…" />}</Labelled>
-        {problem ? <Notice tone="error">{problem}</Notice> : null}
-        <div className="u-row end"><Button variant="primary" busy={busy && "Starting…"} onClick={async () => {
-          if (!who) { setProblem(kind === "staff" ? "Choose the person first." : "Choose the student first."); return; }
-          setBusy(true);
-          try {
-            const out = await api<any>(LIST, { kind, student_id: who.id, student_name: who.name, date, note, reason: kind === "staff" ? "" : reason });
-            await qc.invalidateQueries({ queryKey: [LIST] });
-            setBusy(false);
-            nav(`/transitions/case/${out.id}`);
-          } catch (e) { setProblem((e as Error).message); setBusy(false); }
-        }}>Start the checklist</Button></div>
-      </div>
-    </Sheet>
+    <Steps id="new" label="Start a checklist" leave={{ text: "Leave without starting", onLeave: () => nav("/transitions") }}
+      steps={[
+        { key: "who", title: "Who it's for", ready: who ? true : kind === "staff" ? "Choose the person." : "Choose the student.", body: <div className="u-stack tr-new">
+          <fieldset className="tr-kinds"><legend className="u-label">Who</legend>
+            {KINDS.map(([v, t, h]) => (
+              <label key={v} className={cx("tr-kind", kind === v && "on")}><input type="radio" name="tr-kind" checked={kind === v} onChange={() => { setKind(v); setWho(null); setReason(""); }} />
+                <span><strong>{t}</strong><span className="u-muted u-small u-line">{h}</span></span></label>
+            ))}
+          </fieldset>
+          <div><span className="u-label">{kind === "staff" ? "Person" : "Student"}</span>
+            <PersonSearch key={kind} endpoint={kind === "staff" ? "/api/people" : "/api/transitions/students"} listKey={kind === "staff" ? "people" : "students"} label={kind === "staff" ? "Person" : "Student"}
+              placeholder={kind === "staff" ? "Type their name" : "Type a student's name"} value={who} onChange={setWho}
+              freeText={kind !== "exit" ? (t) => `Not in Canvas yet: use “${t}”` : undefined} /></div>
+        </div> },
+        { key: "when", title: "When, and anything to know", body: <div className="u-stack tr-new">
+          <p className="u-muted">{KINDS.find(([v]) => v === kind)?.[1]}: <strong>{who?.name}</strong>.</p>
+          <div className="u-form-grid">
+            <Labelled label={kind === "exit" ? "Last day" : "First day"}>{(i) => <TextInput id={i} type="date" value={date} onChange={setDate} />}</Labelled>
+            {reasons[kind] ? <Labelled label="Why" hint="Optional. Counted in Over the years.">{(i) => <Select id={i} value={reason} onChange={setReason}
+              options={[["", "Not given"], ...reasons[kind].map((r: string) => [r, r] as const)] as const} />}</Labelled> : null}
+          </div>
+          <Labelled label="Notes" hint="Seen by the people who handle arrivals and exits." wide>{(i) => <TextArea id={i} rows={3} value={note} onChange={setNote} placeholder="Anything the others handling this should know: their last school, a family contact, records requested…" />}</Labelled>
+          {problem ? <Notice tone="error">{problem}</Notice> : null}
+        </div> },
+      ]}
+      finish={<Button variant="primary" busy={busy && "Starting…"} onClick={start}>Start the checklist</Button>} />
   );
 }

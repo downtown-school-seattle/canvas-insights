@@ -213,8 +213,9 @@ export function Figure({ value, label, hot, delta }: { value: ReactNode; label: 
 
 export function Sheet({ title, hint, children, foot, flush, id, className, tone }: {
   title?: ReactNode; hint?: ReactNode; children?: ReactNode; foot?: ReactNode; flush?: boolean; id?: string; className?: string;
-  /** ask: what's asked of you (a tinted band); plain: for reference (no box, set quieter). */
-  tone?: "ask" | "plain";
+  /** ask: what's asked of you (a tinted band); setup: how something works, not the work (a sunken well);
+      plain: for reference (no box, set quieter). */
+  tone?: "ask" | "setup" | "plain";
 }) {
   return (
     <section className={cx("u-sheet", flush && "flush", tone, className)} id={id} aria-label={typeof title === "string" ? title : undefined}>

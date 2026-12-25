@@ -376,7 +376,7 @@ function StudentView({ p, set }: { p: any; set: (p: any) => void }) {
       {todo.length ? <Progress value={todo.length - left} max={todo.length} label={`${todo.length - left} of ${todo.length} done`} /> : null}
       {waiting.length ? <p className="u-muted">Still to come from {waiting.map((c: any) => c.name).join(", ")}.</p> : null}
       {todo.length ? (
-        <Sheet flush title="To do">
+        <Sheet flush tone="ask" title="To do">
           <ul className="rc-todo">{todo.map((i: any) => {
             const url = safeUrl(i.url);
             return (

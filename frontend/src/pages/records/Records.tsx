@@ -134,7 +134,7 @@ function Requests({ base }: { base: any }) {
   return (
     <div className="u-stack">
       <p className="rd-lede"><Help text={`Students request next year's courses by planning the year on their 4-year plan and sending it to their advisor. Set when requests are open: students see the deadline on their plan and Home.`} /></p>
-      <Sheet title="The window" hint={st.open ? "Open now." : "Not open now."}>
+      <Sheet tone="setup" title="The window" hint={st.open ? "Open now." : "Not open now."}>
         <div className="u-stack">
           <div className="u-form-grid">
             <Labelled label="Requests for">{(i) => <TextInput id={i} value={w.year} onChange={(v) => setW({ ...w, year: v })} />}</Labelled>

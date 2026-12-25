@@ -1,7 +1,7 @@
 // The course's students: flags, grades and comments at a glance, and each
 // student opened beside the list with every grade and comment.
 
-import { flagEdge, flagLevel } from "../../ui/flags";
+import { flagEdge, flagLevel, flagGroup, FLAG_GROUPS } from "../../ui/flags";
 import { Who } from "../../ui/mark";
 import { useState } from "react";
 import { useStored } from "../../lib/state";
@@ -40,7 +40,7 @@ export function Students() {
       </p>
       {d.diff_tags_note ? <Notice>Differentiation tags aren't showing: {d.diff_tags_note}.</Notice> : null}
       <Sheet flush>
-        <DataTable id={`co-students`} rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => flagEdge(s.flags)} selected={panel?.startsWith("student:") ? panel.slice(8) : null}
+        <DataTable id={`co-students`} rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => flagEdge(s.flags)} group={{ of: (s) => flagGroup(s.flags), order: FLAG_GROUPS }} selected={panel?.startsWith("student:") ? panel.slice(8) : null}
           onOpen={(s) => open(`student:${s.student_id}`)} noun={["student", "students"]}
           findText={(s) => [s.name, ...tagged(s).flatMap((r) => [r.name, ...r.comments.map((c) => c.text), ...r.rubric.map((m) => m.comments || "")])].join(" ")}
           findLabel="Find a student or assignment"

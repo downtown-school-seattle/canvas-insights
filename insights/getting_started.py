@@ -51,31 +51,31 @@ def steps() -> list[dict]:
     out = [
         {"key": "about", "title": "Tell Insights about your school",
          "detail": "Its name, time zone, when the school year starts, and what the link in Canvas is called.",
-         "href": "/settings#admins/sec-about-your-school", "done": s.name != SchoolSettings().name},
+         "href": "/settings/school/sec-about-your-school", "done": s.name != SchoolSettings().name},
         {"key": "look", "title": "Add your logo and color", "optional": True,
          "detail": "Shown on every page, printed document and email.",
-         "href": "/settings#admins/sec-logo-and-color", "done": bool(s.logo_source or s.brand_color)},
+         "href": "/settings/school/sec-logo-and-color", "done": bool(s.logo_source or s.brand_color)},
         {"key": "admins", "title": "Name the Insights admins",
          "detail": "Until you do, every Canvas admin counts as one.",
-         "href": "/settings#admins/people-admins", "done": bool(ss.admin_ids())},
+         "href": "/settings/admins/people-admins", "done": bool(ss.admin_ids())},
         {"key": "parts", "title": "Choose what Insights does here",
          "detail": "Switch off anything your school doesn't use; it leaves the menu.",
-         "href": "/settings#admins/sec-what-insights-does-here", "done": bool(marked.get("parts")) or bool(s.features_off), "mark": True},
+         "href": "/settings/features/sec-what-insights-does-here", "done": bool(marked.get("parts")) or bool(s.features_off), "mark": True},
         {"key": "people", "title": "Name who runs each part",
          "detail": "The student support lead for Requests, curriculum leads for Scope & sequence, advisors, and so on.",
-         "href": "/settings#requests/people-requests", "done": any(ss.editors(a) for a in others) or bool(ss.editors("advisors"))},
+         "href": "/settings/requests/people-requests", "done": any(ss.editors(a) for a in others) or bool(ss.editors("advisors"))},
         {"key": "departments", "title": "Set departments from course codes",
          "detail": "Scope & sequence, course evaluations and the planner group courses by them.",
-         "href": "/settings#curriculum", "done": bool(s.departments), "optional": not ss.feature_on("curriculum")},
+         "href": "/settings/curriculum", "done": bool(s.departments), "optional": not ss.feature_on("curriculum")},
         {"key": "messages", "title": "Decide how messages go out",
          "detail": "Whether students get messages yet, and whether teachers get a summary email.",
-         "href": "/settings#admins/sec-messages-and-emails", "done": bool(marked.get("messages")), "mark": True},
+         "href": "/settings/messages/sec-messages-and-emails", "done": bool(marked.get("messages")), "mark": True},
         {"key": "blackbaud", "title": "Connect Blackbaud", "optional": True,
          "detail": "To keep Canvas's courses and class lists in step, and record planned absences.",
-         "href": "/blackbaud#setup", "done": _blackbaud()},
+         "href": "/blackbaud/setup", "done": _blackbaud()},
         {"key": "check", "title": "Run the setup check",
          "detail": "Checks Canvas, storage, email and the nightly job, and says how to fix anything that isn't right.",
-         "href": "/settings#admins/sec-setup-check", "done": bool(state.get("check_ok"))},
+         "href": "/settings/admins/sec-setup-check", "done": bool(state.get("check_ok"))},
     ]
     for st in out:
         st["optional"] = bool(st.get("optional"))
@@ -111,7 +111,7 @@ def home_items() -> list[dict]:
     out = summary()
     if out["hidden"] or out["done"] >= out["of"]:
         return []
-    return [{"area": "setup", "kind": "admin", "href": "/settings#admins/start", "title": "Finish setting up Insights",
+    return [{"area": "setup", "kind": "admin", "href": "/settings/admins/start", "title": "Finish setting up Insights",
              "detail": f"{out['done']} of {out['of']} steps done", "urgent": False}]
 
 

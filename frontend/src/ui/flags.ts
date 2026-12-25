@@ -18,3 +18,10 @@ export const flagEdge = (flags: { key: string }[]) => {
   const w = worst(flags);
   return w === "urgent" ? "u-edge-red" : w === "watch" ? "u-edge-amber" : undefined;
 };
+
+/** Lists of students fall into three groups, most serious first. */
+export const FLAG_GROUPS = ["Needs attention", "Keep an eye on", "No flags"];
+export const flagGroup = (flags: { key: string }[]) => {
+  const w = worst(flags);
+  return w === "urgent" ? FLAG_GROUPS[0] : w === "watch" ? FLAG_GROUPS[1] : FLAG_GROUPS[2];
+};

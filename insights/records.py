@@ -656,7 +656,7 @@ def remind():
     from .canvas import CanvasClient
 
     if not ss.school().student_messages:
-        raise Refusal(409, "Messages to students are off (Settings → Insights admins → Messages and emails).")
+        raise Refusal(409, "Messages to students are off (Settings → Messages and links → Messages and emails).")
     st = request_status()
     w = st["window"]
     who = [s for s in st["students"] if s["status"] not in ("submitted", "approved")]

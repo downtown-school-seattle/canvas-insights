@@ -257,6 +257,8 @@ input[type="file"]:focus-visible { outline: 2px solid var(--ink); outline-offset
   /* The tick box sits beside the row's name rather than on a line of its own. */
   .u-table.u-stack-phone tbody tr:has(> td.u-pick) { position: relative; padding-right: 44px; }
   .u-table.u-stack-phone tbody tr > td.u-pick { position: absolute; top: 10px; right: 14px; width: auto; padding: 0; }
+  .u-table.u-stack-phone tbody tr.u-group { display: block; padding: 0; }
+  .u-table.u-stack-phone tbody tr.u-group > th { display: block; padding: 7px 14px; }
   .u-table.u-stack-phone tbody tr > td.u-pick::before { display: none; }
   .u-table.u-stack-phone tbody tr > td:empty, .u-table.u-stack-phone tbody tr > .u-no-phone { display: none; }
   /* A stacked table of counts: the subject, then its counts side by side on one wrapping line. */
@@ -507,3 +509,50 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 /* The tick column (DataTable pick): narrow, boxes on the first line. */
 .u-table .u-pick { width: 1%; padding-right: 4px; }
 .u-table .u-pick input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--ink); }
+
+/* --- Steps: a rare job in order, a short page at a time ------------------------------------------- */
+.u-steps { margin: 0 0 24px; scroll-margin-top: calc(var(--u-nav-h) + 12px); }
+.u-steps-list { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 18px; padding: 0 0 12px; list-style: none; border-bottom: 1px solid var(--rule);
+  font-size: var(--fs-md); color: var(--pencil); counter-reset: none; }
+.u-steps-list li { display: inline-flex; align-items: center; gap: 8px; }
+.u-steps-list li.now { color: var(--graphite); font-weight: 600; }
+.u-steps-list li.done { color: var(--graphite-soft); }
+.u-steps-list button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.u-steps-list button:hover { color: var(--ink); text-decoration-color: currentColor; }
+.u-steps-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border: 1.5px solid var(--rule-strong);
+  border-radius: 50%; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.u-steps-list li.now .u-steps-n { border-color: var(--ink); background: var(--ink); color: var(--sheet); }
+.u-steps-list li.done .u-steps-n { border-color: var(--ink-line); background: var(--ink-wash); color: var(--ink-strong); }
+.u-steps-h { margin: 0 0 14px; font: 600 var(--fs-xl, 1.35rem)/1.25 var(--serif); outline: none; }
+.u-steps-of { display: block; margin-bottom: 2px; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--pencil); }
+.u-steps-body { min-height: 120px; }
+/* The buttons stay in reach under a long list. */
+.u-steps-foot { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; padding: 12px 0;
+  border-top: 1px solid var(--rule); background: var(--paper); }
+.u-steps-gap { flex: 1; }
+.u-steps-why { color: var(--graphite-soft); font-size: var(--fs-sm); }
+.u-review { padding: 14px 18px; border: 1px solid var(--ink-line); border-radius: var(--radius); background: var(--ink-wash); box-shadow: inset 4px 0 0 var(--mark, var(--brand)); }
+.u-review ul { margin: 0; padding: 0; list-style: none; }
+.u-review li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.u-review li + li { border-top: 1px solid var(--ink-line); }
+.u-review strong { font-variant-numeric: tabular-nums; }
+.u-review .u-fine { margin: 10px 0 0; }
+@media (max-width: 600px) {
+  .u-steps-list li:not(.now) > span:not(.u-steps-n), .u-steps-list li:not(.now) > button { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .u-steps-list { gap: 6px 10px; }
+  .u-steps-foot { padding: 10px 0; }
+  .u-steps-foot .u-btn.primary { flex: 1 1 auto; }
+}
+/* Setting up Insights: where the admin is in Getting started, at the foot of each step's page. */
+.u-walk { position: fixed; left: 50%; bottom: 14px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; width: min(860px, calc(100% - 24px));
+  transform: translateX(-50%); padding: 10px 14px; border: 1px solid var(--ink-line); border-radius: 10px; background: var(--sheet);
+  box-shadow: inset 4px 0 0 var(--mark, var(--brand)), 0 8px 28px rgba(0, 0, 0, .14); }
+.u-walk-where { margin: 0; flex: 1 1 220px; }
+.u-walk-do { display: flex; flex-wrap: wrap; gap: 8px; }
+body:has(.u-walk) .u-main { padding-bottom: 110px; }
+:is(.u-sheet, .sheet) .u-steps-foot { background: var(--sheet); }
+/* Phones: the step buttons and the setup bar sit above the bottom tab bar, not under it. */
+@media (max-width: 700px) {
+  .u-steps-foot { bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .u-walk { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}

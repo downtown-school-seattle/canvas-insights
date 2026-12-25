@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { remember } from "../../shell/Find";
 import { Loading, Notice, PageHead } from "../../ui/basics";
-import { AdminsArea, GettingStarted } from "./Admin";
+import { AdminsArea, Former, GettingStarted, type AdminPart } from "./Admin";
 import { CounselingArea, CurriculumArea, DisclosuresArea, EapArea, ExpectedArea, EvalsArea, PlannerArea, RequestsArea, RoleArea, SupportArea } from "./Areas";
 import { KEY, PeopleBlock, SetCtx, slug, useSet as useSet2, when } from "./kit";
 import "./settings.css";
@@ -22,6 +22,8 @@ export default function Settings() {
   useEffect(() => { document.title = `Settings · ${appName()}`; remember("Settings"); }, []);
   // Links from before: /settings#planner, /settings#curriculum/sec-...
   useEffect(() => { const h = loc.hash.slice(1); if (h) nav(`/settings/${h}`, { replace: true }); }, [loc.hash, nav]);
+  // Links from before the admins' settings were split into pages: /settings/admins/sec-logo-and-color.
+  useEffect(() => { if (areaKey === "admins" && anchor && MOVED[anchor]) nav(`/settings/${MOVED[anchor]}/${anchor}`, { replace: true }); }, [areaKey, anchor, nav]);
   useLayoutEffect(() => {
     if (!anchor) return;
     const t = document.getElementById(anchor);
@@ -30,22 +32,23 @@ export default function Settings() {
   if (q.isPending) return <><PageHead title="Settings" /><Loading /></>;
   if (q.error) return <><PageHead title="Settings" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const data = q.data;
-  const area = data.areas.find((a: any) => a.key === areaKey) || data.areas[0];
+  const areas = withAdminPages(data.areas);
+  const area = areas.find((a: any) => a.key === areaKey) || areas[0];
+  const real = area.real || area.key;
   return (
     <SetCtx.Provider value={{ data }}>
       <PageHead kicker="Settings" title={area.label} />
-      <AreaPicker areas={data.areas} current={area.key} />
+      <AreaPicker areas={areas} current={area.key} />
       <div className="settings set-body">
         {data.admin && !data.admins_listed ? <p className="status error" role="alert">Every Canvas admin, including custom admin roles such as Advisor, can change these settings and choose people. <Link to="/settings/admins">Name the Insights admins</Link> to limit it to them.</p> : null}
         <div className="u-split left">
-          <aside className="u-split-aside sticky"><AreaList areas={data.areas} current={area.key} /></aside>
+          <aside className="u-split-aside sticky"><AreaList areas={areas} current={area.key} /></aside>
           <div className="set-main u-form-measure" id="set-main">
-            <Search />
+            <Search areas={areas} />
             {area.key === "admins" ? <GettingStarted /> : null}
-            <AreaBody key={area.key} area={area} />
-            <Editors key={`e:${area.key}`} area={area} />
-            <History areaKey={area.key} />
-            {area.key === "admins" ? <AllHistory /> : null}
+            {area.key === "former" ? <Former /> : area.key === "activity" ? <AllHistory open /> : <AreaBody key={area.key} area={area} />}
+            {!area.real || area.key === "admins" ? <Editors key={`e:${area.key}`} area={area} /> : null}
+            {!area.real || area.key === "admins" ? <History areaKey={real} /> : null}
           </div>
         </div>
       </div>
@@ -53,9 +56,26 @@ export default function Settings() {
   );
 }
 
+// The Insights admins' settings, split into pages: each is a page of the admins area (it saves to it).
+const ADMIN_PAGES: [string, string][] = [["school", "Your school"], ["features", "What Insights does"], ["messages", "Messages and links"],
+  ["access", "Who handles what"], ["former", "Former students"], ["activity", "Everything that changed"]];
+const MOVED: Record<string, string> = {
+  "sec-about-your-school": "school", "sec-dates-on-the-year-ribbon": "school", "sec-logo-and-color": "school", "sec-the-new-look": "school",
+  "sec-what-insights-does-here": "features", "sec-docket": "features", "sec-student-records": "features", "sec-veracross-connection": "features",
+  "sec-messages-and-emails": "messages", "sec-slack": "messages", "sec-links-to-pages": "messages",
+  "people-attendance": "access", "people-canvas_tools": "access", "people-transitions": "access",
+  former: "former", "sec-activity": "activity",
+};
+function withAdminPages(areas: any[]): any[] {
+  const admins = areas.find((a) => a.key === "admins");
+  if (!admins) return areas;
+  const pages = ADMIN_PAGES.map(([key, label]) => ({ ...admins, key, label, real: "admins" }));
+  return [...areas.map((a) => (a.key === "admins" ? { ...a, label: "Getting started and admins", real: "admins" } : a)), ...pages];
+}
+
 // The areas, grouped by the same jobs as the menus. Areas not listed here go under "Other".
 const AREA_GROUPS: [string, string[]][] = [
-  ["Insights", ["admins"]],
+  ["Insights", ["admins", ...ADMIN_PAGES.map(([k]) => k)]],
   ["Support", ["requests", "support", "recovery", "eap", "counseling"]],
   ["Courses", ["curriculum", "evals", "disclosures", "expected"]],
   ["Records", ["planner", "scheduler", "rosters"]],
@@ -101,12 +121,12 @@ function AreaPicker({ areas, current }: { areas: any[]; current: string }) {
 }
 
 function AreaBody({ area }: { area: any }) {
+  if (area.real === "admins") return <AdminsArea area={{ ...area, key: "admins" }} part={area.key as AdminPart} />;
   switch (area.key) {
     case "requests": return <RequestsArea area={area} />;
     case "support": return <SupportArea area={area} />;
     case "planner": return <PlannerArea area={area} />;
     case "evals": return <EvalsArea />;
-    case "admins": return <AdminsArea area={area} />;
     case "eap": return <EapArea area={area} />;
     case "counseling": return <CounselingArea area={area} />;
     case "disclosures": return <DisclosuresArea area={area} />;
@@ -151,14 +171,14 @@ function History({ areaKey }: { areaKey: string }) {
     <ul className="plain">{rows.map((h: any, i: number) => <li key={i}><span className="when">{when(h.at)}</span> {h.by}: {h.what}</li>)}</ul></details>;
 }
 
-function AllHistory() {
+function AllHistory({ open }: { open?: boolean }) {
   const { data } = useSet2();
   const [t, setT] = useState("");
   const rows = data.history || [];
   if (!rows.length) return null;
   const label: Record<string, string> = Object.fromEntries(data.areas.map((a: any) => [a.key, a.label]));
   const shown = rows.filter((h: any) => !t || `${h.by} ${h.what} ${label[h.area] || h.area}`.toLowerCase().includes(t.toLowerCase())).slice(0, 200);
-  return <details className="sheet pad history" id="sec-activity"><summary>Everything that changed ({rows.length})</summary>
+  return <details className="sheet pad history" id="sec-activity" open={open || undefined}><summary>Everything that changed ({rows.length})</summary>
     <input type="search" placeholder="Find a change, a person or an area" aria-label="Find a change" data-filter="" value={t} onChange={(e) => setT(e.target.value)} />
     <ul className="plain">{shown.map((h: any, i: number) => <li key={i}><span className="when">{when(h.at)}</span> <strong>{h.by || "Insights"}</strong>: {h.what} <span className="kind-tag">{label[h.area] || h.area}</span></li>)}</ul></details>;
 }
@@ -210,21 +230,22 @@ const INDEX: Record<string, [string, string][]> = {
   expected: [["What's expected", "assignment card how long how much enough pragmatics literal switch"], ["Instruction words", "glossary annotate summarize meaning"],
     ["Words that get a second look", "everything thoroughly literal nudge"], ["Tags that mean clear, explicit directions", "differentiation accommodations"]],
   evals: [["Course evaluations", "reviewers responses questions terms"]],
-  admins: [["start|Getting started", "steps setup"], ["What Insights does here", "features switch off menu"], ["Docket", "tasks projects team board todo asana jira"], ["Setup check", "canvas storage nightly job"],
-    ["About your school", "name time zone menu label school year month"], ["Dates on the year ribbon", "breaks exams events terms weeks calendar holidays"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"],
-    ["Messages and emails", "students messages calendar invites summary email digest reminders"], ["Slack", "slack messages notifications bot token workspace"], ["Links to pages", "copy link canvas link"],
-    ["former|Former students", "graduated left delete download records still current"], ["people-attendance|Attendance alerts", "dean absences tardies"],
-    ["people-canvas_tools|Canvas tools", "earlier courses check-up"], ["people-transitions|Arrivals and exits", "registrar joining leaving"], ["sec-activity|Everything that changed", "history"]],
+  admins: [["start|Getting started", "steps setup"], ["Setup check", "canvas storage nightly job"]],
+  features: [["What Insights does here", "features switch off menu"], ["Docket", "tasks projects team board todo asana jira"], ["Student records", "blackbaud veracross sis"]],
+  school: [["About your school", "name time zone menu label school year month"], ["Dates on the year ribbon", "breaks exams events terms weeks calendar holidays"], ["Logo and color", "brand colour upload logo"], ["The new look", "classic look"]],
+  messages: [["Messages and emails", "students messages calendar invites summary email digest reminders"], ["Slack", "slack messages notifications bot token workspace"], ["Links to pages", "copy link canvas link"]],
+  former: [["former|Former students", "graduated left delete download records still current"]],
+  access: [["people-attendance|Attendance alerts", "dean absences tardies"], ["people-canvas_tools|Canvas tools", "earlier courses check-up"], ["people-transitions|Arrivals and exits", "registrar joining leaving"]],
+  activity: [["sec-activity|Everything that changed", "history"]],
 };
 
-function Search() {
-  const { data } = useSet2();
+function Search({ areas }: { areas: any[] }) {
   const nav = useNavigate();
   const [q, setQ] = useState("");
-  const entries = data.areas.flatMap((a: any) => [
+  const entries = areas.flatMap((a: any) => [
     { area: a.key, areaLabel: a.label, id: "", title: a.label, text: a.label.toLowerCase() },
     ...(INDEX[a.key] || []).map(([t, words]) => { const [id, title] = t.includes("|") ? t.split("|") : [slug(t), t]; return { area: a.key, areaLabel: a.label, id, title, text: `${title} ${words}`.toLowerCase() }; }),
-    { area: a.key, areaLabel: a.label, id: `people-${a.key}`, title: editorsFor(a)[0], text: editorsFor(a).join(" ").toLowerCase() },
+    ...(a.real && a.key !== "admins" ? [] : [{ area: a.key, areaLabel: a.label, id: `people-${a.key}`, title: editorsFor(a)[0], text: editorsFor(a).join(" ").toLowerCase() }]),
   ]);
   const t = q.trim().toLowerCase();
   const words = t.split(/\s+/);

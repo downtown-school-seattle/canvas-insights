@@ -9,6 +9,19 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Pages that are easier to take in. Rare jobs done in order now go a short page at a time, with each
+  step listed across the top, Back working, and a summary to check before anything changes: copying
+  content into next year's courses, Courses & rosters (compare, choose, make the changes, tell
+  teachers), End of term, starting an arrivals or exits checklist, and clearing former students'
+  records. Getting started walks through setup: Start opens each step's page with a bar at the foot to
+  mark it done and go on. The Insights admins' settings, once one very long page, are now seven pages
+  (Getting started and admins, Your school, What Insights does, Messages and links, Who handles what,
+  Former students, Everything that changed); old links still land in the right place. Backgrounds
+  now say what a part is for: setup on a working page sits in a sunken grey well, what's asked of you
+  has the school-colour tint, and long lists have bands where each group starts (support lists by how
+  serious the flags are, rollover by what each course has, Blackbaud classes by whether they're in
+  Canvas yet). *(Hudson)*
+
 - Colour means the same thing everywhere. A school colour that looks like Insights' red, amber or green
   (maroon, orange, gold, forest green) now stays on the top bar, the wordmark and the main buttons, and
   the year strip, card edges and highlights use a quiet shade of it, so ordinary things no longer look
