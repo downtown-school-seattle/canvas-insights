@@ -26,10 +26,12 @@ export function groupTasks(tasks: Task[], by: GroupBy, project: Project | null, 
   if (by === "section" && project) {
     const known = new Set(project.sections.map((s) => s.id));
     const loose = tasks.filter((t) => !t.section_id || !known.has(t.section_id));
+    // Tasks in no section come after the named ones (and only show when there are some).
+    const none: Group = { id: "s:", title: project.sections.length ? "No section" : "Tasks", tasks: loose, change: { section_id: null }, sectionId: null };
     return [
-      { id: "s:", title: "Untitled section", tasks: loose, change: { section_id: null }, sectionId: null },
       ...project.sections.map((s) => ({ id: "s:" + s.id, title: s.name, tasks: tasks.filter((t) => t.section_id === s.id), change: { section_id: s.id }, sectionId: s.id })),
-    ].filter((g, i) => i > 0 || g.tasks.length || !project.sections.length);
+      ...(loose.length || !project.sections.length ? [none] : []),
+    ];
   }
   if (by === "status") return STATUSES.map(([k, l]) => ({ id: "st:" + k, title: l, tasks: tasks.filter((t) => t.status === k), change: { status: k }, tone: k }));
   if (by === "priority") return PRIORITIES.map(([k, l]) => ({ id: "pr:" + k, title: l, tasks: tasks.filter((t) => t.priority === k), change: { priority: k }, tone: k as Group["tone"] }));

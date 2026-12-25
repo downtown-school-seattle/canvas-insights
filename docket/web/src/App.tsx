@@ -39,7 +39,7 @@ function Screen({ path }: { path: string }) {
   if (path === "/" || path === "") return <Home />;
   if (path === "/my-tasks") return <MyTasks />;
   if (path === "/inbox") return <Inbox />;
-  if (path === "/requests") return <Requests />;
+  if (path === "/ask" || path === "/requests") return <Requests />;  // /requests: links in older notices
   if (path === "/notes") return <MeetingNotes />;
   if (path === "/search") return <SearchPage />;
   if (path === "/goals") return <Goals />;

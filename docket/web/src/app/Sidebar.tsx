@@ -58,7 +58,8 @@ export function Sidebar({ me, path, onClose, className }: { me: Me; path: string
           <Item to="/my-tasks" icon={<CircleCheckIcon />} label="My tasks" current={path === "/my-tasks"} />
           <Item to="/inbox" icon={<InboxIcon />} label="Inbox" current={path === "/inbox"}
             extra={me.unread ? <span className="rounded-full bg-sidebar-primary px-1.5 text-[11px] font-semibold text-sidebar tabular-nums" aria-label={`${me.unread} unread`}>{me.unread}</span> : null} />
-          {!me.guest && <Item to="/requests" icon={<ClipboardListIcon />} label="Requests" current={path === "/requests"} />}
+          {!me.guest && <Item to="/ask" icon={<ClipboardListIcon />} label="Ask a team" current={path === "/ask" || path === "/requests"}
+            extra={me.to_approve ? <span className="rounded-full bg-sidebar-primary px-1.5 text-[11px] font-semibold text-sidebar tabular-nums" aria-label={`${me.to_approve} to approve`}>{me.to_approve}</span> : null} />}
         </div>
         {!me.guest && (
           <Group title="Overview">

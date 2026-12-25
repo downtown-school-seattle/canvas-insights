@@ -43,7 +43,7 @@ export interface SchoolDate { name: string; kind: "break" | "exams" | "event"; s
 export interface Milestone { id: string; name: string; date: string }
 
 export interface Me {
-  me: string; admin: boolean; guest: boolean; title: string; insights: string; logo: string; env: string; today: string; unread: number;
+  me: string; admin: boolean; guest: boolean; title: string; insights: string; logo: string; env: string; today: string; unread: number; to_approve: number;
   school_dates: SchoolDate[];
   teams: MeTeam[]; projects: Project[]; own_key: string; can_start_project: boolean;
   google: { enabled: boolean; connected: boolean; calendar: boolean; files: boolean; search: boolean };

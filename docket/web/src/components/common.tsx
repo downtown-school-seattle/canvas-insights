@@ -45,6 +45,12 @@ export function AvatarStack({ emails, max = 3, size = "sm" }: { emails: string[]
   );
 }
 
+/** A control's full name for screen readers, with what's drawn hidden from them. Used instead of aria-label
+ *  where the drawing holds text (initials, a short date), so the spoken name always contains the words people see. */
+export function Named({ name, children }: { name: string; children: ReactNode }) {
+  return <><span className="sr-only">{name}</span><span aria-hidden="true" className="contents">{children}</span></>;
+}
+
 export function Name({ email }: { email: string }) {
   return <>{useNames()(email).name}</>;
 }
@@ -101,8 +107,11 @@ export function DueText({ due, start, done, className }: { due: string | null; s
 
 export function LabelChip({ text, className }: { text: string; className?: string }) {
   return (
-    <span className={cn(`tone-${hash(text) % 8} inline-flex items-center rounded-full bg-(--tone)/15 px-2 py-px text-[11px] font-medium whitespace-nowrap text-(--tone) dark:bg-(--tone)/20`, className)}>
-      <span className="brightness-75 dark:brightness-110">{text}</span>
+    // The label's colour, darkened (lightened in dark mode) enough to read on its own tint: set as colours,
+    // not a CSS filter, so the contrast is what it looks like and checkers can measure it.
+    <span className={cn(`tone-${hash(text) % 8} inline-flex items-center rounded-full bg-(--tone)/15 px-2 py-px text-[11px] font-medium whitespace-nowrap dark:bg-(--tone)/20`,
+      "text-[color-mix(in_oklch,var(--tone)_62%,black)] dark:text-[color-mix(in_oklch,var(--tone)_70%,white)]", className)}>
+      {text}
     </span>
   );
 }
@@ -157,7 +166,7 @@ export function PageHeader({ title, icon, subtitle, actions, children, className
         {icon}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
-          {subtitle && <div className="truncate text-[13px] text-muted-foreground">{subtitle}</div>}
+          {subtitle && <div className="text-[13px] text-muted-foreground sm:truncate">{subtitle}</div>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>

@@ -735,7 +735,7 @@ makes a task that links back, and several runbook duties can become one project.
 bell, its tasks in Find, on Home and in calendar links, its open tasks move in a handover, and the school's
 breaks and exam weeks show on its calendar. **Templates** start the year's recurring work (safety drills,
 the Blackbaud rollover, vendors, devices, the network, accounts, staff joining and leaving) as a project with
-dates and people filled in, and a school can save its own. **Requests** lets anyone on staff ask another
+dates and people filled in, and a school can save its own. **Ask a team** lets anyone on staff ask another
 team for something with that team's forms, and follow it without seeing the rest of the project; a task can
 wait for one person's **approval** before it's done. **Tasks from meeting notes** finds the action items
 in pasted notes, with who and when, to check and add in one go. [DOCKET.md](DOCKET.md) covers all of it.

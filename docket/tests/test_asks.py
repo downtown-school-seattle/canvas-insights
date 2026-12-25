@@ -123,3 +123,27 @@ def test_people_off_docket_and_students_cant_ask_or_approve(as_, world):
     for r in (student.get("/api/requests"), student.post("/api/requests", {"team": world["it"]["id"], "form": form["id"],
                                                                              "title": "x"})):
         assert r.status_code in (401, 403)
+
+
+def test_requests_gather_in_a_requests_section_and_approvals_count_on_the_menu(as_, world):
+    lee, ray = as_("lee@school.org"), as_("ray@school.org")
+    it = world["it"]["id"]
+    lee.post("/api/projects/SYS/sections", {"name": "This term"})
+    [form] = forms(lee, it, {"name": "Tech help", "project": "SYS", "approver": "ray@school.org"})
+    key = as_("kim@school.org").post("/api/requests", {"team": it, "form": form["id"], "title": "Mouse"}).json["request"]["key"]
+    p = lee.get("/api/projects/SYS").json["project"]
+    assert p["sections"][0]["name"] == "Requests"
+    assert lee.get(f"/api/tasks/{key}").json["task"]["section_id"] == p["sections"][0]["id"]
+    # A second request uses the same section.
+    again = as_("kim@school.org").post("/api/requests", {"team": it, "form": form["id"], "title": "Cable"}).json["request"]["key"]
+    assert [s["name"] for s in lee.get("/api/projects/SYS").json["project"]["sections"]].count("Requests") == 1
+    assert lee.get(f"/api/tasks/{again}").json["task"]["section_id"] == p["sections"][0]["id"]
+    assert ray.get("/api/me").json["to_approve"] == 2 and lee.get("/api/me").json["to_approve"] == 0
+
+
+def test_a_project_without_sections_keeps_none(as_, world):
+    lee = as_("lee@school.org")
+    [form] = forms(lee, world["it"]["id"], {"name": "Tech help", "project": "SYS"})
+    key = as_("kim@school.org").post("/api/requests", {"team": world["it"]["id"], "form": form["id"], "title": "Mouse"}).json["request"]["key"]
+    assert lee.get("/api/projects/SYS").json["project"]["sections"] == []
+    assert lee.get(f"/api/tasks/{key}").json["task"]["section_id"] is None

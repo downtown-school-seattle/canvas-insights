@@ -27,7 +27,7 @@ export function Inbox() {
       mutate<{ items: Item[] }>("/inbox", (d) => ({ ...d, items: d.items.map((x) => (x.id === i.id ? { ...x, read: true } : x)) }));
       void post(`/inbox/${i.id}/read`).then(() => refresh("/me"));
     }
-    if (i.kind === "request" || i.kind === "approval") navigate("/requests" + (i.kind === "approval" ? "?tab=approve" : "?tab=mine"));
+    if (i.kind === "request" || i.kind === "approval") navigate("/ask" + (i.kind === "approval" ? "?tab=approve" : "?tab=mine"));
     else openTask(i.task_key);
   };
   return (

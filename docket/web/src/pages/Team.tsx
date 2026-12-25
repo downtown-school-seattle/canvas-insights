@@ -40,7 +40,7 @@ export function TeamPage({ id }: { id: string }) {
         subtitle={`${data.members.length} ${data.members.length === 1 ? "member" : "members"} · ${live.length} project${live.length === 1 ? "" : "s"}`}
         actions={data.can_create && <Button size="sm" onClick={() => navigate("/projects/new?team=" + data.team.id)}><PlusIcon />New project</Button>}>
         <nav className="-mb-px mt-3 flex gap-1">
-          {[["projects", "Projects"], ["members", "Members"], ["requests", "Requests"], ["timeline", "Timeline"]].map(([k, l]) => (
+          {[["projects", "Projects"], ["members", "Members"], ["requests", "Request forms"], ["timeline", "Timeline"]].map(([k, l]) => (
             <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setQuery({ tab: k === "projects" ? null : k })}
               className={cn("h-9 border-b-2 border-transparent px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground", tab === k && "border-primary text-foreground")}>{l}</button>
           ))}
@@ -117,7 +117,7 @@ function RequestForms({ data, path, onSaved }: { data: TeamData; path: string; o
   return (
     <div className="flex max-w-3xl flex-col gap-3">
       <p className="text-[13px] text-muted-foreground">
-        Anyone on staff can ask {data.team.name} for something from <Link to="/requests">Requests</Link>. Each request becomes a task in the form's project, and the person who asked sees only its status, who has it and its date.
+        Anyone on staff can ask {data.team.name} for something from <Link to="/ask">Ask a team</Link> in the menu. Each request becomes a task in the form's project, and the person who asked sees only its status, who has it and its date.
       </p>
       {list.map((f, i) => editing ? (
         <div key={f.id || i} className="flex flex-col gap-3 rounded-xl border bg-card p-4">

@@ -152,8 +152,8 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
                   <Link to={"/p/" + p.key} className="inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-foreground hover:bg-muted hover:no-underline"><ProjectIcon code={p.key} size="sm" />{p.name}</Link>
                   {!t.parent_id && p.sections.length > 0 && (
                     <FieldPopover label="Section" disabled={!editable} width="w-56"
-                      trigger={<span className="text-muted-foreground">{p.sections.find((s) => s.id === t.section_id)?.name || "Untitled section"}<ChevronRightIcon className="ml-0.5 inline size-3 rotate-90" /></span>}>
-                      {(close) => <ChoiceList choices={[["", "Untitled section"], ...p.sections.map((s) => [s.id, s.name] as [string, string])]} value={t.section_id || ""}
+                      trigger={<span className="text-muted-foreground">{p.sections.find((s) => s.id === t.section_id)?.name || "No section"}<ChevronRightIcon className="ml-0.5 inline size-3 rotate-90" /></span>}>
+                      {(close) => <ChoiceList choices={[["", "No section"], ...p.sections.map((s) => [s.id, s.name] as [string, string])]} value={t.section_id || ""}
                         onChange={(v) => { close(); void set({ section_id: v || null }); }} />}
                     </FieldPopover>
                   )}
@@ -243,7 +243,7 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
 const APPROVAL_WORDS = { waiting: "Waiting", approved: "Approved", sent_back: "Sent back" } as const;
 const APPROVAL_LOOK = { waiting: "warning", approved: "success", sent_back: "danger" } as const;
 
-/** Ask one person to approve this task. They see it on their Requests page even without the project. */
+/** Ask one person to approve this task. They see it on their Ask a team page even without the project. */
 function ApprovalField({ d, editable }: { d: TaskDetail; editable: boolean }) {
   const t = d.task;
   const a = t.approval;

@@ -228,7 +228,7 @@ def me():
     projects = [out_project(p) for p in d.projects()]
     return reply({
         "me": names(d.me), "admin": d.admin, "guest": d.guest, "title": bridge.TITLE, "insights": bridge.insights_name(), "logo": bridge.logo(),
-        "env": "live", "today": d.today, "unread": d.unread(), "school_dates": bridge.school_dates(),
+        "env": "live", "today": d.today, "unread": d.unread(), "to_approve": asks.waiting_on_me(d), "school_dates": bridge.school_dates(),
         "teams": teams, "projects": projects, "own_key": OWN_KEY,
         "can_start_project": not d.guest and any(t["can_create"] for t in teams),
         "google": {"enabled": bool(calendar), "connected": bool(calendar and calendar.connected(d.me)),
@@ -563,7 +563,8 @@ def read_notes(key):
     names = Names(d)
     found = notes.read(str(data.get("notes") or ""), [(a, d.full_name(a)) for a in d.assignable(p)], d.today)
     return reply({"items": [{**i, "assignee": names(i["assignee"])} for i in found],
-                  "people": names.many(d.assignable(p))}, names)
+                  "people": names.many(d.assignable(p)),
+                  "sections": [{"id": s["id"], "name": s["name"]} for s in d.sections(p)]}, names)
 
 
 @api.post("/projects/<key>/notes")
@@ -581,11 +582,12 @@ def tasks_from_notes(key):
         if i.get("assignee") and i["assignee"] not in people:
             raise Invalid(f"{i['assignee']} isn't on this project. Add them first, or leave the task for no one.")
         iso_date(i.get("due") or None, "Due date")
+    section = d._section_id(p, data.get("section") or None)
     made = []
     with d.in_bulk():
         for i in items:
             made.append(d.create_task(key, i.get("title"), assignees=[i["assignee"]] if i.get("assignee") else [],
-                                      due=i.get("due") or None, label_list=["meeting"]))
+                                      due=i.get("due") or None, label_list=["meeting"], section_id=section))
     return reply({"made": [t["key"] for t in made]}, status=201)
 
 
