@@ -4,6 +4,7 @@ students, families, people taken off Docket, and other sites should hit walls.
 The rules themselves are tested in test_docket.py; this checks the API passes
 them through and leaks nothing."""
 
+import re
 import zlib
 
 import pytest
@@ -431,3 +432,32 @@ def test_a_mention_emails_people_as_the_answer_finishes(store, world):
     lee.post("/api/tasks/SYS-1/comments", {"body": "Over to @kim"})
     assert [(to, subject) for to, subject, _ in mailer.sent] == [
         ("kim@school.org", "[Docket] Lee mentioned you on SYS-1: Renew <b>certificate</b>")]
+
+
+def _every_route(app):
+    """Every address Docket's API and its links into Insights answer, with each
+    method, filled in with a made-up value for each part."""
+    for rule in app.url_map.iter_rules():
+        if not rule.endpoint.startswith(("docket_api.", "docket_links.")):
+            continue
+        url = rule.rule
+        for arg in rule.arguments:
+            url = url.replace(f"<{arg}>", "X1").replace(f"<path:{arg}>", "X1").replace(f"<int:{arg}>", "1")
+        url = re.sub(r"<[^>]+>", "X1", url)
+        for method in sorted((rule.methods or set()) - {"HEAD", "OPTIONS"}):
+            yield method, url
+
+
+def test_no_docket_address_answers_a_student_or_a_forged_change(as_, world):
+    """Swept rather than listed, so a new address can't be added without these walls."""
+    student = as_("devon@school.org", staff=False)
+    staff = as_("lee@school.org")
+    routes = list(_every_route(student.application))
+    assert len(routes) > 40
+    for method, url in routes:
+        r = student.c.open(url, method=method, json={}, headers=SAME)
+        assert r.status_code in (401, 403), (method, url, r.status_code)
+        if method != "GET":
+            forged = staff.c.open(url, method=method, json={})          # no page token
+            assert forged.status_code in (400, 403, 404, 405), (method, url, forged.status_code)
+            assert forged.status_code != 200, (method, url)

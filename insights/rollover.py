@@ -169,6 +169,14 @@ def follow(client: CanvasClient, docs: list[dict]) -> None:
         if st != d.get("state"):
             d["state"] = st
             _store().update(COPIES, str(d["course_id"]), lambda x: {**x, "state": st})
+            if st in DONE:
+                from . import expected
+
+                try:   # last year's What's expected cards come with it
+                    if expected.teachers_on():
+                        expected.carry_over(client, int(d["course_id"]))
+                except (CanvasError, StoreError):
+                    pass
 
     _each(one, docs)
 

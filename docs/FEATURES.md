@@ -451,6 +451,12 @@ can fill in cards while students' half is still off; their cards wait.
   due in the next two weeks say about how long they take", for schools that
   add it to their checklist.
 
+- **Next year**: when a course is copied from last year's (Course rollover, or
+  Courses & rosters), its assignments get last year's cards, matched by
+  assignment name, along with the course's changed word meanings. Answers
+  shared with last year's class stay behind, and a card a teacher has already
+  started is never replaced.
+
 Kept (`wx_cards`, `wx_overrides`, `wx_questions`): each card's words, which
 instruction words the description used, answers shared with the class, each
 course's changed meanings, and students' questions with their answers. The
