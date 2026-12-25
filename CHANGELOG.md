@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket: tasks from meeting notes. Paste notes (Create → Tasks from meeting notes, or a project's menu)
+  and Docket finds the action items: checkboxes, "Action:" lines, anything under "Next steps", and "Maya
+  will …". It fills in who and when ("by Friday", "due 1/15"), you check and fix each one, and they're added
+  together, labelled meeting. Plain rules, no AI, and the notes aren't kept. Upgrading: nothing to do.
+  *(Hudson)*
 - Setup check covers more: Slack (connected, or why messages stopped), Veracross when it's chosen, the
   accounts check's Google access (naming the scope to add if it's refused), Docket's database, and the two
   Canvas reads What's expected uses. docs/SETUP.md has a short list for before the first real day.

@@ -3,7 +3,7 @@ import {
   ArchiveIcon, ArrowUpDownIcon, CalendarDaysIcon, ChevronDownIcon, FilterIcon, GanttChartIcon, KanbanSquareIcon,
   LayersIcon, LayoutDashboardIcon, ListIcon, LockIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SettingsIcon, Trash2Icon,
   UsersIcon, XIcon,
- DownloadIcon, LayoutTemplateIcon,} from "lucide-react";
+ DownloadIcon, LayoutTemplateIcon, NotebookPenIcon,} from "lucide-react";
 import { useEffect, useState } from "react";
 import { addTask, canEdit } from "@/actions";
 import { del, patch, post } from "@/api";
@@ -100,6 +100,7 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
                   <DropdownMenuItem onSelect={() => navigate(`/p/${p.key}/access`)}><SettingsIcon />Settings and people</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate(`/import/jira?project=${p.key}`)}><DownloadIcon />Import from Jira</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate(`/templates?project=${p.key}`)}><LayoutTemplateIcon />Add tasks from a template</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate(`/notes?project=${p.key}`)}><NotebookPenIcon />Add tasks from meeting notes</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setSavingTemplate(true)}><LayoutTemplateIcon />Save as template</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void attempt(async () => { await post(`/projects/${p.key}/archive`, { archived: !p.archived }); refresh(); }, p.archived ? "Project restored." : "Project archived.")}>
                     <ArchiveIcon />{p.archived ? "Restore project" : "Archive project"}
