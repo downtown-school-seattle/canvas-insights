@@ -5,6 +5,7 @@
 .sp-courses { display: grid; gap: 8px; margin-bottom: 16px; }
 .sp-course > summary { align-items: center; }
 .sp-course.flagged { border-left: 3px solid var(--red); }
+.sp-course.flagged.watch { border-left-color: var(--amber); }
 .sp-figs { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); color: var(--pencil); align-items: center; }
 .sp-figs b { color: var(--graphite); font-variant-numeric: tabular-nums; }
 .sp-grid th, .sp-grid td { text-align: center; vertical-align: middle; }

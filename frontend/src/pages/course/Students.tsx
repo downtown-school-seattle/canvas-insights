@@ -1,6 +1,7 @@
 // The course's students: flags, grades and comments at a glance, and each
 // student opened beside the list with every grade and comment.
 
+import { flagEdge, flagLevel } from "../../ui/flags";
 import { Who } from "../../ui/mark";
 import { useState } from "react";
 import { useStored } from "../../lib/state";
@@ -39,7 +40,7 @@ export function Students() {
       </p>
       {d.diff_tags_note ? <Notice>Differentiation tags aren't showing: {d.diff_tags_note}.</Notice> : null}
       <Sheet flush>
-        <DataTable id={`co-students`} rows={rows} rowKey={(s) => String(s.student_id)} selected={panel?.startsWith("student:") ? panel.slice(8) : null}
+        <DataTable id={`co-students`} rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => flagEdge(s.flags)} selected={panel?.startsWith("student:") ? panel.slice(8) : null}
           onOpen={(s) => open(`student:${s.student_id}`)} noun={["student", "students"]}
           findText={(s) => [s.name, ...tagged(s).flatMap((r) => [r.name, ...r.comments.map((c) => c.text), ...r.rubric.map((m) => m.comments || "")])].join(" ")}
           findLabel="Find a student or assignment"
@@ -51,13 +52,13 @@ export function Students() {
           </div>}
           empty="No students have this flag."
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.current_score !== null && s.current_score < t.low_grade ? "red" : undefined} toneLabel="low grade"><Hl>{s.name}</Hl>{s.sections.length ? <span className="u-fine u-line">{s.sections.join(", ")}</span> : null}</Who> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name}><Hl>{s.name}</Hl>{s.sections.length ? <span className="u-fine u-line">{s.sections.join(", ")}</span> : null}</Who> },
             ...(withTags ? [{ key: "tags", label: "Tags", sort: (s: Student) => (s.diff_tags.length ? "0" + s.diff_tags.join() : "1"), render: (s: Student) => <DiffTags keys={s.diff_tags} limit={2} /> }] : []),
             { key: "grade", label: "Canvas grade", num: true, sort: (s) => (s.current_score === null ? -1 : s.current_score), render: (s) => <span className={s.current_score !== null && s.current_score < t.low_grade ? "co-hot" : ""}>{pct(s.current_score)}</span> },
             { key: "avg", label: tag === "all" ? "Average" : `${tagLabel} avg`, num: true, sort: (s) => average(tagged(s)) ?? -1,
               render: (s) => <span className="co-avg"><Sparkline points={trendPoints(tagged(s))} low={t.low_grade} />{pct(average(tagged(s)))}</span> },
             { key: "comments", label: "Comments", num: true, sort: (s) => s.comment_count, render: (s) => <span className={s.comment_count ? "" : "u-muted"}>{s.comment_count}</span> },
-            { key: "flags", label: "Flags", sort: (s) => s.flags.length, render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className="flag" title={f.detail}>{f.label}</span>)}</span> : <span className="u-zero"><span aria-hidden="true">–</span><span className="u-hide">No flags</span></span> },
+            { key: "flags", label: "Flags", sort: (s) => s.flags.length, render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className={`flag ${flagLevel(f.key)}`} title={f.detail}>{f.label}</span>)}</span> : <span className="u-zero"><span aria-hidden="true">–</span><span className="u-hide">No flags</span></span> },
           ]} />
       </Sheet>
       <details className="co-help">

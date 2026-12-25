@@ -159,6 +159,75 @@ def deepen(hex_color: str, amount: float) -> str:
     return _hex((r * (1 - amount), g * (1 - amount), b * (1 - amount)))
 
 
+# --- A school colour that clashes with what colours mean --------------------------
+# Insights keeps red for problems, amber for waiting and green for done. A school whose colour sits
+# on one of those hues (a maroon, an orange, a gold, a green) would otherwise make ordinary things,
+# such as what's waiting for you, the year strip and "asked of you" edges, look like warnings. For
+# those schools the school colour stays on the frame and the main buttons, and the rest of the ink
+# becomes a quiet version of the same hue: the school's colour, nearly grey, so nothing reads as an
+# alarm. Hues are compared in OKLCH, where hue is what people actually see.
+
+STATUS_HUES = {"red": 29.0, "amber": 72.0, "green": 145.0}  # Insights' --red, --amber and --green
+CLASH_WITHIN = 22.0   # degrees of hue
+CLASH_CHROMA = 0.07   # greyer colours don't read as a status
+
+
+def _oklch(hex_color: str) -> tuple[float, float, float]:
+    def lin(c):
+        c = c / 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(c) for c in _rgb(hex_color))
+    l_ = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m_ = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s_ = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_
+    a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    import math
+    return L, math.hypot(a, bb), math.degrees(math.atan2(bb, a)) % 360
+
+
+def _from_oklch(L: float, C: float, h: float) -> str:
+    import math
+    a, b = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
+    l_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m_ = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s_ = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    rgb = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+           -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+
+    def enc(c):
+        c = max(0.0, min(1.0, c))
+        return 255 * (12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)
+    return _hex(tuple(enc(c) for c in rgb))
+
+
+def clashes(hex_color: str) -> str:
+    """Which status colour a school colour would be mistaken for ("red", "amber", "green"), if any."""
+    if not hex_color:
+        return ""
+    _, C, h = _oklch(hex_color)
+    if C < CLASH_CHROMA:
+        return ""
+    for name, at in STATUS_HUES.items():
+        if min(abs(h - at), 360 - abs(h - at)) < CLASH_WITHIN:
+            return name
+    return ""
+
+
+def quiet_ink(hex_color: str, page: str = LIGHT_SHEET, ratio: float = 4.6) -> str:
+    """The school's hue, nearly grey, as light as it can be while text in it still reads on the page."""
+    _, _, h = _oklch(hex_color)
+    dark_page = _luminance(_rgb(page)) < 0.2
+    steps = [0.30 + i * 0.01 for i in range(60)]
+    for L in (reversed(steps) if not dark_page else steps):
+        c = _from_oklch(L, 0.035, h)
+        if _ratio(c, page) >= ratio:
+            return c
+    return "#45494f" if not dark_page else "#c7cbd1"
+
+
 def color() -> str:
     try:
         return ss.school().brand_color or ""
@@ -413,7 +482,9 @@ def logo():
 def theme():
     c = color()
     css = "/* No school color set: Insights' own colors. */\n"
-    if c:
+    if c and clashes(c):
+        css = _clashing_theme(c)
+    elif c:
         light = lighten(c, 0.55)
         # Every shade of the ink, so nothing stays Insights blue beside the school's colour.
         dark = (f"--ink: {light}; --ink-strong: {lighten(c, 0.7)}; --ink-wash: {darken(c, 0.68)}; "
@@ -434,6 +505,25 @@ def theme():
     resp = Response(css, mimetype="text/css")
     resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp
+
+
+def _clashing_theme(c: str) -> str:
+    """For a school colour that sits on a status hue: the colour on the frame and the main buttons
+    (--brand, --brand-btn), and a quiet ink of the same hue for links, tags, washes, the year strip
+    and the "asked of you" edges (--ink, --heat, --mark)."""
+    ink, night = quiet_ink(c), quiet_ink(c, DARK_SHEET)
+    light = lighten(c, 0.55)
+    day = (f"--ink: {ink}; --ink-strong: {deepen(ink, 0.3)}; --ink-wash: {wash(ink, 0.09)}; --ink-line: {wash(ink, 0.26)}; "
+           f"--brand: {c}; --brand-btn: {c}; --brand-btn-strong: {deepen(c, 0.25)}; --brand-day: {c}; --brand-night: {light}; "
+           f"--heat: {ink}; --mark: {ink};")
+    dark = (f"--ink: {night}; --ink-strong: {lighten(night, 0.3)}; --ink-wash: {darken(night, 0.82)}; --ink-line: {darken(night, 0.6)}; "
+            f"--brand: {light}; --brand-btn: {light}; --brand-btn-strong: {lighten(c, 0.7)}; --heat: {night}; --mark: {night};")
+    return (f"/* The school colour, {c}, looks like Insights' {clashes(c)} (what that colour means here), so it stays on the\n"
+            "   frame and main buttons and the rest uses a quiet ink of the same hue. */\n"
+            f":root, .app, .cmap {{ {day} }}\n.app {{ border-top: 4px solid var(--brand); }}\n"
+            f"html[data-theme=\"dark\"], html[data-theme=\"dark\"] .app, html[data-theme=\"dark\"] .cmap {{ {dark} }}\n"
+            f"@media (prefers-color-scheme: dark) {{ html[data-theme=\"system\"], html[data-theme=\"system\"] .app,"
+            f" html[data-theme=\"system\"] .cmap {{ {dark} }} }}\n")
 
 
 def _error(status: int, message: str):

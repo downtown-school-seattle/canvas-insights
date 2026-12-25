@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Colour means the same thing everywhere. A school colour that looks like Insights' red, amber or green
+  (maroon, orange, gold, forest green) now stays on the top bar, the wordmark and the main buttons, and
+  the year strip, card edges and highlights use a quiet shade of it, so ordinary things no longer look
+  like warnings or like "done". Support lists show two levels: red with "!" for a low grade or nothing
+  turned in, amber with a quarter-filled ring for missing work, and one coloured edge per row instead of
+  red on every name. Statuses carry a shape as well as a colour (Docket: an empty ring for to do, a
+  dashed ring for in progress, a clock for waiting, a tick for done, and a "!" on late dates), so staff
+  who can't tell red from green can still read them. The planner's subject colours are a new tested set
+  that stays apart for colour-blind readers and in dark mode, and each block names its subject. *(Hudson)*
+
 - Controls look the same everywhere. Every tick box and choice is now in the school's colour (some were
   the browser's own blue), the boxes some older pages draw themselves have the kit's corners, and password
   boxes (like Slack's token) match the other fields. The second line under a name in lists (a term, a note)

@@ -90,8 +90,8 @@ input[type="file"]:focus-visible { outline: 2px solid var(--ink); outline-offset
 .u-btn:active { transform: translateY(.5px); }
 .u-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; box-shadow: var(--u-ring); }
 .u-btn[disabled], .u-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; transform: none; }
-.u-btn.primary { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
-.u-btn.primary:hover { background: var(--ink-strong); border-color: var(--ink-strong); }
+.u-btn.primary { background: var(--brand-btn, var(--ink)); border-color: var(--brand-btn, var(--ink)); color: var(--sheet); }
+.u-btn.primary:hover { background: var(--brand-btn-strong, var(--ink-strong)); border-color: var(--brand-btn-strong, var(--ink-strong)); }
 .u-btn.quiet { background: transparent; border-color: transparent; color: var(--ink); padding: 0 9px; }
 .u-btn.quiet:hover { background: var(--ink-wash); }
 .u-btn.danger { color: var(--red); }
