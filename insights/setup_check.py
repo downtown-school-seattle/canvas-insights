@@ -77,7 +77,10 @@ def _canvas() -> list[dict]:
                             ("grading periods", "/grading_periods"), ("submissions", "/students/submissions"),
                             ("differentiation tags", "/group_categories"), ("groups", "/groups"),
                             ("modules", "/modules"), ("pages", "/pages")):
-            try_(label, f"/courses/{course}{path}")
+            got = try_(label, f"/courses/{course}{path}")
+            if path == "/assignments" and isinstance(got, list) and got:
+                try_("one assignment", f"/courses/{course}/assignments/{got[0].get('id')}")  # What's expected
+        try_("a course's people", f"/courses/{course}/users")
     if refused:
         out.append(_line("scopes", "Canvas API scopes", "fail", "Canvas refused: " + ", ".join(refused) + ".",
                          "The API developer key enforces scopes and is missing some. Add the ones in "
@@ -180,6 +183,7 @@ def _deployment() -> list[dict]:
                          + "".join(f" {name.capitalize()}: {err}" for name, err in failed.items()),
                          "" if ok else "Check the job's logs in Cloud Run (Jobs → insights-nightly)."))
     out.append(_blackbaud())
+    out += _optional()
     pending = settings_store.deployment_choices()
     out.append(_line("choices", "School choices kept in Insights", "warn" if pending else "ok",
                      ("Only in the deployment's settings: " + ", ".join(c["label"] for c in pending) + "."
@@ -187,6 +191,70 @@ def _deployment() -> list[dict]:
                      "Choose Keep in Insights, then you can remove SCHOOL_PROFILE (and choices in SCHOOL_SETTINGS) "
                      "from deploy/env.yaml." if pending else ""))
     return out
+
+
+def _optional() -> list[dict]:
+    """The parts a school may or may not use: each is skipped until it's turned on."""
+    out = []
+    from . import sis, slack
+
+    if sis.choice() == "veracross":
+        out.append(_line("veracross", "Veracross", "ok", "Connected; student records come from Veracross.")
+                   if sis.connected() else
+                   _line("veracross", "Veracross", "warn", "Chosen for student records, but not connected yet.",
+                         "Settings → Insights admins → Student records: add the OAuth application's client ID and "
+                         "secret, then Check the connection (docs/VERACROSS.md)."))
+    c = slack.connection()
+    if not c:
+        out.append(_line("slack", "Slack", "skip", "Not connected (optional). Notices go by email and the bell.",
+                         "Settings → Insights admins → Slack: make the app from the manifest shown there and paste its bot token."))
+    elif c.get("failing"):
+        out.append(_line("slack", "Slack", "fail", f"Messages to {c.get('team') or 'Slack'} stopped: {slack._say(c['failing'])}",
+                         "Settings → Insights admins → Slack: reinstall the app to the workspace and paste the new bot token."))
+    else:
+        out.append(_line("slack", "Slack", "ok", f"Connected to {c.get('team') or 'the workspace'}."))
+    out.append(_accounts_line())
+    out.append(_docket_line())
+    return out
+
+
+def _accounts_line() -> dict:
+    from . import accounts
+    from .google import GoogleAuth, GoogleError
+
+    try:
+        admin = accounts.config().get("google_admin") or ""
+    except StoreError:
+        admin = ""
+    if not admin:
+        return _line("accounts", "Accounts check: Google", "skip", "No Google admin chosen, so it compares Canvas only.",
+                     "Optional: Admin → Accounts check → Setup.")
+    try:
+        GoogleAuth(current_app.extensions["http"]).delegated_token(admin, accounts.SCOPE)
+    except Exception as e:  # noqa: BLE001 - GoogleError, or Google not reachable at all
+        e = e if isinstance(e, GoogleError) else GoogleError(f"Couldn't reach Google: {type(e).__name__}")
+        return _line("accounts", "Accounts check: Google", "fail", str(e)[:300],
+                     f"In the Google Admin console (Security → API controls → Manage domain-wide delegation), give the "
+                     f"web app's client ID {accounts.SCOPE}, and check {admin} is a Workspace admin.")
+    return _line("accounts", "Accounts check: Google", "ok", f"Insights can read the user list as {admin}.")
+
+
+def _docket_line() -> dict:
+    s = current_app.config["SETTINGS"]
+    if not settings_store.school().docket_on:
+        return _line("docket", "Docket", "skip", "Off (optional): team tasks and projects for faculty and staff.",
+                     "To use it: python3 scripts/setup.py docket, then turn it on in Settings → Insights admins (docs/DOCKET.md).")
+    if not (s.docket_database or s.requests_store == "memory"):
+        return _line("docket", "Docket", "fail", "On, but it has no database, so it shows a 'not ready' page.",
+                     "python3 scripts/setup.py docket makes it (docs/DOCKET.md).")
+    try:
+        from docket import bridge
+
+        bridge.store().find("teams")
+    except Exception as e:  # noqa: BLE001 - any failure to read is the answer
+        return _line("docket", "Docket", "fail", f"On, but its database can't be read: {str(e)[:200]}",
+                     "Give the service's account the Cloud Datastore User role, or run python3 scripts/setup.py docket again.")
+    return _line("docket", "Docket", "ok", "On, and its database answers.")
 
 
 def _blackbaud() -> dict:

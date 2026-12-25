@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Setup check covers more: Slack (connected, or why messages stopped), Veracross when it's chosen, the
+  accounts check's Google access (naming the scope to add if it's refused), Docket's database, and the two
+  Canvas reads What's expected uses. docs/SETUP.md has a short list for before the first real day.
+  Upgrading: nothing to do. *(Hudson)*
 - What's expected cards come with next year's copy of a course (Course rollover or Courses & rosters): the
   copied assignments get last year's cards, matched by name, with the course's changed word meanings. Answers
   shared with last year's class stay behind, and a card a teacher has started is never replaced.

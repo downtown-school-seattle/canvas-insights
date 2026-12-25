@@ -578,10 +578,28 @@ Insights and says how to fix anything that isn't right: the version, storage
 (Firestore), your Canvas sign-in, every Canvas API scope Insights reads with
 (tested live on one course), whether Copy link knows Insights' Canvas link,
 calendar invites and the summary email (both optional), when the nightly job
-last ran, and school choices kept only in the deployment. It never changes
+last ran, Blackbaud or Veracross, Slack, the accounts check's Google access,
+Docket's database, and school choices kept only in the deployment. Parts a
+school doesn't use say "skip" with where to start. It never changes
 Canvas, so scopes that would (messages, new due dates, excusing work,
 managing tags) are listed but not tried. Run it as a Canvas admin after
 setting up and after each update.
+
+## Before the first real day
+
+A short list for the week before teachers and students use Insights for real:
+
+1. **Setup check, as a Canvas admin:** every line ok or skip. A "fail" says what to fix.
+2. **Getting started** (Settings → Insights admins) all ticked: school name, year, colors, who the admins are.
+3. **The nightly and notices jobs** have run once (Setup check shows when), so summary emails and
+   reminders go out.
+4. **Try it as each kind of person** in Canvas's Student View and with a teacher account: Home, a
+   course's view, Requests. Students should see only their own things.
+5. **Turn on only what you'll use this term.** Pilots (What's expected, official notes) start off; turn
+   them on for the people trying them, and tell those people where to send feedback.
+6. **GitHub and Google Cloud settings** in [REPO-SECURITY.md](REPO-SECURITY.md) are done, so only a
+   reviewed change on `main` (or a release tag) reaches the live app.
+7. **Backups and alerts** are on (Optional extras, above), and someone knows where the alert emails go.
 
 ## Your school's choices
 
