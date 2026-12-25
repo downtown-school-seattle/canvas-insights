@@ -202,15 +202,15 @@ def _optional() -> list[dict]:
         out.append(_line("veracross", "Veracross", "ok", "Connected; student records come from Veracross.")
                    if sis.connected() else
                    _line("veracross", "Veracross", "warn", "Chosen for student records, but not connected yet.",
-                         "Settings → Insights admins → Student records: add the OAuth application's client ID and "
+                         "Settings → What Insights does → Student records: add the OAuth application's client ID and "
                          "secret, then Check the connection (docs/VERACROSS.md)."))
     c = slack.connection()
     if not c:
         out.append(_line("slack", "Slack", "skip", "Not connected (optional). Notices go by email and the bell.",
-                         "Settings → Insights admins → Slack: make the app from the manifest shown there and paste its bot token."))
+                         "Settings → Messages and links → Slack: make the app from the manifest shown there and paste its bot token."))
     elif c.get("failing"):
         out.append(_line("slack", "Slack", "fail", f"Messages to {c.get('team') or 'Slack'} stopped: {slack._say(c['failing'])}",
-                         "Settings → Insights admins → Slack: reinstall the app to the workspace and paste the new bot token."))
+                         "Settings → Messages and links → Slack: reinstall the app to the workspace and paste the new bot token."))
     else:
         out.append(_line("slack", "Slack", "ok", f"Connected to {c.get('team') or 'the workspace'}."))
     out.append(_accounts_line())
@@ -243,7 +243,7 @@ def _docket_line() -> dict:
     s = current_app.config["SETTINGS"]
     if not settings_store.school().docket_on:
         return _line("docket", "Docket", "skip", "Off (optional): team tasks and projects for faculty and staff.",
-                     "To use it: python3 scripts/setup.py docket, then turn it on in Settings → Insights admins (docs/DOCKET.md).")
+                     "To use it: python3 scripts/setup.py docket, then turn it on in Settings → What Insights does (docs/DOCKET.md).")
     if not (s.docket_database or s.requests_store == "memory"):
         return _line("docket", "Docket", "fail", "On, but it has no database, so it shows a 'not ready' page.",
                      "python3 scripts/setup.py docket makes it (docs/DOCKET.md).")

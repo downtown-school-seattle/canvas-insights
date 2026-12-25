@@ -36,7 +36,7 @@ AREAS = [
     ("/api/support", "Student support", "/support/tags"), ("/api/ai-disclosure", "AI use disclosures", ""), ("/api/courses", "A course's view", ""),
     ("/api/requests", "Requests", "/requests"), ("/api/eap", "Academic support", "/eap"), ("/api/recovery", "Work recovery", "/recovery"),
     ("/api/course-setup", "Course setup", "/course-setup"), ("/api/evals", "Course evaluations", "/evals"),
-    ("/api/cleanup", "Former students", "/settings/admins/former"),
+    ("/api/cleanup", "Former students", "/settings/former"),
 ]
 TYPES = {"TeacherEnrollment": "a teacher", "StudentEnrollment": "a student", "TaEnrollment": "a TA", "ObserverEnrollment": "an observer"}
 

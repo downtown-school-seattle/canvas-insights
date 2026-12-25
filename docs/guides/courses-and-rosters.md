@@ -8,9 +8,13 @@ Setting it up the first time is on **Setup**, step by step.
 
 ## Before a term, or whenever Blackbaud changes
 
-1. Open **Blackbaud → Courses & rosters**, check the school year, and choose
-   **Compare Canvas with Blackbaud**. It takes up to a minute.
-2. Read the list. Changes are grouped by class:
+It's four short steps, listed across the top; **Back** and the step names
+go back to an earlier one, and nothing changes in Canvas before step 3.
+
+1. **Compare Canvas with Blackbaud.** Open **Blackbaud → Courses & rosters**,
+   check the school year, and choose **Compare Canvas with Blackbaud**. It
+   takes up to a minute. (Or **Open** an earlier compare from the list.)
+2. **Choose the changes.** Read the list. Changes are grouped by class:
    - **New course / New section:** a Blackbaud class Canvas doesn't have yet.
    - **Link:** an existing Canvas section with most of the same students. Link
      it once and later compares know it.
@@ -20,9 +24,12 @@ Setting it up the first time is on **Setup**, step by step.
    - **Make inactive:** someone in Canvas who isn't in Blackbaud's class any
      more. These start unticked: tick only the ones you mean. It can be undone.
    - **Rename:** a name that differs from the school's pattern (unticked).
-3. Untick anything you don't want, then **Make … changes in Canvas**. Each
-   change is made as you, and shows ✓ or why Canvas refused it.
-4. **Compare** again to check: what's left is what you chose not to do.
+   Untick anything you don't want, then **Next**.
+3. **Check and make the changes.** A summary says how many of each kind will
+   be made. **Make … changes in Canvas, as you**: each shows ✓ or why Canvas
+   refused it.
+4. **Tell teachers** their new courses are ready (see below), then compare
+   again another time to check: what's left is what you chose not to do.
 
 **Narrowing the list.** On a long list:
 - The kind buttons (Link, Add student, …) show one kind of change.
@@ -96,9 +103,10 @@ people who can see every planned absence):
 
 ## End of term
 
-**Blackbaud → End of term** checks Canvas only (no Blackbaud) and, like
-Courses & rosters, changes nothing until you tick a change and choose **Make
-changes**. Each can be undone.
+**Blackbaud → End of term** checks Canvas only (no Blackbaud), in three
+steps: **Check Canvas**, **Choose the changes**, then **Check and make the
+changes**. Like Courses & rosters, nothing changes before the last step, and
+each change can be undone there.
 
 - **Ended, still open to students:** a course whose own end date has passed
   (a fall course in a year-long term, say) that Canvas still lets students

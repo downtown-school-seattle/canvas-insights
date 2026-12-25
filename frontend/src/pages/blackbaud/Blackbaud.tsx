@@ -10,6 +10,7 @@ import { api } from "../../lib/api";
 import { remember } from "../../shell/Find";
 import { Button, Loading, Notice, PageHead, Progress, SearchBox, Select, Sheet, TextInput, plural } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
+import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./blackbaud-classic.css";
@@ -87,67 +88,79 @@ async function openSignin(purpose: string) {
 
 function Term() {
   const confirm = useConfirm();
+  const [, go] = useStep("term");
   const [term, setTerm] = useState<any>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");
   const [prog, setProg] = useState<[number, number] | null>(null);
   const applied = term?.applied || {};
   const live = (id: string) => !(applied[id]?.ok && !applied[id]?.undone);
-  const pending = term ? [...term.ended, ...term.starting].filter((r: any) => ticked.has(r.id) && live(r.id)).length : 0;
+  const all = term ? [...term.ended, ...term.starting] : [];
+  const chosen = all.filter((r: any) => ticked.has(r.id));
+  const pending = chosen.filter((r: any) => live(r.id));
+  const made = chosen.filter((r: any) => applied[r.id]);
   const check = async () => {
     setBusy("check");
-    try { const t = await api<any>("/api/term-end/check", {}); setTerm(t); setTicked(new Set([...t.ended, ...t.starting].filter((r: any) => r.default).map((r: any) => r.id))); }
+    try { const t = await api<any>("/api/term-end/check", {}); setTerm(t); setTicked(new Set([...t.ended, ...t.starting].filter((r: any) => r.default).map((r: any) => r.id))); go("choose"); }
     catch (e) { err(e); } finally { setBusy(""); }
   };
+  const result = (r: any) => { const a = applied[r.id]; return a ? <span className={`result ${a.ok ? "ok" : "fail"}`}>{a.undone ? "  ↺ undone" : a.ok ? "  ✓ done" : `  ✕ ${a.message}`}</span> : null; };
+  const what = (r: any) => <span>{r.label}<span className="u-muted"> {[r.term, r.teachers.join(", ") || "no teacher", r.kind === "close" ? plural(r.students, "student") : r.starts ? `starts ${r.starts}` : ""].filter(Boolean).join(", ")}</span>{result(r)}</span>;
+  const kindTag = (r: any) => <span className={`kind k-${r.kind === "close" ? "drop" : r.kind === "publish" ? "course" : "teacher"}`}>{r.kind === "close" ? "Close" : r.kind === "publish" ? "Publish" : "Check"}</span>;
   const row = (r: any) => {
-    const a = applied[r.id];
     const can = r.kind === "close" || r.kind === "publish";
     return (
       <li key={r.id}><label>
         {can ? <input type="checkbox" checked={ticked.has(r.id)} disabled={!live(r.id)} aria-label={`Tick: ${r.label}`} onChange={(e) => { const s = new Set(ticked); e.target.checked ? s.add(r.id) : s.delete(r.id); setTicked(s); }} />
           : <span className="no-box" aria-hidden="true" />}
-        <span className={`kind k-${r.kind === "close" ? "drop" : r.kind === "publish" ? "course" : "teacher"}`}>{r.kind === "close" ? "Close" : r.kind === "publish" ? "Publish" : "Check"}</span>
-        <span>{r.label}<span className="u-muted"> {[r.term, r.teachers.join(", ") || "no teacher", r.kind === "close" ? plural(r.students, "student") : r.starts ? `starts ${r.starts}` : ""].filter(Boolean).join(", ")}</span>
-          {a ? <span className={`result ${a.ok ? "ok" : "fail"}`}>{a.undone ? "  ↺ undone" : a.ok ? "  ✓ done" : `  ✕ ${a.message}`}</span> : null}</span>
+        {kindTag(r)}{what(r)}
       </label></li>
     );
   };
+  const apply = async () => {
+    const ids = pending.map((r: any) => r.id);
+    setBusy("apply");
+    try {
+      let out: any;
+      do { out = await api<any>(`/api/term-end/runs/${term.id}/apply`, { ids }); setTerm((t: any) => ({ ...t, applied: out.applied })); setProg([ids.filter((i) => out.applied[i]).length, ids.length]); } while (out.left > 0);
+      toast("Done in Canvas.");
+    } catch (e) { err(e); } finally { setBusy(""); setProg(null); }
+  };
+  const closes = pending.filter((r: any) => r.kind === "close").length;
   return (
-    <div className="u-stack">
-      <Sheet title="End of term">
-        <p>Two checks in Canvas: courses that have ended but students can still use, and next term's courses that aren't ready. Nothing changes until you tick it and choose Make changes; each change can be undone.</p>
-        <p className="hint">Courses are never concluded here: in Canvas that concludes every enrollment, and unconcluding doesn't bring them back. Closing keeps students' read-only access, as at the end of a term.</p>
-        <Button variant="primary" busy={busy === "check" && "Checking every course…"} onClick={check}>{term ? "Check again" : "Check Canvas"}</Button>
-      </Sheet>
-      {term ? <>
-        <Sheet title={`Ended, still open to students (${term.ended.length})`} hint={`Courses in ${term.terms.current.join(", ") || "the current term"} whose own end date has passed, but that Canvas still lets students use, because they don't keep to their dates. Closing turns on “Students can only participate between these dates”.`}>
-          {term.ended.length ? <ul className="plan-rows">{term.ended.map(row)}</ul> : <Notice tone="ok">Every course whose end date has passed keeps to it.</Notice>}
-        </Sheet>
-        <Sheet title={`Next term, not ready (${term.starting.length})`} hint="Publishing is the one change made here. No teacher or students, or nothing in it yet: use Courses & rosters (compare with Blackbaud, copy last year's course, blueprints).">
-          {term.starting.length ? <ul className="plan-rows">{term.starting.map(row)}</ul>
-            : <Notice tone="ok">{term.terms.soon.length ? `Every course in ${term.terms.soon.join(", ")} is published, with a teacher, students and something in it.` : "No term starts in the next three months."}</Notice>}
-        </Sheet>
-        <div className="apply-bar">
-          <Button variant="primary" disabled={!pending} busy={busy === "apply" && "Making changes…"} onClick={async () => {
-            const ids = [...ticked];
-            if (!(await confirm({ title: `Make ${plural(pending, "change")} in Canvas?`, body: "Each can be undone afterwards.", yes: "Make the changes", no: "Not now" }))) return;
-            setBusy("apply");
-            try {
-              let out: any;
-              do { out = await api<any>(`/api/term-end/runs/${term.id}/apply`, { ids }); setTerm((t: any) => ({ ...t, applied: out.applied })); setProg([ids.filter((i) => out.applied[i]).length, ids.length]); } while (out.left > 0);
-              toast("Done in Canvas.");
-            } catch (e) { err(e); } finally { setBusy(""); setProg(null); }
-          }}>{pending ? `Make ${plural(pending, "change")} in Canvas` : "Tick the changes to make"}</Button>
+    <Steps id="term" label="End of term"
+      steps={[
+        { key: "check", title: "Check Canvas", ready: term ? true : "Check Canvas first.", body: <div className="u-stack">
+          <p>Two checks in Canvas: courses that have ended but students can still use, and next term's courses that aren't ready. Nothing changes until the last step; each change can be undone.</p>
+          <p className="hint">Courses are never concluded here: in Canvas that concludes every enrollment, and unconcluding doesn't bring them back. Closing keeps students' read-only access, as at the end of a term.</p>
+          <div><Button variant="primary" busy={busy === "check" && "Checking every course…"} onClick={check}>{term ? "Check again" : "Check Canvas"}</Button></div>
+          {term ? <p className="u-muted u-small">Checked: {plural(term.ended.length, "course")} ended but still open, {plural(term.starting.length, "course")} next term not ready.</p> : null}
+        </div> },
+        { key: "choose", title: "Choose the changes", ready: pending.length || made.length ? true : "Tick at least one change.", body: term ? <div className="u-stack">
+          <Sheet title={`Ended, still open to students (${term.ended.length})`} hint={`Courses in ${term.terms.current.join(", ") || "the current term"} whose own end date has passed, but that Canvas still lets students use, because they don't keep to their dates. Closing turns on “Students can only participate between these dates”.`}>
+            {term.ended.length ? <ul className="plan-rows">{term.ended.map(row)}</ul> : <Notice tone="ok">Every course whose end date has passed keeps to it.</Notice>}
+          </Sheet>
+          <Sheet title={`Next term, not ready (${term.starting.length})`} hint="Publishing is the one change made here. No teacher or students, or nothing in it yet: use Courses & rosters (compare with Blackbaud, copy last year's course, blueprints).">
+            {term.starting.length ? <ul className="plan-rows">{term.starting.map(row)}</ul>
+              : <Notice tone="ok">{term.terms.soon.length ? `Every course in ${term.terms.soon.join(", ")} is published, with a teacher, students and something in it.` : "No term starts in the next three months."}</Notice>}
+          </Sheet>
+        </div> : null },
+        { key: "make", title: made.length && !pending.length ? "Changes made" : "Check and make the changes", body: <div className="u-stack">
+          {pending.length ? <Review items={[["Close (students keep read-only access)", closes], ["Publish", pending.length - closes]]} note="Made in Canvas with your sign-in. Each can be undone afterwards." /> : null}
+          <ul className="plan-rows bb-made">{chosen.map((r: any) => <li key={r.id}><label><span className="no-box" aria-hidden="true" />{kindTag(r)}{what(r)}</label></li>)}</ul>
           {prog ? <Progress value={prog[0]} max={prog[1]} label={`${prog[0]} of ${prog[1]} made`} /> : null}
-          {Object.values<any>(applied).some((a) => a.ok && !a.undone) ? <Button variant="quiet" busy={busy === "undo" && "Undoing…"} onClick={async () => {
-            if (!(await confirm({ title: "Undo the changes made from this check?", body: "Each course goes back as it was.", yes: "Undo them", no: "Keep them" }))) return;
-            setBusy("undo");
-            try { const out = await api<any>(`/api/term-end/runs/${term.id}/undo`, {}); setTerm((t: any) => ({ ...t, applied: out.applied })); toast(out.failed ? `${plural(out.failed, "change")} couldn't be undone: see the list.` : undone(), { kind: out.failed ? "error" : undefined }); }
-            catch (e) { err(e); } finally { setBusy(""); }
-          }}>Undo these changes</Button> : null}
-        </div>
-      </> : null}
-    </div>
+        </div> },
+      ]}
+      finish={<>
+        {Object.values<any>(applied).some((a) => a.ok && !a.undone) ? <Button variant="quiet" busy={busy === "undo" && "Undoing…"} onClick={async () => {
+          if (!(await confirm({ title: "Undo the changes made from this check?", body: "Each course goes back as it was.", yes: "Undo them", no: "Keep them" }))) return;
+          setBusy("undo");
+          try { const out = await api<any>(`/api/term-end/runs/${term.id}/undo`, {}); setTerm((t: any) => ({ ...t, applied: out.applied })); toast(out.failed ? `${plural(out.failed, "change")} couldn't be undone: see the list.` : undone(), { kind: out.failed ? "error" : undefined }); }
+          catch (e) { err(e); } finally { setBusy(""); }
+        }}>Undo these changes</Button> : null}
+        {pending.length ? <Button variant="primary" busy={busy === "apply" && "Making changes…"} onClick={apply}>Make {plural(pending.length, "change")} in Canvas</Button>
+          : <Button onClick={() => { setTerm(null); go("check"); }}>Start a new check</Button>}
+      </>} />
   );
 }
 
@@ -346,45 +359,103 @@ function Choices({ D, year, setYear }: { D: any; year: string; setYear: (y: stri
 function Rosters({ D, year, setYear }: { D: any; year: string; setYear: (y: string) => void }) {
   const reload = useReload();
   const confirm = useConfirm();
-  const [plan, setPlan] = useState<any>(null);
+  const [, go] = useStep("rosters");
+  const [plan, setPlanRaw] = useState<any>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [yearText, setYearText] = useState(year);
   const [busy, setBusy] = useState("");
+  const [prog, setProg] = useState<[number, number] | null>(null);
   if (!D.connection) return <Sheet title="Connect Blackbaud first"><p>Courses & rosters reads Blackbaud's classes through the school's connection.</p><Link className="u-btn primary" to="/blackbaud/setup">Open the setup guide</Link></Sheet>;
   const w = D.watch || {};
+  // A new compare starts with the usual ticks; an earlier one opens with none, so nothing is made twice by accident.
+  const open = (p: any) => { setPlanRaw(p); setTicked(new Set(p.fresh ? p.rows.filter((r: any) => r.default).map((r: any) => r.id) : [])); go("choose"); };
   const compare = async () => {
     const y = yearText.trim();
     setYear(y); setBusy("compare");
-    try { setPlan({ ...(await api<any>("/api/rosters/compare", { year: y })), fresh: true }); await reload(); }
+    try { open({ ...(await api<any>("/api/rosters/compare", { year: y })), fresh: true }); await reload(); }
     catch (e) { err(e); } finally { setBusy(""); }
   };
+  const applied = plan?.applied || {};
+  const pending = plan ? plan.rows.filter((r: any) => ticked.has(r.id) && !applied[r.id]?.ok) : [];
+  const madeAny = plan ? plan.rows.some((r: any) => applied[r.id]) : false;
+  const apply = async () => {
+    const chosen = pending;
+    setBusy("apply");
+    try {
+      let out: any;
+      do {
+        out = await api<any>(`/api/rosters/runs/${plan.id}/apply`, { rows: chosen.map((r: any) => r.id) });
+        setPlanRaw((p: any) => ({ ...p, applied: out.applied }));
+        setProg([chosen.filter((r: any) => out.applied[r.id]).length, chosen.length]);
+      } while (out.left > 0);
+      const made = chosen.filter((r: any) => out.applied[r.id]?.ok).length;
+      const failed = chosen.filter((r: any) => out.applied[r.id] && !out.applied[r.id].ok).length;
+      toast(`${made} made${failed ? `; ${failed} didn't work (marked ✕, with Canvas's reason).` : "."}`, { kind: failed ? "error" : undefined });
+      await reload();
+    } catch (e) { err(e); } finally { setBusy(""); setProg(null); }
+  };
+  const by: Record<string, number> = {};
+  pending.forEach((r: any) => { by[KINDS[r.kind]] = (by[KINDS[r.kind]] || 0) + 1; });
+  const tells = plan?.id && plan.rows.some((r: any) => (r.kind === "course" || r.kind === "teacher") && applied[r.id]?.ok);
   return (
     <div className="u-stack">
       {w.changed ? <Notice tone="warn">Blackbaud's class rosters for {w.year} changed since the last compare ({plural(w.changed, "section")}). Compare again to see what that means for Canvas.</Notice> : null}
-      <Sheet title="Compare">
-        <p>Reads the year's classes from Blackbaud and the courses in the Canvas terms chosen on Setup, and lists what's different. Nothing changes in Canvas until you tick changes and apply them.</p>
-        <div className="plan-head">
-          <label htmlFor="bbYear">School year</label> <TextInput id="bbYear" size={7} className="bb-year" value={yearText} onChange={setYearText} />
-          <Button variant="primary" busy={busy === "compare" && "Reading Blackbaud and Canvas…"} onClick={compare}>Compare Canvas with Blackbaud</Button>
-        </div>
-        {busy === "compare" ? <p className="u-muted" role="status">Reading every class in Blackbaud and every course in the Canvas term. This can take a minute.</p> : null}
-      </Sheet>
-      {D.runs.length ? <Sheet title="Earlier compares">
-        <div className="u-table-wrap"><table className="class-table">
-          <thead><tr>{["When", "Year", "By", "Changes listed", "Made", ""].map((t, i) => <th key={i} scope="col">{t || <span className="visually-hidden">Actions</span>}</th>)}</tr></thead>
-          <tbody>{D.runs.map((r: any) => <tr key={r.id}>
-            <td>{when(r.at)}</td><td>{r.year}</td><td>{r.by}</td><td>{r.rows}</td><td>{r.applied}{r.failed ? ` (${r.failed} didn't work)` : ""}{r.undone ? ", undone" : ""}</td>
-            <td><Button variant="quiet" size="small" onClick={async () => { try { setPlan({ ...(await api<any>(`/api/rosters/runs/${r.id}`)), id: r.id, fresh: false }); } catch (e) { err(e); } }}>Open</Button>
-              {r.applied && !r.undone ? <Button variant="quiet" size="small" busy={busy === `undo:${r.id}` && "Undoing…"} onClick={async () => {
-                if (!(await confirm({ title: "Undo this run?", body: "Enrollments it added become inactive, ones it made inactive are switched back on, names go back and links are removed. Courses, sections and accounts it created stay in Canvas for you to delete there.", yes: "Undo the run", no: "Keep it", danger: true }))) return;
-                setBusy(`undo:${r.id}`);
-                try { let out: any; do { out = await api<any>(`/api/rosters/runs/${r.id}/undo`, {}); } while (out.left > 0); await reload(); toast("Run undone."); }
-                catch (e) { err(e); } finally { setBusy(""); }
-              }}>Undo</Button> : null}</td>
-          </tr>)}</tbody>
-        </table></div>
-      </Sheet> : null}
-      {plan ? <Plan key={`${plan.id}:${plan.at}`} plan={plan} setPlan={setPlan} /> : null}
-    </div>
+      <Steps id="rosters" label="Courses & rosters"
+        steps={[
+          { key: "compare", title: "Compare Canvas with Blackbaud", ready: plan ? true : "Compare first, or open an earlier compare.", body: <div className="u-stack">
+            <p>Reads the year's classes from Blackbaud and the courses in the Canvas terms chosen on Setup, and lists what's different. Nothing changes in Canvas until the third step.</p>
+            <div className="plan-head">
+              <label htmlFor="bbYear">School year</label> <TextInput id="bbYear" size={7} className="bb-year" value={yearText} onChange={setYearText} />
+              <Button variant="primary" busy={busy === "compare" && "Reading Blackbaud and Canvas…"} onClick={compare}>Compare Canvas with Blackbaud</Button>
+            </div>
+            {busy === "compare" ? <p className="u-muted" role="status">Reading every class in Blackbaud and every course in the Canvas term. This can take a minute.</p> : null}
+            {plan ? <p className="u-muted u-small">Open: the compare of {when(plan.at)} by {plan.by}, {plural(plan.rows.length, "change")} listed.</p> : null}
+            {D.runs.length ? <Sheet title="Earlier compares" tone="plain">
+              <div className="u-table-wrap"><table className="class-table">
+                <thead><tr>{["When", "Year", "By", "Changes listed", "Made", ""].map((t, i) => <th key={i} scope="col">{t || <span className="visually-hidden">Actions</span>}</th>)}</tr></thead>
+                <tbody>{D.runs.map((r: any) => <tr key={r.id}>
+                  <td>{when(r.at)}</td><td>{r.year}</td><td>{r.by}</td><td>{r.rows}</td><td>{r.applied}{r.failed ? ` (${r.failed} didn't work)` : ""}{r.undone ? ", undone" : ""}</td>
+                  <td><Button variant="quiet" size="small" onClick={async () => { try { open({ ...(await api<any>(`/api/rosters/runs/${r.id}`)), id: r.id, fresh: false }); } catch (e) { err(e); } }}>Open</Button>
+                    {r.applied && !r.undone ? <Button variant="quiet" size="small" busy={busy === `undo:${r.id}` && "Undoing…"} onClick={async () => {
+                      if (!(await confirm({ title: "Undo this run?", body: "Enrollments it added become inactive, ones it made inactive are switched back on, names go back and links are removed. Courses, sections and accounts it created stay in Canvas for you to delete there.", yes: "Undo the run", no: "Keep it", danger: true }))) return;
+                      setBusy(`undo:${r.id}`);
+                      try { let out: any; do { out = await api<any>(`/api/rosters/runs/${r.id}/undo`, {}); } while (out.left > 0); await reload(); toast("Run undone."); }
+                      catch (e) { err(e); } finally { setBusy(""); }
+                    }}>Undo</Button> : null}</td>
+                </tr>)}</tbody>
+              </table></div>
+            </Sheet> : null}
+          </div> },
+          { key: "choose", title: "Choose the changes", ready: pending.length || madeAny ? true : plan && !plan.rows.length ? "Canvas already matches Blackbaud." : "Tick at least one change.",
+            body: plan ? <Plan key={`${plan.id}:${plan.at}`} plan={plan} ticked={ticked} setTicked={setTicked} /> : null },
+          { key: "make", title: pending.length || !madeAny ? "Check and make the changes" : "Changes made", ready: madeAny ? true : "Make the changes first, or leave Tell teachers for later.",
+            action: pending.length ? <Button variant="primary" busy={busy === "apply" && "Making changes…"} onClick={apply}>Make {plural(pending.length, "change")} in Canvas, as you</Button> : null,
+            body: plan ? <div className="u-stack">
+              {pending.length ? <Review items={Object.entries(by).map(([k, n]) => [k, n] as [string, number])} note="Made with your Canvas sign-in. Each is recorded with this compare and can be undone from Earlier compares." /> : null}
+              {prog ? <Progress value={prog[0]} max={prog[1]} label={`${prog[0]} of ${prog[1]} made`} /> : null}
+              <MadeList plan={plan} rows={plan.rows.filter((r: any) => ticked.has(r.id) || applied[r.id])} />
+            </div> : null },
+          { key: "tell", title: "Tell teachers", body: plan ? (tells ? <Tell plan={plan} /> : <p className="u-muted">No teacher has a new course from this compare, so there's no one to tell.</p>) : null },
+        ]}
+        finish={<Button onClick={() => go("compare")}>Back to the start</Button>} />
+          </div>
+  );
+}
+
+// The changes ticked (or made) in a compare, by class, with what happened to each.
+function MadeList({ plan, rows }: { plan: any; rows: any[] }) {
+  const applied = plan.applied || {};
+  const groups: Record<string, any[]> = {};
+  rows.forEach((r: any) => { const g = r.group || (r.kind === "sync" ? "Blueprints" : "Canvas accounts"); (groups[g] = groups[g] || []).push(r); });
+  if (!rows.length) return null;
+  return (
+    <details className="bb-made" open={rows.length <= 30 || undefined}>
+      <summary>Every change, by class ({rows.length})</summary>
+      {Object.entries(groups).map(([g, rs]) => <div key={g} className="plan-group"><div className="group-head"><h3>{g}</h3></div>
+        <ul className="plan-rows">{rs.map((r: any) => { const a = applied[r.id]; return <li key={r.id}><label><span className="no-box" aria-hidden="true" />
+          <span className={`kind k-${r.kind}`}>{KINDS[r.kind]}</span><span>{r.label}{a ? <span className={`result ${a.ok ? "ok" : "fail"}`}>{a.ok ? `  ✓ done${a.existed ? " (it was already there)" : ""}` : `  ✕ ${a.message}`}</span> : null}</span>
+        </label></li>; })}</ul></div>)}
+    </details>
   );
 }
 
@@ -396,19 +467,14 @@ const PROBLEM_KINDS: [string, string, RegExp][] = [
   ["other", "Other", /./],
 ];
 
-function Plan({ plan, setPlan }: { plan: any; setPlan: (p: any) => void }) {
-  const confirm = useConfirm();
-  const reload = useReload();
+function Plan({ plan, ticked, setTicked }: { plan: any; ticked: Set<string>; setTicked: (s: Set<string>) => void }) {
   const applied = plan.applied || {};
   const done = (r: any) => !!applied[r.id]?.ok;
-  const [ticked, setTicked] = useState<Set<string>>(() => new Set(plan.fresh ? plan.rows.filter((r: any) => r.default).map((r: any) => r.id) : []));
   const [kind, setKind] = useState("");
   const [q, setQ] = useState("");
   const [state, setState] = useState("");
   const [newOnly, setNewOnly] = useState(false);
   const [folded, setFolded] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [prog, setProg] = useState<[number, number] | null>(null);
   const stateOf = (r: any) => { const a = applied[r.id]; return a ? (a.ok ? "done" : "failed") : ticked.has(r.id) ? "ticked" : "unticked"; };
   const shows = (r: any) => (!kind || r.kind === kind) && (!newOnly || r.new) && (!state || (state === "todo" ? stateOf(r) !== "done" : stateOf(r) === state))
     && (!q || `${r.label} ${r.group || ""} ${r.name || ""}`.toLowerCase().includes(q.toLowerCase()));
@@ -422,25 +488,6 @@ function Plan({ plan, setPlan }: { plan: any; setPlan: (p: any) => void }) {
   const newCount = plan.rows.filter((r: any) => r.new).length;
   const tick = (ids: string[], on: boolean) => { const s = new Set(ticked); ids.forEach((id) => (on ? s.add(id) : s.delete(id))); setTicked(s); };
   const fold = (g: string, on: boolean) => { const s = new Set(folded); on ? s.add(g) : s.delete(g); setFolded(s); };
-  const apply = async () => {
-    const chosen = pending;
-    const by: Record<string, number> = {};
-    chosen.forEach((r: any) => { by[KINDS[r.kind]] = (by[KINDS[r.kind]] || 0) + 1; });
-    if (!(await confirm({ title: `Make ${plural(chosen.length, "change")} in Canvas, as you?`, body: <><ul className="bb-confirm">{Object.entries(by).map(([k, n]) => <li key={k}>{k}: {n}</li>)}</ul><p>Each is recorded with this compare and can be undone.</p></>, yes: "Make the changes", no: "Not now" }))) return;
-    setBusy(true);
-    try {
-      let out: any;
-      do {
-        out = await api<any>(`/api/rosters/runs/${plan.id}/apply`, { rows: chosen.map((r: any) => r.id) });
-        setPlan({ ...plan, applied: out.applied });
-        setProg([chosen.filter((r: any) => out.applied[r.id]).length, chosen.length]);
-      } while (out.left > 0);
-      const made = chosen.filter((r: any) => out.applied[r.id]?.ok).length;
-      const failed = chosen.filter((r: any) => out.applied[r.id] && !out.applied[r.id].ok).length;
-      toast(`${made} made${failed ? `; ${failed} didn't work (marked ✕, with Canvas's reason).` : "."}`, { kind: failed ? "error" : undefined });
-      await reload();
-    } catch (e) { err(e); } finally { setBusy(false); setProg(null); }
-  };
   const SID: Record<string, string> = { host_id: "Blackbaud host IDs", user_id: "Blackbaud user IDs", student_id: "Blackbaud student IDs" };
   return (
     <>
@@ -492,14 +539,9 @@ function Plan({ plan, setPlan }: { plan: any; setPlan: (p: any) => void }) {
               </div>
             );
           }) : <p className="empty">No changes match these filters. <Button variant="quiet" onClick={() => { setKind(""); setQ(""); setState(""); setNewOnly(false); }}>Show everything</Button></p>}
-          <div className="apply-bar">
-            <Button variant="primary" disabled={!pending.length} busy={busy && "Making changes…"} onClick={apply}>{pending.length ? `Make ${plural(pending.length, "change")} in Canvas` : "Tick the changes to make"}</Button>
-            {hidden ? <span className="ticked-note">{plural(hidden, "ticked change")} {hidden === 1 ? "isn't" : "aren't"} shown by these filters but will be made too.</span> : null}
-            {prog ? <Progress value={prog[0]} max={prog[1]} label={`${prog[0]} of ${prog[1]} made`} /> : null}
-          </div>
+          {hidden ? <p className="ticked-note">{plural(hidden, "ticked change")} {hidden === 1 ? "isn't" : "aren't"} shown by these filters but will be made too.</p> : null}
         </>}
       </Sheet>
-      <Tell plan={plan} />
       <Problems all={plan.problems || []} />
       <Classes plan={plan} />
     </>
@@ -570,6 +612,7 @@ function Classes({ plan }: { plan: any }) {
   return (
     <Sheet title={`Classes (${classes.length})`} hint="Each Blackbaud class and its Canvas section. To pair a class with an existing section by hand, or have it get a new one, choose here and compare again.">
       <DataTable id="bb-classes" rows={rows} rowKey={(c: any) => String(c.lead)} noun={["class", "classes"]} findLabel="Find a class or teacher"
+        group={{ of: (c: any) => ({ new: "Not in Canvas yet", suggested: "With a suggested section", linked: "Linked to a Canvas section" } as Record<string, string>)[stateOf(c)], order: ["Not in Canvas yet", "With a suggested section", "Linked to a Canvas section"] }}
         findText={(c: any) => `${c.course} ${c.label} ${(c.teachers || []).join(" ")}`}
         tools={<Select aria-label="Show classes that are" auto value={show} onChange={setShow} options={[["", "Every class"], ["linked", `Linked to a Canvas section (${n.linked})`], ["suggested", `With a suggested section (${n.suggested})`], ["new", `Not in Canvas yet (${n.new})`]]} />}
         columns={[

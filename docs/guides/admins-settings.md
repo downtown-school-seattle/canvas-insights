@@ -8,14 +8,25 @@ There are no Save buttons: a switch or choice saves as soon as you make it,
 typing saves once you move on from that part of the page, and the line at
 the bottom of each part says what was saved (or what to fix).
 
-**Setting Insights up?** **Settings → Insights admins** opens with
+**Setting Insights up?** **Settings → Getting started and admins** opens with
 **Getting started**: the steps in order (your school's name and time zone,
 logo and color, admins, which parts you use, who runs each part,
-departments, messages, Blackbaud, and the setup check). Each step links to
-where it's done and ticks itself off once it is; the two that are only
-choices to look over have **Mark done**. Until every step is done, Home shows
+departments, messages, Blackbaud, and the setup check). **Start** (or
+**Carry on**) opens the first step that isn't done, with a bar at the foot of
+the page saying which step you're on, **Mark done** for the two that are only
+choices to look over, and **Next** to open the next step's page. Each step
+ticks itself off once it's done; **Stop here** puts the bar away. Until every step is done, Home shows
 Insights admins **Finish setting up Insights** (or choose **Hide it from
 Home**).
+
+The Insights admins' settings are pages of their own, listed under
+**Insights** on the left: **Getting started and admins** (with the setup
+check and who the Insights admins are), **Your school** (name, time zone,
+dates on the year ribbon, logo and color, the new look), **What Insights
+does** (which parts are on, Docket, student records), **Messages and links**
+(messages and emails, Slack, links to pages), **Who handles what** (attendance
+alerts, Canvas tools, arrivals and exits), **Former students**, and
+**Everything that changed**.
 
 **Your logo and color.** Under **Logo and color**, upload a logo (PNG,
 JPEG, WebP or SVG, under 700 KB) or give its web address and choose **Use

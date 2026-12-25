@@ -34,7 +34,7 @@ DONE = "runbook_done"
 NOTIFIED = ("app_meta", "runbook_notified")
 
 STARTER = [
-    (8, 15, "Mark the year's breaks, exam weeks and events on the year ribbon", "/settings/admins/sec-dates-on-the-year-ribbon"),
+    (8, 15, "Mark the year's breaks, exam weeks and events on the year ribbon", "/settings/school/sec-dates-on-the-year-ribbon"),
     (8, 20, "Check Canvas's courses and class lists against Blackbaud", "/blackbaud"),
     (8, 20, "Copy last year's content into the new courses", "/rollover"),
     (8, 25, "Set the course setup checklist and remind teachers", "/course-setup"),
@@ -48,7 +48,7 @@ STARTER = [
     (4, 15, "Open course evaluations", "/evals"),
     (5, 15, "Run the graduation audit", "/records"),
     (6, 10, "Run the gradebook check before end-of-year grades", "/support/reports"),
-    (6, 20, "Download and clear former students' records", "/settings/admins/former"),
+    (6, 20, "Download and clear former students' records", "/settings/former"),
 ]
 
 

@@ -82,13 +82,13 @@ function Home({ base }: { base: any }) {
     <>
       <Head kicker={base.school || "Course evaluations"} title="Course evaluations" />
       {makeup.length ? (
-        <Sheet title="Missed in class: finish these" hint={`These closed before you answered. You can still answer each one once, by the end of ${lastDay(makeup[0].closes_at)}.`}>
+        <Sheet tone="ask" title="Missed in class: finish these" hint={`These closed before you answered. You can still answer each one once, by the end of ${lastDay(makeup[0].closes_at)}.`}>
           <ul className="evals-open">{makeup.map((w: any) => <li key={w.window}><div><strong>{w.course}</strong> <span className="u-muted">{w.teacher}</span></div>
             <span className="u-muted">By {lastDay(w.closes_at)}</span><Link className="u-btn primary" to={`/evals/answer/${w.window}`}>Evaluate</Link></li>)}</ul>
         </Sheet>
       ) : null}
       {inClass.length ? (
-        <Sheet title="Open for you now">
+        <Sheet tone="ask" title="Open for you now">
           <ul className="evals-open">{inClass.map((w: any) => <li key={w.window}><div><strong>{w.course}</strong> <span className="u-muted">{w.teacher}</span></div>
             <span className="u-muted">Open until {when(w.closes_at)}</span><Link className="u-btn primary" to={`/evals/answer/${w.window}`}>Evaluate</Link></li>)}</ul>
         </Sheet>

@@ -237,7 +237,7 @@ function Changes() {
         ready.length ? { key: "r", title: "Make in Blackbaud", sub: "every approval is in; mark each done here after, and Courses & rosters picks it up in Canvas at its next compare", body: <ChangeRows list={ready} who="registrar" /> } : null,
       ].filter(Boolean) as any} />
       <FullHeading>Everything else</FullHeading>
-      {ch.registrar && open.length ? <Sheet title="Still waiting for approvals" flush><ChangeRows list={open} who="registrar" /></Sheet> : null}
+      {ch.registrar && open.length ? <Sheet tone="ask" title="Still waiting for approvals" flush><ChangeRows list={open} who="registrar" /></Sheet> : null}
       {finished.length ? <Sheet title="Finished in the last two weeks" flush><ChangeRows list={finished} who="registrar" /></Sheet> : null}
       {!open.length && !finished.length ? <p className="u-muted">Nothing else right now.</p> : null}
     </>

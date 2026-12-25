@@ -48,8 +48,7 @@ gcloud run services update canvas-insights --region REGION --project PROJECT \
 
 ### 2. Turn it on
 
-First check that your **Insights admins** are named, under **Settings →
-Insights admins** (or `INSIGHTS_ADMINS`): they're Docket's admins, and nobody
+First check that your **Insights admins** are named, under **Settings → Getting started and admins** (or `INSIGHTS_ADMINS`): they're Docket's admins, and nobody
 else is, however many people have an admin role in Canvas. With nobody named,
 nobody can make teams.
 
@@ -90,8 +89,7 @@ Check with one person who doesn't teach.
 
 Both come from Insights, with nothing more to set up:
 
-- **Slack:** once Insights is connected to Slack (**Settings → Insights
-  admins → Slack**), Docket sends people direct messages. To post new and
+- **Slack:** once Insights is connected to Slack (**Settings → Messages and links → Slack**), Docket sends people direct messages. To post new and
   finished tasks in a team's channel, name the channel on the team and invite
   the Insights app to it in Slack (`/invite @Insights`).
 - **Email:** goes out the way Insights' own emails do, once the
@@ -256,7 +254,7 @@ given tasks.
 ## How it looks
 
 Docket wears the same look as the rest of Insights, with nothing to set up:
-the school's colors and logo (**Settings → Insights admins → Logo and
+the school's colors and logo (**Settings → Your school → Logo and
 color**), Insights' typefaces, and each person's own choice of light or dark
 and text size (**Your settings**). Changing light or dark in Docket changes
 it across Insights too. Emails from Docket carry the school's logo and color.

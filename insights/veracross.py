@@ -1,5 +1,5 @@
 """Veracross, read-only: the school's records for schools that use Veracross
-instead of Blackbaud (chosen in Settings → Insights admins → Student records).
+instead of Blackbaud (chosen in Settings → What Insights does → Student records).
 
 Talks to Veracross API v3 (https://api-docs.veracross.com):
 

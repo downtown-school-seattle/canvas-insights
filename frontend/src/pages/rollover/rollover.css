@@ -9,3 +9,6 @@
 .rv-choice.on { border-color: var(--ink-line); background: var(--ink-wash); }
 .rv-choice input { margin-top: 3px; accent-color: var(--ink); }
 @media (max-width: 640px) { .rv-cards { grid-template-columns: minmax(0, 1fr); } }
+.rv-review { margin: 0; padding: 0; list-style: none; columns: 2 320px; column-gap: 28px; }
+.rv-review li { break-inside: avoid; padding: 4px 0; }
+.rv-review .u-muted { display: block; font-size: var(--fs-sm); }

@@ -8,11 +8,16 @@ import { useId, useState } from "react";
 import { api } from "../../lib/api";
 import { Button, Loading, Notice, plural } from "../../ui/basics";
 import { useConfirm } from "../../ui/overlay";
+import { Review, Steps, useStep } from "../../ui/steps";
+import { walkHref } from "../../shell/setupWalk";
 import { toast } from "../../ui/toast";
 import { AutoSave, PeopleBlock, Section, Text, Tick, useMerge } from "./kit";
 import { StudentRecords } from "./Records";
 
-export function AdminsArea({ area }: { area: any }) {
+/** The Insights admins' settings, as pages of their own: the admins and setup, the school, what Insights does,
+    messages and links, and who handles what. Former students and the full history are pages of their own too. */
+export type AdminPart = "admins" | "school" | "features" | "messages" | "access";
+export function AdminsArea({ area, part }: { area: any; part: AdminPart }) {
   const f = area.fields;
   const [off, setOff] = useState<string[]>(f.features_off ? f.features_off.value : []);
   const [msgs, setMsgs] = useState({ student_messages: f.student_messages ? f.student_messages.value : false,
@@ -21,7 +26,18 @@ export function AdminsArea({ area }: { area: any }) {
   const [docket, setDocket] = useState(f.docket_on ? !!f.docket_on.value : false);
   const [link, setLink] = useState(f.canvas_link ? f.canvas_link.value || "" : "");
   const owners = area.owners || [];
-  return (
+  if (part === "school") return (
+    <>
+      <AboutSchool area={area} />
+      <YearMarks area={area} />
+      <SchoolLook area={area} />
+      <Section title="The new look" hint="Pages rebuilt to keep themselves current and open details in a side panel without leaving the list. Each person can still choose the classic look on Your settings; this sets what everyone else sees.">
+        <Tick checked={look} onChange={setLook}>Use the new look where a page has one</Tick>
+        <AutoSave area={area.key} values={{ new_look: look }} />
+      </Section>
+    </>
+  );
+  if (part === "features") return (
     <>
       <Section title="What Insights does here" hint="Switch off anything your school doesn't use: it leaves the menu, and its pages and data stay put until it's switched back on.">
         <div className="checks feature-checks">{(area.features || []).map((x: any) => <Tick key={x.key} checked={!off.includes(x.key)}
@@ -34,15 +50,11 @@ export function AdminsArea({ area }: { area: any }) {
         {docket && area.docket_ready === false && <Notice tone="warn">Docket needs its database first. In Cloud Shell, run <code>python3 scripts/setup.py docket</code> (docs/DOCKET.md).</Notice>}
         <AutoSave area={area.key} values={{ docket_on: docket }} />
       </Section>
-      <SetupCheck />
       <StudentRecords area={area} />
-      <AboutSchool area={area} />
-      <YearMarks area={area} />
-      <SchoolLook area={area} />
-      <Section title="The new look" hint="Pages rebuilt to keep themselves current and open details in a side panel without leaving the list. Each person can still choose the classic look on Your settings; this sets what everyone else sees.">
-        <Tick checked={look} onChange={setLook}>Use the new look where a page has one</Tick>
-        <AutoSave area={area.key} values={{ new_look: look }} />
-      </Section>
+    </>
+  );
+  if (part === "messages") return (
+    <>
       <Section title="Messages and emails" hint="Teachers and advisors get an email when something needs them (once the notices job is set up, and once they've opened Insights), otherwise a Canvas message. Students get Canvas messages. There's also a summary email from the nightly job.">
         <Tick checked={msgs.student_messages} onChange={(v) => setMsgs({ ...msgs, student_messages: v })}>Send messages and calendar invites to students</Tick>
         <p className="hint">Leave this off until you roll Insights out to students. Teachers' decisions still show on students' pages; students just aren't messaged or invited.</p>
@@ -62,10 +74,18 @@ export function AdminsArea({ area }: { area: any }) {
           value={link} onChange={(v) => setLink(v.trim())} />
         <AutoSave area={area.key} values={{ canvas_link: link }} />
       </Section>
-      <Former />
+    </>
+  );
+  if (part === "access") return (
+    <>
       <PeopleBlock k="attendance" title="Attendance alerts" hint="The people who watch class attendance (often the dean of students, counselors and student support): they see every student's absences and tardies in each class, set the lines on Class attendance, and hear when a student reaches one. Advisors always hear about their own advisees. Insights admins can too." current={area.attendance || []} />
       <PeopleBlock k="canvas_tools" title="Canvas tools" hint="The people who give teachers access to earlier courses and run the Canvas check-up (often whoever looks after Canvas). Their changes in Canvas need a Canvas admin role. Insights admins, and the Courses & rosters people, can too." current={area.canvas_tools || []} />
       <PeopleBlock k="transitions" title="Arrivals and exits" hint="The people who handle students joining or leaving partway through the year (often the registrar and the academic dean): they start a checklist for each student on Arrivals & exits. Making Canvas changes from it also needs a Canvas admin role. Insights admins can too." current={area.transitions || []} />
+    </>
+  );
+  return (
+    <>
+      <SetupCheck />
       {owners.length ? <Section title="Always admins" hint="Set when Insights was deployed, so they can't be removed here."><ul className="plain">{owners.map((o: any) => <li key={o.id || o.name}>{o.name}</li>)}</ul></Section> : null}
     </>
   );
@@ -210,11 +230,12 @@ export function GettingStarted() {
   };
   return (
     <section className="sheet pad getting-started" id="start">
-      <div className="gs-head">{head}<span className="muted">{out.done} of {out.of} done{out.done >= out.of ? ". Insights is set up." : ""}</span></div>
+      <div className="gs-head">{head}<span className="muted">{out.done} of {out.of} done{out.done >= out.of ? ". Insights is set up." : ""}</span>
+        {out.done < out.of ? (() => { const st = out.steps.find((x: any) => !x.done); return <a className="u-btn primary gs-go" href={walkHref(st.href, st.key)}>{out.done ? "Carry on" : "Start"}: {st.title}</a>; })() : null}</div>
       <div className="gs-bar" role="img" aria-label={`${out.done} of ${out.of} steps done`}><span style={{ width: `${Math.round((100 * out.done) / Math.max(1, out.of))}%` }} /></div>
       <ol className="gs-steps">{out.steps.map((st: any) => <li key={st.key} className={st.done ? "done" : ""}>
         <span className="gs-tick" aria-hidden="true">{st.done ? "✓" : ""}</span>
-        <div><a href={st.href}>{st.title}</a>{st.optional ? <span className="gs-opt">Optional</span> : null}
+        <div><a href={walkHref(st.href, st.key)}>{st.title}</a>{st.optional ? <span className="gs-opt">Optional</span> : null}
           <span className="visually-hidden">{st.done ? " (done)" : " (not done yet)"}</span>
           <p className="hint">{st.detail}</p>
           {st.mark ? <Button variant="quiet" size="small" onClick={() => mark({ key: st.key, done: !st.done })}>{st.done ? "Not done yet" : "Mark done"}</Button> : null}</div>
@@ -226,16 +247,18 @@ export function GettingStarted() {
 }
 
 // Former students: graduated or left. Download what Insights keeps, then delete it for good.
+const holds = (s: any) => Object.entries<number>(s.holds).filter(([, n]) => n).map(([k, n]) => (["planner", "counseling", "attendance"].includes(k) ? HOLDS[k] : `${n} ${HOLDS[k]}`)).join(", ") || "Nothing else";
 const HOLDS: Record<string, string> = { planner: "4-year plan", requests: "requests", recovery: "recovery plans", eap: "support plans", counseling: "counseling records",
   attendance: "attendance counts", transitions: "arrival or exit checklists", changes: "schedule changes", disclosures: "AI disclosures", personal: "notifications and settings" };
 
-function Former() {
+export function Former() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const q = useQuery<any>({ queryKey: ["/api/cleanup/former"] });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [parts, setParts] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState("");
+  const [, go] = useStep("former");
   const head = <h2 className="sheet-h">Former students</h2>;
   if (q.isPending) return <section className="sheet pad" id="former">{head}<Loading /></section>;
   if (q.error) return <section className="sheet pad" id="former">{head}<Notice tone="error">{(q.error as Error).message}</Notice></section>;
@@ -257,40 +280,53 @@ function Former() {
     const what = [...chosenParts].map((k) => d.parts[k].split(" (")[0].toLowerCase()).join(", ");
     if (!(await confirm({ title: `Delete ${what} for ${plural(picked.size, "student")} for good?`, body: "This can't be undone. Download their records first if the school needs to keep them.", yes: "Delete for good", no: "Keep them", danger: true }))) return;
     setBusy("delete");
-    try { const n = picked.size; const out = await api<any>("/api/cleanup/former/delete", { ids: [...picked], parts: [...chosenParts], confirm: true }); setD(out); setPicked(new Set()); toast(`Deleted ${plural(out.deleted, "record")} for ${plural(n, "student")}.`); }
+    try { const n = picked.size; const out = await api<any>("/api/cleanup/former/delete", { ids: [...picked], parts: [...chosenParts], confirm: true }); setD(out); setPicked(new Set()); toast(`Deleted ${plural(out.deleted, "record")} for ${plural(n, "student")}.`); go(null); }
     catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(""); }
   };
+  const list = d.students.filter((s: any) => picked.has(s.id));
+  const partNames = [...chosenParts].map((k) => d.parts[k]);
   return (
     <section className="sheet pad" id="former">
       {head}
       <p className="hint">Students who've graduated or aren't in any active course, from the 4-year planner's last read of Canvas{d.read_at ? ` (${new Date(d.read_at).toLocaleDateString()})` : ""}. Read every student from Canvas on the 4-year planner first if it's been a while. Between terms, when nobody is in a course, only graduates are listed.</p>
       <StillCurrent setD={setD} />
-      {!d.students.length ? <p className="empty">No former students with records in Insights.</p> : <>
-        <div className="table-wrap former-table"><table>
-          <thead><tr><th className="pick-cell"><input type="checkbox" aria-label="Select every former student" data-filter="" checked={d.students.every((s: any) => picked.has(s.id))}
-            onChange={(e) => setPicked(e.target.checked ? new Set(d.students.map((s: any) => s.id)) : new Set())} /></th><th>Student</th><th>Why</th><th>Insights still keeps</th></tr></thead>
-          <tbody>{d.students.map((s: any) => <tr key={s.id}>
-            <td className="pick-cell"><input type="checkbox" aria-label={`Select ${s.name}`} data-filter="" checked={picked.has(s.id)} onChange={(e) => { const x = new Set(picked); e.target.checked ? x.add(s.id) : x.delete(s.id); setPicked(x); }} /></td>
-            <th scope="row">{s.name}<span className="muted small block">{s.email || ""}</span></th>
-            <td>{s.why}{s.marked ? <Button variant="quiet" size="small" onClick={async () => {
-              try { setD(await api<any>("/api/cleanup/left", { id: s.id, undo: true })); const x = new Set(picked); x.delete(s.id); setPicked(x); toast(`${s.name} is current again.`); } catch (e) { toast((e as Error).message, { kind: "error" }); }
-            }}>Undo</Button> : null}</td>
-            <td className="small">{Object.entries<number>(s.holds).filter(([, n]) => n).map(([k, n]) => (["planner", "counseling", "attendance"].includes(k) ? HOLDS[k] : `${n} ${HOLDS[k]}`)).join(", ") || "Nothing else"}</td>
-          </tr>)}</tbody>
-        </table></div>
-        <div className="row wrap bulk-advisees">
-          <span className="picked">{picked.size ? `${plural(picked.size, "student")} selected` : "Tick students to download or delete their records."}</span>
-          {years.length > 1 ? <select aria-label="Select a class" data-filter="" value="" onChange={(e) => { if (!e.target.value) return; const x = new Set(picked); d.students.filter((s: any) => String(s.class_of) === e.target.value).forEach((s: any) => x.add(s.id)); setPicked(x); }}>
-            <option value="">Select a class…</option>{years.map((y) => <option key={y} value={String(y)}>Class of {y}</option>)}</select> : null}
-        </div>
-        <fieldset className="field"><legend>What to delete</legend><div className="checks stacked">{Object.entries<string>(d.parts).map(([k, l]) => <label key={k} className="check">
-          <input type="checkbox" data-filter="" checked={chosenParts.has(k)} onChange={(e) => { const x = new Set(chosenParts); e.target.checked ? x.add(k) : x.delete(k); setParts(x); }} /> {l}</label>)}</div>
-          <p className="hint">College counseling is left unticked so past classes stay in Results by college. Deleting the 4-year plan also deletes class attendance, arrivals and exits, schedule changes, AI disclosures, and their notifications and settings, since the student then leaves this list. Course evaluation answers are anonymous and aren't affected.</p></fieldset>
-        <div className="form-foot">
-          <Button disabled={!picked.size} busy={busy === "download" && "Getting their records…"} onClick={download}>Download their records</Button>
-          <Button variant="danger" disabled={!picked.size || !chosenParts.size} busy={busy === "delete" && "Deleting…"} onClick={remove}>Delete for good</Button>
-        </div>
-      </>}
+      {!d.students.length ? <p className="empty">No former students with records in Insights.</p> : (
+        <Steps id="former" label="Clear former students' records"
+          steps={[
+            { key: "who", title: "Choose the students", ready: picked.size ? true : "Tick at least one student.", body: <>
+              <div className="row wrap bulk-advisees">
+                <span className="picked">{picked.size ? `${plural(picked.size, "student")} selected` : "Tick the students whose records to download and delete."}</span>
+                {years.length > 1 ? <select aria-label="Select a class" data-filter="" value="" onChange={(e) => { if (!e.target.value) return; const x = new Set(picked); d.students.filter((s: any) => String(s.class_of) === e.target.value).forEach((s: any) => x.add(s.id)); setPicked(x); }}>
+                  <option value="">Select a class…</option>{years.map((y) => <option key={y} value={String(y)}>Class of {y}</option>)}</select> : null}
+              </div>
+              <div className="table-wrap former-table"><table>
+                <thead><tr><th className="pick-cell"><input type="checkbox" aria-label="Select every former student" data-filter="" checked={d.students.every((s: any) => picked.has(s.id))}
+                  onChange={(e) => setPicked(e.target.checked ? new Set(d.students.map((s: any) => s.id)) : new Set())} /></th><th>Student</th><th>Why</th><th>Insights still keeps</th></tr></thead>
+                <tbody>{d.students.map((s: any) => <tr key={s.id}>
+                  <td className="pick-cell"><input type="checkbox" aria-label={`Select ${s.name}`} data-filter="" checked={picked.has(s.id)} onChange={(e) => { const x = new Set(picked); e.target.checked ? x.add(s.id) : x.delete(s.id); setPicked(x); }} /></td>
+                  <th scope="row">{s.name}<span className="muted small block">{s.email || ""}</span></th>
+                  <td>{s.why}{s.marked ? <Button variant="quiet" size="small" onClick={async () => {
+                    try { setD(await api<any>("/api/cleanup/left", { id: s.id, undo: true })); const x = new Set(picked); x.delete(s.id); setPicked(x); toast(`${s.name} is current again.`); } catch (e) { toast((e as Error).message, { kind: "error" }); }
+                  }}>Undo</Button> : null}</td>
+                  <td className="small">{holds(s)}</td>
+                </tr>)}</tbody>
+              </table></div>
+            </> },
+            { key: "what", title: "Choose what to delete", ready: chosenParts.size ? true : "Tick at least one kind of record.", body:
+              <fieldset className="field"><legend className="visually-hidden">What to delete</legend><div className="checks stacked">{Object.entries<string>(d.parts).map(([k, l]) => <label key={k} className="check">
+                <input type="checkbox" data-filter="" checked={chosenParts.has(k)} onChange={(e) => { const x = new Set(chosenParts); e.target.checked ? x.add(k) : x.delete(k); setParts(x); }} /> {l}</label>)}</div>
+                <p className="hint">College counseling is left unticked so past classes stay in Results by college. Deleting the 4-year plan also deletes class attendance, arrivals and exits, schedule changes, AI disclosures, and their notifications and settings, since the student then leaves this list. Course evaluation answers are anonymous and aren't affected.</p></fieldset> },
+            { key: "delete", title: "Download, then delete", body: <div className="u-stack">
+              <Review items={[["Students", list.length], ...partNames.map((n) => [`Delete: ${n}`] as [string])]}
+                note="Deleting can't be undone. Download their records first if the school needs to keep them: one file, kept on your computer." />
+              <p className="small">{list.map((s: any) => s.name).join(", ")}</p>
+            </div>, },
+          ]}
+          finish={<>
+            <Button busy={busy === "download" && "Getting their records…"} onClick={download}>Download their records</Button>
+            <Button variant="danger" busy={busy === "delete" && "Deleting…"} onClick={remove}>Delete for good</Button>
+          </>} />
+      )}
     </section>
   );
 }

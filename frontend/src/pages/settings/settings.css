@@ -50,3 +50,7 @@
 @media (max-width: 600px) { .wx-word-row { grid-template-columns: minmax(0, 1fr) auto; } .wx-word-row > input:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
 .tick-text { min-width: 0; }
 .tick-hint { display: block; margin-top: 2px; }
+/* The save line reaches the card's edges only inside a card; on its own it keeps to the column. */
+.settings .save-bar:not(.sheet.pad > .save-bar) { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+/* Everything that changed, open on its own page: the find box is full width so its hint shows. */
+.settings details.history input[type="search"] { width: 100%; max-width: 480px; }

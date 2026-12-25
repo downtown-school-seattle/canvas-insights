@@ -62,6 +62,19 @@ html[data-theme="dark"][data-look="new"] .u-nav { box-shadow: none; }
 [data-look="new"] .u-sheet.plain > .u-sheet-hint { margin-left: 0; margin-right: 0; }
 [data-look="new"] .u-sheet.plain > .u-sheet-body { padding-left: 0; padding-right: 0; }
 [data-look="new"] .u-sheet.plain > .u-sheet-foot { padding-left: 0; padding-right: 0; border-top: 0; }
+/* Setup: how something works rather than the work itself (a page's choices, a check to run first). A sunken
+   well with no border, so it sits behind the work and the fields in it stand out white. */
+:root { --well: color-mix(in srgb, var(--paper-deep) 70%, var(--paper)); --well-line: color-mix(in srgb, var(--paper-deep) 60%, var(--rule)); }
+html[data-theme="dark"] { --well: color-mix(in srgb, var(--paper) 82%, #000); --well-line: var(--rule); }
+@media (prefers-color-scheme: dark) { html[data-theme="system"] { --well: color-mix(in srgb, var(--paper) 82%, #000); --well-line: var(--rule); } }
+[data-look="new"] .u-sheet.setup { background: var(--well); border-color: var(--well-line); box-shadow: none; }
+[data-look="new"] .u-sheet.setup > .u-sheet-h { font: 600 var(--fs-md)/1.3 var(--sans); color: var(--graphite-soft); }
+[data-look="new"] .u-sheet.setup > .u-sheet-foot { border-top-color: var(--well-line); }
+/* Group bands in a long list: where each group starts, and how many are in it. */
+.u-table tbody tr.u-group > th { padding: 7px 12px; background: var(--well); color: var(--graphite-soft); font-size: var(--fs-sm); font-weight: 600; text-align: left;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.u-table tbody tr.u-group:first-child > th { border-top: 0; }
+.u-table tbody tr.u-group .u-group-n { margin-left: 6px; font-weight: 400; color: var(--pencil); }
 /* The classic pages' reference sections inside the new look get the same quiet treatment. */
 [data-look="new"] :is(details.history, details.earlier-wrap, details.advanced, .sheet.history) {
   background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; box-shadow: none; padding-left: 0; padding-right: 0; margin-top: 24px;

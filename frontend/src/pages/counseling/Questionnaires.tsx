@@ -144,7 +144,7 @@ export function Responses({ base, id }: { base: any; id: string }) {
         actions={<Link className="u-btn" to={`/counseling/form/${f.id}/edit`}>Edit</Link>} />
       <p className="cc-back"><Link to="/counseling/forms">← Questionnaires</Link></p>
       <div className="u-stack">
-        <Sheet title="Not done yet">
+        <Sheet tone="ask" title="Not done yet">
           <div className="u-stack">
             {d.waiting.length ? <p className="u-small">{d.waiting.map((w: any) => w.name + (w.started ? " (started)" : "")).join(", ")}</p> : <p className="u-muted">Everyone has answered.</p>}
             <div className="u-row">

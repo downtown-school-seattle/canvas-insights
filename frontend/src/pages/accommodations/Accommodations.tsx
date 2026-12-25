@@ -99,7 +99,7 @@ function Manage({ d }: { d: any }) {
               <td>{p.classes.map((c: any, i: number) => <span key={i} className={`ac-pill s-${c.state}`}>{c.name}: {c.state === "read" ? "read" : c.state === "changed" ? "changed" : "to read"}</span>)}</td></tr>)}</tbody></table>
             : <Empty title="No classes to read">No current class has a student with one of the chosen accommodations.</Empty>}
         </Sheet> : null}
-      <Sheet title="Which tags are accommodations" hint="Canvas differentiation tags from the last read of Student support. Choose the ones teachers should read at the start of term; the rest stay out of it.">
+      <Sheet tone="setup" title="Which tags are accommodations" hint="Canvas differentiation tags from the last read of Student support. Choose the ones teachers should read at the start of term; the rest stay out of it.">
         {d.tags.length ? <>
           {d.tags.length > 12 ? <TextInput aria-label="Find a tag" placeholder="Find a tag" value={find} onChange={setFind} className="ac-find" /> : null}
           <div className="ac-tags-pick">{shown.map((t: any) => <label key={t.key} className="check"><input type="checkbox" checked={chosen.includes(t.key)}

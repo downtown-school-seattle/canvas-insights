@@ -55,7 +55,7 @@ sub-account first.
 ## Check it and set your school's choices
 
 Open **Insights** from Canvas's left-hand menu as a Canvas admin, then
-**Settings → Insights admins → Run the setup check**. Each line says
+**Settings → Getting started and admins → Run the setup check**. Each line says
 whether it's working and how to fix it if not.
 
 On the same Settings page, set your school's name and time zone, then work

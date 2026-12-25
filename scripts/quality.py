@@ -174,10 +174,18 @@ DOCKET = ["/docket/my-tasks", "/docket/inbox", "/docket/ask", "/docket/ask?tab=m
           "/docket/search?q=wifi", "/docket/projects/new"]
 
 
+# Steps that open without anything chosen first (later ones need choices made on the way).
+STEPS = {"/rollover": ["/rollover?copy.step=pick", "/rollover?copy.step=check"], "/settings": ["/settings/admins?setup=look"]}
+
+
 def views(page, base: str) -> list[str]:
-    """The tabs of the page now open: other views to check."""
-    hrefs = page.evaluate("""() => [...document.querySelectorAll('#main .u-tabs a[href]')]
+    """The tabs of the page now open, and Settings' pages: other views to check."""
+    hrefs = page.evaluate("""() => [...document.querySelectorAll('#main .u-tabs a[href], #main .set-areas > .set-areas-group > ul > li > a[href]')]
         .map((a) => a.getAttribute('href')).filter((h) => h && h.startsWith('/') && !h.startsWith('/demo'))""")
+    path = "/" + page.url.split("//", 1)[-1].split("/", 1)[-1].split("?")[0]
+    for start, extra in STEPS.items():
+        if path.startswith(start) or path.startswith("/demo" + start):
+            hrefs += extra
     if page.url.split("?")[0].rstrip("/").endswith("/docket"):
         menu = page.evaluate("""() => [...document.querySelectorAll('aside a[href^="/docket/"], nav a[href^="/docket/"]')]
             .map((a) => a.getAttribute('href'))""")

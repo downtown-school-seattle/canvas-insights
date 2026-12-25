@@ -38,7 +38,7 @@ Pages that aren't supported yet say so instead of showing an error.
 
 ## What the Insights admin does
 
-1. Go to **Settings → Insights admins → Student records** and choose
+1. Go to **Settings → What Insights does → Student records** and choose
    **Veracross**.
 2. Enter the **school route**: the short name in your Veracross web address
    (`accounts.veracross.com/<route>/…`). Then enter the client ID, client

@@ -139,7 +139,7 @@ what to create: about 30 minutes, with nothing to install on your computer.
 Insights runs on Google Cloud Run with Firestore; calendar invites, the
 summary email and BigQuery dashboards are optional extras.
 
-Then, as a Canvas admin, open Insights and run **Settings → Insights admins
+Then, as a Canvas admin, open Insights and run **Settings → Getting started and admins
 → Setup check**: it tests Canvas, storage and the nightly job, and says how
 to fix anything that isn't right. Your school's choices (thresholds,
 accommodations, test times, graduation requirements, which parts you use)

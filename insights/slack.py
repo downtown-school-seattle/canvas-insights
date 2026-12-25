@@ -1,7 +1,7 @@
 """Slack: what reaches a person's notification bell can reach them in Slack too.
 
 An Insights admin connects the school's Slack workspace once (Settings →
-Insights admins → Slack) by making a small Slack app from the manifest
+Messages and links → Slack) by making a small Slack app from the manifest
 Insights gives them and pasting its bot token. The token is sealed before
 it's stored. Insights then finds each staff member in Slack by the email
 Canvas has for them and sends notices as direct messages from the app.

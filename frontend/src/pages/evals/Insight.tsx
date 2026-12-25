@@ -330,7 +330,7 @@ function Makeup({ d, term, when, refresh }: { d: any; term: string; when: (iso?:
   };
   const catchup = (until: string, done: string) => run("catchup", `/api/evals/terms/${term}/catchup`, { until }, () => done);
   if (!d.catchup_until) return (
-    <Sheet className="makeup" title="Make-up period" hint="Missed it in class? Let students answer closed courses on their own, from Insights, until a day you choose. Only students who were on the class list when it was opened, and haven't answered, can. Teachers don't have to do anything. Answers made up after you've shared a course's results join them; the teacher can't tell who answered late or when.">
+    <Sheet tone="setup" className="makeup" title="Make-up period" hint="Missed it in class? Let students answer closed courses on their own, from Insights, until a day you choose. Only students who were on the class list when it was opened, and haven't answered, can. Teachers don't have to do anything. Answers made up after you've shared a course's results join them; the teacher can't tell who answered late or when.">
       <div className="u-row"><label className="u-row u-small">Until the end of <TextInput type="date" value={day} onChange={setDay} style={{ width: 160 }} /></label>
         <Button variant="primary" busy={busy === "catchup" && "Starting…"} onClick={() => catchup(day, "Make-up period started.")}>Start make-up</Button></div>
     </Sheet>

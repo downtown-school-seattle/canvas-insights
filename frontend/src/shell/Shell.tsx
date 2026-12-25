@@ -17,6 +17,7 @@ import { YearRibbon } from "./YearRibbon";
 import { Offline, useRememberPlace, useTabIndicator } from "./motion";
 import { Find } from "./Find";
 import { GuidePanel } from "./guides";
+import { SetupWalk } from "./setupWalk";
 import { applyAccent, colourOfTheDay, surprisesOn } from "../lib/surprise";
 
 const isSpa = (href: string) => Object.values(boot().pages).some((p) => href === p || href.startsWith(p + "/"));
@@ -229,6 +230,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
       <Find open={finding} onClose={() => setFinding(false)} />
       <GuidePanel />
+      <SetupWalk />
     </div>
   );
 }

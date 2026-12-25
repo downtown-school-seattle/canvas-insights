@@ -184,7 +184,7 @@ def test_getting_started_tracks_setup_and_nudges_admins_on_home(admin, teacher, 
     keys = [s["key"] for s in out["steps"]]
     assert keys[:3] == ["about", "look", "admins"] and out["done"] < out["of"]
     about = next(s for s in out["steps"] if s["key"] == "about")
-    assert about["href"] == "/settings#admins/sec-about-your-school"
+    assert about["href"] == "/settings/school/sec-about-your-school"
     assert not next(s for s in out["steps"] if s["key"] == "messages")["done"]
     home = admin.get("/api/home").get_json()["items"]
     assert any(i["title"] == "Finish setting up Insights" for i in home)

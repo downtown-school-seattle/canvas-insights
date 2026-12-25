@@ -4,7 +4,7 @@
 // differentiation tags. Then the tags across the school, and report card
 // readiness. As the classic page (support.js).
 
-import { flagEdge, flagLevel, worst } from "../../ui/flags";
+import { flagEdge, flagLevel, worst, flagGroup, FLAG_GROUPS } from "../../ui/flags";
 import { StudentLead, Who } from "../../ui/mark";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -115,7 +115,7 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
           <datalist id="spTags">{d.tags.map((x) => <option key={x} value={x} />)}</datalist>
           {tag ? <Button variant="quiet" size="small" onClick={() => setTag("")}>Clear tag</Button> : null}
         </div>
-        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => flagEdge(s.flags)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/support/students/${encodeURIComponent(String(r.student_id))}`], staleTime: 60_000 })}
+        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => flagEdge(s.flags)} group={{ of: (s) => flagGroup(s.flags), order: FLAG_GROUPS }} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/support/students/${encodeURIComponent(String(r.student_id))}`], staleTime: 60_000 })}
           findText={(s) => `${s.name} ${s.tags.join(" ")}`} findLabel="Search students or tags" noun={["student", "students"]} empty="No students match."
           columns={[
             { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name}><Hl>{s.name}</Hl><span className="u-fine u-line">{plural(s.course_count, "course")}</span></Who> },
