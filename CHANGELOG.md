@@ -13,6 +13,12 @@ under **Unreleased**; a test checks that each one is signed.
   accounts check's Google access (naming the scope to add if it's refused), Docket's database, and the two
   Canvas reads What's expected uses. docs/SETUP.md has a short list for before the first real day.
   Upgrading: nothing to do. *(Hudson)*
+- Docket requests and approvals. A team's leads add request forms (Tech help, Facilities, Buy software)
+  on the team's new Requests tab; anyone on staff fills one in from Requests in the menu, and it becomes a
+  task in the team's project. The person who asked follows it under My requests, seeing only its status,
+  who has it and its date. Any task can ask one person to approve it, who sees just that task under To
+  approve and approves or sends it back with a reason; a waiting task can't be marked done, and a form can
+  require approval for everything sent with it. Upgrading: nothing to do. *(Hudson)*
 - What's expected cards come with next year's copy of a course (Course rollover or Courses & rosters): the
   copied assignments get last year's cards, matched by name, with the course's changed word meanings. Answers
   shared with last year's class stay behind, and a card a teacher has started is never replaced.

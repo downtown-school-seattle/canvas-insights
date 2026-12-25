@@ -20,7 +20,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from .school import audit
 
-from . import dates, filters, timeline
+from . import asks, dates, filters, timeline
 from insights.store import StoreError
 
 from . import bridge
@@ -200,6 +200,10 @@ def out_task(t: dict, names: Names, full: bool = False) -> dict:
             "watchers": names.many(t.get("watchers", [])), "created_by": names(t.get("created_by")),
             "repeated_to": t.get("repeated_to"),
             "source": {k: t["source"][k] for k in ("label", "href")} if t.get("source") else None,
+            "requested_by": names(t.get("requested_by")), "request_form": t.get("request_form") or "",
+            "approval": {"to": names(a["to"]), "asked_by": names(a.get("asked_by")), "asked_at": a.get("asked_at"),
+                         "note": a.get("note", ""), "state": a.get("state"), "decided_at": a.get("decided_at"),
+                         "reply": a.get("reply", "")} if (a := t.get("approval")) else None,
         })
     return row
 
@@ -352,7 +356,48 @@ def team(team_id):
     return reply({"team": {**out_team(t), "group": t.get("group") or ""}, "members": members,
                   "projects": [out_project(p) for p in d.projects(team_id)],
                   "can_manage": d.can_manage_team(t), "can_create": d.can_create_project(t),
-                  "known": names.many(d.assignable({"own": True}))}, names)
+                  "known": names.many(d.assignable({"own": True})),
+                  "forms": [{"id": f["id"], "name": f["name"], "intro": f.get("intro", ""), "project": f["project"],
+                             "approver": names(f.get("approver")) if d.can_manage_team(t) else None,
+                             "approval": bool(f.get("approver"))} for f in asks.team_forms(d, t)]}, names)
+
+
+@api.put("/teams/<team_id>/forms")
+def set_team_forms(team_id):
+    data, d = body(), docket()
+    asks.set_forms(d, team_id, data.get("forms"))
+    return team(team_id)
+
+
+# --- Requests and approvals ------------------------------------------------------------------
+# Only what asks.py chooses to show: the person who asked and the approver may not be able to open
+# the project, so these never send a whole task.
+
+@api.get("/requests")
+def requests_page():
+    return reply(asks.page(docket()))
+
+
+@api.post("/requests")
+def make_request():
+    data, d = body(), docket()
+    made = asks.submit(d, str(data.get("team") or ""), str(data.get("form") or ""), data.get("title"),
+                       data.get("details"), data.get("needed_by"))
+    return reply({"request": made, **asks.page(d)}, status=201)
+
+
+@api.post("/approvals/<key>")
+def decide_approval(key):
+    data, d = body(), docket()
+    asks.decide(d, key, data.get("approve") is True, data.get("reply"))
+    return reply(asks.page(d))
+
+
+@api.put("/tasks/<key>/approval")
+def ask_for_approval(key):
+    data, d = body(), docket()
+    asks.ask_approval(d, key, data.get("to"), data.get("note"))
+    return task(key)
 
 
 @api.get("/teams/<team_id>/timeline")

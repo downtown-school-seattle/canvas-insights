@@ -37,7 +37,7 @@ from datetime import date, timedelta
 from .school import audit
 from .school import GroupLookupError
 
-from . import dates
+from . import asks, dates
 from .model import (MAX_SECTIONS, doc_mentions, doc_text, rich_doc, text_doc)
 from .model import (GOAL_STATUSES, GUEST_LEVELS, LEVELS, MAX_CHECKLIST, MAX_COMMENT, MAX_LINKS, MAX_NAME, MAX_TEAM,
                     MAX_TEXT, MAX_TITLE, MAX_WAITS_ON, OWN_KEY, MAX_ASSIGNEES, MAX_SUBTASKS, assignees_of, PRIORITIES, REPEAT_LABEL, REPEATS, STATUS_LABEL,
@@ -1267,6 +1267,8 @@ class Docket:
         if not changes:
             return task
         p = task["project"]
+        if changes.get("status") == "done" and asks.can_finish(task):
+            raise Invalid(asks.can_finish(task))
         if "status" in changes:
             changes["done_at"] = now() if changes["status"] == "done" else None
         added, removed = [], []
@@ -1296,6 +1298,7 @@ class Docket:
             if field in changes:
                 self._history(after, what(changes[field]))
         audit(self.me, "changed task", task["key"], fields=sorted(k for k in changes if k != "updated"))
+        asks.tell_requester(self, task, after)
         self.hooks.on("task_changed", before=task, task=after, project=p, actor=self.me)
         for person in added:
             if person != self.me:
@@ -1630,8 +1633,8 @@ class Docket:
                     self.task(n["task_key"])
                 except NotFound:
                     continue
-            elif prefix not in allowed:
-                continue
+            elif prefix not in allowed and n.get("kind") not in asks.KINDS:
+                continue  # a request or approval notice links to Requests, which shows only what they may see
             out.append(n)
         return out
 

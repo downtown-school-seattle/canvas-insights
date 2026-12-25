@@ -128,10 +128,10 @@ console → Account → Admin roles). Without it, add people to teams in Docket.
 | Person | Can |
 | --- | --- |
 | Insights admins | Everything: make teams, see every project (even private ones), and take people off Docket. They can't see tasks that belong to no project. |
-| A team's leads | Add people to the team. |
+| A team's leads | Add people to the team, and set up its request forms. |
 | A team's members | Start projects, and change tasks in the team's open projects. |
 | A project's leads | Change its settings, choose who's on it, archive it. |
-| Other faculty and staff | See and comment on open projects. A private project doesn't exist for them. |
+| Other faculty and staff | See and comment on open projects. A private project doesn't exist for them. Ask any team for something with its request forms, and approve what they're asked to. |
 | Students, families, people outside school | Nothing. |
 
 Staff means anyone Canvas gives an admin role, or a teaching role without
@@ -149,6 +149,23 @@ subtasks, milestones, labels, repeating tasks, tasks that wait on others,
 several people on a task, comments with @mentions, files and links;
 **My tasks** and an **Inbox**; **Goals** and **Workload**; search
 (Ctrl K); **templates**; and **importing from Jira** (a CSV export).
+
+## Requests and approvals
+
+**Requests to a team.** On a team's **Requests** tab, its leads add forms such as "Tech help",
+"Facilities" or "Buy software or equipment", each sending to one of the team's projects. Anyone on staff
+can fill one in from **Requests** in the menu, whether or not they can open that project. The request
+becomes a task there, labelled *request*, with who asked in its description; the team's leads follow it and
+hear about it in their Inbox. The person who asked sees it under **My requests** with only its status, who
+has it and its date, and hears in their Inbox when it moves along. They see nothing else of the project,
+not even its comments.
+
+**Approvals.** Anyone who can change a task can ask one person at school to approve it (a field trip, a
+purchase, a letter home): **Approval → Ask someone to approve** in the task. The approver sees it under
+**Requests → To approve** with its title, description, project, dates and the note, even if they can't
+open the project, and approves it or sends it back with a reason. While it waits, the task can't be marked
+done. A request form can name an approver, so every request from it waits for their yes first. Every ask
+and decision is in the task's history and Insights' audit log.
 
 ## Templates
 
@@ -235,7 +252,7 @@ it across Insights too. Emails from Docket carry the school's logo and color.
 
 ## What it stores
 
-Teams, projects, tasks, comments, goals, the school's own templates, each person's name, email and
+Teams and their request forms, projects, tasks (with any approval on them), comments, goals, the school's own templates, each person's name, email and
 choices, and (encrypted) each person's Google permission if they connect it.
 Notification emails pass through Insights' outbox and are deleted once sent.
 
