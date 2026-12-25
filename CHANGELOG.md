@@ -16,6 +16,7 @@ under **Unreleased**; a test checks that each one is signed.
   can include your Docket due dates (tick it in Your settings). On the runbook, Make a Docket project turns
   the duties you tick into one project, with their owners and dates. Also fixed: the project, assignee,
   date and priority choices in Docket's New task window opened behind it. Shows only where Docket is on.
+  Upgrading: nothing to do. *(Hudson)*
 - Docket templates: **Create → Project from a template** starts the year's recurring work as a project,
   with sections, tasks, checklists, dependencies, milestones and dates for the chosen school year (or from
   someone's first or last day). Comes with eight: safety drills and emergency readiness, the Blackbaud
