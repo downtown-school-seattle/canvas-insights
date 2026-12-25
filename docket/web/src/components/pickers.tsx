@@ -1,7 +1,8 @@
 // The pop-up pickers Asana uses everywhere: people, due dates, labels, and one-of choices.
 import { CalendarIcon, CheckIcon, PlusIcon, UserIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { addDays, iso, parse, short } from "@/dates";
+import { addDays, iso, monthDay, parse, short } from "@/dates";
+import { within } from "@/school";
 import { cn } from "@/lib/utils";
 import { useNames } from "@/names";
 import { Avatar, LabelChip, useMe } from "./common";
@@ -90,18 +91,25 @@ export function DatePanel({ value, onChange, close, allowClear = true }: {
 }) {
   const me = useMe();
   const pick = (v: string | null) => { onChange(v); close(); };
+  const [month, setMonth] = useState<Date>(parse(value) ?? parse(me.today)!);
+  const shown = within(me.school_dates, iso(new Date(month.getFullYear(), month.getMonth(), 1)), iso(new Date(month.getFullYear(), month.getMonth() + 1, 0)));
+  const breaks = me.school_dates.filter((s) => s.kind === "break").map((s) => ({ from: parse(s.start)!, to: parse(s.end)! }));
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
-      <div className="flex flex-row flex-wrap gap-1 sm:w-32 sm:flex-col sm:border-r sm:pr-2">
+      <div className="flex flex-row flex-wrap gap-1 sm:w-40 sm:flex-col sm:border-r sm:pr-2">
         {quick(me.today).map(([label, v]) => (
           <Button key={label} variant="ghost" size="sm" className={cn("justify-between font-normal", value === v && "bg-accent text-accent-foreground")} onClick={() => pick(v)}>
-            {label}<span className="text-xs text-muted-foreground">{short(v, me.today)}</span>
+            {label}<span className="text-xs text-muted-foreground">{monthDay(v)}</span>
           </Button>
         ))}
         {allowClear && value && <Button variant="ghost" size="sm" className="justify-start font-normal text-destructive" onClick={() => pick(null)}><XIcon /> No date</Button>}
       </div>
-      <Calendar mode="single" selected={parse(value) ?? undefined} defaultMonth={parse(value) ?? parse(me.today)!}
-        onSelect={(d) => d && pick(iso(d))} today={parse(me.today)!} />
+      <div>
+        <Calendar mode="single" selected={parse(value) ?? undefined} month={month} onMonthChange={setMonth}
+          modifiers={{ away: breaks }} modifiersClassNames={{ away: "bg-muted" }} onSelect={(d) => d && pick(iso(d))} today={parse(me.today)!} />
+        {shown.length > 0 && <ul className="max-w-60 px-3 pb-1 text-xs text-muted-foreground">
+          {shown.map((s) => <li key={s.name + s.start}>{s.name}, {s.start === s.end ? monthDay(s.start) : `${monthDay(s.start)} – ${monthDay(s.end)}`}</li>)}</ul>}
+      </div>
     </div>
   );
 }

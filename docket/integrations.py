@@ -421,6 +421,7 @@ class Hooks:
                  people=None):
         self.slack, self.calendar, self.base_url, self.names = slack, calendar, base_url.rstrip("/"), names
         self.mailer, self.people = mailer, people or (lambda address: None)
+        self.quiet = False           # while several tasks are made or moved at once (Docket.in_bulk)
         self.queued: list[str] = []  # emails to send once the page has answered
 
     def url(self, task: dict) -> str:
@@ -441,7 +442,7 @@ class Hooks:
         return (project.get("team") or {}).get("slack")
 
     def _task_created(self, task, project, actor):
-        if self.slack and (channel := self._channel(project)):
+        if self.slack and not self.quiet and (channel := self._channel(project)):
             extra = []
             if assignees_of(task):
                 extra.append("Assigned to " + _slack_escape(", ".join(self.names(a) for a in assignees_of(task))))

@@ -1,4 +1,5 @@
-"""Tasks made from something in Insights, and Docket's place on Insights' Home.
+"""Docket inside Insights' own pages: tasks made from something in Insights,
+and Docket's place on Home, in the bell and in Find.
 
 An **Add to Docket** button on a page in Insights (frontend/src/ui/docket.tsx)
 names the thing it's on, like ``runbook:abc`` or ``rollover:2027-28``. The
@@ -15,6 +16,8 @@ What this keeps to:
   link give away: open projects are read by all staff.
 - **A link back gives nothing away.** It's the page's address, without whose or
   which it's about if that's private; the page still decides who may open it.
+- **Notices stay in Docket.** The bell reads them from Docket's own database
+  and marks them read there, so its Inbox and the bell always agree.
 - **Nothing is made or finished by itself.** Finishing a task never changes
   the thing it came from.
 - **Only tasks this person can see are counted**, so a private task stays
@@ -33,9 +36,12 @@ from insights.store import StoreError
 
 from . import bridge
 from .model import OWN_KEY, STATUS_LABEL, Forbidden, Invalid, NotFound, at_least
+from .together import address_of
 
 links = Blueprint("docket_links", __name__, url_prefix="/api/docket")
 MAX_STEPS = 30
+MAX_DUTIES = 60
+BELL = 30
 YEAR = re.compile(r"\d{4}-\d{2}")
 
 
@@ -60,10 +66,20 @@ def _runbook(ref: str) -> Source | None:
     today = runbook._today()
     mine = None if runbook.editor() else runbook.ss.my_id()
     duty = next((d for d in runbook.duties(today, mine) if d["id"] == ref), None)
-    if not duty:
-        return None
-    # A duty comes round every year, so each year's is its own.
-    return Source(f"{ref}@{runbook.year_label(today)}", "School-year runbook", "/runbook", duty["title"], duty["due"],
+    return _duty(duty, today) if duty else None
+
+
+def _duty(duty: dict, today) -> Source:
+    """A duty comes round every year, so each year's is its own. One that's done for
+    this year, or doesn't start until next, means next year's."""
+    from insights import runbook
+
+    due, year = duty["due"], runbook.year_label(today)
+    if duty["state"] in ("done", "next_year"):
+        start = runbook.year_start(today)
+        then = start.replace(year=start.year + 1)
+        due, year = runbook.due_in_year(int(duty["month"]), int(duty["day"]), then).isoformat(), runbook.year_label(then)
+    return Source(f"{duty['id']}@{year}", "School-year runbook", "/runbook", duty["title"], due,
                   duty["notes"], [o["id"] for o in duty["owners"]])
 
 
@@ -112,6 +128,9 @@ def _catalog(ref: str) -> Source | None:
 
 SOURCES = {"runbook": _runbook, "rollover": _rollover, "course_setup": _course_setup, "handover": _handover,
            "catalog": _catalog}
+
+
+NEW = "new"   # Find's "New Docket task": not from anything
 
 
 def find(ref) -> tuple[str, Source]:
@@ -164,6 +183,10 @@ def _store(e):
     return jsonify(error="store", message="Docket couldn't save or read just now. Try again in a minute."), 503
 
 
+def _kept(kind: str, source: Source | None) -> dict | None:
+    return {"kind": kind, "id": source.id, "label": source.label, "href": source.href} if source else None
+
+
 def _brief(t: dict) -> dict:
     p = t["project"]
     return {"key": t["key"], "title": t["title"], "status": t["status"], "status_label": STATUS_LABEL[t["status"]],
@@ -178,12 +201,12 @@ def _brief(t: dict) -> dict:
 def item():
     """What Add to Docket starts with: the suggestions, and where it could go."""
     d = bridge.docket()
-    _, source = find(request.args.get("ref"))
+    ref = request.args.get("ref")
+    source = Source("", "", "", "") if ref == NEW else find(ref)[1]
     places = [{"key": OWN_KEY, "name": "", "open": False}]
     places += [{"key": p["key"], "name": p["name"], "open": p.get("visibility", "staff") == "staff"}
                for p in d.projects() if not p.get("archived") and at_least(p["level"], "edit")]
-    meta = current_app.extensions["request_store"]
-    likely = [str((meta.get("people", str(i)) or {}).get("email") or "").lower() for i in source.people]
+    likely = [address_of(d, i) for i in source.people]
     return jsonify({"title": source.title, "due": source.due, "note": source.note, "from": source.label,
                     "private": source.private, "places": places, "likely": [a for a in likely if a], "me": d.me})
 
@@ -203,7 +226,7 @@ def add():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise Invalid("Expected a JSON object.")
-    kind, source = find(data.get("ref"))
+    kind, source = (NEW, None) if data.get("ref") == NEW else find(data.get("ref"))
     steps = [s.strip() for s in str(data.get("steps") or "").splitlines() if s.strip()]
     if len(steps) > MAX_STEPS:
         raise Invalid(f"That's {len(steps)} steps; add up to {MAX_STEPS} here, and more in Docket.")
@@ -212,7 +235,7 @@ def add():
     who = [str(data["for"])] if data.get("for") else []
     t = d.create_task(data.get("project") or OWN_KEY, data.get("title"), due=data.get("due") or None, assignees=who,
                       description=str(data.get("note") or ""),
-                      source={"kind": kind, "id": source.id, "label": source.label, "href": source.href})
+                      source=_kept(kind, source))
     for step in steps:
         d.create_task(None, step, parent=t["key"], assignees=[])
     return jsonify({"task": _brief(d.task(t["key"]))}), 201
@@ -238,3 +261,99 @@ def week():
     soon = sorted((t for t in open_ if t.get("due") and t["due"] <= until), key=lambda t: t["due"])
     return jsonify({"tasks": [_brief(t) for t in soon[:6]], "soon": len(soon), "open": len(open_),
                     "today": d.today.isoformat()})
+
+
+@links.route("/bell", methods=["GET", "POST"])
+def bell():
+    """This person's Docket notices, for Insights' bell. Opening it marks the ones shown as read."""
+    d = bridge.docket()
+    if request.method == "POST":
+        ids = (request.get_json(silent=True) or {}).get("ids")
+        if not isinstance(ids, list) or len(ids) > BELL:
+            raise Invalid("Expected the notices to mark as read.")
+        for i in ids:
+            d.mark_one_read(str(i))
+        return jsonify({"ok": True})
+    bridge.daily_jobs(d)   # the day's due-tomorrow reminders, if nobody has opened Docket yet today
+    if request.args.get("count"):
+        return jsonify({"unread": d.unread()})
+    return jsonify({"unread": d.unread(), "items": [
+        {"id": n["id"], "subject": n["text"], "body": n.get("title", ""), "link": f"/docket/t/{n['task_key']}",
+         "at": n["at"].isoformat(), "read": bool(n.get("read"))} for n in d.inbox()[:BELL]]})
+
+
+@links.get("/find")
+def find_tasks():
+    """For Find (Ctrl K): tasks and projects this person can see, by name."""
+    q = str(request.args.get("q") or "")[:100]
+    if len(q.strip()) < 2:
+        return jsonify({"tasks": [], "projects": []})
+    got = bridge.docket().search(q)
+    tasks = [got["exact"]] if got["exact"] else got["tasks"]
+    return jsonify({"tasks": [_brief(t) for t in tasks[:6]],
+                    "projects": [{"key": p["key"], "name": p["name"], "href": f"/docket/p/{p['key']}"}
+                                 for p in got["projects"] if not p.get("archived")][:4]})
+
+
+# --- Several runbook duties as one project ----------------------------------------------------------
+
+
+def _coming() -> dict[str, tuple[dict, Source]]:
+    """The runbook duties this person can see, each at its next date."""
+    from insights import runbook
+
+    today = runbook._today()
+    rows = [(d, _duty(d, today)) for d in runbook.duties(today, None if runbook.editor() else runbook.ss.my_id())]
+    return {d["id"]: (d, s) for d, s in sorted(rows, key=lambda x: x[1].due)}
+
+
+@links.get("/season")
+def season():
+    d = bridge.docket()
+    made: dict[str, dict] = {}
+    for t in d.tasks_from("runbook"):
+        made.setdefault(t["source"]["id"], _brief(t))
+    return jsonify({
+        "duties": [{"id": i, "title": s.title, "due": s.due, "owners": [o["name"] for o in duty["owners"]], "task": made.get(s.id)}
+                   for i, (duty, s) in _coming().items()],
+        "teams": [{"id": t["id"], "name": t["name"]} for t in d.teams() if d.can_create_project(t)]})
+
+
+@links.post("/season")
+def make_season():
+    """One project with a task for each duty chosen, for its owners, on its date."""
+    d, data = bridge.docket(), request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("duties"), list):
+        raise Invalid("Expected the duties to use.")
+    ids = list(dict.fromkeys(str(i) for i in data["duties"]))
+    if not ids:
+        raise Invalid("Tick at least one duty.")
+    if len(ids) > MAX_DUTIES:
+        raise Invalid(f"Choose up to {MAX_DUTIES} duties at a time.")
+    known = _coming()
+    if any(i not in known for i in ids):
+        raise NotFound("A duty you ticked isn't here any more. Close this and look again.")
+    p = d.create_project(str(data.get("team") or ""), data.get("key"), data.get("name"), "From the school-year runbook.",
+                         "private" if data.get("private") else "staff")
+    chosen = [known[i] for i in known if i in ids]   # in date order
+    owners = {o["id"]: address_of(d, o["id"]) for duty, _ in chosen for o in duty["owners"]}
+    listed = {a for a, person in d.people().items() if person.get("member") and not person.get("guest")}
+    if p["visibility"] == "private":   # whoever has a task in it has to be able to see it
+        for a in sorted(set(owners.values()) & listed - {d.me}):
+            d.add_member(p["key"], a, "edit")
+    can = set(d.project_people(d.project(p["key"])))
+    left, failed, made = [], [], 0
+    with d.in_bulk():
+        for duty, s in chosen:
+            missing = [o["name"] for o in duty["owners"] if owners[o["id"]] not in can]
+            try:
+                d.create_task(p["key"], s.title, due=s.due, description=s.note, source=_kept("runbook", s),
+                              assignees=[owners[o["id"]] for o in duty["owners"] if owners[o["id"]] in can])
+            except StoreError as e:
+                current_app.logger.error("docket: season: %s", e)
+                failed.append(s.title)
+                continue
+            made += 1
+            left += missing
+    return jsonify({"project": {"key": p["key"], "name": p["name"], "href": f"/docket/p/{p['key']}"}, "made": made,
+                    "failed": failed, "not_on_docket": sorted(set(left))}), 201

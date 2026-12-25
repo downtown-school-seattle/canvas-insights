@@ -5,16 +5,18 @@ import { ClockIcon, DiamondIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { updateTask } from "@/actions";
 import { useData } from "@/data";
-import { addDays, long } from "@/dates";
+import { addDays, daysBetween, long, monthDay } from "@/dates";
+import { within } from "@/school";
 import { cn as cx } from "@/lib/utils";
 import { TaskLink, openTask } from "@/router";
 import type { Task, Timeline } from "@/types";
-import { AvatarStack, Empty, Problem, Spinner, StatusDot } from "@/components/common";
+import { AvatarStack, Empty, Problem, Spinner, StatusDot, useMe } from "@/components/common";
 import { toast } from "@/components/toast";
 
 interface Change { key: string; startShift: number; endShift: number }
 
 export function TimelineView({ path, tasks, editable, tools }: { path: string; tasks?: Task[]; editable: boolean; tools?: React.ReactNode }) {
+  const { school_dates } = useMe();
   const { data, error, reload } = useData<{ timeline: Timeline }>(path);
   const [dayW, setDayW] = useState(() => (window.innerWidth < 700 ? 22 : 30));
   const [change, setChange] = useState<Change | null>(null);
@@ -34,6 +36,10 @@ export function TimelineView({ path, tasks, editable, tools }: { path: string; t
   const width = tl.days * dayW;
   const taskRows = tl.rows.filter((r) => r.kind !== "milestone");
   const marks = tl.rows.filter((r) => r.kind === "milestone");
+  const school = within(school_dates, tl.begin, addDays(tl.begin, tl.days - 1)).map((s) => {
+    const from = Math.max(0, daysBetween(tl.begin, s.start));
+    return { ...s, at: from, span: Math.min(tl.days, daysBetween(tl.begin, s.end) + 1) - from };
+  });
 
   const save = (c: Change) => {
     const row = tl.rows.find((r) => r.key === c.key);
@@ -132,6 +138,7 @@ export function TimelineView({ path, tasks, editable, tools }: { path: string; t
             <div className="relative">
               <div className="pointer-events-none absolute inset-y-0 z-0" style={{ width, left: labelW }} aria-hidden="true">
                 {tl.weekends.map((w, i) => <span key={i} className="absolute inset-y-0 bg-muted/50" style={{ left: w.at * dayW, width: w.span * dayW }} />)}
+                {school.map((s, i) => <span key={i} className={cx("absolute inset-y-0 border-x border-border", s.kind === "break" ? "bg-muted" : s.kind === "exams" ? "bg-warning-soft/60" : "")} style={{ left: s.at * dayW, width: s.span * dayW }} />)}
                 {marks.map((m, i) => <span key={i} className="absolute inset-y-0 border-l border-dashed border-chart-5/60" style={{ left: (m.at || 0) * dayW + dayW / 2 }} />)}
                 {tl.today != null && <span className="absolute inset-y-0 w-0.5 -translate-x-px bg-destructive/70" style={{ left: tl.today * dayW + dayW / 2 }} />}
               </div>
@@ -170,6 +177,9 @@ export function TimelineView({ path, tasks, editable, tools }: { path: string; t
             </div>
           </div>
         </div>
+      )}
+      {school.length > 0 && taskRows.length > 0 && (
+        <p className="text-xs text-muted-foreground"><b className="font-medium text-foreground">School dates, shaded:</b> {school.map((s) => `${s.name} (${s.start === s.end ? monthDay(s.start) : `${monthDay(s.start)} – ${monthDay(s.end)}`})`).join(", ")}</p>
       )}
       {tl.undated.length > 0 && (
         <details className="rounded-lg border px-3 py-2 text-[13px]">

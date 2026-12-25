@@ -30,6 +30,7 @@ export default function Handover() {
   });
   const [to, setTo] = useState<P>(null);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [docketNote, setDocketNote] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [inactivate, setInactivate] = useState(false);
   const [busy, setBusy] = useState("");
@@ -42,7 +43,7 @@ export default function Handover() {
     let live = true;
     api<any>(`/api/handover/preview?from=${from.id}`).then((o) => {
       if (!live) return;
-      setItems(o.items); setTicked(new Set(o.items.filter((i: Item) => i.ticked && (i.group !== "courses" || q.data?.canvas_admin)).map((i: Item) => i.key)));
+      setDocketNote(o.docket_note || ""); setItems(o.items); setTicked(new Set(o.items.filter((i: Item) => i.ticked && (i.group !== "courses" || q.data?.canvas_admin)).map((i: Item) => i.key)));
     }).catch((e) => toast((e as Error).message, { kind: "error" }));
     return () => { live = false; };
   }, [from, q.data?.canvas_admin]);
@@ -82,6 +83,7 @@ export default function Handover() {
           {result.failed.length ? <Notice tone="warn">{result.failed.length} couldn't be moved: {result.failed.map((f: any) => f.message).join("; ")}</Notice> : null}
         </Sheet> : null}
         {from && items === null ? <Loading /> : null}
+        {from && items && docketNote ? <Notice tone="warn">{docketNote}</Notice> : null}
         {from && items ? (items.length ? <>
           {d.groups.map((g: any) => {
             const mine = items.filter((i) => i.group === g.key);

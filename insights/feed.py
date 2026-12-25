@@ -3,7 +3,7 @@ Calendar (or any calendar app), carrying what Insights knows about their days.
 
 For staff: accommodated tests in their classes, students away from their
 classes, summatives due in their courses, the dates on the year ribbon, and
-(if they choose) their own class times from Blackbaud. For a student: their
+(if they choose) their own class times from Blackbaud and what's due in Docket. For a student: their
 own accommodated tests and planned absences, what's due in their courses, the
 school's dates and their classes.
 
@@ -32,7 +32,7 @@ bp = Blueprint("feed", __name__)
 
 FEEDS = "calendar_feeds"
 PARTS = {"tests": "Accommodated tests", "absences": "Planned absences", "due": "Summatives due",
-         "school": "School dates (breaks, exams, events)", "classes": "Your class times (from Blackbaud)"}
+         "school": "School dates (breaks, exams, events)", "classes": "Your class times (from Blackbaud)", "docket": "Your Docket tasks' due dates"}
 BEHIND, AHEAD = 30, 180
 
 
@@ -118,8 +118,15 @@ def _view(prefs: dict, student: bool, token: str = "") -> dict:
     f = _settings(prefs, student)
     return {"on": bool(f["key"]), "url": _url(token) if token else "", "names": f["names"],
             "parts": f["parts"], "choices": [{"key": k, "label": v} for k, v in PARTS.items()
-                                             if not (k == "classes" and not _classes_known())],
+                                             if not (k == "classes" and not _classes_known())
+                                             and not (k == "docket" and not _has_docket())],
             "student": student, "active_days": ACTIVE_DAYS, "invites": bool(getattr(current_app.extensions.get("calendar"), "enabled", False))}
+
+
+def _has_docket() -> bool:
+    from docket import bridge
+
+    return bridge.in_menu()
 
 
 def _classes_known() -> bool:
@@ -341,6 +348,17 @@ def build(owner: dict, prefs: dict, today: date) -> str:
                     end = datetime(day.year, day.month, day.day, eh, em, tzinfo=tz)
                     cal.add(f"class-{m['section']}-{day:%Y%m%d}-{m['start'].replace(':', '')}", m["course"],
                             start=start, end=end, location=", ".join(x for x in (m["block"], m["room"]) if x))
+    if "docket" in parts and not student:
+        from docket import together
+
+        try:
+            for t in together.due_dates(str(me), str(owner.get("email") or "")):
+                day = _d(t["due"])
+                if day and lo <= day <= hi:
+                    cal.add(f"docket-{t['key']}", f"{t['title']} ({t['key']})", day=day, url=t["url"],
+                            description=f"Due in Docket{': ' + t['project'] if t['project'] else ''}.")
+        except StoreError:
+            pass
     return cal.text()
 
 

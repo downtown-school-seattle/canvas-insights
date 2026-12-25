@@ -96,3 +96,12 @@ def test_built_page_loads_only_this_apps_files():
         assert r.status_code == 200 and len(r.data) > 1000
     loaded = [u for u in re.findall(r'(?:src|href)="([^"]+)"', page) if "favicon" not in u]
     assert loaded == [f"/static/docket/{manifest['css']}", f"/static/docket/{manifest['js']}"]
+
+
+def test_menus_open_inside_the_window_theyre_in():
+    """The browser draws an open <dialog> over the rest of the page, so a menu put on the
+    page itself opens behind the window it belongs to and can't be used."""
+    menus = (SRC / "components" / "ui" / "menus.tsx").read_text()
+    opened = re.findall(r"<\w+\.Portal\b[^>]*>", menus)
+    assert len(opened) >= 5 and all("container={" in tag for tag in opened)
+    assert not [p.name for p in CODE if p.name != "menus.tsx" and ".Portal" in p.read_text()]

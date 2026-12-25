@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket and Insights work as one. Docket's notices show in the bell, and reading them there or in Docket's
+  Inbox counts in both. Find (Ctrl K) finds your tasks and projects and starts a new task. Hand over work
+  moves a colleague's open Docket tasks, and can undo it; private tasks are only counted, never shown. The
+  school's breaks, exam weeks and events are on Docket's calendar, timeline and date picker. Calendar links
+  can include your Docket due dates (tick it in Your settings). On the runbook, Make a Docket project turns
+  the duties you tick into one project, with their owners and dates. Also fixed: the project, assignee,
+  date and priority choices in Docket's New task window opened behind it. Shows only where Docket is on.
+  Upgrading: nothing to do. *(Hudson)*
 - Docket templates: **Create → Project from a template** starts the year's recurring work as a project,
   with sections, tasks, checklists, dependencies, milestones and dates for the chosen school year (or from
   someone's first or last day). Comes with eight: safety drills and emergency readiness, the Blackbaud

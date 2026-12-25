@@ -119,6 +119,7 @@ function CalendarLink() {
         <fieldset className="field me-feed-parts"><legend>In the calendar</legend>
           {f.choices.map((c: any) => <label key={c.key} className="check"><input type="checkbox" checked={f.parts.includes(c.key)}
             onChange={(e) => send({ parts: e.target.checked ? [...f.parts, c.key] : f.parts.filter((x: string) => x !== c.key) }, "Saved.")} /> {c.label}
+            {c.key === "docket" ? <span className="u-fine"> (their names show to anyone who can see that calendar)</span> : null}
             {c.key === "tests" && f.invites && !f.student ? <span className="u-fine"> (the school already sends these as invitations)</span> : null}</label>)}
           {!f.student ? <label className="check me-feed-names"><input type="checkbox" checked={f.names} onChange={(e) => send({ names: e.target.checked }, "Saved.")} /> Show students' names
             <span className="u-fine"> When this is off, the calendar says "a student" and the class; the names are in Insights.</span></label> : null}

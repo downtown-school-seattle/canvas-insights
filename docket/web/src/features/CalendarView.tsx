@@ -8,7 +8,8 @@ import { canEdit, updateTask } from "@/actions";
 import { addDays, iso, long, parse } from "@/dates";
 import { cn } from "@/lib/utils";
 import { openTask } from "@/router";
-import type { Task } from "@/types";
+import { isBreak, on } from "@/school";
+import type { SchoolDate, Task } from "@/types";
 import { AllDone, Avatar, useMe } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/menus";
@@ -40,7 +41,10 @@ export function CalendarView({ tasks, editable, onAdd, tools }: { tasks: Task[];
     void updateTask(t.key, t.start && day < t.start ? { start: day, due: day } : { due: day });
   };
   const undated = tasks.filter((t) => !t.due && t.status !== "done").length;
-  const agenda = days.filter((d) => d.startsWith(month) && byDay.has(d));
+  const school = me.school_dates;
+  // On a phone, a school date shows once, on the day it starts (or the 1st, if it runs on from last month).
+  const starting = (d: string) => on(school, d).filter((s) => s.start === d || d.endsWith("-01"));
+  const agenda = days.filter((d) => d.startsWith(month) && (byDay.has(d) || starting(d).length));
 
   return (
     <div className="flex flex-col gap-3">
@@ -63,7 +67,8 @@ export function CalendarView({ tasks, editable, onAdd, tools }: { tasks: Task[];
             {agenda.map((d) => (
               <li key={d}>
                 <h3 className={cn("mb-1.5 text-xs font-medium text-muted-foreground", d === me.today && "text-primary")}>{long(d)}</h3>
-                <div className="flex flex-col gap-1">{byDay.get(d)!.map((t) => <Chip key={t.key} task={t} draggable={false} wide />)}</div>
+                {starting(d).map((s) => <p key={s.name + s.start} className="mb-1.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">{s.name}</b>{s.end > s.start && ` until ${long(s.end)}`}</p>)}
+                <div className="flex flex-col gap-1">{(byDay.get(d) || []).map((t) => <Chip key={t.key} task={t} draggable={false} wide />)}</div>
               </li>
             ))}
           </ol>
@@ -79,7 +84,7 @@ export function CalendarView({ tasks, editable, onAdd, tools }: { tasks: Task[];
             <div key={w} role="row" className="grid grid-cols-7">
               {days.slice(w * 7, w * 7 + 7).map((d, j) => (
                 <Day key={d} day={d} inMonth={d.startsWith(month)} today={d === me.today} weekend={j >= 5} last={w === weeks - 1}
-                  tasks={byDay.get(d) || []} editable={editable && !!onAdd} adding={adding === d} setAdding={setAdding}
+                  tasks={byDay.get(d) || []} school={on(school, d)} away={isBreak(school, d)} editable={editable && !!onAdd} adding={adding === d} setAdding={setAdding}
                   onAdd={onAdd ? (title) => onAdd(title, d) : undefined} dragEnabled={editable} />
               ))}
             </div>
@@ -90,16 +95,16 @@ export function CalendarView({ tasks, editable, onAdd, tools }: { tasks: Task[];
   );
 }
 
-function Day({ day, inMonth, today, weekend, last, tasks, editable, adding, setAdding, onAdd, dragEnabled }: {
-  day: string; inMonth: boolean; today: boolean; weekend: boolean; last: boolean; tasks: Task[]; editable: boolean;
+function Day({ day, inMonth, today, weekend, last, tasks, school, away, editable, adding, setAdding, onAdd, dragEnabled }: {
+  day: string; inMonth: boolean; today: boolean; weekend: boolean; last: boolean; tasks: Task[]; school: SchoolDate[]; away: boolean; editable: boolean;
   adding: boolean; setAdding: (d: string | null) => void; onAdd?: (title: string) => Promise<unknown>; dragEnabled: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: day });
   const shown = tasks.slice(0, 3);
   return (
-    <div ref={setNodeRef} role="gridcell" aria-label={long(day)}
+    <div ref={setNodeRef} role="gridcell" aria-label={[long(day), ...school.map((s) => s.name)].join(", ")}
       className={cn("group/day relative flex min-h-28 flex-col gap-1 border-r border-b p-1.5 [&:nth-child(7n)]:border-r-0",
-        last && "border-b-0", weekend && "bg-muted/30", !inMonth && "bg-muted/50 text-muted-foreground", isOver && "bg-accent/60")}>
+        last && "border-b-0", weekend && "bg-muted/30", !inMonth && "bg-muted/50 text-muted-foreground", away && "bg-muted", isOver && "bg-accent/60")}>
       <div className="flex items-center justify-between">
         <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-medium", today && "bg-primary text-primary-foreground", !inMonth && "text-muted-foreground")}>
           {parse(day)!.getDate()}
@@ -111,6 +116,10 @@ function Day({ day, inMonth, today, weekend, last, tasks, editable, adding, setA
           </button>
         )}
       </div>
+      {/* The name on the first day of each week it covers, so a two-week break isn't written fourteen times. */}
+      {school.filter((s) => s.start === day || parse(day)!.getDay() === 1).map((s) => (
+        <span key={s.name + s.start} title={s.name} className={cn("truncate px-1 text-[11px] font-medium text-muted-foreground", s.kind === "exams" && "text-warning")}>{s.name}</span>
+      ))}
       {shown.map((t) => <Chip key={t.key} task={t} draggable={dragEnabled && canEdit(t.project)} />)}
       {tasks.length > 3 && (
         <Popover>

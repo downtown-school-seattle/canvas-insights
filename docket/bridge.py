@@ -220,6 +220,12 @@ def set_theme(value) -> None:
     session["ui"] = {**look(), "theme": value}
 
 
+def school_dates() -> list[dict]:
+    """The breaks, exam weeks and events an Insights admin marked on the year
+    ribbon, for Docket's calendar and timeline."""
+    return [{"name": n, "kind": k, "start": a, "end": b} for n, k, a, b in sorted(settings_store.school().year_marks, key=lambda m: m[2])]
+
+
 def google_return() -> str:
     return base_url() + "/google/callback"
 

@@ -224,7 +224,7 @@ def me():
     projects = [out_project(p) for p in d.projects()]
     return reply({
         "me": names(d.me), "admin": d.admin, "guest": d.guest, "title": bridge.TITLE, "insights": bridge.insights_name(), "logo": bridge.logo(),
-        "env": "live", "today": d.today, "unread": d.unread(),
+        "env": "live", "today": d.today, "unread": d.unread(), "school_dates": bridge.school_dates(),
         "teams": teams, "projects": projects, "own_key": OWN_KEY,
         "can_start_project": not d.guest and any(t["can_create"] for t in teams),
         "google": {"enabled": bool(calendar), "connected": bool(calendar and calendar.connected(d.me)),

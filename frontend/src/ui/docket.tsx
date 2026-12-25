@@ -4,8 +4,8 @@
 // to suggest and who may. Shows nothing for people without Docket.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { api, queryClient } from "../lib/api";
 import { boot } from "../lib/boot";
 import { shortDate } from "../lib/time";
 import { Button, Labelled, Loading, Notice, Select, Tag, TextArea, TextInput } from "./basics";
@@ -49,7 +49,12 @@ export function AddToDocket({ of, id, size, variant }: { of: string; /** What th
   </>;
 }
 
-function Form({ of, already, onClose }: { of: string; already?: DocketTask[]; onClose: () => void }) {
+/** Find's "New Docket task": the same form, from nothing in particular. */
+export function NewDocketTask({ title, onClose }: { title: string; onClose: () => void }) {
+  return <Form of="new" title={title} onClose={onClose} />;
+}
+
+function Form({ of, title, already, onClose }: { of: string; title?: string; already?: DocketTask[]; onClose: () => void }) {
   const qc = useQueryClient();
   const q = useQuery<Start>({ queryKey: [`/api/docket/item?ref=${encodeURIComponent(of)}`], staleTime: 0, gcTime: 0 });
   const [v, setV] = useState({ title: "", due: "", note: "", steps: "", project: OWN, who: "" });
@@ -59,9 +64,9 @@ function Form({ of, already, onClose }: { of: string; already?: DocketTask[]; on
   const s = q.data;
   useEffect(() => {
     if (!s || ready) return;
-    setV((x) => ({ ...x, title: s.title, due: s.due, note: s.note, who: s.likely[0] || s.me }));
+    setV((x) => ({ ...x, title: title || s.title, due: s.due, note: s.note, who: s.likely[0] || s.me }));
     setReady(true);
-  }, [s, ready]);
+  }, [s, ready, title]);
   const people = useQuery<{ people: { email: string; name: string }[] }>({ queryKey: [`/api/docket/people?project=${v.project}`], enabled: ready });
   const list = people.data?.people;
   // Someone who can't be given tasks in this project (or has never opened Docket) isn't offered.
@@ -82,7 +87,8 @@ function Form({ of, already, onClose }: { of: string; already?: DocketTask[]; on
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title="Add to Docket" description={s ? `A task from ${s.from}. It links back here.` : undefined}
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={of === "new" ? "New Docket task" : "Add to Docket"}
+      description={!s ? undefined : s.from ? `A task from ${s.from}. It links back here.` : "Leave students' names out: projects can be open to all faculty and staff."}
       foot={<><Button variant="quiet" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!ready || !v.title.trim()} busy={busy && "Adding…"} onClick={add}>Add the task</Button></>}>
       {q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : !ready || !s ? <Loading /> : (
         <div className="u-stack dk-form">
@@ -119,4 +125,30 @@ export function DocketWeek() {
       {d.soon > d.tasks.length ? <p className="u-fine">And {d.soon - d.tasks.length} more due this week.</p> : null}
     </section>
   );
+}
+
+export type DocketNotice = { id: string; subject: string; body: string; link: string; at: string; read: boolean };
+const COUNT = ["/api/docket/bell?count=1"];
+
+/** Docket's notices for the bell. Read in Docket's own Inbox or here, they're read in both. */
+export function useDocketBell(open: boolean) {
+  const count = useQuery<{ unread: number }>({ queryKey: COUNT, enabled: hasDocket(), refetchInterval: 180_000, staleTime: 60_000, retry: false });
+  const list = useQuery<{ items: DocketNotice[]; unread: number }>({ queryKey: ["/api/docket/bell"], enabled: hasDocket() && open, staleTime: 0, retry: false });
+  const items = list.data?.items;
+  useEffect(() => {
+    const ids = open ? (items || []).filter((n) => !n.read).map((n) => n.id) : [];
+    if (ids.length) api("/api/docket/bell", { ids }).then(() => queryClient.invalidateQueries({ queryKey: COUNT })).catch(() => {});
+  }, [open, items]);
+  return { unread: count.data?.unread || 0, items: items || [], loading: hasDocket() && open && list.isPending, failed: !!list.error };
+}
+
+export type DocketFound = { tasks: DocketTask[]; projects: { key: string; name: string; href: string }[] };
+
+/** Docket's tasks and projects matching what's typed in Find, once typing pauses. */
+export function useDocketFind(q: string, open: boolean): DocketFound | undefined {
+  const [settled, setSettled] = useState("");
+  useEffect(() => { const t = setTimeout(() => setSettled(q.trim()), 200); return () => clearTimeout(t); }, [q]);
+  const wanted = open && hasDocket() && settled.length >= 2;
+  const got = useQuery<DocketFound>({ queryKey: [`/api/docket/find?q=${encodeURIComponent(settled)}`], enabled: wanted, staleTime: 30_000, retry: false });
+  return useMemo(() => (wanted && settled === q.trim() ? got.data : undefined), [wanted, settled, q, got.data]);
 }
