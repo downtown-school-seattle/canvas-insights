@@ -3,7 +3,7 @@ import {
   ArchiveIcon, ArrowUpDownIcon, CalendarDaysIcon, ChevronDownIcon, FilterIcon, GanttChartIcon, KanbanSquareIcon,
   LayersIcon, LayoutDashboardIcon, ListIcon, LockIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SettingsIcon, Trash2Icon,
   UsersIcon, XIcon,
- DownloadIcon,} from "lucide-react";
+ DownloadIcon, LayoutTemplateIcon,} from "lucide-react";
 import { useEffect, useState } from "react";
 import { addTask, canEdit } from "@/actions";
 import { del, patch, post } from "@/api";
@@ -14,8 +14,8 @@ import { person } from "@/names";
 import { Link, navigate, setQuery, usePlace } from "@/router";
 import type { Project, ProjectData, Status } from "@/types";
 import { AvatarStack, Empty, Name, Problem, ProjectIcon, Spinner, StatusDot, useMe } from "@/components/common";
-import { attempt, confirm } from "@/components/toast";
-import { Input } from "@/components/ui/basics";
+import { attempt, confirm, toast } from "@/components/toast";
+import { FieldRow, Input, OptionCards } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -44,6 +44,7 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
   const { data, error, reload } = useData<ProjectData>(path);
   const f = readFilters(place.query);
   const [addingSection, setAddingSection] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [renaming, setRenaming] = useState<Group | null>(null);
 
   useEffect(() => { if (data) document.title = `${data.project.name} · ${me.title}`; }, [data, me.title]);
@@ -98,6 +99,8 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => navigate(`/p/${p.key}/access`)}><SettingsIcon />Settings and people</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate(`/import/jira?project=${p.key}`)}><DownloadIcon />Import from Jira</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate(`/templates?project=${p.key}`)}><LayoutTemplateIcon />Add tasks from a template</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setSavingTemplate(true)}><LayoutTemplateIcon />Save as template</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void attempt(async () => { await post(`/projects/${p.key}/archive`, { archived: !p.archived }); refresh(); }, p.archived ? "Project restored." : "Project archived.")}>
                     <ArchiveIcon />{p.archived ? "Restore project" : "Archive project"}
                   </DropdownMenuItem>
@@ -169,7 +172,51 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
       <BulkBar people={data.people} labels={data.labels} sections={p.sections} />
       <SectionDialog open={addingSection} project={p} onClose={() => setAddingSection(false)} path={path} />
       <SectionDialog open={!!renaming} project={p} group={renaming} onClose={() => setRenaming(null)} path={path} />
+      <SaveTemplateDialog open={savingTemplate} project={p} onClose={() => setSavingTemplate(false)} />
     </div>
+  );
+}
+
+/** Save the project's sections, tasks, checklists, subtasks and dependencies as one of the
+ * school's own templates. The people on it become roles, matched to them again next time. */
+function SaveTemplateDialog({ open, onClose, project }: { open: boolean; onClose: () => void; project: Project }) {
+  const [name, setName] = useState("");
+  const [summary, setSummary] = useState("");
+  const [dates, setDates] = useState<"school_year" | "from_start">("school_year");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (open) { setName(project.name.replace(/\s*\d{4}-\d{2}$/, "")); setSummary(""); } }, [open, project.name]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} label="Save as template">
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        setSaving(true);
+        void attempt(async () => {
+          const r = await post<{ id: string; name: string; tasks: number }>(`/projects/${project.key}/template`, { name, summary, dates });
+          refresh("/templates");
+          onClose();
+          toast(`Saved “${r.name}” with ${r.tasks} ${r.tasks === 1 ? "task" : "tasks"}. All staff can start from it.`, "ok",
+            { label: "See templates", run: () => navigate("/templates") });
+        }).finally(() => setSaving(false));
+      }}>
+        <DialogHeader>
+          <DialogTitle>Save as template</DialogTitle>
+          <p className="text-sm text-muted-foreground">Copies this project's sections, tasks, checklists, subtasks and dependencies, so next time starts from how you did it. Comments, files and history stay here.</p>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <FieldRow label="Template name"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required /></FieldRow>
+          <FieldRow label="What it's for" hint="optional"><Input value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={200} /></FieldRow>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-medium">How its dates work</span>
+            <OptionCards name="template-dates" value={dates} onChange={setDates} options={[
+              { value: "school_year", title: "Same dates each school year", body: "Like drills or the summer rollover." },
+              { value: "from_start", title: "Counted from a start date", body: "Like someone's first day." },
+            ]} />
+          </div>
+          <p className="text-xs text-muted-foreground">Each person with tasks here becomes a role named after them, so you can choose who does what when it's started.</p>
+        </div>
+        <DialogFooter><Button variant="outline" type="button" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving || !name.trim()}>{saving ? "Saving…" : "Save template"}</Button></DialogFooter>
+      </form>
+    </Dialog>
   );
 }
 
