@@ -3,6 +3,7 @@ links that open in Canvas, connecting Google, and its own database."""
 
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import pytest
@@ -160,6 +161,45 @@ def test_settings_come_from_the_environment(tool_key_pem):
     s = Settings.from_env(env)
     assert s.docket_database == "docket" and s.docket_domains == ("school.org", "other.org")
     assert make_settings(tool_key_pem).school.docket_on is False
+
+
+# --- The school's look -------------------------------------------------------------------------
+
+
+def test_docket_wears_the_schools_colors_logo_and_each_persons_theme():
+    store = MemoryStore()
+    lee = make(store, "lee@school.org", school=SchoolSettings(docket_on=True, brand_color="#14532d", accent_color="#c99700",
+                                                              logo_source="upload"))
+    meta = lee.application.extensions["request_store"]
+    meta.put("app_meta", "logo", {"data": "aGk=", "type": "image/png", "etag": "e1", "source": "upload"})
+    lee.patch("/api/me", {"theme": "dark"})
+    page = lee.get("/").text
+    assert 'data-theme="dark"' in page and "/school/theme.css?v=" in page and "/school/logo?v=e1" in page
+    # The theme comes after Docket's own styles, so the school's colors win.
+    built = page.find("/static/docket/")
+    assert built == -1 or built < page.index("/school/theme.css")
+    me = lee.get("/api/me").json
+    assert me["logo"] == "/school/logo?v=e1" and me["theme"] == "dark"
+    [prefs] = meta.all("people_prefs")   # the one choice Insights' Your settings shows too
+    assert prefs["theme"] == "dark"
+    plain = make(store, "lee@school.org").get("/").text
+    assert "/school/theme.css" not in plain and 'data-theme="light"' in plain   # light, as Insights starts
+
+
+def test_dockets_colors_are_insights_colors():
+    """Docket repeats Insights' color names and values; this keeps the two the same."""
+    root = Path(__file__).resolve().parents[2]
+    ours = (root / "docket/web/src/styles/tailwind.css").read_text()
+    theirs = (root / "insights/static/app.css").read_text()
+
+    def colors(css, start):
+        block = css[css.index(start):]
+        return dict(re.findall(r"--([a-z-]+): (#[0-9a-f]{6});", block[:block.index("}")]))
+
+    for start in (":root {", 'html[data-theme="dark"] {', 'html[data-theme="system"] {'):
+        mine, insights = colors(ours, start), colors(theirs, start)
+        assert len(mine) >= 17
+        assert mine == {k: insights[k] for k in mine}, start
 
 
 # --- Its own database, against a small stand-in for Firestore's REST API -----------------------

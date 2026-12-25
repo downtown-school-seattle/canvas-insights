@@ -110,7 +110,7 @@ export function App() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-dvh flex-col overflow-hidden">
+      <div className="brand-strip flex h-dvh flex-col overflow-hidden pt-[5px] dark:pt-0">
         <a href="#main" className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
         <div className="flex min-h-0 flex-1">
           <Sidebar me={me} path={backgroundPath} className={cn("max-md:hidden", collapsed && "md:hidden")} />

@@ -37,7 +37,7 @@ from .school import audit
 from .school import GroupLookupError
 
 from . import dates
-from .model import (MAX_SECTIONS, THEMES, doc_mentions, doc_text, rich_doc, text_doc)
+from .model import (MAX_SECTIONS, doc_mentions, doc_text, rich_doc, text_doc)
 from .model import (GOAL_STATUSES, GUEST_LEVELS, LEVELS, MAX_CHECKLIST, MAX_COMMENT, MAX_LINKS, MAX_NAME, MAX_TEAM,
                     MAX_TEXT, MAX_TITLE, MAX_WAITS_ON, OWN_KEY, MAX_ASSIGNEES, MAX_SUBTASKS, assignees_of, PRIORITIES, REPEAT_LABEL, REPEATS, STATUS_LABEL,
                     STATUSES, TASK_KEY, Forbidden, Invalid, NotFound, at_least, email, iso_date, labels, link_kind,
@@ -112,10 +112,6 @@ class Docket:
         from .integrations import SLACK_DEFAULTS
         prefs = {k: bool(chosen.get(k)) for k in SLACK_DEFAULTS} | {"off": bool(chosen.get("off"))}
         self.store.update("people", self.me, {"slack_prefs": prefs})
-        self._people = None
-
-    def set_theme(self, value: str) -> None:
-        self.store.update("people", self.me, {"theme": one_of(value, THEMES, "Theme")})
         self._people = None
 
     def set_my_name(self, value: str) -> None:

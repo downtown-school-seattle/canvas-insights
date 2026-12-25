@@ -58,7 +58,7 @@ function Profile() {
           <FieldRow label="Your name" hint="as others see it"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Leave empty to use your email name" /></FieldRow>
         </SettingsCard>
       </form>
-      <SettingsCard title="Appearance">
+      <SettingsCard title="Appearance" description={`The same choice as in ${me.insights}, under Your settings. Text size is there too.`}>
         <OptionCards name="theme" value={me.theme} onChange={(v) => void save({ theme: v })} options={[
           { value: "system", title: "Match my device", body: "Light or dark, as your computer or phone is set.", icon: <MonitorIcon /> },
           { value: "light", title: "Light", body: "Always light.", icon: <SunIcon /> },

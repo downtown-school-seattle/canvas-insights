@@ -1,14 +1,15 @@
 <!doctype html>
 {# The page holds no data: everything comes from Docket's API, which checks who may see what. #}
-<html lang="en">
+<html lang="en" data-theme="{{ ui.theme or 'light' }}" data-text="{{ ui.text or 'normal' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>{{ title }}</title>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="icon" href="{{ brand.logo if brand and brand.logo else url_for('static', filename='favicon.svg') }}">
   {% if bundle %}
   <link rel="stylesheet" href="/static/docket/{{ bundle.css }}">
+  {% if brand and brand.theme %}<link rel="stylesheet" href="{{ brand.theme }}">{% endif %}
   <script type="module" src="/static/docket/{{ bundle.js }}"></script>
   {% endif %}
 </head>

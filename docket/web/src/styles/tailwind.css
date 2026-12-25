@@ -1,97 +1,101 @@
-/* Docket's design tokens and base styles (shadcn's token names, so its components fit). */
+/* Docket's look is Insights' look. The first block repeats Insights' own colours
+   (insights/static/app.css; a test keeps the two the same). When a school has set
+   its colours, /school/theme.css loads after this and changes --ink, --brand and
+   --accent, here as on every other page. The second block gives those colours the
+   names shadcn's components use, so nothing below needs to know about schools. */
 @import "tailwindcss";
 @source "../";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Light, dark or the device's: each person's choice on Insights' Your settings, put on <html> by the server. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where([data-theme="system"], [data-theme="system"] *) { @slot; } }
+}
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.004 285);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.004 285);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.004 285);
-  --primary: oklch(0.52 0.19 268);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.965 0.003 285);
-  --secondary-foreground: oklch(0.25 0.004 285);
-  --muted: oklch(0.97 0.002 285);
-  --muted-foreground: oklch(0.5 0.01 285);
-  --accent: oklch(0.955 0.012 268);
-  --accent-foreground: oklch(0.3 0.08 268);
-  --destructive: oklch(0.55 0.21 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.5 0.12 155);
-  --success-soft: oklch(0.95 0.04 155);
-  --warning: oklch(0.52 0.13 65);
-  --warning-soft: oklch(0.96 0.05 85);
-  --danger-soft: oklch(0.95 0.035 27);
-  --border: oklch(0.915 0.004 285);
-  --input: oklch(0.88 0.005 285);
-  --ring: oklch(0.6 0.16 268);
-  --sidebar: oklch(0.215 0.006 285);
-  --sidebar-foreground: oklch(0.93 0.004 285);
-  --sidebar-muted: oklch(0.68 0.01 285);
-  --sidebar-accent: oklch(0.29 0.008 285);
-  --sidebar-border: oklch(0.3 0.006 285);
-  --sidebar-primary: oklch(0.68 0.15 268);
-  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
-  --status-good: #0aac23; --status-warning: #fbb315; --status-critical: #dc3c3d;
-  --chart-1: oklch(0.55 0.18 268);
-  --chart-2: oklch(0.65 0.14 165);
-  --chart-3: oklch(0.72 0.15 70);
-  --chart-4: oklch(0.62 0.19 25);
-  --chart-5: oklch(0.6 0.15 310);
+  --paper: #fbfbf9; --sheet: #ffffff; --paper-deep: #f1f1ee;
+  --graphite: #24272b; --graphite-soft: #45494f; --pencil: #61676f;
+  --rule: #e3e3de; --rule-strong: #cfd0ca;
+  --ink: #1f4e8c; --ink-strong: #163a69; --ink-wash: #e9eff8; --ink-line: #c4d3ea;
+  --red: #b3261e; --red-wash: #fbeceb; --amber: #8a5a00; --amber-wash: #fbf1dc;
+  --green: #2f6b3a; --green-wash: #e9f4ec;
+  --brand: var(--ink);
   --p0: oklch(0.52 0.18 268); --p1: oklch(0.5 0.1 175); --p2: oklch(0.53 0.15 45); --p3: oklch(0.52 0.18 305);
   --p4: oklch(0.52 0.19 0); --p5: oklch(0.5 0.1 220); --p6: oklch(0.5 0.1 85); --p7: oklch(0.5 0.13 140);
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
   color-scheme: light;
 }
 
-.dark {
-  --background: oklch(0.205 0.004 285);
-  --foreground: oklch(0.95 0.003 285);
-  --card: oklch(0.235 0.005 285);
-  --card-foreground: oklch(0.95 0.003 285);
-  --popover: oklch(0.255 0.006 285);
-  --popover-foreground: oklch(0.95 0.003 285);
-  --primary: oklch(0.68 0.15 268);
-  --primary-foreground: oklch(0.18 0.03 268);
-  --secondary: oklch(0.28 0.006 285);
-  --secondary-foreground: oklch(0.93 0.003 285);
-  --muted: oklch(0.255 0.005 285);
-  --muted-foreground: oklch(0.7 0.01 285);
-  --accent: oklch(0.3 0.03 268);
-  --accent-foreground: oklch(0.9 0.05 268);
-  --destructive: oklch(0.68 0.17 25);
-  --destructive-foreground: oklch(0.18 0.02 25);
-  --success: oklch(0.74 0.13 155);
-  --success-soft: oklch(0.3 0.05 155);
-  --warning: oklch(0.8 0.13 80);
-  --warning-soft: oklch(0.32 0.05 80);
-  --danger-soft: oklch(0.31 0.06 25);
-  --border: oklch(0.31 0.006 285);
-  --input: oklch(0.36 0.008 285);
-  --ring: oklch(0.68 0.15 268);
-  --sidebar: oklch(0.175 0.004 285);
-  --sidebar-foreground: oklch(0.93 0.004 285);
-  --sidebar-muted: oklch(0.66 0.01 285);
-  --sidebar-accent: oklch(0.255 0.006 285);
-  --sidebar-border: oklch(0.26 0.005 285);
-  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
-  --status-good: #0aac23; --status-warning: #fbb315; --status-critical: #dc3c3d;
-  --chart-1: oklch(0.68 0.15 268);
-  --chart-2: oklch(0.72 0.13 165);
-  --chart-3: oklch(0.8 0.13 75);
-  --chart-4: oklch(0.7 0.17 25);
-  --chart-5: oklch(0.7 0.14 310);
+html[data-theme="dark"] {
+  --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
+  --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
+  --rule: #3a454c; --rule-strong: #4b575f;
+  --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #263548; --ink-line: #3c5272;
+  --red: #f0a29c; --red-wash: #3a1f1d; --amber: #e8c070; --amber-wash: #362b14;
+  --green: #92d3a1; --green-wash: #1b3122;
   --p0: oklch(0.72 0.13 268); --p1: oklch(0.74 0.11 175); --p2: oklch(0.76 0.13 50); --p3: oklch(0.72 0.14 305);
   --p4: oklch(0.72 0.15 0); --p5: oklch(0.74 0.1 220); --p6: oklch(0.8 0.12 90); --p7: oklch(0.74 0.13 140);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
   color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+  --paper: #1d2428; --sheet: #252d32; --paper-deep: #2c353b;
+  --graphite: #e6e7e9; --graphite-soft: #c7cbd1; --pencil: #a0a7b0;
+  --rule: #3a454c; --rule-strong: #4b575f;
+  --ink: #93b6ec; --ink-strong: #bcd2f5; --ink-wash: #263548; --ink-line: #3c5272;
+  --red: #f0a29c; --red-wash: #3a1f1d; --amber: #e8c070; --amber-wash: #362b14;
+  --green: #92d3a1; --green-wash: #1b3122;
+  --p0: oklch(0.72 0.13 268); --p1: oklch(0.74 0.11 175); --p2: oklch(0.76 0.13 50); --p3: oklch(0.72 0.14 305);
+  --p4: oklch(0.72 0.15 0); --p5: oklch(0.74 0.1 220); --p6: oklch(0.8 0.12 90); --p7: oklch(0.74 0.13 140);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  color-scheme: dark;
+  }
+}
+
+:root {
+  --radius: 8px;
+  --background: var(--paper);
+  --foreground: var(--graphite);
+  --card: var(--sheet);
+  --card-foreground: var(--graphite);
+  --popover: var(--sheet);
+  --popover-foreground: var(--graphite);
+  --primary: var(--ink);
+  --primary-foreground: var(--sheet);
+  --secondary: var(--paper-deep);
+  --secondary-foreground: var(--graphite);
+  --muted: var(--paper-deep);
+  --muted-foreground: var(--pencil);
+  --hover: var(--ink-wash);
+  --hover-foreground: var(--ink-strong);
+  --destructive: var(--red);
+  --destructive-foreground: var(--sheet);
+  --success: var(--green);
+  --success-soft: var(--green-wash);
+  --warning: var(--amber);
+  --warning-soft: var(--amber-wash);
+  --danger-soft: var(--red-wash);
+  --border: var(--rule);
+  --input: var(--rule-strong);
+  --ring: var(--ink);
+  --sidebar: var(--paper-deep);
+  --sidebar-foreground: var(--graphite);
+  --sidebar-muted: var(--pencil);
+  --sidebar-accent: color-mix(in srgb, var(--brand) 13%, var(--paper-deep));
+  --sidebar-border: var(--rule);
+  --sidebar-primary: var(--ink);
+  --status-good: #0aac23; --status-warning: #fbb315; --status-critical: #dc3c3d;
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-3);
+  --chart-3: oklch(0.72 0.15 70);
+  --chart-4: oklch(0.62 0.19 25);
+  --chart-5: oklch(0.6 0.15 310);
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Public Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4 Variable", Charter, "Bitstream Charter", Cambria, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -109,8 +113,8 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--hover-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -142,12 +146,17 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "kern"; font-optical-sizing: auto; }
+  /* Page titles and the names of real things take the serif, as in Insights. */
+  h1 { @apply font-serif; letter-spacing: -0.015em; }
+  html[data-text="large"] { --zoom: 1.12; }
+  html[data-text="larger"] { --zoom: 1.25; }
+  body { zoom: var(--zoom, 1); }
   [hidden] { display: none !important; }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
   ::selection { background: color-mix(in oklch, var(--primary) 25%, transparent); }
   * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent; }
-  dialog::backdrop { background: oklch(0.15 0.01 285 / 0.45); }
+  dialog::backdrop { background: rgb(20 24 28 / 0.45); }
   body:has(dialog[open]) { overflow: hidden; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 }
@@ -186,3 +195,11 @@
   .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
   .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
 }
+
+/* The school's colours across the top, as on Insights' own bar (not in dark, where the strip would glare). */
+.brand-strip { box-shadow: inset 0 3px 0 var(--brand), inset 0 5px 0 var(--accent, var(--brand)); }
+.brand-strip:where([data-theme="dark"] *) { box-shadow: none; }
+@media (prefers-color-scheme: dark) { .brand-strip:where([data-theme="system"] *) { box-shadow: none; } }
+/* A larger text size zooms the page, so a full-height frame has to divide by it. */
+.h-dvh { height: calc(100dvh / var(--zoom, 1)); }
+.min-h-dvh { min-height: calc(100dvh / var(--zoom, 1)); }

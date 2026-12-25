@@ -63,7 +63,8 @@ PACKAGES = {
     "@tiptap/react": "the rich text editor", "@tiptap/pm": "the rich text editor's engine",
     "@tiptap/starter-kit": "basic formatting", "@tiptap/extension-list": "checklists in text",
     "@tiptap/extension-mention": "@mentions", "@tiptap/extensions": "the editor's placeholder",
-    "@fontsource-variable/inter": "the Inter font, served from this app (no outside font host)",
+    "@fontsource-variable/public-sans": "Insights' typeface for text, served from this app (no outside font host)",
+    "@fontsource-variable/source-serif-4": "Insights' typeface for titles, served from this app",
 }
 BUILD_TOOLS = {"@types/react", "@types/react-dom", "esbuild", "typescript", "tailwindcss", "@tailwindcss/cli"}
 

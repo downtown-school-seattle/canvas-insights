@@ -15,6 +15,7 @@ what and by when. It's part of Insights, but keeps to itself:
 - [Setting it up](#setting-it-up)
 - [Who can do what](#who-can-do-what)
 - [What people can do in it](#what-people-can-do-in-it)
+- [How it looks](#how-it-looks)
 - [What it stores](#what-it-stores)
 - [Switching it off](#switching-it-off)
 - [Changing the code](#changing-the-code)
@@ -148,6 +149,14 @@ subtasks, milestones, labels, repeating tasks, tasks that wait on others,
 several people on a task, comments with @mentions, files and links;
 **My tasks** and an **Inbox**; **Goals** and **Workload**; search
 (Ctrl K); and **importing from Jira** (a CSV export).
+
+## How it looks
+
+Docket wears the same look as the rest of Insights, with nothing to set up:
+the school's colors and logo (**Settings → Insights admins → Logo and
+color**), Insights' typefaces, and each person's own choice of light or dark
+and text size (**Your settings**). Changing light or dark in Docket changes
+it across Insights too. Emails from Docket carry the school's logo and color.
 
 ## What it stores
 

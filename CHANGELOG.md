@@ -12,7 +12,8 @@ under **Unreleased**; a test checks that each one is signed.
 - Docket: team tasks and projects for faculty and staff, inside Insights (off until turned on, in Settings →
   Insights admins). Each project as a list, board, calendar, timeline or dashboard; My tasks and an Inbox;
   goals and workload; importing from Jira; Google Calendar and Drive for people who connect them; and
-  Insights' own Slack and email. Students and families can't see or open it, a Canvas admin role alone
+  Insights' own Slack and email. It wears the school's colors and logo, Insights' typefaces and each person's
+  light, dark and text size choices. Students and families can't see or open it, a Canvas admin role alone
   doesn't make anyone its admin, its tasks are kept in a database of their own, and its code is in a folder
   of its own (`docket/`). It can have its own item in Canvas's left-hand menu, with a second developer key.
   Upgrading: nothing changes until you set it up: `python3 scripts/setup.py docket`, then docs/DOCKET.md.

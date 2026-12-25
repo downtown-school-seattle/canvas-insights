@@ -1,4 +1,4 @@
-// The dark sidebar, as in Asana: where you are, your projects by team, and admin.
+// The sidebar, laid out as in Asana, in Insights' colours and with the school's logo: where you are, your projects by team, and admin.
 import {
   ArrowLeftIcon, BarChart3Icon, ChevronDownIcon, CircleCheckIcon, HomeIcon, InboxIcon, LockIcon, PlusIcon, SettingsIcon, ShieldIcon,
   TargetIcon, UsersIcon, XIcon,
@@ -43,11 +43,12 @@ export function Sidebar({ me, path, onClose, className }: { me: Me; path: string
   const teams = me.teams.filter((t) => t.member || live.some((p) => p.team?.id === t.id));
   const canCreate = me.teams.some((t) => t.can_create);
   return (
-    <nav aria-label="Docket" className={cn("flex h-full w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground", className)}>
+    <nav aria-label="Docket" className={cn("flex h-full w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground", className)}>
       <div className="flex h-12 items-center gap-2 px-3">
         <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 hover:no-underline">
-          <span className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-sidebar-primary to-primary text-[13px] font-black text-white"><CircleCheckIcon className="size-4" /></span>
-          <span className="truncate text-[15px] font-semibold tracking-tight">{me.title}</span>
+          {me.logo ? <img src={me.logo} alt="" className="h-6 max-w-24 rounded-sm object-contain dark:bg-white dark:p-0.5" />
+            : <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground"><CircleCheckIcon className="size-4" /></span>}
+          <span className="truncate font-serif text-[17px] font-semibold tracking-tight">{me.title}</span>
         </Link>
         {onClose && <Button variant="ghost" size="icon-sm" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground" aria-label="Close menu" onClick={onClose}><XIcon /></Button>}
       </div>

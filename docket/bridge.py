@@ -195,6 +195,31 @@ def insights_name() -> str:
     return settings_store.school().menu_label or "Insights"
 
 
+def logo() -> str:
+    """The school's logo, from Insights' Settings ("" when there's none)."""
+    from insights import branding
+
+    return branding.context()["logo"]
+
+
+def look() -> dict:
+    """This person's appearance, chosen on Insights' Your settings."""
+    from insights import prefs
+
+    return prefs.ui()
+
+
+def set_theme(value) -> None:
+    """Light, dark or the device's: one choice for all of Insights, Docket included."""
+    from insights import prefs
+
+    if value not in prefs.CHOICES["theme"]:
+        raise Invalid("Choose light, dark or match my device.")
+    me, meta = str(session["user"]["canvas_user_id"]), current_app.extensions["request_store"]
+    meta.put("people_prefs", me, {**(meta.get("people_prefs", me) or {}), "theme": value})
+    session["ui"] = {**look(), "theme": value}
+
+
 def google_return() -> str:
     return base_url() + "/google/callback"
 

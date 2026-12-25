@@ -244,7 +244,7 @@ function TitleEditor({ value, onSave, disabled, done }: { value: string; onSave:
   useEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }, [draft]);
   return (
     <textarea ref={ref} value={draft} rows={1} readOnly={disabled} aria-label="Task name" maxLength={200}
-      className={cn("-mx-2 resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-1 text-2xl leading-tight font-semibold tracking-tight outline-none hover:border-border focus:border-ring focus:ring-[3px] focus:ring-ring/20 read-only:hover:border-transparent",
+      className={cn("-mx-2 resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-1 font-serif text-2xl leading-tight font-semibold tracking-tight outline-none hover:border-border focus:border-ring focus:ring-[3px] focus:ring-ring/20 read-only:hover:border-transparent",
         done && "text-muted-foreground")}
       onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
       onBlur={() => { const v = draft.trim(); if (!v) setDraft(value); else if (v !== value) onSave(v); }}

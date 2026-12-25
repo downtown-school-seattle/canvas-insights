@@ -222,7 +222,7 @@ def me():
                       "can_manage": d.can_manage_team(t), "can_create": d.can_create_project(t)})
     projects = [out_project(p) for p in d.projects()]
     return reply({
-        "me": names(d.me), "admin": d.admin, "guest": d.guest, "title": bridge.TITLE, "insights": bridge.insights_name(),
+        "me": names(d.me), "admin": d.admin, "guest": d.guest, "title": bridge.TITLE, "insights": bridge.insights_name(), "logo": bridge.logo(),
         "env": "live", "today": d.today, "unread": d.unread(),
         "teams": teams, "projects": projects, "own_key": OWN_KEY,
         "can_start_project": not d.guest and any(t["can_create"] for t in teams),
@@ -232,7 +232,7 @@ def me():
                    "search": bool(calendar and calendar.can_search(d.me))},
         "mail": {"enabled": bool(mailer), "on": bool(mailer and mailer.status())},
         "my_name": (d.people().get(d.me) or {}).get("name") or "",
-        "theme": (d.people().get(d.me) or {}).get("theme") or "system",
+        "theme": bridge.look()["theme"],
         "email_prefs": email_prefs(d.people().get(d.me)),
         "slack": {"enabled": bool(bridge.slack()), "prefs": slack_prefs(d.people().get(d.me))},
         "choices": {"statuses": STATUSES, "priorities": PRIORITIES, "repeats": REPEATS, "levels": LEVELS,
@@ -248,7 +248,7 @@ def update_me():
     if "name" in data:
         d.set_my_name(data["name"])
     if "theme" in data:
-        d.set_theme(data["theme"])
+        bridge.set_theme(data["theme"])
     if "slack_prefs" in data:
         if not isinstance(data["slack_prefs"], dict):
             raise Invalid("Slack choices must be a list of on and off switches.")
