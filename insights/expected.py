@@ -205,6 +205,65 @@ def _assignment(client, cid: int, aid: int) -> dict:
         return {}
 
 
+# --- Next year's copy of a course ---------------------------------------------------------------
+
+CARRIED = ("minutes", "stop_after", *LIMITS, "notes", "literal")   # not answers: those were for last year's class
+
+
+def _same(name: str) -> str:
+    return " ".join(str(name or "").lower().split())
+
+
+def carry_over(client, target_id: int) -> int:
+    """When a course was copied from last year's (course rollover, or Courses &
+    rosters), give its assignments last year's cards, matched by assignment
+    name, and the course's changed word meanings. Once per copy, and never over
+    a card a teacher has already started. Returns how many cards came over."""
+    from . import rollover
+
+    store = _store()
+    copy = store.get(rollover.COPIES, str(target_id)) or {}
+    if copy.get("state") not in rollover.DONE or copy.get("wx_carried") or not copy.get("source_id"):
+        return 0
+    source_id = int(copy["source_id"])
+    old = [c for c in store.query(CARDS, "course_id", "==", source_id) if has_content({k: c.get(k) for k in CARRIED})]
+    names = {int(c.get("assignment_id") or 0): c.get("name", "") for c in old}
+    if any(not n for n in names.values()):
+        try:
+            for a in client.get_all(f"/courses/{source_id}/assignments"):
+                if str(a.get("id", "")).isdigit() and not names.get(int(a["id"]), "x"):
+                    names[int(a["id"])] = a.get("name", "")
+        except (CanvasError, CanvasPermissionError):
+            pass
+    try:
+        targets = client.get_all(f"/courses/{target_id}/assignments")
+    except (CanvasError, CanvasPermissionError):
+        return 0      # try again next time
+    by_name: dict[str, int] = {}
+    for a in targets:
+        if str(a.get("id", "")).isdigit():
+            by_name.setdefault(_same(a.get("name")), int(a["id"]))
+    have = {int(c.get("assignment_id") or 0) for c in store.query(CARDS, "course_id", "==", target_id)}
+    came = 0
+    for c in old:
+        aid = by_name.get(_same(names.get(int(c.get("assignment_id") or 0), "")))
+        if not aid or aid in have:
+            continue
+        doc = {k: c[k] for k in CARRIED if c.get(k) not in (None, "", [], {})}
+        doc.update(course_id=target_id, assignment_id=aid, name=names.get(int(c["assignment_id"]), ""),
+                   by=c.get("by", ""), by_id=c.get("by_id"), at=_now(), carried_from=f"{source_id}-{c['assignment_id']}")
+        store.put(CARDS, _key(target_id, aid), doc)
+        have.add(aid)
+        came += 1
+    for o in store.query(OVERRIDES, "course_id", "==", source_id):
+        key = _key(target_id, str(o.get("word", "")).lower())
+        if o.get("word") and not store.get(OVERRIDES, key):
+            o = {k: v for k, v in o.items() if k != "id"}
+            store.put(OVERRIDES, key, {**o, "course_id": target_id, "at": _now()})
+    store.update(rollover.COPIES, str(target_id), lambda x: {**x, "wx_carried": True, "wx_cards": came})
+    return came
+
+
 # --- The assignment's page in Canvas -----------------------------------------------------------
 
 
@@ -254,11 +313,16 @@ def view(cid, aid):
     role = dis._role(cid, aid)
     if not role:
         raise Refusal(401, "Reload the assignment page in Canvas.")
-    c = card(cid, aid)
     if role == "teacher":
         if not teachers_on():
             return jsonify({"show": False})
         client = dis._client()
+        try:
+            carry_over(client, cid)   # this course was just copied from last year's
+        except StoreError:
+            pass
+    c = card(cid, aid)
+    if role == "teacher":
         a = _assignment(client, cid, aid)
         text = plain_text(a.get("description") or "")
         words = word_matches(text, cid)

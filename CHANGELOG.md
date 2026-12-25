@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- What's expected cards come with next year's copy of a course (Course rollover or Courses & rosters): the
+  copied assignments get last year's cards, matched by name, with the course's changed word meanings. Answers
+  shared with last year's class stay behind, and a card a teacher has started is never replaced.
+  Upgrading: nothing to do. *(Hudson)*
 - Docket and Insights work as one. Docket's notices show in the bell, and reading them there or in Docket's
   Inbox counts in both. Find (Ctrl K) finds your tasks and projects and starts a new task. Hand over work
   moves a colleague's open Docket tasks, and can undo it; private tasks are only counted, never shown. The
