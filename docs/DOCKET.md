@@ -1,0 +1,179 @@
+# Docket: team tasks for faculty and staff
+
+Docket is a place for the work around teaching: projects, tasks, who's doing
+what and by when. It's part of Insights, but keeps to itself:
+
+- **Only faculty and staff** can open it. Students and families don't see it
+  in a menu, and are refused if they find its address.
+- **Its data is in a database of its own**, apart from the one Insights keeps
+  student records in.
+- **Its code is in a folder of its own** ([docket/](../docket/)), and it's
+  **off until an Insights admin turns it on**.
+
+**Contents**
+
+- [Setting it up](#setting-it-up)
+- [Who can do what](#who-can-do-what)
+- [What people can do in it](#what-people-can-do-in-it)
+- [What it stores](#what-it-stores)
+- [Switching it off](#switching-it-off)
+- [Changing the code](#changing-the-code)
+
+## Setting it up
+
+Steps 1 and 2 are all it needs. The rest is optional.
+
+### 1. Make its database
+
+In Cloud Shell, in your copy of Insights:
+
+```
+python3 scripts/setup.py docket
+```
+
+It makes a Firestore database called `docket` with daily backups, and tells
+Insights about it (`DOCKET_DATABASE`). It asks for your school's **email
+domains**: give every domain staff use. It also asks for a Google client,
+which you can skip (press Enter) and add later by running it again.
+
+By hand, it's:
+
+```
+gcloud firestore databases create --database=docket --location=REGION \
+  --type=firestore-native --project PROJECT
+gcloud run services update canvas-insights --region REGION --project PROJECT \
+  --update-env-vars DOCKET_DATABASE=docket,DOCKET_DOMAINS=school.org
+```
+
+### 2. Turn it on
+
+First check that your **Insights admins** are named, under **Settings →
+Insights admins** (or `INSIGHTS_ADMINS`): they're Docket's admins, and nobody
+else is, however many people have an admin role in Canvas. With nobody named,
+nobody can make teams.
+
+Then turn on **Docket** on the same page. It appears in Insights' menu for
+faculty and staff the next time they open Insights from Canvas. An admin
+makes the first team, under **Admin → Teams** in Docket.
+
+### 3. Its own place in Canvas's left-hand menu
+
+A Canvas developer key can add only one item to that menu, and Insights uses
+its own. So Docket gets a second key, to the same address. A Canvas admin:
+
+1. **Admin → Developer Keys → + Developer Key → + LTI Key.**
+2. **Key Name:** Docket. **Redirect URIs:** `TOOL/lti/launch`
+3. **Method: Enter URL**, with `TOOL/lti/docket.json`. **Save**, and switch
+   the key **ON**. Note its **client ID** (the number under Details).
+4. Add that client ID to `LTI_CLIENT_ID`, after Insights' own, separated by
+   a space:
+
+   ```
+   gcloud run services update canvas-insights --region REGION --project PROJECT \
+     --update-env-vars "LTI_CLIENT_ID=INSIGHTS_KEY DOCKET_KEY"
+   ```
+
+   Put the same value in `deploy/env.yaml`, so the next manual deploy keeps it.
+   If you set `LTI_DEPLOYMENT_IDS`, add Docket's deployment ID there too.
+5. **Admin → Settings → Apps → + App**, **By Client ID**, and paste Docket's.
+
+`TOOL` is your Insights address (`TOOL_BASE_URL`).
+
+**Who sees it:** Canvas shows the item to people who can manage a course, or
+course content across the account. If some staff have an admin role without
+either permission, they won't see it there; they can use the link in
+Insights' menu, or you can add a course content permission to their role.
+Check with one person who doesn't teach.
+
+### 4. Slack and email
+
+Both come from Insights, with nothing more to set up:
+
+- **Slack:** once Insights is connected to Slack (**Settings → Insights
+  admins → Slack**), Docket sends people direct messages. To post new and
+  finished tasks in a team's channel, name the channel on the team and invite
+  the Insights app to it in Slack (`/invite @Insights`).
+- **Email:** goes out the way Insights' own emails do, once the
+  [notices job](SETUP.md#nightly-job-reminders-clean-up-and-dashboards) is set up.
+
+Each person chooses what reaches them in Docket's Settings.
+
+### 5. Google Calendar and Drive
+
+Each person can connect their own Google account, to see their due dates on a
+Docket calendar, make Docs from a task, upload files and find a file in Drive.
+It needs a Google OAuth client:
+
+1. In the Google Cloud console, **APIs & Services → Library**: turn on the
+   **Google Calendar API** and the **Google Drive API**.
+2. **OAuth consent screen:** choose **Internal**, so only your school's
+   accounts can use it.
+3. **Credentials → Create credentials → OAuth client ID → Web application.**
+   Under **Authorized redirect URIs**, add `TOOL/docket/google/callback`.
+4. Run `python3 scripts/setup.py docket` again and paste the client ID and secret.
+
+Docket asks only for calendars and files it makes itself, and for the names
+and links of other files (never what's in them). The Google account has to
+have the same email address as the person's Canvas account.
+
+### 6. Teams from a Google Group
+
+A team can be everyone in a Google Group. For that, a Google Workspace admin
+gives Insights' service account the **Groups Reader** admin role (Admin
+console → Account → Admin roles). Without it, add people to teams in Docket.
+
+## Who can do what
+
+| Person | Can |
+| --- | --- |
+| Insights admins | Everything: make teams, see every project (even private ones), and take people off Docket. They can't see tasks that belong to no project. |
+| A team's leads | Add people to the team. |
+| A team's members | Start projects, and change tasks in the team's open projects. |
+| A project's leads | Change its settings, choose who's on it, archive it. |
+| Other faculty and staff | See and comment on open projects. A private project doesn't exist for them. |
+| Students, families, people outside school | Nothing. |
+
+Staff means anyone Canvas gives an admin role, or a teaching role without
+also being a student. (A student who helps teach a course isn't staff.)
+
+Faculty and staff join the first time they open Docket. To give someone tasks
+before then, an admin adds their email under **Admin → People on Docket**.
+Taking someone off that list closes Docket to them, once they're off its
+teams and projects too; their tasks stay.
+
+## What people can do in it
+
+Projects as a **list, board, calendar, timeline or dashboard**; sections,
+subtasks, milestones, labels, repeating tasks, tasks that wait on others,
+several people on a task, comments with @mentions, files and links;
+**My tasks** and an **Inbox**; **Goals** and **Workload**; search
+(Ctrl K); and **importing from Jira** (a CSV export).
+
+## What it stores
+
+Teams, projects, tasks, comments, goals, each person's name, email and
+choices, and (encrypted) each person's Google permission if they connect it.
+Notification emails pass through Insights' outbox and are deleted once sent.
+
+Docket isn't built for student records, and nothing in Insights about
+students reaches it. But people can type anything into a task, and tasks in
+an open project can be read by all faculty and staff. Decide, and tell
+people, whether tasks may name students; use a private project where they do.
+
+## Switching it off
+
+Turn it off in the same place: it leaves Insights' menu and closes at once,
+and its tasks are kept for when it's turned back on. To remove Docket's item
+from Canvas, switch its developer key off.
+
+## Changing the code
+
+Everything is in [docket/](../docket/); its `__init__.py` says what each file
+does, and `bridge.py` is the only one that knows about Insights. Its screens
+are a separate front end from the rest of Insights:
+
+```
+cd docket/web && npm ci --ignore-scripts && npm run build   # its screens
+python3 -m pytest docket/tests                              # its tests
+python3 scripts/demo.py                                     # then open /demo/docket
+```

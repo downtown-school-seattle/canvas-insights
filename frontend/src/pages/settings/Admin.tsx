@@ -18,6 +18,7 @@ export function AdminsArea({ area }: { area: any }) {
   const [msgs, setMsgs] = useState({ student_messages: f.student_messages ? f.student_messages.value : false,
     teacher_reminders: f.teacher_reminders ? f.teacher_reminders.value : true, first_notice: f.first_notice ? f.first_notice.value : "now" });
   const [look, setLook] = useState(f.new_look ? f.new_look.value !== false : true);
+  const [docket, setDocket] = useState(f.docket_on ? !!f.docket_on.value : false);
   const [link, setLink] = useState(f.canvas_link ? f.canvas_link.value || "" : "");
   const owners = area.owners || [];
   return (
@@ -27,6 +28,11 @@ export function AdminsArea({ area }: { area: any }) {
           onChange={(on) => setOff(on ? off.filter((k) => k !== x.key) : [...off, x.key])}>{x.label}</Tick>)}</div>
         <p className="muted small">Not sure what's used? <a href="/usage">See how often each part is opened</a>.</p>
         <AutoSave area={area.key} values={{ features_off: off }} />
+      </Section>
+      <Section title="Docket" hint="Team tasks and projects for faculty and staff, in the menu as Docket. Students and families never see it. Its tasks are kept in a database of their own, apart from student records. Insights admins are its admins.">
+        <Tick checked={docket} onChange={setDocket}>Let faculty and staff use Docket</Tick>
+        {docket && area.docket_ready === false && <Notice tone="warn">Docket needs its database first. In Cloud Shell, run <code>python3 scripts/setup.py docket</code> (docs/DOCKET.md).</Notice>}
+        <AutoSave area={area.key} values={{ docket_on: docket }} />
       </Section>
       <SetupCheck />
       <StudentRecords area={area} />

@@ -36,10 +36,10 @@ bp = Blueprint("usage", __name__)
 USAGE = "usage_weekly"
 PAGES = {"/home": "home", "/requests": "requests", "/recovery": "recovery", "/eap": "eap", "/students": "students",
          "/support": "support", "/curriculum": "curriculum", "/planner": "planner", "/counseling": "counseling",
-         "/evals": "evals", "/settings": "settings"}
+         "/evals": "evals", "/settings": "settings", "/docket": "docket"}
 LABELS = {"home": "Home", "requests": "Requests", "recovery": "Work recovery", "eap": "Academic support",
           "students": "Students", "support": "Student support", "curriculum": "Scope & sequence", "planner": "4-year plan",
-          "counseling": "College counseling", "evals": "Course evaluations", "settings": "Settings"}
+          "counseling": "College counseling", "evals": "Course evaluations", "settings": "Settings", "docket": "Docket"}
 WINDOW_DAYS = 120
 
 

@@ -624,6 +624,7 @@ FIELDS: dict[str, Field] = {
     "features_off": Field("admins", "Switched off", _features, lambda v: tuple(_features(v)), list),
     "teacher_reminders": Field("admins", "Daily summary email to teachers", _bool),
     "new_look": Field("admins", "The new look", _bool),
+    "docket_on": Field("admins", "Docket", _bool),
     "sis": Field("admins", "Student records", _choice("blackbaud", "veracross")),
     "year_marks": Field("admins", "Dates on the year ribbon", _marks,
                         lambda v: tuple((r["name"], r["kind"], r["start"], r["end"]) for r in _marks(v)),

@@ -191,6 +191,9 @@ class SchoolSettings:
                                         "as much as you can", "as much as possible", "thoroughly", "in depth",
                                         "in detail", "as needed", "be creative")
     expected_tags: tuple[str, ...] = ()
+    # Docket (docket/): team tasks for faculty and staff. Off until an
+    # Insights admin turns it on.
+    docket_on: bool = False
     # Pages drawn in the new look (React) where one exists; each person can
     # still choose the classic look for themselves on Your settings.
     new_look: bool = True
@@ -421,6 +424,13 @@ class Settings:
     blackbaud_client_id: str = ""
     blackbaud_client_secret: str = ""
     blackbaud_subscription_key: str = ""
+    # Docket (docs/DOCKET.md): the Firestore database it keeps to itself, the
+    # school's email domains (empty: each person's own), and the Google OAuth
+    # client people connect their own Calendar and Drive with (optional).
+    docket_database: str = ""
+    docket_domains: tuple[str, ...] = ()
+    docket_google_client_id: str = ""
+    docket_google_client_secret: str = ""
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None, secrets: bool = True) -> "Settings":
@@ -471,6 +481,10 @@ class Settings:
             blackbaud_client_id=env.get("BLACKBAUD_CLIENT_ID", "").strip() if secrets else "",
             blackbaud_client_secret=env.get("BLACKBAUD_CLIENT_SECRET", "").strip() if secrets else "",
             blackbaud_subscription_key=env.get("BLACKBAUD_SUBSCRIPTION_KEY", "").strip() if secrets else "",
+            docket_database=env.get("DOCKET_DATABASE", "").strip(),
+            docket_domains=tuple(d.lower().lstrip("@") for d in listed("DOCKET_DOMAINS")),
+            docket_google_client_id=env.get("DOCKET_GOOGLE_CLIENT_ID", "").strip() if secrets else "",
+            docket_google_client_secret=env.get("DOCKET_GOOGLE_CLIENT_SECRET", "").strip() if secrets else "",
             # Either a file path, or the TOML itself in SCHOOL_SETTINGS (handy
             # on Cloud Run, where it can be an env var or a secret).
             school=SchoolSettings.from_toml_text(

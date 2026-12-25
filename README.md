@@ -206,6 +206,7 @@ Code map:
 | `insights/notify.py`, `mail.py`, `jobs.py` | Messages and emails, the nightly job (summary email, reminders, clean-up, BigQuery export) |
 | `insights/google.py`, `security.py` | Google Cloud, Calendar and Drive over HTTPS; small crypto helpers |
 | `insights/usage.py`, `cleanup.py` | Usage counts, former students |
+| `docket/` | Docket, team tasks for faculty and staff: its rules, API, data, screens and tests, kept apart ([docs/DOCKET.md](docs/DOCKET.md)) |
 | `insights/store.py`, `speed.py` | Firestore (and an in-memory store for tests); caching and compression |
 | `insights/static/`, `templates/` | The pages (the classic look) |
 | `frontend/`, `insights/spa.py` | The new look: React pages, built into `insights/static/app/`; `spa.py` decides who sees them and gives each page what it needs |

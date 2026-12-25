@@ -455,6 +455,11 @@ Management and record planned absences in its attendance, follow
 **Blackbaud → Setup** in Insights, or [BLACKBAUD.md](BLACKBAUD.md). The keys
 are entered with `python3 scripts/setup.py blackbaud`.
 
+### Docket
+
+Team tasks and projects for faculty and staff, with a database of its own:
+`python3 scripts/setup.py docket`. See [DOCKET.md](DOCKET.md).
+
 ### Calendar invites
 
 A service account can't invite people to calendar events on its own, so

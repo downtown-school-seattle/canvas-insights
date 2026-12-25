@@ -1,0 +1,20 @@
+<!doctype html>
+{# The page holds no data: everything comes from Docket's API, which checks who may see what. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ title }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+  {% if bundle %}
+  <link rel="stylesheet" href="/static/docket/{{ bundle.css }}">
+  <script type="module" src="/static/docket/{{ bundle.js }}"></script>
+  {% endif %}
+</head>
+<body>
+  <div id="root" data-csrf="{{ csrf }}"></div>
+  {% if not bundle %}<p>Docket's screens haven't been built. In docket/web, run <code>npm ci</code> and <code>npm run build</code>.</p>{% endif %}
+  <noscript><p>{{ title }} needs JavaScript turned on.</p></noscript>
+</body>
+</html>

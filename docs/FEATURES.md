@@ -23,6 +23,7 @@ which.
 - [Canvas tools: earlier courses for teachers, and a check-up](#canvas-tools-earlier-courses-for-teachers-and-a-check-up)
 - [Academic records: graduation audit, course requests, standing](#academic-records-graduation-audit-course-requests-standing)
 - [Arrivals & exits](#arrivals--exits)
+- [Docket: team tasks for faculty and staff](#docket-team-tasks-for-faculty-and-staff)
 - [Guides on involved pages](#guides-on-involved-pages)
 - [Messages and emails](#messages-and-emails)
 - [Requests: test accommodations and planned absences](#requests-test-accommodations-and-planned-absences)
@@ -718,6 +719,12 @@ any undo are. Changes are recorded where Insights makes them, once Canvas or
 Blackbaud has accepted them, so none are missed; changes made by the nightly
 job say so. Messages sent through Canvas's inbox aren't listed (they're in
 each person's notification bell).
+
+## Docket: team tasks for faculty and staff
+
+Projects, tasks and who's doing what, for the work around teaching. Off until
+an Insights admin turns it on, only for faculty and staff, and kept in a
+database of its own. [DOCKET.md](DOCKET.md) covers all of it.
 
 ## Guides on involved pages
 

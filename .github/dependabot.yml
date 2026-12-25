@@ -13,6 +13,11 @@ updates:
     schedule: { interval: weekly, day: monday }
     groups:
       frontend: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: npm          # Docket's screens (docket/web/package-lock.json)
+    directory: "/docket/web"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      docket: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions   # the commit each Action is pinned to
     directory: "/"
     schedule: { interval: weekly, day: monday }

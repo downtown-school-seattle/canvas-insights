@@ -258,6 +258,10 @@ def launch():
     custom = claims.get(CLAIM + "custom") or {}
     canvas_user_id = str(custom.get("canvas_user_id", "")).strip()
     target_link = claims.get(CLAIM + "target_link_uri") or ""
+    from docket import bridge as docket
+
+    if docket.is_docket_launch(target_link):
+        return docket.launch(claims, custom, canvas_user_id)
     if SUPPORT_VIEW in target_link:
         return _support_launch(claims, custom, canvas_user_id)
     if DISCLOSURE_VIEW in target_link:   # both disclosure views
@@ -352,6 +356,9 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
         and not any(r.endswith(("#Instructor", "#Faculty", "#Staff", "#TeachingAssistant")) for r in roles)
     remember_person(canvas_user_id, claims.get("name", ""), claims.get("email", ""), student=student)
     session["student"] = student
+    from docket import bridge as docket
+
+    docket.remember_staff(roles)   # who may open Docket, from Insights' menu or its own
     from . import share
 
     share.remember_tool(custom)

@@ -1,0 +1,38 @@
+{
+  "name": "docket-web",
+  "private": true,
+  "description": "Docket's front end (React). Built into insights/static/docket; see README.md.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@dnd-kit/core": "6.3.1",
+    "@fontsource-variable/inter": "5.3.1",
+    "@tiptap/extension-list": "3.35.2",
+    "@tiptap/extension-mention": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/react": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "cmdk": "1.1.1",
+    "lucide-react": "1.89.0",
+    "radix-ui": "1.8.4",
+    "react": "19.3.1",
+    "react-day-picker": "9.14.0",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3"
+  }
+}

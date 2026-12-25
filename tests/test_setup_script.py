@@ -164,3 +164,16 @@ def test_setup_adds_the_notices_job_the_app_may_start(env):
 def test_cloudbuild_updates_the_notices_job_when_there_is_one():
     text = (ROOT / "deploy/cloudbuild.yaml").read_text()
     assert "_NOTICES: insights-notices" in text and "jobs update ${_NOTICES}" in text
+
+
+def test_docket_gets_its_own_database_and_nothing_else_changes(env):
+    repo, e, tmp = env
+    run(repo, e)
+    (tmp / "log").write_text("")
+    out = run(repo, e, "docket", INSIGHTS_DOCKET_DOMAINS="school.org, other.org")
+    c = [" ".join(x) for x in calls(tmp)]
+    assert any(x.startswith("firestore databases create --database=docket") for x in c)
+    assert any("--update-env-vars ^;^DOCKET_DATABASE=docket;DOCKET_DOMAINS=school.org other.org" in x for x in c)
+    assert not any(x.startswith(("run deploy", "secrets")) for x in c)
+    text = (repo / "deploy/env.yaml").read_text()
+    assert 'DOCKET_DATABASE: "docket"' in text and "/lti/docket.json" in out

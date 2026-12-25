@@ -6,6 +6,14 @@ RUN npm ci --no-audit --no-fund
 COPY frontend ./
 RUN mkdir -p ../insights/static && npm run build
 
+# Docket's screens (docket/web), a separate build into insights/static/docket/.
+FROM node:26-slim AS docket
+WORKDIR /build/docket/web
+COPY docket/web/package.json docket/web/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY docket/web ./
+RUN npm run build
+
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
@@ -18,6 +26,8 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 COPY insights ./insights
 COPY --from=frontend /build/insights/static/app ./insights/static/app
+COPY docket ./docket
+COPY --from=docket /build/insights/static/docket ./insights/static/docket
 COPY main.py .
 COPY CHANGELOG.md .
 
