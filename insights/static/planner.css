@@ -6,18 +6,20 @@
    needed. Everything else stays in the app's graphite-on-paper. */
 
 .planner {
-  --english: #b4543a;
-  --language: #7656a8;
-  --math: #1d6a96;
-  --science: #2e7d4f;
-  --history: #9a6a17;
-  --art: #b2427d;
-  --health: #2f8a8a;
-  --pe: #c0622b;
-  --interdisciplinary: #5a6b2f;
+  --english: #e0717c;
+  --language: #5450a4;
+  --math: #718ee9;
+  --science: #2e834b;
+  --history: #5f4d15;
+  --art: #873c66;
+  --health: #4f94a8;
+  --pe: #ac5724;
+  --interdisciplinary: #a2912b;
   --electives: #6b7280;
   --unit: 34px;          /* the height of half a credit on the wall */
 }
+html[data-theme="dark"] .planner { --english: #e08d81; --language: #a689e0; --math: #5282a2; --science: #8edf74; --history: #daa723; --art: #c85bb2; --health: #8ed3e2; --pe: #b9812c; --interdisciplinary: #cbd2a6; --electives: #9ca3af; }
+@media (prefers-color-scheme: dark) { html[data-theme="system"] .planner { --english: #e08d81; --language: #a689e0; --math: #5282a2; --science: #8edf74; --history: #daa723; --art: #c85bb2; --health: #8ed3e2; --pe: #b9812c; --interdisciplinary: #cbd2a6; --electives: #9ca3af; } }
 .planner .s-english { --c: var(--english); }
 .planner .s-language { --c: var(--language); }
 .planner .s-math { --c: var(--math); }
@@ -76,7 +78,7 @@
 .blk.st-none .blk-name { text-decoration: line-through; }
 .blk-name { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; overflow-wrap: anywhere; }
 .blk-sub, .blk-tag { font-size: var(--fs-sm); color: var(--graphite-soft); font-variant-numeric: tabular-nums; }
-.blk-tag { color: color-mix(in srgb, var(--c) 75%, var(--graphite)); }
+.blk-tag { color: color-mix(in srgb, var(--c) 55%, var(--graphite)); }
 .blk-note { font-size: var(--fs-sm); font-style: italic; color: var(--graphite-soft); }
 .blk-x {
   position: absolute; top: 2px; right: 2px; width: 30px; height: 30px; border: 0; border-radius: 4px;

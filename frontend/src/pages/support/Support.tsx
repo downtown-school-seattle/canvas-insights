@@ -4,6 +4,7 @@
 // differentiation tags. Then the tags across the school, and report card
 // readiness. As the classic page (support.js).
 
+import { flagEdge, flagLevel, worst } from "../../ui/flags";
 import { StudentLead, Who } from "../../ui/mark";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -114,15 +115,15 @@ function List({ d, term, setTerm, busy }: { d: SupportData; term: string; setTer
           <datalist id="spTags">{d.tags.map((x) => <option key={x} value={x} />)}</datalist>
           {tag ? <Button variant="quiet" size="small" onClick={() => setTag("")}>Clear tag</Button> : null}
         </div>
-        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => (s.flags.length ? "u-edge-red" : undefined)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/support/students/${encodeURIComponent(String(r.student_id))}`], staleTime: 60_000 })}
+        <DataTable id="sp-students" rows={rows} rowKey={(s) => String(s.student_id)} rowClass={(s) => flagEdge(s.flags)} selected={panel?.startsWith("student:") ? panel.slice(8) : null} onOpen={(s) => open(`student:${s.student_id}`)} prefetch={(r: any) => queryClient.prefetchQuery({ queryKey: [`/api/support/students/${encodeURIComponent(String(r.student_id))}`], staleTime: 60_000 })}
           findText={(s) => `${s.name} ${s.tags.join(" ")}`} findLabel="Search students or tags" noun={["student", "students"]} empty="No students match."
           columns={[
-            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name} tone={s.flags.length ? "red" : undefined} toneLabel="flagged"><Hl>{s.name}</Hl><span className="u-fine u-line">{plural(s.course_count, "course")}</span></Who> },
+            { key: "name", label: "Student", rowHeader: true, sort: (s) => s.sortable_name.toLowerCase(), render: (s) => <Who name={s.name}><Hl>{s.name}</Hl><span className="u-fine u-line">{plural(s.course_count, "course")}</span></Who> },
             { key: "tags", label: "Tags", className: "sp-c-tags", render: (s) => <span className="dtags">{s.tags.slice(0, s.tags.length > 3 ? 2 : 3).map((x) => <button key={x} type="button" className="dtag" title={`${x}: show only these students`} onClick={(e) => { e.stopPropagation(); setTag(x); }}>{x.slice(tagPrefix.length)}</button>)}{s.tags.length > 3 ? <span className="dtag more" title={s.tags.slice(2).join("\n")}>+{s.tags.length - 2} more</span> : null}</span> },
             { key: "grade", label: "Lowest grade", num: true, className: "sp-c-grade", sort: (s) => (s.lowest_grade === null ? 999 : s.lowest_grade), render: (s) => <><span className={s.lowest_grade !== null && s.lowest_grade < t.low_grade ? "co-hot" : ""}>{pct(s.lowest_grade)}</span>{s.lowest_course ? <span className="u-fine u-line">{s.lowest_course}</span> : null}</> },
             { key: "missing", label: `Missing (${t.window_days} days)`, num: true, className: "sp-c-missing", sort: (s) => s.recent_missing * 1000 + s.missing, render: (s) => <span className={s.recent_missing >= t.missing ? "co-hot" : s.recent_missing ? "" : "u-muted"}>{s.recent_missing}</span> },
             { key: "concern", label: "Concern", sort: (s) => s.concern * 1000 + (101 - (s.lowest_grade === null ? 101 : s.lowest_grade)),
-              render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className="flag" title={`${f.label}: ${f.courses.join(", ")}`}>{f.label}{f.courses.length > 1 ? ` ×${f.courses.length}` : ""}</span>)}</span> : <span className="u-zero"><span aria-hidden="true">–</span><span className="u-hide">No flags</span></span> },
+              render: (s) => s.flags.length ? <span className="co-flags">{s.flags.map((f) => <span key={f.key} className={`flag ${flagLevel(f.key)}`} title={`${f.label}: ${f.courses.join(", ")}`}>{f.label}{f.courses.length > 1 ? ` ×${f.courses.length}` : ""}</span>)}</span> : <span className="u-zero"><span aria-hidden="true">–</span><span className="u-hide">No flags</span></span> },
           ]} />
       </Sheet>
       <p className="u-fine">Sorted by concern when you choose Concern: a low grade, low summative average, missing work or nothing turned in counts three times as much as scores dropping or late work, and more courses count more; ties go to the lower grade. Flags use the same rules as the course view, in each course's current grading period.</p>
@@ -154,7 +155,7 @@ function StudentPanel({ id, d, date, onClose }: { id: string; d: SupportData; da
   const flaggedCourses = s.courses.filter((c: any) => c.flags.length).length;
   const sg = (cid: number, aid: number) => safeUrl(d.canvas_url) ? `${d.canvas_url}/courses/${cid}/gradebook/speed_grader?assignment_id=${aid}&student_id=${s.student_id}` : null;
   return (
-    <SidePanel wide lead={<StudentLead sid={s.student_id} name={s.name} tone={s.flags?.length ? "red" : undefined} read={false} />} kicker={s.tags.length ? s.tags.join(", ") : "Student support"} title={s.name} onClose={onClose} {...nav}>
+    <SidePanel wide lead={<StudentLead sid={s.student_id} name={s.name} tone={worst(s.flags || []) === "urgent" ? "red" : worst(s.flags || []) === "watch" ? "amber" : undefined} read={false} />} kicker={s.tags.length ? s.tags.join(", ") : "Student support"} title={s.name} onClose={onClose} {...nav}>
       <p className="sp-lede">{flaggedCourses ? <><strong className="co-attn">Flags in {flaggedCourses} of {plural(s.course_count, "course")}</strong>. Lowest grade {pct(s.lowest_grade)}{s.lowest_course ? ` in ${s.lowest_course}` : ""}; {plural(s.recent_missing, "assignment")} missing in the last {t.window_days} days.</>
         : <>No flags in any of {plural(s.course_count, "course")}. Lowest grade {pct(s.lowest_grade)}{s.lowest_course ? ` in ${s.lowest_course}` : ""}.</>}</p>
       <div className="sp-courses">
@@ -163,7 +164,7 @@ function StudentPanel({ id, d, date, onClose }: { id: string; d: SupportData; da
           const comments = c.feedback.flatMap((r: any) => r.comments.filter((cm: any) => !cm.by_student).map((cm: any) => ({ ...cm, assignment: r.name }))).sort((a: any, b: any) => (a.at < b.at ? 1 : -1));
           const link = safeUrl(d.canvas_url) ? `${d.canvas_url}/courses/${c.course_id}` : null;
           return (
-            <details key={c.course_id} className={cx("u-card sp-course", c.flags.length && "flagged")} open={c.flags.length > 0}>
+            <details key={c.course_id} className={cx("u-card sp-course", worst(c.flags) && `flagged ${worst(c.flags)}`)} open={c.flags.length > 0}>
               <summary>
                 <strong className="u-grow">{c.name}</strong>
                 <span className="sp-figs">
@@ -171,7 +172,7 @@ function StudentPanel({ id, d, date, onClose }: { id: string; d: SupportData; da
                   {c.averages.all !== null && c.averages.all !== undefined ? <span title="Average score on graded work this grading period"><Sparkline points={trendPoints(c.feedback)} low={low} /> Average <b>{pct(c.averages.all)}</b></span> : null}
                   <span>Missing <b className={missing.length ? "co-hot" : ""}>{missing.length}</b></span>
                 </span>
-                {c.flags.length ? <span className="co-flags">{c.flags.map((f: any) => <span key={f.key} className="flag" title={f.detail}>{f.label}</span>)}</span> : <span className="u-muted u-small">No flags</span>}
+                {c.flags.length ? <span className="co-flags">{c.flags.map((f: any) => <span key={f.key} className={`flag ${flagLevel(f.key)}`} title={f.detail}>{f.label}</span>)}</span> : <span className="u-muted u-small">No flags</span>}
               </summary>
               <div className="u-card-body u-stack">
                 {c.flags.length ? <ul className="co-why">{c.flags.map((f: any) => <li key={f.key}><strong>{f.label}.</strong> {f.detail}.</li>)}</ul> : null}

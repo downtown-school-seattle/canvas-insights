@@ -7,18 +7,23 @@
    needed. Everything else stays in the app's graphite-on-paper. */
 
 .pl-page .planner {
-  --english: #b4543a;
-  --language: #7656a8;
-  --math: #1d6a96;
-  --science: #2e7d4f;
-  --history: #9a6a17;
-  --art: #b2427d;
-  --health: #2f8a8a;
-  --pe: #c0622b;
-  --interdisciplinary: #5a6b2f;
+  /* Subject colours picked to stay apart for colour-blind readers and for everyone (checked with
+     OKLab distances under simulated red-green colour blindness), with a second set for dark mode.
+     Ten subjects can't all be told apart by colour alone, so every block also says its subject. */
+  --english: #e0717c;
+  --language: #5450a4;
+  --math: #718ee9;
+  --science: #2e834b;
+  --history: #5f4d15;
+  --art: #873c66;
+  --health: #4f94a8;
+  --pe: #ac5724;
+  --interdisciplinary: #a2912b;
   --electives: #6b7280;
   --unit: 34px;          /* the height of half a credit on the wall */
 }
+html[data-theme="dark"] .pl-page .planner { --english: #e08d81; --language: #a689e0; --math: #5282a2; --science: #8edf74; --history: #daa723; --art: #c85bb2; --health: #8ed3e2; --pe: #b9812c; --interdisciplinary: #cbd2a6; --electives: #9ca3af; }
+@media (prefers-color-scheme: dark) { html[data-theme="system"] .pl-page .planner { --english: #e08d81; --language: #a689e0; --math: #5282a2; --science: #8edf74; --history: #daa723; --art: #c85bb2; --health: #8ed3e2; --pe: #b9812c; --interdisciplinary: #cbd2a6; --electives: #9ca3af; } }
 .pl-page .planner .s-english { --c: var(--english); }
 .pl-page .planner .s-language { --c: var(--language); }
 .pl-page .planner .s-math { --c: var(--math); }
@@ -77,7 +82,7 @@
 .pl-page .blk.st-none .blk-name { text-decoration: line-through; }
 .pl-page .blk-name { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; overflow-wrap: anywhere; }
 .pl-page .blk-sub, .pl-page .blk-tag { font-size: var(--fs-sm); color: var(--graphite-soft); font-variant-numeric: tabular-nums; }
-.pl-page .blk-tag { color: color-mix(in srgb, var(--c) 75%, var(--graphite)); }
+.pl-page .blk-tag { color: color-mix(in srgb, var(--c) 55%, var(--graphite)); }
 /* In dark mode the light text carries more of the mix, or the tag sinks into its block. */
 html[data-theme="dark"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 35%, var(--graphite)); }
 @media (prefers-color-scheme: dark) { html[data-theme="system"] .pl-page .blk-tag { color: color-mix(in srgb, var(--c) 35%, var(--graphite)); } }

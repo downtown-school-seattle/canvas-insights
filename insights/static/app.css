@@ -215,6 +215,12 @@ details[open] > summary .caret { transform: rotate(90deg); }
   max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 .flag::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: 1px; }
+/* Two levels, each with its own sign so they don't depend on telling red from amber:
+   urgent ("!", red) and keep an eye on (a ring a quarter filled, like a clock; amber). */
+.flag.urgent::before, .flag.watch::before { width: auto; height: auto; border-radius: 0; background: none; vertical-align: 0; margin-right: 4px; font-weight: 800; }
+.flag.urgent::before { content: "!" / ""; }
+.flag.watch { color: var(--amber); background: var(--amber-wash); }
+.flag.watch::before { content: "" / ""; }
 .ok { color: var(--pencil); font-size: var(--fs-sm); }
 .compact { display: none; color: var(--pencil); font-size: var(--fs-sm); }
 
@@ -467,8 +473,8 @@ a.row:hover .name { text-decoration: underline; text-decoration-thickness: 1px; 
 .views a:hover { color: var(--graphite); }
 .views a[aria-current="page"] { color: var(--graphite); border-bottom-color: var(--ink); font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.control.primary { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
-.control.primary:hover { background: #183f73; }
+.control.primary { background: var(--brand-btn, var(--ink)); border-color: var(--brand-btn, var(--ink)); color: var(--sheet); }
+.control.primary:hover { background: var(--brand-btn-strong, var(--ink-strong)); }
 .control:disabled { opacity: 0.5; cursor: default; }
 .tag-editor { margin: 4px 0 14px; }
 .editor-head { padding: 14px 16px 4px; }
@@ -1417,7 +1423,7 @@ button:focus-visible, .control:focus-visible, a:focus-visible { box-shadow: 0 0 
 .state { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
 .state.st-done, .state.st-not_needed, .state.eap-closed, .state-approved, .state-scheduled, .rec-submitted, .pill-ready { color: var(--green); background: var(--green-wash); }
 .state.st-done::before, .state.st-not_needed::before, .state.eap-closed::before, .state-approved::before, .state-scheduled::before, .rec-submitted::before { content: "✓" / ""; font-weight: 700; }
-.state.st-waiting::before, .state.eap-monitoring::before, .state.att-watch::before, .state-pending::before, .state-needs_time::before, .rec-requested::before { content: "◔" / ""; }
+.state.st-waiting::before, .state.eap-monitoring::before, .state.att-watch::before, .state-pending::before, .state-needs_time::before, .rec-requested::before { content: "" / ""; }
 .state.eap-open::before, .state.att-alert::before, .state-changes::before { content: "!" / ""; font-weight: 800; }
 .state-cancelled::before, .rec-declined::before, .rec-withdrawn::before { content: "–" / ""; }
 
@@ -1704,3 +1710,12 @@ li.is-done .todo-name, li.is-done > .todo-main > span:first-child { transition: 
 .aidt-preview { margin-top: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .aidt-msg { padding: 10px 12px; background: var(--sheet); border-radius: 6px; border: 1px solid var(--rule); white-space: pre-wrap; font-size: var(--fs-md); }
 .aidt-msg p { margin: 6px 0 0; }
+
+/* "Waiting" and "keep an eye on" drawn as a ring a quarter filled, like a clock face: a shape of its own
+   at any size (the ◔ character shrank to a dot, which looks like every other dot). Next to "!" for
+   problems and "✓" for done, a status reads without telling amber from red or green. */
+.flag.watch::before, .state.st-waiting::before, .state.eap-monitoring::before, .state.att-watch::before, .state-pending::before,
+.state-needs_time::before, .rec-requested::before {
+  display: inline-block; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%;
+  background: conic-gradient(currentColor 0 25%, transparent 0); vertical-align: -1px; margin-right: 4px; flex: none;
+}

@@ -122,11 +122,11 @@ def test_private_addresses_are_never_read():
 
 def test_the_color_restyles_pages_documents_and_emails(admin, cmap_app):
     assert admin.post("/api/settings/admins", {"values": {"brand_color": "#ffd700"}}).status_code == 400
-    assert admin.post("/api/settings/admins", {"values": {"brand_color": "#7a1f2b"}}).status_code == 200
+    assert admin.post("/api/settings/admins", {"values": {"brand_color": "#4b2e83"}}).status_code == 200
     page = admin.get("/home").get_data(as_text=True)
     theme = next(x for x in page.split('"') if x.startswith("/school/theme.css"))
     css = admin.get(theme).get_data(as_text=True)
-    assert "--ink: #7a1f2b" in css and "--ink-wash:" in css
+    assert "--ink: #4b2e83" in css and "--ink-wash:" in css
     # Every shade follows the school colour, in light and dark, so nothing stays Insights blue.
     light, dark = css.split("\n")[0], css.split("\n")[2]
     for part in (light, dark):
@@ -136,7 +136,7 @@ def test_the_color_restyles_pages_documents_and_emails(admin, cmap_app):
     with cmap_app.test_request_context():
         branding.forget()
         html = branding.email_html("Hi Taylor,\n\nOne thing waits: https://canvas.test/x?a=1&b=<2>\n\nThanks")
-    assert "border-top:4px solid #7a1f2b" in html and "/school/logo?v=" in html
+    assert "border-top:4px solid #4b2e83" in html and "/school/logo?v=" in html
     assert "&lt;2&gt;" in html and "<2>" not in html  # the text is escaped
     assert '<a href="https://canvas.test/x?a=1&amp;b=&lt;2&gt;"' in html
 
@@ -235,3 +235,23 @@ def test_second_color_reaches_the_theme(admin, cmap_app):
     assert f"--accent: {day}" in css and f"--accent: {night}" in css and "--accent-wash" in css
     assert admin.post("/api/settings/admins", {"values": {"accent_color": ""}}).status_code == 200
     assert "--accent" not in admin.get("/school/theme.css").get_data(as_text=True)
+
+
+def test_a_school_colour_that_looks_like_a_status_stays_on_the_frame(admin, cmap_app):
+    """A maroon, orange, gold or green school colour would make ordinary things look like warnings
+    (or like "done"), so it keeps the frame and main buttons and the rest uses a quiet ink."""
+    assert [branding.clashes(c) for c in ("#a6192e", "#c2571a", "#8a6d00", "#1e6b3a")] == ["red", "red", "amber", "green"]
+    assert [branding.clashes(c) for c in ("#1f4e8c", "#4b2e83", "#00594f", "#45494f")] == ["", "", "", ""]
+    quiet = branding.quiet_ink("#a6192e")
+    assert branding._ratio(quiet, branding.LIGHT_SHEET) >= 4.5 and branding.clashes(quiet) == ""
+    assert branding._ratio(branding.quiet_ink("#a6192e", branding.DARK_SHEET), branding.DARK_SHEET) >= 4.5
+
+    assert admin.post("/api/settings/admins", {"values": {"brand_color": "#a6192e"}}).status_code == 200
+    css = admin.get("/school/theme.css").get_data(as_text=True)
+    assert "--brand: #a6192e" in css and "--brand-btn: #a6192e" in css and f"--ink: {quiet}" in css
+    assert "--heat:" in css and "--mark:" in css and "looks like Insights' red" in css
+    # A colour that doesn't clash keeps the whole ink, as before.
+    assert admin.post("/api/settings/admins", {"values": {"brand_color": "#1f4e8c"}}).status_code == 200
+    css = admin.get("/school/theme.css").get_data(as_text=True)
+    assert "--ink: #1f4e8c" in css and "--brand-btn" not in css
+    assert admin.post("/api/settings/admins", {"values": {"brand_color": ""}}).status_code == 200

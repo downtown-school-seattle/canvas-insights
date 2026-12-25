@@ -1,5 +1,5 @@
 // The pop-up pickers Asana uses everywhere: people, due dates, labels, and one-of choices.
-import { CalendarIcon, CheckIcon, PlusIcon, UserIcon, XIcon } from "lucide-react";
+import { CalendarIcon, CheckIcon, CircleAlertIcon, PlusIcon, UserIcon, XIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { addDays, iso, long, monthDay, parse, short } from "@/dates";
 import { within } from "@/school";
@@ -132,10 +132,11 @@ export function DateField({ value, onChange, disabled, label = "Due date", place
         <button type="button" className={cn(
           "inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] whitespace-nowrap hover:bg-muted disabled:pointer-events-none data-[state=open]:bg-muted",
           !value && "text-muted-foreground", late && "text-destructive", value === me.today && !done && "text-success", className)}>
-          <Named name={`${label}: ${value ? long(value) : "none"}`}>
+          <Named name={`${label}: ${value ? long(value) + (late ? ", late" : "") : "none"}`}>
           {children ?? (
             <>
               {!value && <span className="inline-flex size-5 items-center justify-center rounded-full border border-dashed border-muted-foreground/50"><CalendarIcon className="size-3" /></span>}
+              {late && <CircleAlertIcon className="size-3.5 shrink-0" />}{/* late: a sign as well as red */}
               {value ? short(value, me.today) : placeholder}
             </>
           )}

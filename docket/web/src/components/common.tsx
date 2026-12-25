@@ -1,6 +1,6 @@
 // Pieces many screens share: who's signed in, people, status and date chips, and the
 // loading, empty and problem states.
-import { AlertTriangleIcon, CircleCheckIcon, InboxIcon } from "lucide-react";
+import { AlertTriangleIcon, CircleAlertIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, ClockIcon, InboxIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useData } from "@/data";
 import { dueGroup, long, short, span } from "@/dates";
@@ -72,17 +72,27 @@ const STATUS_STYLE: Record<Status, string> = {
   todo: "bg-muted text-muted-foreground", doing: "bg-accent text-accent-foreground",
   waiting: "bg-warning-soft text-warning", done: "bg-success-soft text-success",
 };
-const STATUS_DOT: Record<Status, string> = { todo: "bg-muted-foreground/50", doing: "bg-primary", waiting: "bg-warning", done: "bg-success" };
+
+// Each status has its own shape as well as its colour, so it reads without telling colours apart
+// (amber and green, or red and amber, look alike to about 1 in 12 men): an empty ring for to do, a
+// half-filled ring for in progress, a clock for waiting and a tick for done.
+function StatusShape({ status, className }: { status: Status; className?: string }) {
+  const c = cn("shrink-0", className);
+  if (status === "done") return <CircleCheckIcon aria-hidden="true" className={cn(c, "text-success")} />;
+  if (status === "waiting") return <ClockIcon aria-hidden="true" className={cn(c, "text-warning")} />;
+  if (status === "doing") return <CircleDashedIcon aria-hidden="true" className={cn(c, "text-primary")} />;
+  return <CircleIcon aria-hidden="true" className={cn(c, "text-muted-foreground")} />;
+}
 
 export function StatusBadge({ status, className }: { status: Status; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", STATUS_STYLE[status], className)}>
-      <span className={cn("size-1.5 rounded-full", STATUS_DOT[status])} />{STATUS_LABEL[status]}
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", STATUS_STYLE[status], className)}>
+      <StatusShape status={status} className="size-3" />{STATUS_LABEL[status]}
     </span>
   );
 }
 export function StatusDot({ status, className }: { status: Status; className?: string }) {
-  return <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", STATUS_DOT[status], className)} />;
+  return <StatusShape status={status} className={cn("size-3.5", className)} />;
 }
 
 export const PRIORITY_LABEL: Record<string, string> = { high: "High", normal: "Medium", low: "Low" };
@@ -99,8 +109,9 @@ export function DueText({ due, start, done, className }: { due: string | null; s
   const text = start && start < due ? span(start, due, me.today) : short(due, me.today);
   return (
     <span title={"Due " + long(due)} className={cn("text-[13px] whitespace-nowrap text-muted-foreground",
-      !done && g === "overdue" && "font-medium text-destructive", !done && g === "today" && "font-medium text-success", className)}>
-      {text}
+      !done && g === "overdue" && "inline-flex items-center gap-1 font-medium text-destructive", !done && g === "today" && "font-medium text-success", className)}>
+      {/* Late shows a sign as well as red, so it doesn't depend on telling red from green ("Today"). */}
+      {!done && g === "overdue" && <CircleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />}{text}{!done && g === "overdue" && <span className="sr-only"> (late)</span>}
     </span>
   );
 }

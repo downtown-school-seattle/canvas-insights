@@ -3,7 +3,11 @@
 .co-gap { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
 .co-busy { opacity: .6; transition: opacity .15s; }
 .co-lede { margin: 0 0 14px; font-size: var(--fs-lg); max-width: 75ch; }
-.co-attn, .co-hot { color: var(--red); font-weight: 600; }
+.co-attn { color: var(--red); font-weight: 600; }
+/* A number past its line (a low grade, missing work): bold, not red; the row's edge and flags already
+   say it needs attention, and a row of red figures beside red flags is just noise. */
+.co-hot { color: var(--graphite); font-weight: 700; }
+.co-flag-gap { margin-left: 6px; }
 .co-foot { margin-top: 28px; max-width: 90ch; }
 .co-avg { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .co-flags { display: flex; flex-wrap: wrap; gap: 4px; }
