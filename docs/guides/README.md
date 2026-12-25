@@ -3,36 +3,60 @@
 Short guides to paste into a faculty handbook or share with students. Each
 is written for the person doing the task, in the words they'll see on screen.
 
+**Everyone on staff**
+- [Faculty and staff: Home, the bell and Your settings](staff-home-and-settings.md)
+- [Faculty and staff: Docket, for team tasks](docket.md)
+- [Staff: one student at a glance](students-profiles.md)
+
+**Students**
 - [Students: book test accommodations](students-test-accommodations.md)
-- [Students: fill in your AI use disclosure](students-ai-disclosure.md)
-- [Teachers: ask for AI use disclosures, and see who's filled them in](teachers-ai-disclosures.md)
-- [Registrar: handle a student joining or leaving mid-year](registrar-arrivals-exits.md)
-- [Canvas admins: tidy Canvas, and give teachers last year's courses](admins-canvas-tools.md)
-- [Teachers: choose what your new courses start with](teachers-course-rollover.md)
-- [Teachers: get your course ready with Setup](teachers-course-setup.md)
-- [Teachers: plan tests and projects around busy days](teachers-test-calendar.md)
-- [Registrar: make the course catalog](registrar-course-catalog.md)
-- [Admins: write the course setup checklist and follow every course](admins-course-setup.md)
-- [Registrar and dean: graduation audit, course requests and academic standing](registrar-records.md)
 - [Students: plan an absence](students-planned-absence.md)
+- [Students: fill in your AI use disclosure](students-ai-disclosure.md)
 - [Students: your 4-year plan](students-4-year-plan.md)
-- [Advisors: review 4-year plans](advisors-4-year-plans.md)
 - [Students: evaluate a course](students-course-evaluations.md)
-- [Teachers: open a course evaluation and read your results](teachers-course-evaluations.md)
-- [Reviewers: course evaluations](reviewers-course-evaluations.md)
+
+**Teachers**
+- [Teachers: your course in Insights](teachers-course-view.md)
 - [Teachers: review requests](teachers-review-requests.md)
-- [Teachers and academic leads: report card readiness](report-cards.md)
-- [Students, teachers, advisors and the registrar: schedule changes](schedule-changes.md)
+- [Teachers: get your course ready with Setup](teachers-course-setup.md)
+- [Teachers: choose what your new courses start with](teachers-course-rollover.md)
+- [Teachers: plan tests and projects around busy days](teachers-test-calendar.md)
+- [Teachers and students: What's expected](teachers-whats-expected.md)
+- [Teachers: ask for AI use disclosures, and see who's filled them in](teachers-ai-disclosures.md)
+- [Teachers: open a course evaluation and read your results](teachers-course-evaluations.md)
 - [Teachers: write your course's unit plan](teachers-course-page.md)
+- [Teachers and academic leads: report card readiness](report-cards.md)
+
+**Advisors and student support**
+- [Student support and advisors: Student support](support-student-support.md)
+- [Student support team: the weekly support meeting](support-meetings.md)
+- [Student support team: Patterns](support-patterns.md)
+- [Student support and teachers: accommodations at the start of term](accommodations-start-of-term.md)
+- [Advisors: review 4-year plans](advisors-4-year-plans.md)
+- [Advisors and the dean: keep an eye on class attendance](advisors-class-attendance.md)
+- [Coordinators and teachers: work recovery](work-recovery.md)
+- [The academic support team, advisors, teachers and students: academic support plans](academic-support.md)
+- [Counselors, students and teachers: college counseling](college-counseling.md)
+
+**Registrar and dean**
+- [Registrar: handle a student joining or leaving mid-year](registrar-arrivals-exits.md)
+- [Registrar and dean: graduation audit, course requests and academic standing](registrar-records.md)
+- [Students, teachers, advisors and the registrar: schedule changes](schedule-changes.md)
+- [Registrar: make the course catalog](registrar-course-catalog.md)
+- [Schedulers: build next year's schedule](scheduler.md)
+- [Registrars and admins: keep Canvas's courses in step with Blackbaud](courses-and-rosters.md)
+
+**Curriculum leads and reviewers**
 - [Curriculum leads: keep the shared lists](leads-shared-lists.md)
 - [Curriculum leads: review course pages](leads-review-course-pages.md)
+- [Reviewers: course evaluations](reviewers-course-evaluations.md)
+
+**Admins**
 - [Admins: change settings and choose who can](admins-settings.md)
-- [Coordinators and teachers: work recovery](work-recovery.md)
-- [Counselors, students and teachers: college counseling](college-counseling.md)
-- [The academic support team, advisors, teachers and students: academic support plans](academic-support.md)
-- [Staff: one student at a glance](students-profiles.md)
-- [Advisors and the dean: keep an eye on class attendance](advisors-class-attendance.md)
-- [Registrars and admins: keep Canvas's courses in step with Blackbaud](courses-and-rosters.md)
+- [Admins: the school-year runbook, and handing over work](admins-runbook-handover.md)
+- [Admins: accounts check, and changes in Canvas and Blackbaud](admins-accounts-and-changes.md)
+- [Canvas admins: tidy Canvas, and give teachers last year's courses](admins-canvas-tools.md)
+- [Admins: write the course setup checklist and follow every course](admins-course-setup.md)
 
 "Insights" is the default name of the link in Canvas's left-hand menu; if
 your school renamed it, use your name.
@@ -47,8 +71,11 @@ For admins and the people who run each part, [How Insights works, part by
 part](../FEATURES.md) goes deeper: who sees what, what's stored, and the
 choices on the Settings page.
 
-**Step-by-step guides.** The pages with the most steps (Courses & rosters,
-the Scheduler, your Scope & sequence course page, starting an academic
-support or work recovery plan) open with a short guide the first time. Use
-**Guide** at the top of the page to see it again, or to turn guides off;
-there's also a switch at the bottom of Home.
+**Step-by-step help in the app.** A few pages open with a short guide the
+first time: the Scheduler, writing your Scope & sequence course page, and
+starting an academic support or work recovery plan. Use **Guide** at the top
+of the page to see one again. Turn them off, or start them all again, on
+**Your settings → Guides**. Jobs done rarely and in order (Courses & rosters,
+End of term, copying next year's courses, clearing former students' records)
+go a step at a time on the page itself, with a summary to check before
+anything changes.

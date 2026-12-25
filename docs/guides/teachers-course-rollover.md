@@ -1,7 +1,7 @@
 # Choose what your new courses start with
 
 For teachers, when the school asks you to choose (your Home page says
-**Choose what your courses start with**), in **Academics → Course rollover**.
+**Choose what your courses start with**), in **Courses → Course rollover**.
 
 For each of next year's courses, pick one:
 

@@ -26,7 +26,7 @@ their own class; an advisor for their advisee.
 
 ## The registrar
 
-**Requests → Schedule changes → To make in Blackbaud** lists every request
+**Requests → Schedule changes → Make in Blackbaud** lists every request
 with all its approvals. Make the change in Blackbaud, then **Mark done in
 Blackbaud** (a note, like the new block, goes to the student). Or
 **Decline** with a note. **Still waiting for approvals** shows the rest;

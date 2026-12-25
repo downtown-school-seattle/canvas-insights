@@ -1,6 +1,6 @@
 # Write the course setup checklist and follow every course
 
-For Insights admins and the people named for Canvas tools, in **Academics →
+For Insights admins and the people named for Canvas tools, in **Courses →
 Course setup**.
 
 **The checklist.** Each item: what to do, a line of help, where to do it (a

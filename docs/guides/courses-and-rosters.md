@@ -1,6 +1,6 @@
 # Registrars and admins: keep Canvas's courses in step with Blackbaud
 
-**Blackbaud** (in the Academics menu) has the tabs **Courses & rosters** and
+**Blackbaud** (in the Records menu) has the tabs **Courses & rosters** and
 **Setup**, and **Attendance** if the school has turned it on. You'll see it if
 you're an Insights admin, are named for Courses & rosters on the Settings
 page, or record attendance.

@@ -1,6 +1,6 @@
 # Run the graduation audit, course requests and standing lists
 
-For the registrar and academic dean, in **Academics → Academic records**.
+For the registrar and academic dean, in **Records → Academic records**.
 
 **First time:** make the two lists in Blackbaud (docs/BLACKBAUD.md, "Lists
 for academic records"), then on **Setup** choose them, check the columns

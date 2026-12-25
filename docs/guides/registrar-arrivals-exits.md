@@ -3,7 +3,7 @@
 For the registrar, academic dean, or whoever's named for **Arrivals and
 exits** on the Settings page.
 
-1. Open **Insights**, then **Academics → Arrivals & exits**, and **Start a
+1. Open **Insights**, then **Records → Arrivals & exits**, and **Start a
    checklist**.
 2. Choose **Joining mid-year** or **Leaving** and find the student (an
    arriving student who isn't in Canvas yet can be typed in), then **Next**:

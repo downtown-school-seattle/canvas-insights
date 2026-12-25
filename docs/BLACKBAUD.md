@@ -13,7 +13,7 @@ Optional. With Blackbaud Education Management connected, Insights can:
   Advisees.
 - **Scheduler:** fill in teachers' emails and courses' Blackbaud codes.
 
-**The guide is in Insights itself:** open **Blackbaud → Setup** (Academics
+**The guide is in Insights itself:** open **Blackbaud → Setup** (Records
 menu, for Insights admins). Each step shows whether it's done, the exact
 values to copy, a **Check access** button, and the school's choices. This
 page is the same steps for whoever deploys Insights, plus what happens
@@ -177,7 +177,7 @@ which columns each scheme takes.
 
 ## Lists for academic records (optional)
 
-The graduation audit and academic standing (Academics → Academic records)
+The graduation audit and academic standing (Records → Academic records)
 read grades from two **advanced lists**, because Blackbaud's School API only
 lets students and parents read grades directly:
 

@@ -15,6 +15,7 @@ import { toast } from "../../ui/toast";
 import { CoursePage } from "./Course";
 import { Lists, Progress } from "./Lead";
 import { Align, Across, Graph, Timeline } from "./Views";
+import { GuideMenu, PageGuides, type Guide } from "../../shell/guides";
 import { CurCtx, Pill, TypeBar, TypeLegend, courseHref, editable, gradeLabel, listKey, pageState, useCur } from "./shared";
 import "./curriculum.css";
 import { appName } from "../../lib/boot";
@@ -38,7 +39,7 @@ export default function Curriculum() {
   const tabs = VIEWS.concat(data.me.lead ? [["progress", "Progress and documents"], ["lists", "Shared lists"]] : []);
   const cur = view === "course" ? "map" : view === "themes" ? "across" : (tabs.find((t) => t[0] === view) || tabs[0])[0];
   const yearPick = data.years.length > 1 ? <Select auto aria-label="School year" value={data.year} onChange={setYear} options={data.years.map((y: string) => [y, `${y}${y === data.current_year ? " (this year)" : ""}`] as [string, string])} /> : null;
-  const actions = <>{yearPick}{data.me.settings ? <a className="u-btn quiet" href="/settings#curriculum">Settings</a> : null}</>;
+  const actions = <><GuideMenu />{yearPick}{data.me.settings ? <a className="u-btn quiet" href="/settings/curriculum">Settings</a> : null}</>;
   const nav2 = <nav className="u-tabs" aria-label="Scope & sequence">{tabs.map(([k, t]) => <Link key={k} to={`/curriculum/${k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}</nav>;
   let body: React.ReactNode;
   if (view === "course" && arg) body = <CoursePage key={`${data.year}:${arg}`} courseKey={arg} />;
@@ -51,6 +52,7 @@ export default function Curriculum() {
   else body = <Overview />;
   return (
     <CurCtx.Provider value={{ data, key }}>
+      <PageGuides key={data.year} guides={curriculumGuides(data)} />
       <PageHead kicker={cur === "map" ? undefined : "Scope & sequence"} title={cur === "map" ? "Scope & sequence" : tabs.find((t) => t[0] === cur)![1]} actions={actions} />
       {nav2}
       <div className={q.isPlaceholderData ? "cmap cu-body cu-busy" : "cmap cu-body"}>{body}</div>
@@ -149,4 +151,26 @@ function Earlier() {
       ) : <p className="u-muted">{debounced ? "No earlier course matches." : "No earlier courses found."}</p>}
     </details>
   );
+}
+
+// For teachers writing their course page (the first time, while it's this year's), and for anyone exploring.
+function curriculumGuides(data: any): Guide[] {
+  const first = data.courses.find((c: any) => c.mine && c.can_edit);
+  const writing = (data.me.keys || []).length > 0 && editable(data) && !!first;
+  return [
+    { id: "cmap-write", title: "Write your course's page", auto: writing, steps: [
+      { title: "Your courses come first", text: `Scope & sequence keeps each course's unit plan. Your own courses are at the top of the overview, each with how far its page has got.${first ? ` Open ${first.name} to start.` : ""}`,
+        go: "/curriculum", goText: "Go to the overview", done: () => location.pathname.startsWith("/curriculum/course/"), target: first ? first.name : undefined },
+      { title: "Start writing", text: "Choose Write this course's page (or Edit). If you taught it last year, you can start from last year's units.", target: /^(Write this course's page|Edit)$/, done: () => !!document.querySelector(".unit-editors") },
+      { title: "Units from Canvas, if you use modules", text: "If your Canvas course is organized by unit, Start units from Canvas modules turns each module into a unit, with its summatives as examples and the documents linked in it attached. Otherwise add units by hand.", target: "Start units from Canvas modules" },
+      { title: "Write each unit", text: "Open a unit: a title, about how many class sessions, a few sentences, and its essential questions. Then check the skills it really develops, each with one sentence on how it shows up.", target: ".unit-edit > summary" },
+      { title: "Attach its documents", text: "Choose from documents linked in Canvas: the handouts, slides and folders already in your course, grouped by module. Or paste any link.", target: "Choose from documents linked in Canvas" },
+      { title: "Save, then mark it ready", text: "Save as often as you like: while it's a draft only your department and the curriculum leads see it. When it's done, tick Ready for review and save; the leads review it next.", target: ".ready-box" },
+    ] },
+    { id: "cmap-explore", title: "Explore the curriculum", steps: [
+      { title: "Vertical alignment", text: "Pick a department and a list (skills, themes) to see where each item shows up across its courses, and how the department assesses.", go: "/curriculum/align", target: "Vertical alignment" },
+      { title: "Timeline", text: "Every summative on its due date. Rows by grade show which weeks are busiest for students; rows by course show each unit's span.", go: "/curriculum/timeline", target: "Timeline" },
+      { title: "Connections", text: "Start from a course, a skill or a document and see what it's tied to. Click anything to explore from there; the list beside the picture says why each connection is there.", go: "/curriculum/graph", target: "Connections" },
+    ] },
+  ];
 }

@@ -26,7 +26,8 @@ evaluations**. Only reviewers see responses.
    open it again (Review) before reminding them about a closed one.
 5. **Comments** lists every comment in the term, to search or filter by
    teacher and question.
-6. When the term is over, **Close this term**.
+6. When the term is over, open **Close or delete this term** and choose
+   **Close** (with the term's name).
 
 **Match teacher names to Canvas** (at the top of Earlier terms) is worth
 doing once, before the first term. BigQuery names teachers by first name;

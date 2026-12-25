@@ -14,6 +14,17 @@ import { Asked, FullHeading } from "../../ui/asked";
 import { Button, Check, Figure, Figures, Labelled, Loading, Notice, PageHead, Sheet, TextArea, TextInput, cx } from "../../ui/basics";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, Segmented, type Person } from "../../ui/pick";
+import { GuideMenu, PageGuides, type Guide } from "../../shell/guides";
+
+// For the academic support team, starting a plan: the first time they open Academic support.
+const EAP_GUIDES: Guide[] = [{ id: "eap-start", title: "Start an academic support plan", auto: true, steps: [
+  { title: "Start a plan", text: "Plans are for the academic support team. Choose the student, then the kind of plan: Extra Accountability Procedures, an Academic Warning, or Delayed Course Advancement.", go: "/eap/new", goText: "Open Start a plan", target: "input[placeholder=\"Type a student's name\"]" },
+  { title: "Say why", text: "Tick why, from the handbook, and set the meeting and first check-in. Notes say what prompted it; the team and the student's advisor see them.", target: "textarea" },
+  { title: "Start it", text: "Start the plan opens it. Nothing is shared with the student yet.", target: "Start the plan", done: () => location.pathname.startsWith("/eap/case/") },
+  { title: "Ask teachers for input", text: "Ask teachers for input sends each chosen teacher a request; their answers gather on the plan. Advisors can add theirs any time.", target: "Ask teachers for input" },
+  { title: "The meeting and the plan", text: "Write up the meeting, then the plan: immediate steps, longer-term steps and check-ins. Save the plan as you go.", target: "Save the plan" },
+  { title: "Share it when it's ready", text: "Share with the student once you've met; they see their steps and check-ins, never the team's notes.", target: "Share with the student" },
+] }];
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import { addDays, day } from "../requests/util";
@@ -47,8 +58,9 @@ export default function Eap() {
   const titles: Record<string, string> = { all: "Academic support", new: "Start a support plan", advising: "My advisees' plans", input: "Your input requested", teaching: "Your students' plans" };
   return (
     <WithPanel panel={pid ? <CasePanel key={pid} base={base} id={pid} onClose={close} /> : null}>
+      {me.team ? <PageGuides guides={EAP_GUIDES} /> : null}
       <PageHead kicker={cur === "all" || cur === "new" ? "Extra Accountability Procedures" : "Academic support"} title={titles[cur] || "Academic support"}
-        actions={me.team && cur !== "new" ? <Button variant="primary" onClick={() => nav("/eap/new")}>Start a plan</Button> : null} />
+        actions={me.team ? <><GuideMenu />{cur !== "new" ? <Button variant="primary" onClick={() => nav("/eap/new")}>Start a plan</Button> : null}</> : null} />
       {tabs.length > 1 ? <nav className="u-tabs" aria-label="Academic support">{tabs.map(([k, t]) => <Link key={k} to={`/eap/${k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}</nav> : null}
       {cur === "new" && me.team ? <NewPlan base={base} />
         : cur === "all" && me.team ? <All base={base} />
