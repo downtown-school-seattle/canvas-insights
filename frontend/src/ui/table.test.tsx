@@ -61,4 +61,26 @@ describe("DataTable in the address", () => {
     render(<Table />, "/?t.sort=-n&t.q=i");
     expect(names()).toEqual(["Chemistry", "Biology"]);
   });
+
+  it("folds three or more filters behind one button on a phone, and keeps them out of the way elsewhere", () => {
+    const wide = (q: string) => ({ matches: q.includes("max-width") ? phone : false, addEventListener() {}, removeEventListener() {} });
+    let phone = true;
+    const old = window.matchMedia;
+    (window as unknown as { matchMedia: unknown }).matchMedia = wide;
+    const tools = <><select aria-label="One"><option>a</option></select><select aria-label="Two"><option>b</option></select><select aria-label="Three"><option>c</option></select></>;
+    const table = <DataTable id="f" rows={rows} rowKey={(r) => r.id} findText={(r) => r.name} tools={tools}
+      columns={[{ key: "name", label: "Course", rowHeader: true, render: (r) => r.name }, { key: "n", label: "Count", num: true, render: (r) => r.n }]} />;
+    try {
+      render(table);
+      expect(screen.getByText("Filters and sort").closest("details")).not.toBeNull();
+      cleanup();
+      phone = false;
+      render(table);
+      expect(screen.queryByText("Filters and sort")).toBeNull();
+      expect(screen.getByLabelText("Three")).toBeTruthy();
+    } finally {
+      (window as unknown as { matchMedia: unknown }).matchMedia = old;
+    }
+  });
 });
+

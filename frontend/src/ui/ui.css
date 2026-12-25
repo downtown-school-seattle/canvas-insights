@@ -209,10 +209,27 @@ input[type="file"]:focus-visible { outline: 2px solid var(--ink); outline-offset
 /* --- Tables ------------------------------------------------------------------------- */
 .u-table-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
 .u-table-tools .u-search { flex: 1 1 270px; max-width: 360px; }
+/* Phones: the filters folded behind one button (see DataTable). */
+.u-filters { flex: 1 1 auto; order: 2; }
+.u-filters[open] { flex-basis: 100%; }
+.u-filters ~ .u-table-count { order: 3; }
+.u-filters-button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--rule-strong);
+  border-radius: 8px; background: var(--sheet); color: var(--graphite); font: inherit; font-weight: 600; cursor: pointer; list-style: none; }
+.u-filters-button::-webkit-details-marker { display: none; }
+.u-filters-button::after { content: ""; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.u-filters[open] > .u-filters-button::after { transform: translateY(2px) rotate(-135deg); }
+.u-filters-body { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.u-filters-body > *, .u-filters-body select { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .u-filters-button::after { transition: none; } }
 .u-table-count { color: var(--pencil); font-size: var(--fs-sm); margin-left: auto; font-variant-numeric: tabular-nums; }
 .u-table-wrap { overflow-x: auto; position: relative; }
 /* A table of a few counts: as wide as it needs, so numbers sit near their row. */
 .u-table.u-table-fit { width: auto; min-width: min(100%, 440px); }
+/* A card holding just a fitted table hugs it, so rows (and the row that's open beside the list) reach the
+   card's edges instead of stopping short of them; the table then fills the card. */
+.u-sheet.flush:has(> .u-sheet-body > .u-table-wrap .u-table-fit, > .u-table-wrap .u-table-fit) { width: fit-content; max-width: 100%; min-width: min(100%, 540px); }
+.u-sheet.flush:has(> .u-sheet-body > .u-table-wrap .u-table-fit, > .u-table-wrap .u-table-fit) .u-table-fit { width: 100%; }
 .u-table.u-table-fit :is(th, td).num { padding-left: 36px; }
 .u-zero { color: var(--pencil); }
 .u-phone-sort { display: none; }

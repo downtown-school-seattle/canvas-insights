@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- On phones, lists with three or more filters fold them (and the sort) behind one **Filters and sort**
+  button, so the first rows show straight away; the search box stays out. Short lists, such as Students,
+  now sit in a card that fits them, so rows (and the row open beside the list) reach the card's edges.
+  Upgrading: nothing to do. *(Hudson)*
 - Docket design pass. Requests is now **Ask a team** (Insights' own Requests keeps its name); a team's tab
   for its forms is **Request forms**. Requests gather in a "Requests" section at the top of projects that use
   sections, meeting-note tasks go into the section you choose, and tasks in no section show last, as **No
