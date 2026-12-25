@@ -2,7 +2,7 @@
 import {
   CircleCheckIcon, FolderPlusIcon, KeyboardIcon, LogOutIcon, MenuIcon, MonitorIcon, MoonIcon, PanelLeftIcon, PlusIcon,
   SearchIcon, SettingsIcon, SunIcon, TargetIcon,
- DownloadIcon, LayoutTemplateIcon,} from "lucide-react";
+ DownloadIcon, LayoutTemplateIcon, NotebookPenIcon,} from "lucide-react";
 import { patch } from "@/api";
 import { setData } from "@/data";
 import { navigate } from "@/router";
@@ -36,6 +36,7 @@ export function TopBar({ me, onMenu, onToggleSidebar, onSearch, onHelp, onCreate
           {canProject && <DropdownMenuItem onSelect={() => navigate("/projects/new")}><FolderPlusIcon />Project</DropdownMenuItem>}
           {!me.guest && <DropdownMenuItem onSelect={() => navigate("/goals?new=1")}><TargetIcon />Goal</DropdownMenuItem>}
           {!me.guest && <DropdownMenuItem onSelect={() => navigate("/templates")}><LayoutTemplateIcon />Project from a template</DropdownMenuItem>}
+          {!me.guest && <DropdownMenuItem onSelect={() => navigate("/notes")}><NotebookPenIcon />Tasks from meeting notes</DropdownMenuItem>}
           {!me.guest && <DropdownMenuSeparator />}
           {!me.guest && <DropdownMenuItem onSelect={() => navigate("/import/jira")}><DownloadIcon />Import from Jira</DropdownMenuItem>}
         </DropdownMenuContent>
