@@ -4,7 +4,7 @@ import {
   LayersIcon, LayoutDashboardIcon, ListIcon, LockIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SettingsIcon, Trash2Icon,
   UsersIcon, XIcon,
  DownloadIcon, LayoutTemplateIcon, NotebookPenIcon,} from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { addTask, canEdit } from "@/actions";
 import { del, patch, post } from "@/api";
 import { refresh, setData, useData } from "@/data";
@@ -26,9 +26,11 @@ import { GROUP_LABEL, groupTasks, type Group, type GroupBy } from "@/features/gr
 import { BulkBar } from "@/features/selection";
 import { MoreButton, TaskTable } from "@/features/TaskTable";
 import { Board } from "@/features/Board";
-import { CalendarView } from "@/features/CalendarView";
-import { TimelineView } from "@/features/Timeline";
-import { Dashboard } from "@/features/Dashboard";
+
+// The calendar, timeline and dashboard load when someone first opens them.
+const CalendarView = lazy(() => import("@/features/CalendarView").then((m) => ({ default: m.CalendarView })));
+const TimelineView = lazy(() => import("@/features/Timeline").then((m) => ({ default: m.TimelineView })));
+const Dashboard = lazy(() => import("@/features/Dashboard").then((m) => ({ default: m.Dashboard })));
 
 const VIEWS = [
   ["list", "List", ListIcon], ["board", "Board", KanbanSquareIcon], ["calendar", "Calendar", CalendarDaysIcon],
@@ -147,13 +149,13 @@ export function ProjectPage({ projectKey }: { projectKey: string }) {
         {view === "board" ? (
           <Board groups={groups} project={p} people={data.people} editable={editable} onAdd={add} onAddSection={groupBy === "section" && editable ? () => setAddingSection(true) : undefined} sectionTools={sectionTools} />
         ) : view === "calendar" ? (
-          <div className="pt-3"><CalendarView tasks={shown} editable={editable} tools={<FilterMenu f={f} people={data.people} labels={data.labels} />}
-            onAdd={(title, due) => addTask({ title, project: p.key, due, assignees: [] }, { paths: [path], me: me.me, project: { key: p.key, name: p.name, own: false, level: p.level, archived: p.archived } })} /></div>
+          <div className="pt-3"><Suspense fallback={<Spinner />}><CalendarView tasks={shown} editable={editable} tools={<FilterMenu f={f} people={data.people} labels={data.labels} />}
+            onAdd={(title, due) => addTask({ title, project: p.key, due, assignees: [] }, { paths: [path], me: me.me, project: { key: p.key, name: p.name, own: false, level: p.level, archived: p.archived } })} /></Suspense></div>
         ) : view === "timeline" ? (
-          <div className="pt-3"><TimelineView path={`/projects/${p.key}/timeline?${new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sort")).toString()}`}
-            tasks={data.tasks} editable={editable} tools={<FilterMenu f={f} people={data.people} labels={data.labels} />} /></div>
+          <div className="pt-3"><Suspense fallback={<Spinner />}><TimelineView path={`/projects/${p.key}/timeline?${new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "sort")).toString()}`}
+            tasks={data.tasks} editable={editable} tools={<FilterMenu f={f} people={data.people} labels={data.labels} />} /></Suspense></div>
         ) : view === "dashboard" ? (
-          <Dashboard projectKey={p.key} />
+          <Suspense fallback={<Spinner />}><Dashboard projectKey={p.key} /></Suspense>
         ) : (
           <TaskTable groups={groups} people={data.people} draggable={editable && manual && !anyFilter(f)} showKey
             columns={["assignee", "due", "priority", groupBy === "status" ? "labels" : "status"]}

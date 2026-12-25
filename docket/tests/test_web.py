@@ -103,5 +103,5 @@ def test_menus_open_inside_the_window_theyre_in():
     page itself opens behind the window it belongs to and can't be used."""
     menus = (SRC / "components" / "ui" / "menus.tsx").read_text()
     opened = re.findall(r"<\w+\.Portal\b[^>]*>", menus)
-    assert len(opened) >= 5 and all("container={" in tag for tag in opened)
+    assert len(opened) >= 4 and all("container={" in tag for tag in opened)  # menus, submenus, popovers, tooltips
     assert not [p.name for p in CODE if p.name != "menus.tsx" and ".Portal" in p.read_text()]

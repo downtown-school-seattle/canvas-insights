@@ -202,7 +202,11 @@ def check(base: str, out: Path, axe_path: Path, only: str = "", sizes: tuple[str
                     continue
                 ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme)
                 if scheme == "dark":  # light is everyone's default, so dark is chosen the way Your settings would
-                    ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { document.documentElement.dataset.theme = 'dark'; });")
+                    # Kept dark even if the page sets its theme itself afterwards (Docket applies each person's choice
+                    # once it loads), so every page really is checked in dark.
+                    ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { const h = document.documentElement; h.dataset.theme = 'dark';"
+                                        " new MutationObserver(() => { if (h.dataset.theme !== 'dark') h.dataset.theme = 'dark'; })"
+                                        ".observe(h, { attributes: true, attributeFilter: ['data-theme'] }); });")
                 page = ctx.new_page()
                 errors: list[str] = []
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
