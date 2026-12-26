@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Guides are easier to turn off, and students have a place to start. Every guide now has **Don't start
+  guides by themselves** under its buttons, which turns them all off and says where to turn them back
+  on; stopping one guide with × says it won't start by itself again. Your settings' Guides section says
+  which pages have guides and shows to staff only (students' pages have none), and changing it there
+  takes effect straight away. A new guide, "Students: getting around Insights", points students to
+  everything they can do, and the guides index lists the student parts of the shared guides. *(Hudson)*
+
 - The guides caught up. Eleven new how-to guides: Home, the bell and Your settings; Docket (with Ask a
   team, approvals and meeting notes); What's expected; the weekly support meeting; accommodations at the
   start of term; the school-year runbook and handing over work; Patterns; the Scheduler; a teacher's

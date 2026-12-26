@@ -73,16 +73,16 @@ export default function Me() {
         </Sheet> : null}
         {!p.student ? <SlackChoice /> : null}
         <CalendarLink />
-        <Sheet title="Guides">
+        {!p.student ? <Sheet title="Guides" hint="A few involved pages (the Scheduler, your Scope & sequence course page, starting an academic support or work recovery plan) can walk you through them, step by step. Guide, at the top of those pages, starts one any time.">
           <label className="check"><input type="checkbox" checked={!p.guides_off} onChange={async (e) => {
             const on = e.target.checked;
-            try { await api("/api/guides", { on }); qc.setQueryData(["/api/prefs"], { ...p, guides_off: !on }); toast("Saved."); }
+            try { qc.setQueryData(["/api/guides"], await api("/api/guides", { on })); qc.setQueryData(["/api/prefs"], { ...p, guides_off: !on }); toast("Saved."); }
             catch (err) { toast((err as Error).message, { kind: "error" }); }
-          }} /> Start step-by-step guides the first time I open an involved page</label>
+          }} /> Start a page's guide by itself the first time I open it</label>
           <p><Button variant="quiet" onClick={async () => {
-            try { await api("/api/guides", { again: true }); toast("Every guide will start again."); } catch (e) { toast((e as Error).message, { kind: "error" }); }
+            try { qc.setQueryData(["/api/guides"], await api("/api/guides", { again: true })); toast("Every guide will start again, the next time you open its page."); } catch (e) { toast((e as Error).message, { kind: "error" }); }
           }}>Show every guide again</Button></p>
-        </Sheet>
+        </Sheet> : null}
       </div>
     </div>
   );

@@ -9,11 +9,13 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Staff: one student at a glance](students-profiles.md)
 
 **Students**
+- [Students: getting around Insights](students-getting-started.md) (start here)
 - [Students: book test accommodations](students-test-accommodations.md)
 - [Students: plan an absence](students-planned-absence.md)
 - [Students: fill in your AI use disclosure](students-ai-disclosure.md)
 - [Students: your 4-year plan](students-4-year-plan.md)
 - [Students: evaluate a course](students-course-evaluations.md)
+- For students too: [What's expected](teachers-whats-expected.md), [schedule changes](schedule-changes.md), [work recovery](work-recovery.md), [academic support plans](academic-support.md) and [college counseling](college-counseling.md) each have a part for students.
 
 **Teachers**
 - [Teachers: your course in Insights](teachers-course-view.md)
@@ -71,11 +73,18 @@ For admins and the people who run each part, [How Insights works, part by
 part](../FEATURES.md) goes deeper: who sees what, what's stored, and the
 choices on the Settings page.
 
-**Step-by-step help in the app.** A few pages open with a short guide the
-first time: the Scheduler, writing your Scope & sequence course page, and
+**Step-by-step help in the app.** A few staff pages open with a short guide
+the first time: the Scheduler, writing your Scope & sequence course page, and
 starting an academic support or work recovery plan. Use **Guide** at the top
-of the page to see one again. Turn them off, or start them all again, on
-**Your settings → Guides**. Jobs done rarely and in order (Courses & rosters,
+of the page to see one again. To stop them:
+
+- **×** on a guide stops that guide; it won't start by itself again.
+- **Don't start guides by themselves**, under any guide (or in the **Guide**
+  menu), stops them all. **Guide** still starts one when you want it.
+- **Your settings → Guides** turns them back on, or **Show every guide
+  again**.
+
+Students' pages don't have guides: each is one short form. Jobs done rarely and in order (Courses & rosters,
 End of term, copying next year's courses, clearing former students' records)
 go a step at a time on the page itself, with a summary to check before
 anything changes.
