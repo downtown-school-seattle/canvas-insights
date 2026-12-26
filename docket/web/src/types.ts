@@ -62,8 +62,12 @@ export interface TaskDetail {
   waits_on: { key: string; title: string; status: Status }[]; comments: Comment[];
   history: { actor: string; text: string; at: string }[]; people: string[]; milestones: Milestone[];
   labels: string[]; can_delete: boolean; watching: boolean; can_make_files: boolean; on_calendar: boolean;
+  /** The goals this task counts toward, and every goal to pick from (both empty for outside accounts). */
+  goals: GoalRef[]; goal_choices: GoalRef[];
   note: string | null; names: Names;
 }
+
+export interface GoalRef { id: string; title: string }
 
 export interface ProjectData {
   project: Project; tasks: Task[]; milestones: Milestone[]; people: string[]; labels: string[]; names: Names;
@@ -81,8 +85,12 @@ export interface Timeline {
 }
 
 export interface Goal {
-  id: string; title: string; description: string; owner: string; due: string | null; projects: string[];
+  id: string; title: string; description: string; owner: string; due: string | null;
+  /** A private project the reader can't see has no key and reads "A private project". */
+  projects: { key: string | null; name: string; team: string; done: number; total: number }[];
   done: number; total: number; percent: number; can_edit: boolean;
+  /** Tasks linked to the goal one by one. A private one shows with no key, as "A private task". */
+  tasks: { key: string | null; title: string; status: Status; project: string }[];
   latest: { status: string; body: string; at: string; author: string } | null;
   updates: { status: string; body: string; at: string; author: string }[];
 }

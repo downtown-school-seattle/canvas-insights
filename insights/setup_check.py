@@ -215,7 +215,36 @@ def _optional() -> list[dict]:
         out.append(_line("slack", "Slack", "ok", f"Connected to {c.get('team') or 'the workspace'}."))
     out.append(_accounts_line())
     out.append(_docket_line())
+    out.append(_public_line())
     return out
+
+
+def _public_line() -> dict:
+    """The school's public address, if there is one: it should reach this Insights, and only its public pages."""
+    import hashlib
+
+    s = current_app.config["SETTINGS"]
+    if not s.public_base_url:
+        return _line("public", "Public address", "skip", f"Links opened outside Canvas (the catalog for families, calendar links) use {s.tool_base_url}.",
+                     "Optional: a school address for them, through a small Cloudflare Worker (docs/PUBLIC-ADDRESS.md).")
+    http = current_app.extensions["http"]
+    me = hashlib.sha256(s.tool_base_url.encode()).hexdigest()[:12]
+    try:
+        r = http.get(f"{s.public_base_url}/health", timeout=10)
+        reached = r.status_code == 200 and (r.json() or {}).get("insights") == me
+    except Exception:  # noqa: BLE001 - the network, or something else answering
+        reached = False
+    if not reached:
+        return _line("public", "Public address", "fail", f"{s.public_base_url} doesn't reach this Insights, so the catalog and calendar links don't work.",
+                     "Check the Worker's INSIGHTS_ORIGIN and its custom domain in Cloudflare (docs/PUBLIC-ADDRESS.md), or remove PUBLIC_BASE_URL.")
+    try:
+        closed = http.get(f"{s.public_base_url}/home", timeout=10, allow_redirects=False).status_code in (403, 404)
+    except Exception:  # noqa: BLE001
+        closed = False
+    if not closed:
+        return _line("public", "Public address", "warn", f"{s.public_base_url} reaches Insights, but also passes on pages meant to be opened from Canvas.",
+                     "Use the Worker in deploy/cloudflare/, which passes on only the public pages (docs/PUBLIC-ADDRESS.md).")
+    return _line("public", "Public address", "ok", f"The catalog and calendar links use {s.public_base_url}.")
 
 
 def _accounts_line() -> dict:

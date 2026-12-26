@@ -5,7 +5,7 @@ import {
   FlagIcon, FolderIcon, GitBranchIcon, LinkIcon, LockIcon,
   MoreHorizontalIcon, NetworkIcon, PaperclipIcon, PlusIcon, RepeatIcon, Share2Icon, TagIcon, Trash2Icon,
   UploadIcon, UserIcon, XIcon,
- HardDriveIcon,} from "lucide-react";
+ HardDriveIcon, TargetIcon,} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addTask, canComment, canEdit, taskAction, toggleDone, updateTask, uploadFile } from "@/actions";
 import { del, put } from "@/api";
@@ -16,7 +16,7 @@ import { useNames } from "@/names";
 import { href, Link, TaskLink } from "@/router";
 import type { Comment, DocNode, ProjectData, TaskDetail } from "@/types";
 import { Avatar, AvatarStack, LabelChip, Name, PriorityBadge, Problem, ProjectIcon, Spinner, StatusBadge, StatusDot, useMe } from "@/components/common";
-import { AssigneeField, ChoiceList, DateField, FieldPopover, LabelList, PeopleList } from "@/components/pickers";
+import { AssigneeField, ChoiceList, DateField, FieldPopover, LabelList, MultiList, PeopleList } from "@/components/pickers";
 import { RichEditor, type RichEditorHandle } from "@/components/richLazy";
 import { RichView, docIsEmpty } from "@/components/richView";
 import { attempt, confirm, toast } from "@/components/toast";
@@ -195,6 +195,18 @@ function Content({ d, onClose }: { d: TaskDetail; onClose: () => void }) {
                   {(close) => <ChoiceList choices={[["", "None"], ...d.milestones.map((m) => [m.id, `${m.name} · ${short(m.date, me.today)}`] as [string, string])]}
                     value={t.milestone_id || ""} onChange={(v) => { close(); void set({ milestone_id: v }); }} />}
                 </FieldPopover>
+              </Field>
+            )}
+            {(d.goal_choices.length > 0 || d.goals.length > 0) && (
+              <Field icon={<TargetIcon />} label="Goals">
+                <FieldPopover label="Goals" disabled={!editable} width="w-72"
+                  trigger={d.goals.length
+                    ? <span className="flex min-w-0 flex-wrap gap-x-2 gap-y-0.5">{d.goals.map((g) => <span key={g.id} className="truncate">{g.title}</span>)}</span>
+                    : <span className="text-muted-foreground">Count toward a goal</span>}>
+                  {() => <MultiList choices={d.goal_choices.map((g) => [g.id, g.title] as [string, string])} chosen={d.goals.map((g) => g.id)}
+                    placeholder="Find a goal" empty="No goals match" onChange={(goal_ids) => void set({ goal_ids })} />}
+                </FieldPopover>
+                {d.goals.length > 0 && <Link to={d.goals.length === 1 ? "/goals/" + d.goals[0].id : "/goals"} className="ml-1 shrink-0 text-xs text-muted-foreground">See progress</Link>}
               </Field>
             )}
             {t.source && (

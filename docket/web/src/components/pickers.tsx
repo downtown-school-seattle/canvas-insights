@@ -178,6 +178,28 @@ export function LabelList({ known, chosen, onChange }: { known: string[]; chosen
   );
 }
 
+/** Several choices from a list, ticked on and off, with a search box when the list is long. */
+export function MultiList({ choices, chosen, onChange, placeholder, empty }: {
+  choices: [string, string][]; chosen: string[]; onChange: (ids: string[]) => void; placeholder: string; empty: string;
+}) {
+  const toggle = (k: string) => onChange(chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k]);
+  return (
+    <Command>
+      {choices.length > 6 && <CommandInput placeholder={placeholder} autoFocus />}
+      <CommandList>
+        <CommandEmpty>{empty}</CommandEmpty>
+        <CommandGroup>
+          {choices.map(([k, l]) => (
+            <CommandItem key={k} value={l + " " + k} onSelect={() => toggle(k)}>
+              <span className="truncate">{l}</span>{chosen.includes(k) && <CheckIcon className="ml-auto shrink-0 text-primary" />}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  );
+}
+
 /** One choice from a short list, as a small menu. */
 export function ChoiceList<T extends string>({ choices, value, onChange, render }: {
   choices: [T, string][]; value: T; onChange: (v: T) => void; render?: (v: T, label: string) => ReactNode;

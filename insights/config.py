@@ -432,6 +432,10 @@ class Settings:
     # school's email domains (empty: each person's own), and the Google OAuth
     # client people connect their own Calendar and Drive with (optional).
     docket_database: str = ""
+    # A school address (https://insights.school.org) for the links people open outside Canvas: the families'
+    # catalog link, calendar links and the logo in emails. It reaches Insights through a proxy that passes on
+    # only those public pages (docs/PUBLIC-ADDRESS.md). Empty: those links use TOOL_BASE_URL.
+    public_base_url: str = ""
     docket_domains: tuple[str, ...] = ()
     docket_google_client_id: str = ""
     docket_google_client_secret: str = ""
@@ -486,6 +490,7 @@ class Settings:
             blackbaud_client_secret=env.get("BLACKBAUD_CLIENT_SECRET", "").strip() if secrets else "",
             blackbaud_subscription_key=env.get("BLACKBAUD_SUBSCRIPTION_KEY", "").strip() if secrets else "",
             docket_database=env.get("DOCKET_DATABASE", "").strip(),
+            public_base_url=env.get("PUBLIC_BASE_URL", "").strip().rstrip("/"),
             docket_domains=tuple(d.lower().lstrip("@") for d in listed("DOCKET_DOMAINS")),
             docket_google_client_id=env.get("DOCKET_GOOGLE_CLIENT_ID", "").strip() if secrets else "",
             docket_google_client_secret=env.get("DOCKET_GOOGLE_CLIENT_SECRET", "").strip() if secrets else "",
@@ -503,6 +508,11 @@ class Settings:
     @property
     def lti_client_ids(self) -> tuple[str, ...]:
         return tuple(c.strip() for c in self.lti_client_id.replace(",", " ").split() if c.strip())
+
+    @property
+    def public_url(self) -> str:
+        """Where links opened outside Canvas point: the school's public address, or Insights' own."""
+        return self.public_base_url or self.tool_base_url
 
     @property
     def launch_url(self) -> str:

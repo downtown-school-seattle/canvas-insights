@@ -40,6 +40,7 @@ def test_the_catalog_and_its_public_link(cmap_app, admin, teacher):
     assert not out["public_url"]
     out = admin.post("/api/catalog", {"link": "new"}).get_json()
     token = out["public_url"].rsplit("/", 1)[1]
+    assert out["public_url"] == f"{cmap_app.config['SETTINGS'].public_url}/catalog/p/{token}"
     family = https_client(cmap_app)                      # not signed in
     r = family.get(f"/catalog/p/{token}")
     assert r.status_code == 200 and "Chemistry" in r.get_data(as_text=True) and r.headers["X-Robots-Tag"] == "noindex"

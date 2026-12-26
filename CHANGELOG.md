@@ -9,6 +9,20 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket: a task can count toward a goal. Open it and pick one or more goals under **Goals**; anyone who
+  can change the task can, and people from outside school never see goals. A goal's progress now counts
+  its projects' tasks and its linked tasks, each task once, and its page lists the linked tasks (one
+  you can't open shows as "A private task"). The goal page's project ticks never showed which projects
+  were linked, and someone who couldn't change the goal saw no projects at all; both are fixed. When
+  the sidebar is hidden, its icons now stay as a narrow strip you can click, which opens out while the
+  pointer rests on it or something in it has keyboard focus. *(Hudson)*
+- A public address for the links people open outside Canvas: the catalog for families, calendar links
+  and the logo in emails. A small Cloudflare Worker at a school address (`insights.yourschool.org`)
+  passes on only those pages, and `python3 scripts/setup.py public` points the links at it. The setup
+  check tests that the address reaches this Insights and nothing meant only for Canvas. Optional, and
+  links already handed out keep working ([docs/PUBLIC-ADDRESS.md](docs/PUBLIC-ADDRESS.md)). Upgrading:
+  nothing to do unless you want it. *(Hudson)*
+
 - Docket fixes from its first day. A task of your own (outside any project) said "Not found" when opened:
   on Firestore, asking for tasks with no project has to be sent as Firestore's "is null" filter, and the
   stand-in Firestore in the tests now refuses the old form, as the real one does. Once Docket has its own

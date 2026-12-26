@@ -108,7 +108,7 @@ def _settings(prefs: dict, student: bool) -> dict:
 
 
 def _url(token: str) -> str:
-    base = current_app.config["SETTINGS"].tool_base_url
+    base = current_app.config["SETTINGS"].public_url
     return f"{base}/feed/{token}.ics"
 
 

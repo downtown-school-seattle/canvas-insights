@@ -207,3 +207,16 @@ html[data-theme="dark"] {
 /* A larger text size zooms the page, so a full-height frame has to divide by it. */
 .h-dvh { height: calc(100dvh / var(--zoom, 1)); }
 .min-h-dvh { min-height: calc(100dvh / var(--zoom, 1)); }
+
+/* The collapsed sidebar: a 3rem strip of icons that opens out over the page while the pointer rests on it
+   (after a moment, so passing over it doesn't flash it open) or something in it has keyboard focus. */
+.docket-rail { transition: width 140ms ease, box-shadow 140ms ease; }
+.docket-rail:hover { width: 15rem; transition-delay: 180ms; box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.25); }
+.docket-rail:focus-within { width: 15rem; transition-delay: 0ms; box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.25); }
+.docket-rail .rail-hide { transition: opacity 100ms ease 180ms; }
+.docket-rail:focus-within .rail-hide { transition-delay: 0ms; }
+.docket-rail:not(:hover, :focus-within) .rail-hide { opacity: 0; transition-delay: 0ms; }
+.docket-rail:is(:hover, :focus-within) .rail-dot { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .docket-rail, .docket-rail .rail-hide { transition: none; }
+}

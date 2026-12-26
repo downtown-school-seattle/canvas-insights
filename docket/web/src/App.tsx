@@ -3,7 +3,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { type ApiError, onApiProblem } from "./api";
 import { useData } from "./data";
-import { cn } from "./lib/utils";
 import { navigate, usePlace } from "./router";
 import type { Me } from "./types";
 import { useTheme } from "./app/theme";
@@ -125,7 +124,9 @@ export function App() {
       <div className="brand-strip flex h-dvh flex-col overflow-hidden pt-[5px] dark:pt-0">
         <a href="#main" className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
         <div className="flex min-h-0 flex-1">
-          <Sidebar me={me} path={backgroundPath} className={cn("max-md:hidden", collapsed && "md:hidden")} />
+          {collapsed
+            ? <div className="relative w-12 shrink-0 max-md:hidden"><Sidebar me={me} path={backgroundPath} rail /></div>
+            : <Sidebar me={me} path={backgroundPath} className="max-md:hidden" />}
           {drawer && (
             <div className="fixed inset-0 z-50 md:hidden">
               <div className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} aria-hidden="true" />

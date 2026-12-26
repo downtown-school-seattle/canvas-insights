@@ -348,6 +348,52 @@ def test_goal_progress_counts_tasks_but_hides_private_project_names(store, world
     assert lee.goal(goal_id)["status"] == "at_risk"
 
 
+def test_tasks_link_to_goals_and_count_once(store, world):
+    lee = as_(store, "lee@school.org")
+    lee.create_task("SYS", "In the goal's project")
+    lee.create_task("HR", "Private hiring step")
+    own = lee.create_task("TASK", "My own step")
+    goal_id = lee.create_goal("No surprise outages", "lee@school.org", "2027-06-12")
+    lee.update_goal(goal_id, ["SYS"])
+    assert (lee.goal(goal_id)["done"], lee.goal(goal_id)["total"]) == (0, 1)
+    kim = as_(store, "kim@school.org")
+    # Anyone who can edit a task can link it; it counts once even when its project is already in the goal.
+    kim.update_task("SYS-1", {"goal_ids": [goal_id]})
+    lee.update_task("HR-1", {"goal_ids": [goal_id], "status": "done"})
+    lee.update_task(own["key"], {"goal_ids": [goal_id]})
+    g = lee.goal(goal_id)
+    assert (g["done"], g["total"]) == (1, 3)
+    assert sorted(t["title"] for t in g["tasks"]) == ["In the goal's project", "My own step", "Private hiring step"]
+    # Kim sees that a private task counts, not what it is.
+    seen = {t["title"]: t for t in kim.goal(goal_id)["tasks"]}
+    assert "Private hiring step" not in seen and seen["A private task"]["key"] is None
+    assert seen["A private task"]["project"] == "" and "My own step" not in seen
+    assert [x["id"] for x in lee.task_goals(lee.task("HR-1"))] == [goal_id]
+    assert "goals this counts toward" in " ".join(h["text"] for h in lee.history(lee.task("HR-1")))
+    with pytest.raises(Invalid):
+        lee.update_task("SYS-1", {"goal_ids": ["no-such-goal"]})
+    with pytest.raises(Invalid):
+        lee.update_task("SYS-1", {"goal_ids": goal_id})
+    lee.update_task("SYS-1", {"goal_ids": []})
+    assert lee.goal(goal_id)["total"] == 3   # still in SYS, which the goal follows
+
+
+def test_guests_cant_see_or_set_goals_on_tasks(store, world):
+    lee = as_(store, "lee@school.org")
+    goal_id = lee.create_goal("Open the gym", "lee@school.org", "")
+    invite_rosa(store, can="edit")
+    ray = as_(store, "ray@school.org")
+    ray.create_task("GYM", "Paint")
+    ray.update_task("GYM-1", {"goal_ids": [goal_id]})
+    rosa = as_(store, "rosa@northbuild.com")
+    t = rosa.task("GYM-1")
+    assert rosa.task_goals(t) == [] and rosa.goal_choices() == []
+    with pytest.raises(Invalid):
+        rosa.update_task("GYM-1", {"goal_ids": []})
+    with pytest.raises(NotFound):
+        rosa.goal(goal_id)
+
+
 def test_kim_cant_drop_a_private_project_from_a_goal_by_saving(store, world):
     lee = as_(store, "lee@school.org")
     goal_id = lee.create_goal("Goal", "kim@school.org", "")

@@ -15,6 +15,21 @@ projects, tasks and who's doing what. Students and families never see it.
   comment (with @name), or attach files and links.
 - Your tasks also show on Insights' Home, in its bell, in **Find**, and in
   your calendar link if you tick them there (Your settings).
+- The button at the top left hides the sidebar. Its icons stay in a narrow
+  strip you can still click, and the strip opens out while you rest the
+  pointer on it.
+
+## Goals
+
+- A goal (**Create → Goal**) is something the school is working toward. Its
+  owner links the projects behind it, and its progress counts their
+  finished tasks.
+- To count one task toward a goal without its whole project, open the task
+  and choose a goal under **Goals**. Anyone who can change the task can do
+  this, and a task can count toward more than one goal. A task in one of the
+  goal's projects counts once.
+- The goal's page lists its **Linked tasks**. A task you can't open (in a
+  private project, say) still counts, but shows as "A private task".
 
 ## Ask another team for something
 

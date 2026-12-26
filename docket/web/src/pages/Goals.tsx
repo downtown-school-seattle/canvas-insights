@@ -5,15 +5,20 @@ import { post, put } from "@/api";
 import { refresh, setData, useData } from "@/data";
 import { ago, long } from "@/dates";
 import { cn } from "@/lib/utils";
-import { Link, navigate, setQuery, usePlace } from "@/router";
+import { Link, navigate, setQuery, TaskLink, usePlace } from "@/router";
 import type { Goal, Project } from "@/types";
-import { Avatar, Empty, Name, PageHeader, Problem, ProjectIcon, Spinner, useMe } from "@/components/common";
+import { Avatar, Empty, Name, PageHeader, Problem, ProjectIcon, Spinner, StatusDot, useMe } from "@/components/common";
 import { DateField, PeopleList } from "@/components/pickers";
 import { attempt } from "@/components/toast";
 import { Badge, FieldRow, Input, SettingsCard, Textarea } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, Progress } from "@/components/ui/menus";
+
+function progressFrom(projects: number, tasks: number): string {
+  const parts = [projects && `${projects} project${projects === 1 ? "" : "s"}`, tasks && `${tasks} linked task${tasks === 1 ? "" : "s"}`].filter(Boolean);
+  return parts.length ? " across " + parts.join(" and ") : "";
+}
 
 const TONE: Record<string, "success" | "warning" | "danger"> = { on_track: "success", at_risk: "warning", off_track: "danger" };
 
@@ -30,11 +35,11 @@ export function Goals() {
   return (
     <div className="flex min-h-full flex-col">
       <PageHeader title="Goals" icon={<span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TargetIcon className="size-5 text-muted-foreground" /></span>}
-        subtitle="What we're working toward. Progress counts finished tasks in each goal's projects."
+        subtitle="What we're working toward. Progress counts finished tasks in each goal's projects, and tasks linked to it."
         actions={<Button size="sm" onClick={() => setQuery({ new: "1" })}><PlusIcon />New goal</Button>} />
       <div className="px-4 py-5 md:px-6">
         {error ? <Problem error={error} retry={reload} /> : !data ? <Spinner /> : !data.goals.length ? (
-          <Empty title="No goals yet" icon={<TargetIcon className="size-5" />} action={<Button size="sm" onClick={() => setQuery({ new: "1" })}><PlusIcon />New goal</Button>}>Set one, link the projects that move it, and post a short update now and then.</Empty>
+          <Empty title="No goals yet" icon={<TargetIcon className="size-5" />} action={<Button size="sm" onClick={() => setQuery({ new: "1" })}><PlusIcon />New goal</Button>}>Set one, link the projects and tasks that move it, and post a short update now and then.</Empty>
         ) : (
           <div className="overflow-hidden rounded-xl border bg-card">
             <div className="hidden grid-cols-[minmax(0,1fr)_9rem_10rem_8rem] gap-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground md:grid"><span>Goal</span><span>Status</span><span>Progress</span><span>Owner</span></div>
@@ -93,7 +98,9 @@ export function GoalPage({ id }: { id: string }) {
   if (error) return <Problem error={error} retry={reload} />;
   if (!data) return <Spinner />;
   const g = data.goal;
-  const linked = new Set(g.projects);
+  const keys = g.projects.flatMap((p) => (p.key ? [p.key] : []));
+  const linked = new Set(keys);
+  const hidden = g.projects.length - keys.length;
   const setProjects = (keys: string[]) => void attempt(async () => { setData(path, await put(`${path}/projects`, { projects: keys })); refresh("/goals"); });
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 md:px-6">
@@ -101,7 +108,7 @@ export function GoalPage({ id }: { id: string }) {
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{g.title}</h1>
-          <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground"><Avatar email={g.owner} size="xs" tip={false} /><Name email={g.owner} />{g.due && <>· Due {long(g.due)}</>}</p>
+          <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground"><Avatar email={g.owner} size="xs" tip={false} /><Name email={g.owner} />{g.due && <span>· Due {long(g.due)}</span>}</p>
         </div>
         <GoalStatus status={g.latest?.status} />
       </header>
@@ -138,17 +145,34 @@ export function GoalPage({ id }: { id: string }) {
           <SettingsCard title="Progress">
             <p className="text-3xl font-semibold tabular-nums">{g.percent}%</p>
             <Progress value={g.percent} aria-label={`${g.percent}% done`} />
-            <p className="text-xs text-muted-foreground">{g.done} of {g.total} tasks done across {g.projects.length} project{g.projects.length === 1 ? "" : "s"}.</p>
+            <p className="text-xs text-muted-foreground">{g.done} of {g.total} tasks done{progressFrom(g.projects.length, g.tasks.length)}.</p>
           </SettingsCard>
           <SettingsCard title="Projects">
             <ul className="flex flex-col gap-1.5">
               {(g.can_edit ? data.projects : data.projects.filter((p) => linked.has(p.key))).map((p) => (
                 <li key={p.key} className="flex items-center gap-2 text-[13px]">
-                  {g.can_edit && <Checkbox checked={linked.has(p.key)} aria-label={`Link ${p.name}`} onCheckedChange={(v) => setProjects(v ? [...g.projects, p.key] : g.projects.filter((k) => k !== p.key))} />}
+                  {g.can_edit && <Checkbox checked={linked.has(p.key)} aria-label={`Link ${p.name}`} onCheckedChange={(v) => setProjects(v ? [...keys, p.key] : keys.filter((k) => k !== p.key))} />}
                   <ProjectIcon code={p.key} size="xs" /><Link to={"/p/" + p.key} className="truncate text-foreground">{p.name}</Link>
                 </li>
               ))}
+              {hidden > 0 && <li className="text-[13px] text-muted-foreground">{hidden === 1 ? "A private project" : `${hidden} private projects`}</li>}
             </ul>
+          </SettingsCard>
+          <SettingsCard title="Linked tasks">
+            {!g.tasks.length ? (
+              <p className="text-[13px] text-muted-foreground">None yet. Open a task and pick this goal under Goals to count it here.</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {g.tasks.map((t, i) => (
+                  <li key={t.key || "private-" + i} className="flex min-w-0 items-center gap-2 text-[13px]">
+                    <StatusDot status={t.status} />
+                    {t.key ? <TaskLink taskKey={t.key} className="truncate text-foreground">{t.title}</TaskLink>
+                      : <span className="truncate text-muted-foreground">{t.title}</span>}
+                    {t.project && <span className="ml-auto shrink-0 truncate text-xs text-muted-foreground">{t.project}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </SettingsCard>
         </div>
       </div>

@@ -406,7 +406,7 @@ def logo_path() -> str:
 def logo_absolute() -> str:
     """The logo's full address, for emails."""
     path = logo_path()
-    base = current_app.config["SETTINGS"].tool_base_url
+    base = current_app.config["SETTINGS"].public_url
     return f"{base}{path}" if path and base else ""
 
 

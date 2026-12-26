@@ -426,6 +426,44 @@ Done. Next:
     {tool}/lti/docket.json   (docs/DOCKET.md, step 3)""")
 
 
+def public() -> None:
+    """A school address for the links people open outside Canvas (the families' catalog link, calendar
+    links, the logo in emails), through the Cloudflare Worker in deploy/cloudflare/. docs/PUBLIC-ADDRESS.md."""
+    project, region, _ = choose_project()
+    env = read_env()
+    tool = env.get("TOOL_BASE_URL", "https://<your Insights address>")
+    step("Insights' public address")
+    say(f"""  1. In Cloudflare (the domain's DNS has to be there): Workers & Pages → Create → Worker. Name it
+     insights-public, Deploy, then Edit code: paste deploy/cloudflare/public-worker.js and Deploy.
+  2. The Worker's Settings → Variables and Secrets → Add: INSIGHTS_ORIGIN = {tool}
+  3. Its Settings → Domains & Routes → Add → Custom domain: the address you'll give below (say
+     insights.yourschool.org). Cloudflare makes the DNS record and the certificate.
+  (Or, with Cloudflare's command-line tool: edit deploy/cloudflare/wrangler.toml, then  npx wrangler deploy  there.)""")
+    address = ask("The public address, like https://insights.yourschool.org (blank to remove it)",
+                  env.get("PUBLIC_BASE_URL", ""), env="PUBLIC_BASE_URL").strip().rstrip("/")
+    if address and not re.fullmatch(r"https://[a-z0-9.-]+\.[a-z]{2,}", address.lower()):
+        sys.exit("It looks like https://insights.yourschool.org (https, no path). Run  python3 scripts/setup.py public  to try again.")
+    write_env({"PUBLIC_BASE_URL": address})
+    change = ["--update-env-vars", f"PUBLIC_BASE_URL={address}"] if address else ["--remove-env-vars", "PUBLIC_BASE_URL"]
+    gcloud("run", "services", "update", "canvas-insights", "--region", region, *change, project=project)
+    for job in ("insights-nightly", "insights-notices"):   # their emails carry the logo
+        gcloud("run", "jobs", "update", job, "--region", region, *change, project=project, check=False)
+    if not address:
+        say("\nRemoved. Links opened outside Canvas use Insights' own address again.")
+        return
+    reached = False
+    if not DRY:
+        try:
+            with urllib.request.urlopen(f"{address}/health", timeout=20) as resp:
+                reached = bool(json.loads(resp.read().decode()).get("ok"))
+        except Exception:  # noqa: BLE001
+            reached = False
+    say(f"""
+Done. {'It answers.' if reached or DRY else "It doesn't answer yet: a new custom domain can take a few minutes. Check the Worker's variable and custom domain if it doesn't come up."}
+The families' catalog link and new calendar links now use {address}; links already handed out keep working.
+Run the setup check (Insights → Settings → Getting started and admins) to confirm.""")
+
+
 def healthy(tool: str) -> bool:
     if DRY:
         return True
@@ -646,7 +684,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -662,6 +700,8 @@ def main(argv: list[str] | None = None) -> None:
         blackbaud()
     elif a.action == "docket":
         docket()
+    elif a.action == "public":
+        public()
     else:
         setup(only_canvas=a.action == "canvas")
 
