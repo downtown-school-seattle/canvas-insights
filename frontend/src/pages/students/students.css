@@ -77,3 +77,6 @@
 .ts-key .k-note { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 /* On the tinted "Now" line the usual muted grey is too faint (in dark especially): a step darker. */
 .pr-now .u-muted { color: var(--graphite-soft); }
+/* The hint shown when no week is picked (as over a break) sits on the readout's tinted ground, where the
+   usual muted grey is too faint: a step darker. */
+.ts-tip > .u-muted { color: var(--graphite-soft); }
