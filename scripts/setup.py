@@ -421,7 +421,7 @@ def docket() -> None:
            "--update-env-vars", "^;^" + ";".join(f"{k}={v}" for k, v in values.items()), *more, project=project)
     say(f"""
 Done. Next:
- 1. In Insights, Settings -> Insights admins -> Docket: turn it on.
+ 1. In Insights, Settings -> What Insights does -> Docket: turn it on.
  2. To give Docket its own place in Canvas's left-hand menu, make its developer key:
     {tool}/lti/docket.json   (docs/DOCKET.md, step 3)""")
 
@@ -516,7 +516,7 @@ def setup(only_canvas: bool = False) -> None:
     say(f"""  - Install it in Canvas: in an account or sub-account, Settings → Apps → View App Configurations
     → + App → By Client ID, paste the LTI key's client ID, Submit, Install.
   - Open Insights from Canvas's left-hand menu as a Canvas admin. Home says "Finish setting up
-    Insights": follow Getting started (Settings → Insights admins) for your school's name, logo and
+    Insights": follow Getting started (Settings → Getting started and admins) for your school's name, logo and
     color, admins, who runs each part, and the setup check.
   - Optional (docs/SETUP.md): calendar invites, the summary email, BigQuery dashboards, backups.
 
@@ -564,7 +564,7 @@ def update(target: str | None) -> None:
     app_sa, job_sa = accounts(project, region)
     deploy_app(project, region, app_sa)
     deploy_job(project, region, job_sa, env.get("SETUP_TIMEZONE", "America/Los_Angeles"), app_sa)
-    say("\nUpdated. Run the setup check: Insights → Settings → Insights admins → Run the setup check.")
+    say("\nUpdated. Run the setup check: Insights → Settings → Getting started and admins → Run the setup check.")
 
 
 DEPLOY_SA = "insights-deploy"

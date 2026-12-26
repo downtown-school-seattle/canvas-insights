@@ -26,9 +26,11 @@ Steps 1 and 2 are all it needs. The rest is optional.
 
 ### 1. Make its database
 
-In Cloud Shell, in your copy of Insights:
+In Cloud Shell, in your copy of Insights (get the latest first; your
+`deploy/env.yaml` stays as it is):
 
 ```
+git pull
 python3 scripts/setup.py docket
 ```
 
@@ -52,7 +54,7 @@ First check that your **Insights admins** are named, under **Settings → Gettin
 else is, however many people have an admin role in Canvas. With nobody named,
 nobody can make teams.
 
-Then turn on **Docket** on the same page. It appears in Insights' menu for
+Then turn on **Docket** under **Settings → What Insights does**. It appears in Insights' menu for
 faculty and staff the next time they open Insights from Canvas. An admin
 makes the first team, under **Admin → Teams** in Docket.
 
@@ -117,9 +119,24 @@ have the same email address as the person's Canvas account.
 
 ### 6. Teams from a Google Group
 
-A team can be everyone in a Google Group. For that, a Google Workspace admin
-gives Insights' service account the **Groups Reader** admin role (Admin
-console → Account → Admin roles). Without it, add people to teams in Docket.
+A team can be everyone in a Google Group. For that, turn on the Cloud
+Identity API in the project:
+
+```
+gcloud services enable cloudidentity.googleapis.com --project PROJECT
+```
+
+and a Google Workspace admin gives Insights' service account (the one the
+`canvas-insights` service runs as) the **Groups Reader** admin role: Admin
+console → Account → Admin roles → Groups Reader → Admins assigned → Assign
+service accounts, with its email address. It's an admin role, not
+domain-wide delegation: no scope to add. Without it, add people to teams in
+Docket.
+
+Docket adds no domain-wide delegation scopes. Each person's Google Calendar
+and Drive (step 5) go through their own sign-in, with a Google OAuth **web
+application** client; the delegation entries in the Admin console are for
+service accounts and can't be used for that.
 
 ## Who can do what
 
