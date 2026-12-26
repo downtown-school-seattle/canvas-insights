@@ -85,7 +85,8 @@ export function Find({ open, onClose }: { open: boolean; onClose: () => void }) 
     } });
     if (match("print pdf")) out.push({ group: "This page", text: "Print this page (or save it as a PDF)", run: () => { setTimeout(() => window.print(), 50); } });
     pins.filter((p) => match(p.text)).forEach((p) => out.push({ group: "Pinned", text: p.text, href: p.href }));
-    const pages = [...b.nav.links.map((l) => ({ text: l.text, href: l.href })), { text: "Your settings", href: "/me" }];
+    const pages = [...b.nav.links.map((l) => ({ text: l.text, href: l.href })), { text: "Your settings", href: "/me" },
+      ...(b.nav.docket && !b.nav.links.some((l) => l.key === "docket") ? [{ text: "Docket", href: b.nav.docket }] : [])];
     if (b.nav.settings) pages.push({ text: "Settings", href: "/settings" });
     pages.filter((p) => match(p.text)).forEach((p) => out.push({ group: "Pages", text: p.text, href: p.href }));
     if (t.length >= 2) (students.data?.students || []).filter((s) => match(s.name || "") || (s.email || "").toLowerCase().includes(t)).slice(0, 6)

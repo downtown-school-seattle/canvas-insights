@@ -63,6 +63,7 @@ def _area(key: str) -> dict:
         from docket import bridge as docket
 
         out["docket_ready"] = docket.ready()
+        out["docket_own_key"] = len(current_app.config["SETTINGS"].lti_client_ids) > 1
         out["features"] = [{"key": k, "label": v} for k, v in ss.FEATURES.items()]
     return out
 

@@ -87,6 +87,21 @@ def _canvas() -> list[dict]:
     return out
 
 
+def _refused(resp, admin: str) -> str:
+    """Why Google's directory refused, in Google's own words where it gave any, with the usual fix."""
+    try:
+        err = (resp.json() or {}).get("error") or {}
+    except Exception:  # noqa: BLE001
+        err = {}
+    why = str(err.get("message") or "")[:300]
+    reasons = " ".join(str(d.get("reason") or "") for d in err.get("errors") or [] if isinstance(d, dict))
+    if "accessNotConfigured" in reasons or "SERVICE_DISABLED" in str(err) or "has not been used" in why or "is disabled" in why:
+        return ("Google's directory said no: the Admin SDK API is off in Insights' Google Cloud project. Turn it on "
+                "(gcloud services enable admin.googleapis.com), wait a minute, and check again.")
+    return (f"Google's directory said no (HTTP {resp.status_code}){': ' + why if why else ''}. {admin} must be a "
+            "Workspace admin who can see users, and the Admin SDK API must be on in Insights' Google Cloud project.")
+
+
 def _google(admin: str) -> list[dict] | None:
     if not admin:
         return None
@@ -104,7 +119,7 @@ def _google(admin: str) -> list[dict] | None:
                   **({"pageToken": page} if page else {})}
         resp = http.get(DIRECTORY, params=params, headers={"Authorization": f"Bearer {token}"}, timeout=30)
         if resp.status_code != 200:
-            raise CheckError(f"Google's directory said no (HTTP {resp.status_code}). {admin} must be a Workspace admin who can see users.")
+            raise CheckError(_refused(resp, admin))
         body = resp.json()
         for u in body.get("users") or []:
             out.append({"email": str(u.get("primaryEmail") or "").lower(), "name": (u.get("name") or {}).get("fullName", ""),

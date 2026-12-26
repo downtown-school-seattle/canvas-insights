@@ -46,9 +46,11 @@ export function Sidebar({ me, path, onClose, className }: { me: Me; path: string
     <nav aria-label="Docket" className={cn("flex h-full w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground", className)}>
       <div className="flex h-12 items-center gap-2 px-3">
         <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 hover:no-underline">
-          {me.logo ? <img src={me.logo} alt="" className="h-6 max-w-24 rounded-sm object-contain dark:bg-white dark:p-0.5" />
+          {/* The school's logo, a thin rule, then Docket: as in Insights' menu bar. A wide wordmark keeps a
+              readable height; its white background melts into the sidebar (dark mode: a small white card). */}
+          {me.logo ? <img src={me.logo} alt="" className="h-7 max-w-[128px] shrink-0 object-contain mix-blend-multiply dark:rounded-sm dark:bg-white dark:px-1 dark:py-0.5 dark:mix-blend-normal" />
             : <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground"><CircleCheckIcon className="size-4" /></span>}
-          <span className="truncate font-serif text-[17px] font-semibold tracking-tight">{me.title}</span>
+          <span className={cn("truncate font-serif text-[17px] font-semibold tracking-tight", me.logo && "border-l border-sidebar-border pl-2.5 leading-[22px]")}>{me.title}</span>
         </Link>
         {onClose && <Button variant="ghost" size="icon-sm" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground" aria-label="Close menu" onClick={onClose}><XIcon /></Button>}
       </div>

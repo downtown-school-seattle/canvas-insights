@@ -24,6 +24,7 @@ export function AdminsArea({ area, part }: { area: any; part: AdminPart }) {
     teacher_reminders: f.teacher_reminders ? f.teacher_reminders.value : true, first_notice: f.first_notice ? f.first_notice.value : "now" });
   const [look, setLook] = useState(f.new_look ? f.new_look.value !== false : true);
   const [docket, setDocket] = useState(f.docket_on ? !!f.docket_on.value : false);
+  const [docketMenu, setDocketMenu] = useState(f.docket_in_menu ? !!f.docket_in_menu.value : false);
   const [link, setLink] = useState(f.canvas_link ? f.canvas_link.value || "" : "");
   const owners = area.owners || [];
   if (part === "school") return (
@@ -48,7 +49,9 @@ export function AdminsArea({ area, part }: { area: any; part: AdminPart }) {
       <Section title="Docket" hint="Team tasks and projects for faculty and staff, in the menu as Docket. Students and families never see it. Its tasks are kept in a database of their own, apart from student records. Insights admins are its admins.">
         <Tick checked={docket} onChange={setDocket}>Let faculty and staff use Docket</Tick>
         {docket && area.docket_ready === false && <Notice tone="warn">Docket needs its database first. In Cloud Shell, run <code>python3 scripts/setup.py docket</code> (docs/DOCKET.md).</Notice>}
-        <AutoSave area={area.key} values={{ docket_on: docket }} />
+        {docket && area.docket_own_key ? <Tick checked={docketMenu} onChange={setDocketMenu}
+          hint="Docket has its own item in Canvas's left-hand menu. Canvas shows it only to people whose role can manage a course or course content; if some staff can't see it, list it here too. Either way, Find (Ctrl K) and Home reach it.">Also list Docket in Insights' menu</Tick> : null}
+        <AutoSave area={area.key} values={{ docket_on: docket, docket_in_menu: docketMenu }} />
       </Section>
       <StudentRecords area={area} />
     </>

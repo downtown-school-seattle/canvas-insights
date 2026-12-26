@@ -194,6 +194,10 @@ class SchoolSettings:
     # Docket (docket/): team tasks for faculty and staff. Off until an
     # Insights admin turns it on.
     docket_on: bool = False
+    # Also list Docket in Insights' own menu. Off: once Docket has its own key (a second LTI client ID),
+    # it has its own item in Canvas's left-hand menu, and Find, Home and the Add to Docket buttons still
+    # reach it. With one key, Insights' menu is the way in, so it's listed whatever this says.
+    docket_in_menu: bool = False
     # Pages drawn in the new look (React) where one exists; each person can
     # still choose the classic look for themselves on Your settings.
     new_look: bool = True

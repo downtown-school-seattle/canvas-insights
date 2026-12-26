@@ -17,6 +17,8 @@ export type Boot = {
     settings: boolean;
     requests: boolean;
     share: { canvas: string; launch: string } | null;
+    /** Docket's address, for anyone who can use it, whether or not it's in Insights' menu. */
+    docket?: string;
   };
   ui: { theme: string; text: string; density: string; start: string; look: string; surprises?: string };
   version?: string;
