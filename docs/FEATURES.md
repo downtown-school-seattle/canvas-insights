@@ -173,8 +173,8 @@ Everyone has **Your settings** (their initials, top right):
   device's setting. The school colour has a lighter version for dark pages.
 * **Text size**: normal, large or larger; the whole page scales.
 * **Lists and tables**: comfortable or compact.
-* Whether they get the summary email, and (staff) whether step-by-step guides
-  start by themselves on involved pages.
+* Whether they get the summary email, and whether step-by-step guides start
+  by themselves on involved pages.
 * **Slack** (once an admin connects it): notices in Slack and by email, in
   Slack instead of email, or not in Slack.
 * **Calendar link**: a private address to subscribe to in Google Calendar
@@ -745,14 +745,17 @@ in pasted notes, with who and when, to check and add in one go. [DOCKET.md](DOCK
 A step-by-step panel walks someone through a page's workflow the first time
 they open it: the Scheduler (setup to export, and drafts), writing a Scope &
 sequence course page, exploring the curriculum, and starting an academic
-support or work recovery plan. Each step can open the right view, outlines
+support or work recovery plan. Students get their own, the first time they
+do each thing: planning next year on the 4-year plan, each request form (an
+absence, a test booking, a schedule change), and their part of a work
+recovery or academic support plan, each ending on what happens after they
+send. Staff opening those pages don't get the students' guides. Each step can open the right view, outlines
 the button or field it's about, and moves on by itself once that's done.
 **Guide** at the top of each of these pages starts any of its guides again,
 and turns guides on or off. **×** on a guide stops it for good (it won't
 start by itself again); **Don't start guides by themselves**, under every
 guide, turns them all off, saying where to turn them back on: **Your
-settings → Guides** (with **Show every guide again**), shown to staff only,
-since students' pages have no guides. The choice and the guides each person has finished are
+settings → Guides** (with **Show every guide again**). The choice and the guides each person has finished are
 kept with their other preferences (`people_prefs`), so they follow them to
 any device; where they are in a guide is kept for the browser tab.
 

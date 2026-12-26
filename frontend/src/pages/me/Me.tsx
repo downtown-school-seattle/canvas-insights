@@ -73,7 +73,9 @@ export default function Me() {
         </Sheet> : null}
         {!p.student ? <SlackChoice /> : null}
         <CalendarLink />
-        {!p.student ? <Sheet title="Guides" hint="A few involved pages (the Scheduler, your Scope & sequence course page, starting an academic support or work recovery plan) can walk you through them, step by step. Guide, at the top of those pages, starts one any time.">
+        <Sheet title="Guides" hint={p.student
+          ? "The first time you plan next year, ask for something on Requests, or open a plan made for you, a short guide shows you around. Guide, at the top of those pages, starts it again."
+          : "A few involved pages (the Scheduler, your Scope & sequence course page, starting an academic support or work recovery plan) can walk you through them, step by step. Guide, at the top of those pages, starts one any time."}>
           <label className="check"><input type="checkbox" checked={!p.guides_off} onChange={async (e) => {
             const on = e.target.checked;
             try { qc.setQueryData(["/api/guides"], await api("/api/guides", { on })); qc.setQueryData(["/api/prefs"], { ...p, guides_off: !on }); toast("Saved."); }
@@ -82,7 +84,7 @@ export default function Me() {
           <p><Button variant="quiet" onClick={async () => {
             try { qc.setQueryData(["/api/guides"], await api("/api/guides", { again: true })); toast("Every guide will start again, the next time you open its page."); } catch (e) { toast((e as Error).message, { kind: "error" }); }
           }}>Show every guide again</Button></p>
-        </Sheet> : null}
+        </Sheet>
       </div>
     </div>
   );

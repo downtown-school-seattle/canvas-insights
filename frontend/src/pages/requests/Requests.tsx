@@ -17,6 +17,8 @@ import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import { AbsencePanel, ChangePanel } from "./Panels";
 import { AbsenceForm, BookingForm, ChangeForm } from "./Forms";
+import { GuideMenu, StudentGuide } from "../../shell/guides";
+import { ABSENCE_GUIDE, BOOKING_GUIDE, CHANGE_GUIDE } from "../../shell/studentGuides";
 import { BookingBadge, CHANGE_CLASS, CHANGE_STATUS, CourseBadge, MeCtx, addDays, bookingTime, dates, day, localDue, plural, todayIn, useMe, type Me } from "./util";
 import "./requests.css";
 import { appName } from "../../lib/boot";
@@ -67,7 +69,7 @@ function Frame() {
 
   return (
     <WithPanel panel={panelNode}>
-      <PageHead kicker={me.student_courses.length && !me.teacher_courses.length ? "Your requests" : "Requests"} title={(tabs.find((t) => t[0] === sub) || [, "Requests"])[1]} />
+      <PageHead kicker={me.student_courses.length && !me.teacher_courses.length ? "Your requests" : "Requests"} title={(tabs.find((t) => t[0] === sub) || [, "Requests"])[1]} actions={<GuideMenu />} />
       {tabs.length > 1 ? (
         <nav className="u-tabs" aria-label="Requests">
           {tabs.map(([k, t]) => <Link key={k} to={`/requests/${k}`} aria-current={sub === k ? "page" : undefined}>{t}</Link>)}
@@ -79,9 +81,9 @@ function Frame() {
         <Route path="teaching" element={<Teaching />} />
         <Route path="changes" element={<Changes />} />
         <Route path="all" element={<All />} />
-        <Route path="booking/new" element={<BookingForm />} />
-        <Route path="absence/new" element={<AbsenceForm />} />
-        <Route path="change/new" element={<ChangeForm />} />
+        <Route path="booking/new" element={<><StudentGuide guide={BOOKING_GUIDE} /><BookingForm /></>} />
+        <Route path="absence/new" element={<><StudentGuide guide={ABSENCE_GUIDE} /><AbsenceForm /></>} />
+        <Route path="change/new" element={<><StudentGuide guide={CHANGE_GUIDE} /><ChangeForm /></>} />
         <Route path="*" element={<Navigate to={`/requests/${first}`} replace />} />
       </Routes>
       <p className="u-fine rq-foot">Your courses, teachers and assignments come from Canvas. Requests are kept by Insights so teachers can approve them; grades and submissions are never stored.</p>

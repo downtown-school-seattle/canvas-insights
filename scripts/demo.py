@@ -203,6 +203,7 @@ def demo():
 def demo_student():
     sign_in(1003, "Devon Dogwood", "devon@example.org")
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": False}
+    session["student"] = True   # as a student's own launch from Canvas marks it
     return redirect("/requests")
 
 

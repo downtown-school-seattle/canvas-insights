@@ -73,9 +73,12 @@ For admins and the people who run each part, [How Insights works, part by
 part](../FEATURES.md) goes deeper: who sees what, what's stored, and the
 choices on the Settings page.
 
-**Step-by-step help in the app.** A few staff pages open with a short guide
-the first time: the Scheduler, writing your Scope & sequence course page, and
-starting an academic support or work recovery plan. Use **Guide** at the top
+**Step-by-step help in the app.** Some pages open with a short guide the
+first time. For staff: the Scheduler, writing your Scope & sequence course
+page, and starting an academic support or work recovery plan. For students:
+planning next year on the 4-year plan, each request form (plan an absence,
+book a test, ask for a schedule change), and their own work recovery or
+academic support plan. Use **Guide** at the top
 of the page to see one again. To stop them:
 
 - **×** on a guide stops that guide; it won't start by itself again.
@@ -83,8 +86,7 @@ of the page to see one again. To stop them:
   menu), stops them all. **Guide** still starts one when you want it.
 - **Your settings → Guides** turns them back on, or **Show every guide
   again**.
-
-Students' pages don't have guides: each is one short form. Jobs done rarely and in order (Courses & rosters,
+ Jobs done rarely and in order (Courses & rosters,
 End of term, copying next year's courses, clearing former students' records)
 go a step at a time on the page itself, with a summary to check before
 anything changes.

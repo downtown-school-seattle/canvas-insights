@@ -558,3 +558,5 @@ body:has(.u-walk) .u-main { padding-bottom: 110px; }
 }
 /* The way out of every guide, under the guide's own buttons. */
 .guide-off { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); text-align: center; }
+/* While a guide is open, the page can scroll its last buttons up clear of the guide panel. */
+body:has(.guide-panel:not(.small)) .u-main { padding-bottom: 320px; }

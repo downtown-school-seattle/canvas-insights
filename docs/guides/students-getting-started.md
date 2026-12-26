@@ -22,6 +22,12 @@ What you can do, and the guide for each:
   [academic support plan](academic-support.md), and [college
   counseling](college-counseling.md) (each guide has a part for students).
 
+**The first time** you plan next year, ask for something on Requests, or
+open a plan made for you, a short guide points out each step and says what
+happens after you send. **×** closes it; **Don't start guides by
+themselves** stops them all; **Guide**, at the top of the page, brings one
+back.
+
 **Your settings** (your initials, top right): light or dark, text size,
 where Insights opens, and a **Calendar link** that puts your tests, what's
 due and the school's dates in Google Calendar or any calendar app.

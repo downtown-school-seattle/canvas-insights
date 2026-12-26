@@ -14,7 +14,8 @@ import { Asked, FullHeading } from "../../ui/asked";
 import { Button, Check, Figure, Figures, Labelled, Loading, Notice, PageHead, Sheet, TextArea, TextInput, cx } from "../../ui/basics";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, Segmented, type Person } from "../../ui/pick";
-import { GuideMenu, PageGuides, type Guide } from "../../shell/guides";
+import { GuideMenu, PageGuides, StudentGuide, type Guide } from "../../shell/guides";
+import { EAP_GUIDE as EAP_STUDENT_GUIDE } from "../../shell/studentGuides";
 
 // For the academic support team, starting a plan: the first time they open Academic support.
 const EAP_GUIDES: Guide[] = [{ id: "eap-start", title: "Start an academic support plan", auto: true, steps: [
@@ -148,7 +149,8 @@ function CasePage({ base, id }: { base: any; id: string }) {
   return (
     <>
       <PageHead kicker={c ? `${c.kind_label}, started ${new Date(c.opened_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}${c.advisor && !stu ? `, advisor ${c.advisor}` : ""}` : "Academic support"}
-        title={c ? (stu ? "Your support plan" : c.student_name) : "Academic support"} />
+        title={c ? (stu ? "Your support plan" : c.student_name) : "Academic support"} actions={<GuideMenu />} />
+      {stu ? <StudentGuide guide={EAP_STUDENT_GUIDE} /> : null}
       {back ? <p className="ea-back"><Link to={back}>← Academic support</Link> <span aria-hidden="true">·</span> <a href={`/students/${c.student_id}`}>Profile</a></p> : null}
       {q.isPending ? <Loading label="Loading the plan…" /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : <Case base={base} c={c} />}
     </>

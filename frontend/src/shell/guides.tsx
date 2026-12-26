@@ -49,6 +49,9 @@ function find(target: Step["target"]): HTMLElement | null {
 /** A page's guides, from a component drawn once the page knows who's looking (and so which guides fit). */
 export function PageGuides({ guides }: { guides: Guide[] }) { useGuides(guides); return null; }
 
+/** A guide for students only: staff opening the same page (to help a student) don't get it. */
+export function StudentGuide({ guide }: { guide: Guide }) { return boot().user.student ? <PageGuides key={guide.id} guides={[guide]} /> : null; }
+
 /** A page's guides; the first marked auto starts the first time. */
 export function useGuides(guides: Guide[]) {
   const prefs = useQuery<Prefs>({ queryKey: ["/api/guides"], staleTime: 5 * 60_000 });
