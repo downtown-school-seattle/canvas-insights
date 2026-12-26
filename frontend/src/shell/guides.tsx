@@ -46,6 +46,9 @@ function find(target: Step["target"]): HTMLElement | null {
   return null;
 }
 
+/** A page's guides, from a component drawn once the page knows who's looking (and so which guides fit). */
+export function PageGuides({ guides }: { guides: Guide[] }) { useGuides(guides); return null; }
+
 /** A page's guides; the first marked auto starts the first time. */
 export function useGuides(guides: Guide[]) {
   const prefs = useQuery<Prefs>({ queryKey: ["/api/guides"], staleTime: 5 * 60_000 });

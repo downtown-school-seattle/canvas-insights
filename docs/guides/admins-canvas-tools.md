@@ -1,7 +1,7 @@
 # Tidy Canvas, and give teachers last year's courses
 
 For whoever looks after Canvas (named for **Canvas tools** on the Settings
-page), in **Academics → Canvas tools**. You need a Canvas admin role.
+page), in **Courses → Canvas tools**. You need a Canvas admin role.
 
 **Check-up.** Choose **Run the check-up**. Each group says what it found and
 why it matters. The safe fixes (publishing a course whose term has started,

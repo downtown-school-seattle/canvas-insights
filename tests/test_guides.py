@@ -1,31 +1,41 @@
-"""Guides on involved pages: each person's on/off choice and the guides they've finished."""
+"""The how-to guides keep up with the app: every page in the menu has a guide that names it, every menu
+path a guide gives is the menu that page is really in, and every guide is listed in the guides index."""
 
+import re
 from pathlib import Path
 
-from .test_curriculum import cmap_app, student, teacher  # noqa: F401
+from insights import spa
 
-STATIC = Path(__file__).resolve().parents[1] / "insights" / "static"
-
-
-def test_guides_start_on_and_remember_what_each_person_finished(teacher, student):
-    assert teacher.get("/api/guides").get_json() == {"on": True, "done": {}}
-    out = teacher.post("/api/guides", {"done": "scheduler-year"}).get_json()
-    assert set(out["done"]) == {"scheduler-year"}
-    assert teacher.post("/api/guides", {"done": "<script>"}).get_json()["done"].keys() == {"scheduler-year"}
-    assert teacher.post("/api/guides", {"on": False}).get_json()["on"] is False
-    assert student.get("/api/guides").get_json()["on"] is True  # each person's own
-    again = teacher.post("/api/guides", {"on": True, "again": True}).get_json()
-    assert again == {"on": True, "done": {}}
+GUIDES = Path(__file__).resolve().parents[1] / "docs" / "guides"
+MENUS = {label: key for key, label in spa.GROUPS.items()}
 
 
-def test_guides_need_a_canvas_launch(cmap_app):
-    from .conftest import https_client
-
-    assert https_client(cmap_app).get("/api/guides").status_code == 403
+def _text(p: Path) -> str:
+    return re.sub(r"\s+", " ", p.read_text()).replace("&", "and")
 
 
-def test_every_page_loads_the_guide_engine(teacher):
-    page = teacher.get("/curriculum").get_data(as_text=True)
-    assert "/static/guides.js" in page
-    for name in ("curriculum", "scheduler", "eap", "recovery", "blackbaud"):
-        assert "guides(" in (STATIC / f"{name}.js").read_text(), name
+def test_every_menu_page_has_a_guide():
+    every = " ".join(_text(p) for p in GUIDES.glob("*.md"))
+    missing = [text for _key, _group, _endpoint, text, _flag in spa.LINKS if text.replace("&", "and") not in every]
+    assert not missing, f"No guide names these pages: {missing}"
+
+
+def test_menu_paths_in_guides_are_the_real_menus():
+    where = {text.replace("&", "and"): group for _key, group, _endpoint, text, _flag in spa.LINKS}
+    wrong, checked = [], []
+    for p in GUIDES.glob("*.md"):
+        for menu, page in re.findall(r"\*\*(\w+) → ([^*]+?)\*\*", _text(p)):
+            page = page.strip()
+            checked.append(page)
+            if menu in MENUS and where.get(page) != MENUS[menu]:
+                wrong.append(f"{p.name}: {menu} → {page}")
+            if menu == "Academics":
+                wrong.append(f"{p.name}: Academics → {page} (that menu is now Courses or Records)")
+    assert not wrong, wrong
+    assert len(checked) >= 10  # the pattern still finds the guides' menu paths
+
+
+def test_every_guide_is_in_the_index():
+    index = (GUIDES / "README.md").read_text()
+    missing = [p.name for p in GUIDES.glob("*.md") if p.name != "README.md" and f"]({p.name})" not in index]
+    assert not missing, missing

@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- The guides caught up. Eleven new how-to guides: Home, the bell and Your settings; Docket (with Ask a
+  team, approvals and meeting notes); What's expected; the weekly support meeting; accommodations at the
+  start of term; the school-year runbook and handing over work; Patterns; the Scheduler; a teacher's
+  course view; Student support; and the accounts check with changes in Canvas and Blackbaud. The index
+  is grouped by who it's for. Menu names in the guides and feature notes match the menus again (no more
+  "Academics"), a few button names that had changed are corrected, and the step-by-step help on Scope &
+  sequence, academic support and work recovery is back (it was left out when those pages got the new
+  look). A test now fails if a menu page has no guide, a guide names the wrong menu, or a guide isn't in
+  the index. *(Hudson)*
+
 - Pages that are easier to take in. Rare jobs done in order now go a short page at a time, with each
   step listed across the top, Back working, and a summary to check before anything changes: copying
   content into next year's courses, Courses & rosters (compare, choose, make the changes, tell

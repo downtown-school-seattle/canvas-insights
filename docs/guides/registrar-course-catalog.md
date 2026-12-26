@@ -1,7 +1,7 @@
 # Make the course catalog
 
 For the registrar (whoever can change the 4-year planner's settings), in
-**Academics → Course catalog**.
+**Courses → Course catalog**.
 
 1. Check the course list it's made from: **Settings → 4-year planner**
    (courses, credits, departments, prerequisites). Courses marked not offered

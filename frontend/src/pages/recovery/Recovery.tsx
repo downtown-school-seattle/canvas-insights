@@ -16,6 +16,16 @@ import { Button, ButtonLink, Check, Labelled, Loading, Notice, NumberInput, Page
 import { useConfirm } from "../../ui/overlay";
 import { PanelSection, SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, Segmented, type Person } from "../../ui/pick";
+import { GuideMenu, PageGuides, type Guide } from "../../shell/guides";
+
+// For coordinators starting a plan: the first time they open Work recovery.
+const RECOVERY_GUIDES: Guide[] = [{ id: "recovery-start", title: "Start a work recovery plan", auto: true, steps: [
+  { title: "Choose the student", text: "Choose why (back from a long absence, or joining mid-year), then the student: their classes appear below. Set the days away and when teachers should fill in their part.", go: "/recovery/new", goText: "Open Start a plan", target: "input[placeholder=\"Type a student's name\"]" },
+  { title: "A note for teachers", text: "What teachers should keep in mind while they decide what's essential. Keep medical details out: every teacher on the plan reads this.", target: "textarea" },
+  { title: "Start it", text: "Start the plan asks each teacher to sort their missed work into required, modified and excused.", target: "Start the plan", done: () => location.pathname.startsWith("/recovery/plan/") },
+  { title: "Follow it through", text: "All plans shows who each plan is waiting on. Message a teacher who hasn't filled in their part, or fill it in for them.", go: "/recovery/all", target: "All plans" },
+  { title: "Review, then share", text: "Once every class is in, mark the plan reviewed and share it with the student, who then sees what to do and by when.", target: /^Share with / },
+] }];
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import { CanvasChanges } from "../requests/Panels";
@@ -56,8 +66,9 @@ export default function Recovery() {
   const pid = panel?.startsWith("plan:") ? panel.slice(5) : null;
   return (
     <WithPanel panel={pid ? <PlanPanel key={pid} id={pid} onClose={close} /> : null}>
+      {me.coordinator ? <PageGuides guides={RECOVERY_GUIDES} /> : null}
       <PageHead kicker={cur === "all" ? "Every plan" : "Work recovery"} title={cur === "new" ? "Start a work recovery plan" : "Work recovery"}
-        actions={me.coordinator && cur !== "new" ? <ButtonLink variant="primary" href="/recovery/new" onClick={(e) => { e.preventDefault(); nav("/recovery/new"); }}>Start a plan</ButtonLink> : null} />
+        actions={me.coordinator ? <><GuideMenu />{cur !== "new" ? <ButtonLink variant="primary" href="/recovery/new" onClick={(e) => { e.preventDefault(); nav("/recovery/new"); }}>Start a plan</ButtonLink> : null}</> : null} />
       {tabs.length > 1 ? (
         <nav className="u-tabs" aria-label="Work recovery">
           {tabs.map(([k, t]) => <Link key={k} to={`/recovery/${k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}

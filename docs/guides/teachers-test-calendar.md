@@ -1,6 +1,6 @@
 # Plan tests and projects around busy days
 
-For teachers, in **Academics → Test & project calendar**.
+For teachers, in **Courses → Test & project calendar**.
 
 Each school day shows how many students have major work due (tests,
 projects, essays: whatever your school marks as summative in Canvas), by

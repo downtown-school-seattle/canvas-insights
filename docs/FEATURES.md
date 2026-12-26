@@ -68,7 +68,7 @@ many summatives fall in each week. Staff can open the Test & project calendar
 at a week.
 
 **The menu bar** has the pages the person can use (grouped into **Support**,
-**Courses** and **Records** for those with many; links that don't fit on one
+**Courses**, **Records** and **Admin** for those with many; links that don't fit on one
 line move into a **More** menu), then **Find**, the **bell**, **Refresh**,
 **Copy link**, **Settings** (for those who can change something) and their
 initials for Your settings. The icons say what they do when pointed at.
@@ -345,7 +345,7 @@ keep what students wrote).
 
 ## Course catalog: the program of studies
 
-Under Academics → **Course catalog**, for Insights admins and the people who
+Under Courses → **Course catalog**, for Insights admins and the people who
 can change the 4-year planner's settings.
 
 * **Made from what Insights keeps.** Courses come from the 4-year planner's
@@ -464,7 +464,7 @@ description is read from Canvas each time and not kept; no grades or work.
 
 ## Test & project calendar: busy days, before they happen
 
-Under Academics → **Test & project calendar**, for all staff.
+Under Courses → **Test & project calendar**, for all staff.
 
 * **Major work** is what Insights already calls summative (a "(S)" title or
   the school's summative pattern on the title or group), published, with a
@@ -485,7 +485,7 @@ Under Academics → **Test & project calendar**, for all staff.
 ## Course setup: the school's checklist, inside each course
 
 Insights admins and the Canvas tools people write the checklist under
-Academics → **Course setup**; teachers see it as **Setup**, the first tab of
+Courses → **Course setup**; teachers see it as **Setup**, the first tab of
 Insights in each course.
 
 * **Items.** Each has a title, help for teachers, where to do it (a path in
@@ -511,7 +511,7 @@ Insights in each course.
 
 ## Course rollover: what next year's courses start with
 
-Under Academics → **Course rollover**. Works on the Canvas courses in a
+Under Courses → **Course rollover**. Works on the Canvas courses in a
 year's terms (the ones Courses & rosters uses), alongside Courses &
 rosters: it never creates, renames or deletes a course or changes who's in
 one, and copies only into a course with no modules or assignments that isn't
@@ -540,7 +540,7 @@ getting a blueprint.
 
 ## Canvas tools: earlier courses for teachers, and a check-up
 
-Under Academics → **Canvas tools**, for Insights admins, the people named
+Under Courses → **Canvas tools**, for Insights admins, the people named
 for **Canvas tools** on Settings → Who handles what, and the Courses &
 rosters people. Changes are made with the person's own Canvas sign-in, so
 they need a Canvas admin role.
@@ -578,7 +578,7 @@ they need a Canvas admin role.
 
 ## Academic records: graduation audit, course requests, standing
 
-Under Academics → **Academic records**, for Insights admins and the people
+Under Records → **Academic records**, for Insights admins and the people
 named for the 4-year planner, Arrivals and exits, or Academic support.
 
 * **Grades come from Blackbaud lists.** Blackbaud's School API only lets
@@ -616,7 +616,7 @@ named for the 4-year planner, Arrivals and exits, or Academic support.
 
 For the people named for **Arrivals and exits** on Settings → Who handles what (often the registrar and the academic dean), and Insights admins: one
 checklist per student joining or leaving partway through the year, under
-Academics → **Arrivals & exits**. Choose joining or leaving, the student
+Records → **Arrivals & exits**. Choose joining or leaving, the student
 (from the 4-year planner's list, people who've opened Insights, or Canvas; an
 arriving student not in Canvas yet can be typed in), and their first or last
 day.
@@ -655,7 +655,7 @@ knows it.
 
 ## School-year runbook
 
-**School-year runbook** (in the Records menu) is the list of jobs that come
+**School-year runbook** (in the Admin menu) is the list of jobs that come
 round every year: what, the date in the school year, who owns it, how many
 days ahead to start reminding, and a link to where in Insights it's done.
 Insights admins keep it; **Start with the usual ones** adds the jobs Insights
@@ -674,7 +674,7 @@ and can be brought back.
 
 ## Hand over work
 
-**Hand over work** (in the Records menu, for Insights admins and the people
+**Hand over work** (in the Admin menu, for Insights admins and the people
 who handle Arrivals and exits) is for when a colleague leaves or changes
 roles. Choose who it's from and who it goes to, and Insights lists what it
 has the first person down for, ticked:
@@ -698,7 +698,7 @@ handing over: `/handover?from=<Canvas user id>&name=<name>`.
 
 ## Accounts check
 
-**Accounts check** (in the Records menu, for Insights admins) compares
+**Accounts check** (in the Admin menu, for Insights admins) compares
 Blackbaud's people (current students, and staff in the roles named on the
 page, such as Faculty and Staff) with their Canvas accounts and, once set
 up, their Google Workspace accounts. It lists who has no Canvas account, no
@@ -717,7 +717,7 @@ shows the steps). The last check is kept; **Check again** reads afresh.
 
 ## Changes in Canvas and Blackbaud
 
-**Changes in Canvas and Blackbaud** (in the Records menu, for Insights
+**Changes in Canvas and Blackbaud** (in the Admin menu, for Insights
 admins) lists every change Insights made outside itself, in one place: when,
 what (in plain words where Insights knows them), who made it, and the part of
 Insights it came from, linked to that part's page, where its own record and
@@ -743,16 +743,24 @@ in pasted notes, with who and when, to check and add in one go. [DOCKET.md](DOCK
 ## Guides on involved pages
 
 A step-by-step panel walks someone through a page's workflow the first time
-they open it: Courses & rosters (compare, tick, make, tell teachers), the
-Scheduler (setup to export, and drafts), writing a Scope & sequence course
-page, exploring the curriculum, and starting an academic support or work
-recovery plan. Each step can open the right view, outlines the button or
-field it's about, and moves on by itself once that's done. **Guide** at the
-top of each of these pages starts any of its guides again, and turns guides
-on or off; so does a box on Home (with **Show every guide again**). The
-choice and the guides each person has finished are kept with their other
-preferences (`people_prefs`), so they follow them to any device; where they
-are in a guide is kept for the browser tab.
+they open it: the Scheduler (setup to export, and drafts), writing a Scope &
+sequence course page, exploring the curriculum, and starting an academic
+support or work recovery plan. Each step can open the right view, outlines
+the button or field it's about, and moves on by itself once that's done.
+**Guide** at the top of each of these pages starts any of its guides again,
+and turns guides on or off; so does **Your settings → Guides** (with **Show
+every guide again**). The choice and the guides each person has finished are
+kept with their other preferences (`people_prefs`), so they follow them to
+any device; where they are in a guide is kept for the browser tab.
+
+Jobs done rarely and in order go a step at a time on the page itself instead:
+Courses & rosters (compare, choose, make the changes, tell teachers), End of
+term, copying content into next year's courses, starting an arrivals or exits
+checklist, and clearing former students' records. Each step has its own
+address, so Back and refresh work; a step can't be skipped to before the ones
+it needs; and the last step shows a summary before anything changes.
+Getting started works the same way across Settings: **Start** opens each
+step's page with a bar at the foot to mark it done and open the next.
 
 ## Messages and emails
 
@@ -1509,7 +1517,7 @@ email (the form always has: "confidential, not anonymous").
 
 Unit plans, vertical alignment and cross-cutting themes, for
 curriculum review and accreditation. Teachers open it from **Scope & sequence** in the
-Insights menu (under Academics); it shows for anyone who teaches a course.
+Insights menu (under Courses); it shows for anyone who teaches a course.
 
 * **Teachers** write a page for each course they teach: a description and
   units, each with a description, about how many class sessions, essential
