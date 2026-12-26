@@ -380,6 +380,9 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 .u-card { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); }
 .u-card > summary, .u-card-head { list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 11px 14px; cursor: pointer; }
 .u-card > summary::-webkit-details-marker { display: none; }
+/* A card's title keeps room for itself: it used to shrink to nothing and run into the figures beside it
+   (a student's course name over its grade). When the rest doesn't fit beside it, the rest moves down. */
+:is(.u-card > summary, .u-card-head) > .u-grow { flex: 1 1 13rem; min-width: min(13rem, 100%); }
 .u-card > summary::before { content: "›"; color: var(--pencil); transition: transform .15s; display: inline-block; width: 10px; }
 .u-card[open] > summary::before { transform: rotate(90deg); }
 .u-card[open] > summary { border-bottom: 1px solid var(--rule); }
@@ -391,7 +394,13 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
   border-bottom: 1px solid var(--rule); }
 .u-nav-brand { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; font: 600 var(--fs-base)/1 var(--serif); color: var(--graphite);
   text-decoration: none; white-space: nowrap; }
-.u-nav-brand img { height: 24px; width: auto; border-radius: 4px; }
+/* The school's logo, then a thin rule, then the app's name: two names side by side read as one
+   ("the Downtown school Insights") without it. A wide wordmark keeps a readable height, and its white
+   background melts into the bar (multiply); in dark mode it sits on a small white card instead. */
+.u-nav-brand img { flex: none; height: 26px; width: auto; max-width: 170px; object-fit: contain; mix-blend-mode: multiply; }
+.u-nav-brand img + span { padding-left: 11px; border-left: 1px solid var(--rule-strong); line-height: 22px; }
+html[data-theme="dark"] .u-nav-brand img { mix-blend-mode: normal; padding: 2px 5px; border-radius: 5px; background: #fff; }
+@media (prefers-color-scheme: dark) { html[data-theme="system"] .u-nav-brand img { mix-blend-mode: normal; padding: 2px 5px; border-radius: 5px; background: #fff; } }
 .u-nav-links { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; flex: 1; }
 .u-nav-link { all: unset; position: relative; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-radius: 7px;
   color: var(--graphite-soft); font-size: var(--fs-md); white-space: nowrap; cursor: pointer; }

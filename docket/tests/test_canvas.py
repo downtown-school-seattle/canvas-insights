@@ -221,8 +221,9 @@ class FakeFirestore:
         if key == ":runQuery":
             q = json["structuredQuery"]
             prefix, where = "/" + q["from"][0]["collectionId"] + "/", q.get("where", {})
-            tests = [f["fieldFilter"] for f in where.get("compositeFilter", {}).get("filters", [])] or \
-                ([where["fieldFilter"]] if where else [])
+            tests = where.get("compositeFilter", {}).get("filters", []) or ([where] if where else [])
+            if any("fieldFilter" in t and "nullValue" in t["fieldFilter"]["value"] for t in tests):
+                return Answer(400, {"error": {"message": "null in a field filter: use a unary filter (IS_NULL)"}})
             return Answer(200, [{"document": d} for k, d in self.docs.items()
                                 if k.startswith(prefix) and all(self.ok(d, t) for t in tests)] or [{"readTime": "x"}])
         doc = self.docs.get(key)
@@ -248,6 +249,11 @@ class FakeFirestore:
 
     @staticmethod
     def ok(doc, t):
+        if "unaryFilter" in t:
+            u = t["unaryFilter"]
+            assert u["op"] == "IS_NULL"
+            return doc["fields"].get(u["field"]["fieldPath"]) == {"nullValue": None}
+        t = t["fieldFilter"]
         have = doc["fields"].get(t["field"]["fieldPath"])
         if t["op"] == "ARRAY_CONTAINS":
             return t["value"] in ((have or {}).get("arrayValue") or {}).get("values", [])
@@ -292,6 +298,7 @@ def test_both_stores_behave_the_same(any_store):
     assert {d["id"] for d in s.find("tasks")} == {"lee@school.org", other}
     assert [d["id"] for d in s.find("tasks", ("a", "==", 2), ("tags", "array_contains", "x"))] == ["lee@school.org"]
     assert len(s.find("tasks", ("a", "in", [2, 3]))) == 2 and s.find("tasks", ("a", "in", [])) == []
+    assert [d["id"] for d in s.find("tasks", ("c", "==", None), ("a", "==", 2))] == ["lee@school.org"]  # a null field
     assert s.increment("tasks", other, "count") == 1 and s.increment("tasks", other, "count") == 2
     s.delete("tasks", other)
     assert s.get("tasks", other) is None
@@ -325,6 +332,12 @@ def test_docket_works_end_to_end_on_firestore():
     assert lee.patch("/api/tasks/SYS-1", {"status": "done"}).status_code == 200
     assert {t["key"]: t["status"] for t in lee.get("/api/projects/SYS?done=1").json["tasks"]} == {"SYS-1": "done", "SYS-2": "todo"}
     assert lee.get("/api/projects/SYS/dashboard").json["stats"]["done"] == 1
+    # A task of your own, outside any project, opens too (its lookup asks for a null project).
+    mine = lee.post("/api/tasks", {"title": "Investigate devices"})
+    assert mine.status_code == 201
+    key = mine.json["task"]["key"]
+    got = lee.get(f"/api/tasks/{key}")
+    assert got.status_code == 200 and got.json["task"]["title"] == "Investigate devices"
 
 
 def test_values_survive_the_trip():

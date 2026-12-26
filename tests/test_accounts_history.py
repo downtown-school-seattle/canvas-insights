@@ -95,3 +95,20 @@ def test_every_canvas_change_is_in_one_history(bbapp, fake, admin):  # noqa: F81
     assert teacher.get("/api/history").status_code == 403
     got = admin.get("/api/history").get_json()
     assert got["total"] == 2 and got["changes"][0]["what"] in ("Added a Canvas calendar event", rows[0]["what"])
+
+
+def test_a_refusal_from_google_says_why():
+    class R:
+        def __init__(self, status, body):
+            self.status_code, self._body = status, body
+
+        def json(self):
+            return self._body
+
+    off = R(403, {"error": {"code": 403, "message": "Admin SDK API has not been used in project 123 before or it is disabled.",
+                            "errors": [{"reason": "accessNotConfigured"}]}})
+    assert "gcloud services enable admin.googleapis.com" in accounts._refused(off, "it@school.test")
+    denied = R(403, {"error": {"code": 403, "message": "Not Authorized to access this resource/api", "errors": [{"reason": "forbidden"}]}})
+    said = accounts._refused(denied, "it@school.test")
+    assert "Not Authorized to access this resource/api" in said and "it@school.test" in said
+    assert "HTTP 500" in accounts._refused(R(500, "not json"), "it@school.test")

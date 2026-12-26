@@ -32,6 +32,8 @@ def new_id() -> str:
 def _matches(doc: dict, filters: Iterable[Filter]) -> bool:
     for field, op, value in filters:
         have = doc.get(field)
+        if op == "==" and value is None and (field not in doc or have is not None):
+            return False  # as in Firestore: a null field, not a missing one
         if op == "==" and have != value:
             return False
         if op == "in" and have not in value:
@@ -154,7 +156,10 @@ class FirestoreStore:
         if any(op == "in" and not value for _, op, value in filters):
             return []
         query: dict = {"from": [{"collectionId": collection}]}
-        parts = [{"fieldFilter": {"field": {"fieldPath": f}, "op": _OPS[op], "value": encode(v)}} for f, op, v in filters]
+        # Firestore can't compare with null in a field filter: "equals None" is its own unary filter, IS_NULL
+        # (as Google's own client libraries send it). Sent as EQUAL null, a query found nothing.
+        parts = [{"unaryFilter": {"field": {"fieldPath": f}, "op": "IS_NULL"}} if op == "==" and v is None
+                 else {"fieldFilter": {"field": {"fieldPath": f}, "op": _OPS[op], "value": encode(v)}} for f, op, v in filters]
         if len(parts) == 1:
             query["where"] = parts[0]
         elif parts:

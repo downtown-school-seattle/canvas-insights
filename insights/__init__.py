@@ -290,6 +290,13 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
             except Exception:  # noqa: BLE001
                 return False
 
+        def docket_in_menu():
+            """Docket in Insights' menu: always while it has no Canvas item of its own (one key)."""
+            try:
+                return len(current_app.config["SETTINGS"].lti_client_ids) < 2 or settings_store.school().docket_in_menu
+            except Exception:  # noqa: BLE001
+                return True
+
         launched = bool(session.get("user") and session.get("desk"))
         admin = bool((session.get("desk") or {}).get("admin"))
         try:
@@ -352,6 +359,7 @@ def create_app(settings: Settings | None = None, http: requests.Session | None =
                         "runbook": launched and sees_runbook(), "handover": launched and sees_handover(),
                         "expected": launched and not session.get("student") and settings_store.school().expected_teachers,
                         "docket": launched and sees_docket(),
+                        "docket_menu": launched and sees_docket() and docket_in_menu(),
                         "insights_admin": launched and not session.get("student") and settings_store.is_admin(),
                         "meetings_team": launched and on("support") and sees_team()}}
 

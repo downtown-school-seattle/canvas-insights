@@ -54,8 +54,9 @@ First check that your **Insights admins** are named, under **Settings → Gettin
 else is, however many people have an admin role in Canvas. With nobody named,
 nobody can make teams.
 
-Then turn on **Docket** under **Settings → What Insights does**. It appears in Insights' menu for
-faculty and staff the next time they open Insights from Canvas. An admin
+Then turn on **Docket** under **Settings → What Insights does**. Until it has
+its own place in Canvas's menu (step 3), it's in Insights' menu for faculty and
+staff, the next time they open Insights from Canvas. An admin
 makes the first team, under **Admin → Teams** in Docket.
 
 ### 3. Its own place in Canvas's left-hand menu
@@ -78,14 +79,19 @@ its own. So Docket gets a second key, to the same address. A Canvas admin:
    Put the same value in `deploy/env.yaml`, so the next manual deploy keeps it.
    If you set `LTI_DEPLOYMENT_IDS`, add Docket's deployment ID there too.
 5. **Admin → Settings → Apps → + App**, **By Client ID**, and paste Docket's.
+   Install it in the school's top account, and make sure it says
+   **Available** (the pencil beside "Installed in…"): an app that's installed
+   but not available stays out of the menu.
 
 `TOOL` is your Insights address (`TOOL_BASE_URL`).
 
 **Who sees it:** Canvas shows the item to people who can manage a course, or
 course content across the account. If some staff have an admin role without
-either permission, they won't see it there; they can use the link in
-Insights' menu, or you can add a course content permission to their role.
-Check with one person who doesn't teach.
+either permission, they won't see it there. Once Docket has its own key,
+Insights' menu leaves it out (Find, with Ctrl K, and Home still reach it);
+tick **Also list Docket in Insights' menu** under Settings → What Insights
+does to list it there too, or add a course content permission to their
+role. Check with one person who doesn't teach.
 
 ### 4. Slack and email
 

@@ -127,6 +127,36 @@ function useFit(count: number) {
   return { box, shown };
 }
 
+// Insights' own pages only work inside Canvas: opened on their own, in a new tab at Insights' address, they
+// have no sign-in and say "Open Insights from Canvas". So a link to one of them that would open a new tab
+// opens instead in Canvas (its Copy link address, which signs in as usual) or, failing that, right here.
+// Files meant to be opened anywhere (the public catalog, the logo, calendar feeds, downloads) still open.
+const OUTSIDE_OK = /^\/(catalog\/p\/|school\/|feed\/|static\/|api\/|lti\/|docket\/google\/)/;
+function useOwnPagesStayInCanvas() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || e.defaultPrevented || e.button > 1) return;
+      const newTab = a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1;
+      if (!newTab || a.hasAttribute("download")) return;
+      let url: URL;
+      try { url = new URL(a.href, location.href); } catch { return; }
+      if (url.origin !== location.origin || OUTSIDE_OK.test(url.pathname)) return;
+      e.preventDefault();
+      const page = url.pathname + url.search + url.hash;
+      const s = boot().nav.share;
+      const shareable = s && /^\/(home|requests|students|support|recovery|eap|planner|curriculum|evals|counseling|settings|usage)(\/|$|\?|#)/.test(url.pathname);
+      if (s && shareable) window.open(s.canvas + encodeURIComponent(s.launch + encodeURIComponent(page)), "_blank", "noopener");
+      else if (isSpa(url.pathname)) navigate(page);
+      else location.href = page;
+    };
+    document.addEventListener("click", h, true);
+    document.addEventListener("auxclick", h, true);
+    return () => { document.removeEventListener("click", h, true); document.removeEventListener("auxclick", h, true); };
+  }, [navigate]);
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const b = boot();
   const loc = useLocation();
@@ -153,6 +183,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const section = loc.pathname.split("/")[1] || "home";  // a new page fades in; moving within one doesn't redraw it
   useTabIndicator();
   useRememberPlace();
+
+  useOwnPagesStayInCanvas();
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {

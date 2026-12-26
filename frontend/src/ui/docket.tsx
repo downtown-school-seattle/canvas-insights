@@ -19,8 +19,8 @@ type Start = { title: string; due: string; note: string; from: string; private: 
 
 const OWN = "TASK";
 
-/** Whether this person has Docket in their menu. */
-export const hasDocket = () => boot().nav.links.some((l) => l.key === "docket");
+/** Whether this person can use Docket (from Canvas's menu, Insights' menu, Find or Home). */
+export const hasDocket = () => !!boot().nav.docket;
 
 const madeKey = (kind: string) => `/api/docket/from/${kind}`;
 

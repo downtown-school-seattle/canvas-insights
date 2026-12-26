@@ -9,6 +9,20 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Docket fixes from its first day. A task of your own (outside any project) said "Not found" when opened:
+  on Firestore, asking for tasks with no project has to be sent as Firestore's "is null" filter, and the
+  stand-in Firestore in the tests now refuses the old form, as the real one does. Once Docket has its own
+  item in Canvas's left-hand menu, Insights' menu leaves it out (Find and Home still reach it); **Also
+  list Docket in Insights' menu**, under Settings → What Insights does, puts it back for staff Canvas
+  doesn't show it to. The school's logo and the app's name now have a thin rule between them in both
+  menu bars, a wide logo stays readable, and its white background no longer shows as a box. The accounts
+  check, when Google's directory refuses, now gives Google's reason, and names the fix when the Admin SDK
+  API is off in the project (it said the admin wasn't one). A card's title keeps room for itself, so a
+  student's course name on Student support no longer runs into its grade. A link that opens one of
+  Insights' own pages in a new tab now opens it through Canvas (or in place), not at Insights' own address,
+  where it could only say "Open Insights from Canvas"; Canvas tools' course links, after moving there from
+  another page, pointed at Insights instead of Canvas. Upgrading: nothing to do. *(Hudson)*
+
 - Setup steps name the settings pages as they are now: Docket is turned on under Settings → What
   Insights does (docs/DOCKET.md and the setup script's last message said the admins' page), the setup
   check is under Getting started and admins, and Slack under Messages and links. docs/DOCKET.md now says teams from a Google Group need the Cloud

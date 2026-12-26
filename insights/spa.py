@@ -52,7 +52,7 @@ LINKS = [
     ("home", "", "home.page", "Home", "home"),
     ("requests", "", "desk.page", "Requests", "requests"),
     ("students", "", "profile.page", "Students", "students"),
-    ("docket", "", "docket.page", "Docket", "docket"),
+    ("docket", "", "docket.page", "Docket", "docket_menu"),
     ("support", "support", "support.page", "Student support", "admin"),
     ("meetings", "support", "meetings.page", "Support meetings", "meetings"),
     ("patterns", "support", "patterns.page", "Patterns", "meetings_team"),
@@ -170,6 +170,21 @@ def _links(nav: dict, current: str) -> list[dict]:
     return out
 
 
+def _canvas_url() -> str:
+    """Canvas's own address, for links that open Canvas itself (a course, a gradebook)."""
+    try:
+        return current_app.config["SETTINGS"].canvas_base_url.rstrip("/")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _docket_href() -> str:
+    try:
+        return url_for("docket.page")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def boot(current: str, title: str, extra: dict | None = None) -> dict:
     """What every new-look page needs, before it asks the API for anything."""
     from . import settings_store
@@ -202,9 +217,10 @@ def boot(current: str, title: str, extra: dict | None = None) -> dict:
                  "admin": bool((session.get("desk") or {}).get("admin"))},
         "nav": {"links": _links(nav, current), "groups": GROUPS, "unread": nav.get("unread") or 0,
                 "students": bool(nav.get("students")), "settings": bool(nav.get("settings")),
-                "share": nav.get("share"), "requests": bool(nav.get("requests"))},
+                "share": nav.get("share"), "requests": bool(nav.get("requests")),
+                "docket": _docket_href() if nav.get("docket") else ""},
         "ui": ui, "brand": {"logo": brand.get("logo") or "", "name": brand.get("name") or _app_name()},
-        "pages": pages, "version": _version(),
+        "pages": pages, "version": _version(), "canvas_url": _canvas_url(),
         **(extra or {}),
     }
 
