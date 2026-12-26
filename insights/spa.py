@@ -170,6 +170,14 @@ def _links(nav: dict, current: str) -> list[dict]:
     return out
 
 
+def _canvas_url() -> str:
+    """Canvas's own address, for links that open Canvas itself (a course, a gradebook)."""
+    try:
+        return current_app.config["SETTINGS"].canvas_base_url.rstrip("/")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _docket_href() -> str:
     try:
         return url_for("docket.page")
@@ -212,7 +220,7 @@ def boot(current: str, title: str, extra: dict | None = None) -> dict:
                 "share": nav.get("share"), "requests": bool(nav.get("requests")),
                 "docket": _docket_href() if nav.get("docket") else ""},
         "ui": ui, "brand": {"logo": brand.get("logo") or "", "name": brand.get("name") or _app_name()},
-        "pages": pages, "version": _version(),
+        "pages": pages, "version": _version(), "canvas_url": _canvas_url(),
         **(extra or {}),
     }
 

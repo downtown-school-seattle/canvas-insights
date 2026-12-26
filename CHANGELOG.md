@@ -18,7 +18,10 @@ under **Unreleased**; a test checks that each one is signed.
   menu bars, a wide logo stays readable, and its white background no longer shows as a box. The accounts
   check, when Google's directory refuses, now gives Google's reason, and names the fix when the Admin SDK
   API is off in the project (it said the admin wasn't one). A card's title keeps room for itself, so a
-  student's course name on Student support no longer runs into its grade. Upgrading: nothing to do. *(Hudson)*
+  student's course name on Student support no longer runs into its grade. A link that opens one of
+  Insights' own pages in a new tab now opens it through Canvas (or in place), not at Insights' own address,
+  where it could only say "Open Insights from Canvas"; Canvas tools' course links, after moving there from
+  another page, pointed at Insights instead of Canvas. Upgrading: nothing to do. *(Hudson)*
 
 - Setup steps name the settings pages as they are now: Docket is turned on under Settings → What
   Insights does (docs/DOCKET.md and the setup script's last message said the admins' page), the setup

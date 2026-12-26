@@ -17,7 +17,12 @@ import { undone } from "../../lib/surprise";
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const day = (iso?: string) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
 const extra = () => (boot() as any).canvas_tools || {};
-const CanvasLink = ({ id, children }: { id: number | string; children: React.ReactNode }) => <a href={`${extra().canvas_url || ""}/courses/${id}`} target="_blank" rel="noopener">{children}</a>;
+// A course in Canvas itself. Canvas's address comes with every page (a page opened from the menu, not
+// loaded fresh, has no extras of its own); without it the name isn't a link, never one to Insights.
+const CanvasLink = ({ id, children }: { id: number | string; children: React.ReactNode }) => {
+  const canvas = boot().canvas_url || extra().canvas_url;
+  return canvas ? <a href={`${canvas}/courses/${id}`} target="_blank" rel="noopener">{children}</a> : <>{children}</>;
+};
 
 export default function CanvasTools() {
   const { tab } = useParams();
