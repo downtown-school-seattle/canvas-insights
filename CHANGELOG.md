@@ -17,7 +17,8 @@ under **Unreleased**; a test checks that each one is signed.
   doesn't show it to. The school's logo and the app's name now have a thin rule between them in both
   menu bars, a wide logo stays readable, and its white background no longer shows as a box. The accounts
   check, when Google's directory refuses, now gives Google's reason, and names the fix when the Admin SDK
-  API is off in the project (it said the admin wasn't one). Upgrading: nothing to do. *(Hudson)*
+  API is off in the project (it said the admin wasn't one). A card's title keeps room for itself, so a
+  student's course name on Student support no longer runs into its grade. Upgrading: nothing to do. *(Hudson)*
 
 - Setup steps name the settings pages as they are now: Docket is turned on under Settings → What
   Insights does (docs/DOCKET.md and the setup script's last message said the admins' page), the setup

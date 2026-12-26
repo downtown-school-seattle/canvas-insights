@@ -380,6 +380,9 @@ html[data-density="compact"] .u-table th, html[data-density="compact"] .u-table 
 .u-card { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet); }
 .u-card > summary, .u-card-head { list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 11px 14px; cursor: pointer; }
 .u-card > summary::-webkit-details-marker { display: none; }
+/* A card's title keeps room for itself: it used to shrink to nothing and run into the figures beside it
+   (a student's course name over its grade). When the rest doesn't fit beside it, the rest moves down. */
+:is(.u-card > summary, .u-card-head) > .u-grow { flex: 1 1 13rem; min-width: min(13rem, 100%); }
 .u-card > summary::before { content: "›"; color: var(--pencil); transition: transform .15s; display: inline-block; width: 10px; }
 .u-card[open] > summary::before { transform: rotate(90deg); }
 .u-card[open] > summary { border-bottom: 1px solid var(--rule); }
