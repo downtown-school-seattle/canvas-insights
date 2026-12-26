@@ -168,7 +168,7 @@ teams and projects too; their tasks stay.
 Projects as a **list, board, calendar, timeline or dashboard**; sections,
 subtasks, milestones, labels, repeating tasks, tasks that wait on others,
 several people on a task, comments with @mentions, files and links;
-**My tasks** and an **Inbox**; **Goals** and **Workload**; search
+**My tasks** and an **Inbox**; **Goals** (from projects, or task by task) and **Workload**; search
 (Ctrl K); **templates**; and **importing from Jira** (a CSV export).
 
 ## Ask a team, and approvals

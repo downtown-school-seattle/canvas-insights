@@ -458,6 +458,13 @@ are entered with `python3 scripts/setup.py blackbaud`.
 Team tasks and projects for faculty and staff, with a database of its own:
 `python3 scripts/setup.py docket`. See [DOCKET.md](DOCKET.md).
 
+### A public address
+
+The catalog's link for families, calendar links and the logo in emails can
+use a school address (`https://insights.yourschool.org`) instead of Cloud
+Run's, through a small Cloudflare Worker that passes on only those pages:
+`python3 scripts/setup.py public`. See [PUBLIC-ADDRESS.md](PUBLIC-ADDRESS.md).
+
 ### Calendar invites
 
 A service account can't invite people to calendar events on its own, so

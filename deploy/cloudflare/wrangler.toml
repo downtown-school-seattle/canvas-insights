@@ -1,0 +1,11 @@
+# Deploys deploy/cloudflare/public-worker.js with Cloudflare's command-line tool, from this folder:
+#   npx wrangler deploy
+# Change the two addresses first (docs/PUBLIC-ADDRESS.md). Cloudflare adds the DNS record and certificate
+# for the custom domain itself; the domain's DNS has to be on Cloudflare.
+name = "insights-public"
+main = "public-worker.js"
+compatibility_date = "2026-12-01"
+routes = [{ pattern = "insights.school.org", custom_domain = true }]
+
+[vars]
+INSIGHTS_ORIGIN = "https://canvas-insights-123.us-west1.run.app"

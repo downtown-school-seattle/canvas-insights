@@ -20,7 +20,12 @@ def home():
 # Not /healthz: Cloud Run reserves paths ending in "z".
 @bp.route("/health")
 def health():
-    return {"ok": True}
+    """Up, and which copy of Insights this is (from its own address, which isn't secret): the setup check
+    asks the public address for this, to tell that it reaches this Insights."""
+    import hashlib
+
+    me = hashlib.sha256(current_app.config["SETTINGS"].tool_base_url.encode()).hexdigest()[:12]
+    return {"ok": True, "insights": me}
 
 
 @bp.route("/courses/<int:course_id>")

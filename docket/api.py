@@ -660,6 +660,7 @@ def task(key, note=None):
         "people": names.many(d.assignable(p)),
         "milestones": [] if own else [{"id": m["id"], "name": m["name"], "date": m["date"]} for m in d.milestones(p["key"])],
         "labels": [] if own else d.project_labels(p["key"]),
+        "goals": d.task_goals(t), "goal_choices": d.goal_choices(),
         "can_delete": d.can_delete(t), "watching": d.me in t.get("watchers", []),
         "can_make_files": bool(google and google.can_make_files(d.me)),
         "on_calendar": bool(google and t.get("due") and t["status"] != "done"
@@ -669,7 +670,7 @@ def task(key, note=None):
 
 
 TASK_FIELDS = ("title", "description", "description_doc", "status", "priority", "assignees", "start", "due",
-               "milestone_id", "waits_on", "labels", "repeat", "section_id")
+               "milestone_id", "waits_on", "labels", "repeat", "section_id", "goal_ids")
 
 
 @api.post("/tasks/bulk")
@@ -1012,7 +1013,7 @@ def watch(key):
 
 def out_goal(g: dict, names: Names) -> dict:
     return {"id": g["id"], "title": g["title"], "description": g.get("description", ""), "owner": names(g.get("owner")),
-            "due": g.get("due"), "projects": g["projects"], "done": g["done"], "total": g["total"],
+            "due": g.get("due"), "projects": g["projects"], "tasks": g.get("tasks", []), "done": g["done"], "total": g["total"],
             "percent": g["percent"], "can_edit": g["can_edit"],
             "latest": ({"status": g["latest"]["status"], "body": g["latest"]["body"], "at": g["latest"]["at"],
                         "author": names(g["latest"].get("author"))} if g.get("latest") else None),

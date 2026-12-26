@@ -354,6 +354,18 @@ def test_goals(as_, world):
     assert g["latest"]["status"] == "at_risk" and g["projects"][0]["key"] == "SYS" and g["total"] == 2
 
 
+def test_a_task_links_to_goals(as_, world):
+    lee = as_("lee@school.org")
+    goal_id = lee.post("/api/goals", {"title": "No surprise outages", "due": "2027-06-12"}).json["id"]
+    t = lee.get("/api/tasks/SYS-1").json
+    assert t["goals"] == [] and t["goal_choices"] == [{"id": goal_id, "title": "No surprise outages"}]
+    t = lee.patch("/api/tasks/SYS-1", {"goal_ids": [goal_id]}).json
+    assert t["goals"] == [{"id": goal_id, "title": "No surprise outages"}] and "goal_ids" not in t["task"]
+    g = lee.get(f"/api/goals/{goal_id}").json["goal"]
+    assert g["total"] == 1 and g["tasks"][0]["key"] == "SYS-1"
+    assert lee.patch("/api/tasks/SYS-1", {"goal_ids": ["nope"]}).status_code == 400
+
+
 def test_workload_for_leads_only(as_, world):
     data = as_("lee@school.org").get("/api/workload").json
     assert "kim@school.org" in [p["email"] for p in data["people"]]

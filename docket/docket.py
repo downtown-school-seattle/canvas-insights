@@ -40,7 +40,7 @@ from .school import GroupLookupError
 from . import asks, dates
 from .model import (MAX_SECTIONS, doc_mentions, doc_text, rich_doc, text_doc)
 from .model import (GOAL_STATUSES, GUEST_LEVELS, LEVELS, MAX_CHECKLIST, MAX_COMMENT, MAX_LINKS, MAX_NAME, MAX_TEAM,
-                    MAX_TEXT, MAX_TITLE, MAX_WAITS_ON, OWN_KEY, MAX_ASSIGNEES, MAX_SUBTASKS, assignees_of, PRIORITIES, REPEAT_LABEL, REPEATS, STATUS_LABEL,
+                    MAX_TASK_GOALS, MAX_TEXT, MAX_TITLE, MAX_WAITS_ON, OWN_KEY, MAX_ASSIGNEES, MAX_SUBTASKS, assignees_of, PRIORITIES, REPEAT_LABEL, REPEATS, STATUS_LABEL,
                     STATUSES, TASK_KEY, Forbidden, Invalid, NotFound, at_least, email, iso_date, labels, link_kind,
                     link_url, name_from_email, now, one_of, optional_email, project_key, slack_channel, stronger, text)
 
@@ -1230,7 +1230,41 @@ class Docket:
             changes["milestone_id"] = mid
         if "waits_on" in form:
             changes["waits_on"] = self._waits_on(task, form["waits_on"])
+        if "goal_ids" in form:
+            changes["goal_ids"] = self._goal_ids(form["goal_ids"])
         return self._apply(task, changes)
+
+    def _goal_ids(self, ids) -> list[str]:
+        """The goals a task counts toward. Goals are the school's, so outside accounts can't see or set them."""
+        if self.guest:
+            raise Invalid("Goals are for school staff.")
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise Invalid("Expected a list of goals.")
+        ids = sorted(set(ids))
+        if len(ids) > MAX_TASK_GOALS:
+            raise Invalid(f"A task can count toward at most {MAX_TASK_GOALS} goals.")
+        for i in ids:
+            if not self.store.get("goals", i):
+                raise Invalid("That goal doesn't exist any more.")
+        return ids
+
+    def task_goals(self, task: dict) -> list[dict]:
+        """The goals a task counts toward, for its page. None for outside accounts."""
+        if self.guest:
+            return []
+        out = []
+        for i in task.get("goal_ids", []):
+            g = self.store.get("goals", i)
+            if g:
+                out.append({"id": g["id"], "title": g["title"]})
+        return out
+
+    def goal_choices(self) -> list[dict]:
+        """Every goal, to pick from on a task. None for outside accounts."""
+        if self.guest or not self.can_use():
+            return []
+        return [{"id": g["id"], "title": g["title"]}
+                for g in sorted(self.store.find("goals"), key=lambda g: (g.get("due") or "", g["title"]))]
 
     def _waits_on(self, task: dict, keys) -> list[str]:
         if isinstance(keys, str):
@@ -1294,7 +1328,9 @@ class Docket:
                             ("repeat", lambda v: f"set this to repeat {REPEAT_LABEL[v].lower()}" if v else "stopped this repeating"),
                             ("labels", lambda v: "labelled this " + ", ".join(v) if v else "removed the labels"),
                             ("section_id", lambda v: "moved this to " + next((x["name"] for x in self.sections(p) if x["id"] == v), "no section")),
-                            ("description", lambda v: "changed the description")):
+                            ("description", lambda v: "changed the description"),
+                            # No goal names: outside accounts on the project can read the history.
+                            ("goal_ids", lambda v: "changed the goals this counts toward" if v else "took this off its goals")):
             if field in changes:
                 self._history(after, what(changes[field]))
         audit(self.me, "changed task", task["key"], fields=sorted(k for k in changes if k != "updated"))
@@ -1706,8 +1742,18 @@ class Docket:
             projects.append({"key": p["key"] if visible else None, "name": p["name"] if visible else "A private project",
                              "team": (self._all_teams().get(p.get("team_id")) or {}).get("name", ""),
                              "done": p_done, "total": len(tasks)})
+        # Tasks linked one by one. They count once: a task in one of the goal's projects is already counted.
+        in_projects = set(g.get("project_ids", []))
+        linked = []
+        for t in sorted(self.store.find("tasks", ("goal_ids", "array_contains", g["id"])), key=_task_order):
+            if t.get("project_id") not in in_projects:
+                total, done = total + 1, done + (t["status"] == "done")
+            seen = self._with_project(t)
+            linked.append({"key": t["key"] if seen else None, "title": t["title"] if seen else "A private task",
+                           "status": t["status"],
+                           "project": seen["project"]["name"] if seen and not seen["project"].get("own") else ""})
         updates = sorted(self.store.find("goal_updates", ("goal_id", "==", g["id"])), key=lambda u: u["at"], reverse=True)
-        return {**g, "projects": projects, "done": done, "total": total,
+        return {**g, "projects": projects, "tasks": linked, "done": done, "total": total,
                 "percent": round(100 * done / total) if total else 0, "updates": updates,
                 "latest": updates[0] if updates else None,
                 "can_edit": self.admin or g.get("owner") == self.me}

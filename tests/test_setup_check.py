@@ -102,3 +102,43 @@ def test_setup_check_covers_the_optional_parts(admin, rapp, monkeypatch):  # noq
     assert lines["accounts"]["status"] == "fail" and accounts.SCOPE in lines["accounts"]["fix"]
     assert lines["docket"]["status"] == "ok"  # tests keep Docket in memory
     assert lines["veracross"]["status"] == "warn" and "client ID" in lines["veracross"]["fix"]
+
+
+class _Answer:
+    def __init__(self, status, body=None):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        return self._body
+
+
+def test_a_public_address_is_checked_and_used_for_outside_links(admin, rapp, monkeypatch):  # noqa: F811
+    import dataclasses
+    import hashlib
+
+    s = rapp.config["SETTINGS"]
+    assert {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}["public"]["status"] == "skip"
+    assert s.public_url == s.tool_base_url
+    me = admin.get("/health").get_json()["insights"]
+    assert me == hashlib.sha256(s.tool_base_url.encode()).hexdigest()[:12]
+
+    rapp.config["SETTINGS"] = dataclasses.replace(s, public_base_url="https://insights.school.test")
+    assert rapp.config["SETTINGS"].public_url == "https://insights.school.test"
+    answers = {"/health": _Answer(200, {"ok": True, "insights": me}), "/home": _Answer(404)}
+    asked = []
+    real = rapp.extensions["http"].get
+
+    def get(url, *a, **kw):
+        if not url.startswith("https://insights.school.test"):
+            return real(url, *a, **kw)
+        asked.append(url)
+        return answers[url.removeprefix("https://insights.school.test")]
+    monkeypatch.setattr(rapp.extensions["http"], "get", get)
+
+    def line():
+        return {l["key"]: l for l in admin.get("/api/setup/check").get_json()["lines"]}["public"]
+    assert line()["status"] == "ok" and asked[0] == "https://insights.school.test/health"
+    answers["/home"] = _Answer(200, {})   # a proxy that passes on everything
+    assert line()["status"] == "warn" and "deploy/cloudflare" in line()["fix"]
+    answers["/health"] = _Answer(200, {"ok": True, "insights": "someone-else"})
+    assert line()["status"] == "fail" and "INSIGHTS_ORIGIN" in line()["fix"]

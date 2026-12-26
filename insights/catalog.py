@@ -157,7 +157,7 @@ def _guard(fn):
 
 
 def _out(cfg: dict) -> dict:
-    base = request.host_url.rstrip("/")
+    base = current_app.config["SETTINGS"].public_url
     return {"config": {k: v for k, v in cfg.items() if k != "token"},
             "public_url": f"{base}/catalog/p/{cfg['token']}" if cfg["token"] else "", **build(cfg, include_hidden=True)}
 

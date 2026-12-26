@@ -177,3 +177,23 @@ def test_docket_gets_its_own_database_and_nothing_else_changes(env):
     assert not any(x.startswith(("run deploy", "secrets")) for x in c)
     text = (repo / "deploy/env.yaml").read_text()
     assert 'DOCKET_DATABASE: "docket"' in text and "/lti/docket.json" in out
+
+
+def test_a_public_address_goes_on_the_app_and_its_jobs(env):
+    repo, e, tmp = env
+    run(repo, e)
+    (tmp / "log").write_text("")
+    out = run(repo, e, "public", INSIGHTS_PUBLIC_BASE_URL="https://insights.hill.test/")
+    c = [" ".join(x) for x in calls(tmp)]
+    for name in ("run services update canvas-insights", "run jobs update insights-nightly", "run jobs update insights-notices"):
+        assert any(x.startswith(name) and "--update-env-vars PUBLIC_BASE_URL=https://insights.hill.test" in x for x in c), name
+    assert not any(x.startswith(("run deploy", "secrets")) for x in c)
+    assert 'PUBLIC_BASE_URL: "https://insights.hill.test"' in (repo / "deploy/env.yaml").read_text()
+    assert "public-worker.js" in out
+
+
+def test_a_public_address_must_be_https_with_no_path(env):
+    repo, e, tmp = env
+    r = subprocess.run([sys.executable, str(repo / "scripts/setup.py"), "public", "--yes"], text=True, capture_output=True,
+                       env={**e, "INSIGHTS_PUBLIC_BASE_URL": "http://insights.hill.test/x"}, timeout=60)
+    assert r.returncode != 0 and "https://insights.yourschool.org" in r.stderr
