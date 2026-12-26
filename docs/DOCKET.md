@@ -119,9 +119,24 @@ have the same email address as the person's Canvas account.
 
 ### 6. Teams from a Google Group
 
-A team can be everyone in a Google Group. For that, a Google Workspace admin
-gives Insights' service account the **Groups Reader** admin role (Admin
-console → Account → Admin roles). Without it, add people to teams in Docket.
+A team can be everyone in a Google Group. For that, turn on the Cloud
+Identity API in the project:
+
+```
+gcloud services enable cloudidentity.googleapis.com --project PROJECT
+```
+
+and a Google Workspace admin gives Insights' service account (the one the
+`canvas-insights` service runs as) the **Groups Reader** admin role: Admin
+console → Account → Admin roles → Groups Reader → Admins assigned → Assign
+service accounts, with its email address. It's an admin role, not
+domain-wide delegation: no scope to add. Without it, add people to teams in
+Docket.
+
+Docket adds no domain-wide delegation scopes. Each person's Google Calendar
+and Drive (step 5) go through their own sign-in, with a Google OAuth **web
+application** client; the delegation entries in the Admin console are for
+service accounts and can't be used for that.
 
 ## Who can do what
 

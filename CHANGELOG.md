@@ -11,7 +11,8 @@ under **Unreleased**; a test checks that each one is signed.
 
 - Setup steps name the settings pages as they are now: Docket is turned on under Settings → What
   Insights does (docs/DOCKET.md and the setup script's last message said the admins' page), the setup
-  check is under Getting started and admins, and Slack under Messages and links. Upgrading: nothing to
+  check is under Getting started and admins, and Slack under Messages and links. docs/DOCKET.md now says teams from a Google Group need the Cloud
+  Identity API turned on, and that Docket adds no domain-wide delegation scopes. Upgrading: nothing to
   do. *(Hudson)*
 
 - Guides for students, and an easier way to turn guides off. The first time a student plans next year on
