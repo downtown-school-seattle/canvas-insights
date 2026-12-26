@@ -26,9 +26,11 @@ Steps 1 and 2 are all it needs. The rest is optional.
 
 ### 1. Make its database
 
-In Cloud Shell, in your copy of Insights:
+In Cloud Shell, in your copy of Insights (get the latest first; your
+`deploy/env.yaml` stays as it is):
 
 ```
+git pull
 python3 scripts/setup.py docket
 ```
 
@@ -52,7 +54,7 @@ First check that your **Insights admins** are named, under **Settings → Gettin
 else is, however many people have an admin role in Canvas. With nobody named,
 nobody can make teams.
 
-Then turn on **Docket** on the same page. It appears in Insights' menu for
+Then turn on **Docket** under **Settings → What Insights does**. It appears in Insights' menu for
 faculty and staff the next time they open Insights from Canvas. An admin
 makes the first team, under **Admin → Teams** in Docket.
 

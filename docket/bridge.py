@@ -136,7 +136,7 @@ def calendar() -> Calendar | None:
 
 
 def slack() -> Slack | None:
-    """The Slack app Insights is connected to (Settings, Insights admins, Slack)."""
+    """The Slack app Insights is connected to (Settings, Messages and links, Slack)."""
     from insights import slack as insights_slack
 
     if not insights_slack.on():

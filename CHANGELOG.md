@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Setup steps name the settings pages as they are now: Docket is turned on under Settings → What
+  Insights does (docs/DOCKET.md and the setup script's last message said the admins' page), the setup
+  check is under Getting started and admins, and Slack under Messages and links. Upgrading: nothing to
+  do. *(Hudson)*
+
 - Guides for students, and an easier way to turn guides off. The first time a student plans next year on
   the 4-year plan, fills in a request (an absence, a test booking, a schedule change), or opens their own
   work recovery or academic support plan, a short guide points out each step and ends on what happens
