@@ -16,7 +16,8 @@ import { Button, ButtonLink, Check, Labelled, Loading, Notice, NumberInput, Page
 import { useConfirm } from "../../ui/overlay";
 import { PanelSection, SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, Segmented, type Person } from "../../ui/pick";
-import { GuideMenu, PageGuides, type Guide } from "../../shell/guides";
+import { GuideMenu, PageGuides, StudentGuide, type Guide } from "../../shell/guides";
+import { RECOVERY_GUIDE as STUDENT_RECOVERY_GUIDE } from "../../shell/studentGuides";
 
 // For coordinators starting a plan: the first time they open Work recovery.
 const RECOVERY_GUIDES: Guide[] = [{ id: "recovery-start", title: "Start a work recovery plan", auto: true, steps: [
@@ -175,7 +176,7 @@ function PlanPage({ id, tabs }: { id: string; tabs: [string, string][] }) {
   return (
     <>
       <PageHead kicker={p ? <>{p.kind === "transfer" ? "Joining mid-year" : "Extended absence"}, {when(p)}</> : "Work recovery"}
-        title={p ? (p.relation === "student" ? "Your work recovery plan" : p.student_name) : "Work recovery"} />
+        title={p ? (p.relation === "student" ? "Your work recovery plan" : p.student_name) : "Work recovery"} actions={<GuideMenu />} />
       {back && tabs.length ? <p className="rc-back"><Link to={back}>← All plans</Link> <span aria-hidden="true">·</span> <a href={`/students/${p.student_id}`}>Profile</a></p> : null}
       {q.isPending ? <Loading label="Loading the plan…" /> : q.error ? <Notice tone="error">{(q.error as Error).message}</Notice> : <Plan p={p} />}
     </>
@@ -185,7 +186,7 @@ function PlanPage({ id, tabs }: { id: string; tabs: [string, string][] }) {
 function Plan({ p, compact }: { p: any; compact?: boolean }) {
   const set = useSetPlan(p.id);
   const [filling, setFilling] = useState<Set<number>>(new Set());
-  if (p.relation === "student") return <StudentView p={p} set={set} />;
+  if (p.relation === "student") return <>{compact ? null : <StudentGuide guide={STUDENT_RECOVERY_GUIDE} />}<StudentView p={p} set={set} /></>;
   const coord = p.relation === "coordinator";
   const mine = coord ? [] : p.courses.filter((c: any) => c.mine);
   return (

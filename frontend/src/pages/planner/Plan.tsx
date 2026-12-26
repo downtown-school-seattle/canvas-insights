@@ -3,6 +3,8 @@
 // look (planner-classic.css) inside the new page.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { GuideMenu, StudentGuide } from "../../shell/guides";
+import { PLAN_GUIDE } from "../../shell/studentGuides";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../../lib/api";
@@ -80,7 +82,8 @@ function Plan({ base, p, tabs }: { base: any; p: any; tabs?: React.ReactNode }) 
   const sent = wcol && ["submitted", "approved"].includes(wcol.plan?.status);
   return (
     <>
-      <PageHead kicker={kicker} title={sample ? p.student.name : mine ? "Your 4-year plan" : p.student.name} actions={actions} />
+      {mine && next ? <StudentGuide guide={PLAN_GUIDE(next.year)} /> : null}
+      <PageHead kicker={kicker} title={sample ? p.student.name : mine ? "Your 4-year plan" : p.student.name} actions={<>{actions}<GuideMenu /></>} />
       {tabs}
       {sample ? <p className="back"><Link to="/planner/samples">All sample plans</Link></p>
         : !mine && base.me.advisor ? <p className="back"><Link to="/planner/students">All students</Link> <span aria-hidden="true">·</span> <a href={`/students/${p.student.id}`}>Profile</a></p> : null}

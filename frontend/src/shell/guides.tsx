@@ -49,6 +49,9 @@ function find(target: Step["target"]): HTMLElement | null {
 /** A page's guides, from a component drawn once the page knows who's looking (and so which guides fit). */
 export function PageGuides({ guides }: { guides: Guide[] }) { useGuides(guides); return null; }
 
+/** A guide for students only: staff opening the same page (to help a student) don't get it. */
+export function StudentGuide({ guide }: { guide: Guide }) { return boot().user.student ? <PageGuides key={guide.id} guides={[guide]} /> : null; }
+
 /** A page's guides; the first marked auto starts the first time. */
 export function useGuides(guides: Guide[]) {
   const prefs = useQuery<Prefs>({ queryKey: ["/api/guides"], staleTime: 5 * 60_000 });
@@ -87,8 +90,9 @@ export function GuideMenu() {
     <Menu align="end" trigger={<Button variant="quiet">Guide</Button>} items={[
       ...registered.map((g) => ({ label: g.title + (prefs.data?.done[g.id] ? "" : " (new)"), onSelect: () => startGuide(g) })),
       "sep",
-      { label: on ? "Stop starting guides by themselves" : "Start guides by themselves on new pages", onSelect: async () => {
-        try { qc.setQueryData(["/api/guides"], await api("/api/guides", { on: !on })); } catch (e) { toast((e as Error).message, { kind: "error" }); }
+      { label: on ? "Don't start guides by themselves" : "Start guides by themselves on new pages", onSelect: async () => {
+        try { qc.setQueryData(["/api/guides"], await api("/api/guides", { on: !on })); qc.invalidateQueries({ queryKey: ["/api/prefs"] }); toast(on ? "Guides won't start by themselves any more. Guide still starts one whenever you like." : "Guides will start the first time you open an involved page."); }
+        catch (e) { toast((e as Error).message, { kind: "error" }); }
       } },
     ]} />
   );
@@ -141,7 +145,17 @@ export function GuidePanel() {
   const stop = async (finished: boolean) => {
     current = null; save(); light(null); emit();
     try { qc.setQueryData(["/api/guides"], await api("/api/guides", { done: guide.id })); } catch { /* the guide still closed */ }
-    if (finished) toast("Guide finished. Start it again any time from Guide at the top of the page.");
+    toast(finished ? "Guide finished. Start it again any time from Guide at the top of the page."
+      : "This guide won't start by itself again. Guide, at the top of the page, starts it whenever you like.");
+  };
+  // Every guide off, from the guide itself: where people are when they want it gone.
+  const allOff = async () => {
+    current = null; save(); light(null); emit();
+    try {
+      qc.setQueryData(["/api/guides"], await api("/api/guides", { on: false, done: guide.id }));
+      qc.invalidateQueries({ queryKey: ["/api/prefs"] });
+      toast("Guides won't start by themselves any more. Turn them back on in Your settings, under Guides.");
+    } catch (e) { toast((e as Error).message, { kind: "error" }); }
   };
   return (
     <aside className={"guide-panel" + (cur.small ? " small" : "")} role="dialog" aria-label={`Guide: ${guide.title}`} aria-live="polite">
@@ -163,6 +177,7 @@ export function GuidePanel() {
         <Button variant="quiet" disabled={cur.step === 0} onClick={() => go(cur.step - 1)}>Back</Button>
         <Button variant="primary" onClick={() => (last ? stop(true) : go(cur.step + 1))}>{last ? "Finish" : "Next"}</Button>
       </div>
+      <p className="guide-off"><Button variant="quiet" size="small" onClick={allOff}>Don't start guides by themselves</Button></p>
     </aside>
   );
 }

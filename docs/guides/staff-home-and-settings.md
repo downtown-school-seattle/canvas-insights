@@ -36,8 +36,10 @@ Choose your initials, top right, then **Your settings**:
   and comfortable or compact lists.
 - **Where Insights opens**: the page to start on.
 - **Email**: whether you get the summary email of what's waiting for you.
-- **Guides**: whether step-by-step guides start on involved pages, and
-  **Show every guide again**.
+- **Guides**: whether a page's step-by-step guide starts by itself the
+  first time you open it, and **Show every guide again**. On a guide, **×**
+  stops that one; **Don't start guides by themselves**, under it, stops them
+  all.
 - **Calendar link**: a private address for Google Calendar (**Add to Google
   Calendar**) or any calendar app, with your students' accommodated tests,
   who's away, summatives due, the school's dates and, if you choose, your
