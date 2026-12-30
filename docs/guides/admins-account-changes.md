@@ -22,9 +22,10 @@ admin opens the LTI developer key and saves it again.
 2. Choose **Check now**. The first check only notes who's in the school's
    records; from then on, people who join or leave show up.
 3. **Changes** lists what each account needs: **Ready**, **Waiting** (a
-   leaver's grace days), **Held** or **Done**. Tick the ready ones and
-   **Make changes**. A new account's first password shows once; copy it if
-   you're handing it out.
+   leaver's grace days), **Held** or **Done**. Tick the ready ones, then
+   **Next: Check, then make them** shows each kind of change and how many.
+   **Make N changes** does them. A new account's first password shows once;
+   copy it if you're handing it out.
 4. **Write email to Blackbaud** uses your own Blackbaud sign-in: choose
    **Sign in to Blackbaud** when asked. If Blackbaud doesn't keep the email,
    download **Blackbaud emails** under **Lists for other systems** and
@@ -46,10 +47,12 @@ admin opens the LTI developer key and saves it again.
 2. **Check now** lists the students Ravenna says are enrolling: **Not in
    Blackbaud yet**, **In Blackbaud**, **Same name in Blackbaud, other ID**
    (look before importing) and **Was coming, isn't now**.
-3. Under **Blackbaud import files**, **Download all six** and import them in
-   Blackbaud (Core → Import) in order: candidates and parents, then
-   relationships, roles, decisions and sending schools. Choose **Everyone
-   enrolling** to remake them for everyone.
+3. Under **Blackbaud import files**, choose who goes in them (**Not in
+   Blackbaud yet**, or **Everyone enrolling** to remake them for everyone),
+   then **Next: Download and import, in order**. The six files are numbered
+   in the order Blackbaud needs them: candidates, parents, relationships,
+   roles, decisions, sending schools. Download each, or **Download all six**,
+   and import them in Blackbaud (Core → Import) in that order.
 
 ## Data retention
 
@@ -57,8 +60,9 @@ admin opens the LTI developer key and saves it again.
    it off, then **Adopt this policy**. The starting numbers aren't legal
    advice: check them against your state's rules.
 2. **Check now** shows each part as **To do**, **To look at** or **In line**.
-3. For former accounts past the rule: tick them, **Hand on files** to the
-   person taking over their work, then type the number of accounts and
-   **Delete**. (Tick **None of their files need handing on** if that's so.)
+3. For former accounts past the rule, three steps: tick them; **Hand on
+   files** to the person taking over their work (or tick **None of their
+   files need handing on**); then check the summary, type the number of
+   accounts and **Delete**. Google can restore a deleted account for 20 days.
 4. For unused accounts: tick the ones that aren't needed and **Suspend**.
 5. Under **Each year, by hand**, choose **Reviewed today** after each review.
