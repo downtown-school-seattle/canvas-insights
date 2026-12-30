@@ -87,3 +87,44 @@ jobs:
           name: quality-screenshots
           path: quality
           retention-days: 14
+
+  # The screenshots a pull request names, kept on a branch (screenshots/pr-N)
+  # for people and tools that can read the repository but can't download run
+  # artifacts. A line in the PR's description asks for them, matched against
+  # each screenshot's name: "Screenshots: lifecycle, admits". Desktop and phone
+  # only, at most 40. Pull requests from forks are skipped.
+  screenshots:
+    needs: quality
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.body, 'Screenshots:')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BODY: ${{ github.event.pull_request.body }}
+      PR: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.run_id }}
+    steps:
+      - name: Pick the screenshots asked for
+        run: |
+          gh run download "$RUN" -R "$REPO" -n quality-screenshots -D all
+          words=$(printf '%s\n' "$BODY" | sed -n 's/^[[:space:]]*Screenshots:[[:space:]]*//p' | head -1 | tr ',' ' ' | tr -cd 'a-z0-9 -')
+          mkdir keep
+          for w in $words; do
+            find all -name "*${w}*-desktop.png" -o -name "*${w}*-phone.png" | head -40 | while read -r f; do cp "$f" keep/; done
+          done
+          ls keep | head -40 > keep/LIST.txt
+          cat keep/LIST.txt
+      - name: Keep them on screenshots/pr-${{ github.event.pull_request.number }}
+        run: |
+          cd keep
+          git init -q -b shots
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Screenshots for #$PR from run $RUN"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "shots:refs/heads/screenshots/pr-$PR"

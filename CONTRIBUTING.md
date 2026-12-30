@@ -55,3 +55,12 @@ opens every demo tour stop at 1280px and 390px and fails on serious or
 critical accessibility problems, browser console errors, or a page wider than
 the phone's screen. Screenshots and `report.json` land in `out/`. CI runs it on
 every pull request and keeps the screenshots for two weeks.
+
+To have some of a pull request's screenshots kept in the repository too (for
+reviewers, or a Claude session, that can read the repository but can't
+download run artifacts), add a line to its description naming them, matched
+against the file names: `Screenshots: lifecycle, admits`. The desktop and
+phone screenshots that match (at most 40) are pushed to the branch
+`screenshots/pr-N`, replaced on each run. Delete the branch once the pull
+request is merged. The job that pushes them runs none of the pull request's
+code and is skipped for pull requests from forks.
