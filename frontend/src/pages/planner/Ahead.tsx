@@ -36,7 +36,7 @@ export function Ahead({ tabs, school }: { tabs: React.ReactNode; school?: string
         <Figure value={year.teachers} label="teachers' worth" />
       </Figures>
       {year.no_share_grades.length ? <Notice tone="warn">No one in grade {year.no_share_grades.join(" or ")} has planned {year.label} yet, so those students aren't in the course counts.</Notice> : null}
-      <Settings key={JSON.stringify(d.settings)} year={year.label} settings={d.settings} />
+      <Settings key={JSON.stringify(d.settings) + year.label} year={year} settings={d.settings} />
       <Sheet title="By department" hint={`Teachers' worth is sections over ${plural(d.settings.per_teacher, "section")} a teacher.`} flush>
         <DataTable id="pl-ahead-dept" rows={year.departments} rowKey={(r: any) => r.department} noun={["department", "departments"]}
           empty="No one has planned this year yet."
@@ -64,17 +64,23 @@ export function Ahead({ tabs, school }: { tabs: React.ReactNode; school?: string
   );
 }
 
-function Settings({ year, settings }: { year: string; settings: any }) {
+const byGrade = (m: Record<string, number>) => Object.entries(m).map(([g, n]) => `${n} in ${g}th`).join(", ");
+
+function Settings({ year: y, settings }: { year: any; settings: any }) {
   const qc = useQueryClient();
+  const year: string = y.label;
+  const fromRavenna = y.incoming_from !== "entered" && !!y.ravenna_by_grade;
   const [size, setSize] = useState<number | "">(settings.size);
   const [per, setPer] = useState<number | "">(settings.per_teacher);
-  const [incoming, setIncoming] = useState<number | "">(settings.incoming?.[year] ?? 0);
+  // Empty means "Ravenna's numbers" where Ravenna has them; a number typed here replaces them (all in 9th).
+  const [incoming, setIncoming] = useState<number | "">(settings.incoming?.[year] ?? (y.ravenna_by_grade ? "" : 0));
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setIncoming(settings.incoming?.[year] ?? 0); }, [year, settings]);
-  const save = async () => {
+  useEffect(() => { setIncoming(settings.incoming?.[year] ?? (y.ravenna_by_grade ? "" : 0)); }, [year, settings, y.ravenna_by_grade]);
+  const save = async (useRavenna = false) => {
     setBusy(true);
     try {
-      const got = await api(KEY, { size, per_teacher: per, incoming: { ...settings.incoming, [year]: incoming || 0 } });
+      const value = useRavenna || (incoming === "" && y.ravenna_by_grade) ? null : incoming || 0;
+      const got = await api(KEY, { size, per_teacher: per, incoming: { ...settings.incoming, [year]: value } });
       qc.setQueryData([KEY], got);
       toast("Worked out again");
     } catch (e) {
@@ -86,11 +92,17 @@ function Settings({ year, settings }: { year: string; settings: any }) {
   return (
     <Sheet title="What it assumes" tone="plain">
       <div className="u-form-grid pl-ahead-set">
-        <Labelled label={`New students expected in ${year}`} hint="Counted in grade 9.">{(i) => <NumberInput id={i} min={0} max={500} value={incoming} onChange={setIncoming} />}</Labelled>
+        <Labelled label={`New students expected in ${year}`}
+          hint={fromRavenna ? `From Ravenna: ${byGrade(y.ravenna_by_grade)}. Type a number to use it instead (counted in grade 9).`
+            : y.ravenna_by_grade ? `Ravenna says ${byGrade(y.ravenna_by_grade)}. Clear this to use Ravenna's numbers.` : "Counted in grade 9."}>
+          {(i) => <NumberInput id={i} min={0} max={500} value={incoming} onChange={setIncoming} placeholder={fromRavenna ? String(y.incoming) : undefined} />}</Labelled>
         <Labelled label="Students per section" hint="Where the Scheduler has no size.">{(i) => <NumberInput id={i} min={1} max={60} value={size} onChange={setSize} />}</Labelled>
         <Labelled label="Sections a teacher takes">{(i) => <NumberInput id={i} min={1} max={10} value={per} onChange={setPer} />}</Labelled>
       </div>
-      <Button busy={busy} onClick={save}>Work it out again</Button>
+      <span className="u-row">
+        <Button busy={busy} onClick={() => save()}>Work it out again</Button>
+        {y.incoming_from === "entered" && y.ravenna_by_grade ? <Button variant="quiet" onClick={() => save(true)}>Use Ravenna's numbers</Button> : null}
+      </span>
     </Sheet>
   );
 }

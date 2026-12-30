@@ -241,6 +241,12 @@ def steps(doc: dict) -> list[dict]:
     if doc["kind"] == "staff":
         out = _staff_steps(doc, ticked, today)
     elif doc["kind"] == "arrival":
+        if doc.get("withdrew_at"):
+            # From New students from Ravenna: Ravenna stopped listing them as enrolling.
+            out.append(_step("coming", "Still coming?",
+                             f"Ravenna stopped listing {first} as enrolling on {_md(str(doc['withdrew_at']))}. If they aren't "
+                             "coming, close this checklist; their Blackbaud record and any account are handled in Blackbaud "
+                             "and Account changes.", ticked("coming", "todo"), "/admits", manual=True))
         if rows is not None:
             mine = [r for r in rows["rows"] if r["for_student"]]
             made = [r for r in mine if (r.get("result") or {}).get("ok")]
@@ -264,11 +270,16 @@ def steps(doc: dict) -> list[dict]:
         out.append(_step("plan", "4-year plan and transfer credit",
                          "Transfer credit is on their plan." if credit else "Record credit from their last school on their 4-year plan, so requirements add up.",
                          "done" if credit else ticked("plan", "todo"), f"/planner#student/{sid}" if sid else "/planner", manual=not credit))
+        school = doc.get("from_school") or ""
+        out.append(_step("records_in", f"Records from {school}" if school else "Records from their last school",
+                         "Ask their last school for a transcript and records (attendance, any learning plan), and keep them "
+                         "where your school keeps student records.", ticked("records_in", "todo"), manual=True))
         open_recs = [r for r in recs if r.get("status") != "closed"]
-        out.append(_step("recovery", "Work recovery for what they missed",
-                         f"A work recovery plan is {'open' if open_recs else 'closed'}." if recs else "Start a work recovery plan (Joining mid-year) if teachers need to agree what they catch up on.",
-                         "done" if recs else ticked("recovery", "todo"), f"/recovery#plan/{recs[0]['id']}" if recs else "/recovery#new",
-                         manual=not recs, extra={"optional": True}))
+        if not doc.get("start_of_year"):     # someone starting with everyone else has nothing to catch up on
+            out.append(_step("recovery", "Work recovery for what they missed",
+                             f"A work recovery plan is {'open' if open_recs else 'closed'}." if recs else "Start a work recovery plan (Joining mid-year) if teachers need to agree what they catch up on.",
+                             "done" if recs else ticked("recovery", "todo"), f"/recovery#plan/{recs[0]['id']}" if recs else "/recovery#new",
+                             manual=not recs, extra={"optional": True}))
         out.append(_step("welcome", "Teachers and advisor know",
                          "Courses & rosters can message teachers about new courses; for a new student in an existing class, let teachers know.",
                          ticked("welcome", "todo"), manual=True))
@@ -362,7 +373,8 @@ def _staff_steps(doc: dict, ticked, today: date) -> list[dict]:
 
 def _public(doc: dict, full: bool = False) -> dict:
     out = {k: doc.get(k) for k in ("id", "kind", "student_id", "student_name", "date", "note", "status", "mentor",
-                                   "created_at", "created_by", "closed_at", "closed_by", "reason", "grade")}
+                                   "created_at", "created_by", "closed_at", "closed_by", "reason", "grade",
+                                   "from_school", "withdrew_at", "start_of_year")}
     out["reasons"] = REASONS.get(doc.get("kind", ""), [])
     if full:
         out["steps"] = steps(doc)

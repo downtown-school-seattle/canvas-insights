@@ -19,6 +19,13 @@ admin opens the LTI developer key and saves it again.
    name the Workspace admin to act as and the domain, and check the email
    patterns, units and groups. List shared and service accounts under
    **Never touch**. **Setting up Google** has the scopes to add.
+   - **Staff in JumpCloud:** switch on **Staff accounts start in JumpCloud**,
+     paste a JumpCloud service account's API key (JumpCloud → Settings →
+     Service Accounts, with a role that can create and suspend users), and
+     name the group that's bound to your Google Workspace directory. New
+     staff are made in JumpCloud, which makes their Google account; leavers
+     are suspended in JumpCloud, which suspends Google too. The setup check
+     tests the key.
 2. Choose **Check now**. The first check only notes who's in the school's
    records; from then on, people who join or leave show up.
 3. **Changes** lists what each account needs: **Ready**, **Waiting** (a
@@ -53,6 +60,13 @@ admin opens the LTI developer key and saves it again.
    in the order Blackbaud needs them: candidates, parents, relationships,
    roles, decisions, sending schools. Download each, or **Download all six**,
    and import them in Blackbaud (Core → Import) in that order.
+4. **Joining checklists** (if you also handle Arrivals & exits): tick the
+   students, then **Next: Their first day, then start**, give the first day
+   and **Start N checklists**. Each opens in Arrivals & exits, with a step to
+   ask their last school for records. If Ravenna later stops listing someone,
+   their checklist starts with **Still coming?**.
+5. Looking ahead (4-year planner) counts these students in their own grades
+   for next year, unless someone types a number there.
 
 ## Data retention
 

@@ -377,3 +377,47 @@ def test_a_change_in_its_grace_days_cant_be_made_early(bbapp, fake, admin, direc
     assert out.status_code == 409 and "grace days" in out.get_json()["message"]
     assert directory.users["left@school.test"].get("suspended") is not True
 
+
+def test_staff_who_leave_are_suspended_in_jumpcloud_which_suspends_google():
+    cfg = {**CFG, "jumpcloud_on": True}
+    state = {"old@school.test": {"first_seen": "2025-01-01", "kind": "staff", "name": "Old Hand", "missing_since": "2027-06-01"},
+             "kid@school.test": {"first_seen": "2025-01-01", "kind": "student", "name": "Kid", "missing_since": "2027-06-01", "year": "2030"}}
+    google = [g("old@school.test", unit="/Staff"), g("kid@school.test")]
+    jc = [{"id": "j1", "email": "old@school.test", "suspended": False}]
+    plan = lc.build([], state, google, {"staff@school.test": {"old@school.test"}}, jc, cfg, TODAY)
+    got = verbs(plan)
+    assert ("jumpcloud", "suspend", "old@school.test", "j1") in got
+    assert not any(v[:3] == ("google", "suspend", "old@school.test") for v in got)    # JumpCloud does it
+    assert ("google", "group_remove", "old@school.test", "staff@school.test") in got
+    assert any(v[:3] == ("google", "suspend", "kid@school.test") for v in got)        # students as before
+    # A returning staff member: JumpCloud turns them back on, Google follows.
+    back = lc.build([person("Old", "Hand", kind="staff", email="old@school.test")], {"old@school.test": {"first_seen": "2025-01-01"}},
+                    [g("old@school.test", unit="/Staff", suspended=True)], {}, [{"id": "j1", "email": "old@school.test", "suspended": True}],
+                    cfg, TODAY)
+    assert ("jumpcloud", "unsuspend", "old@school.test", "") in verbs(back)
+    assert not any(v[:2] == ("google", "unsuspend") for v in verbs(back))
+
+
+def test_the_setup_check_tests_jumpcloud_and_ravenna(bbapp, fake, admin, directory, monkeypatch):  # noqa: F811
+    from .fake_directory import RAVENNA, FakeRavenna
+
+    bbapp.extensions["http"].mount(JUMPCLOUD, FakeJumpCloud([{"email": "a@school.test"}]))
+    bbapp.extensions["http"].mount(RAVENNA, FakeRavenna([{"id": 1, "is_matriculating": 1}]))
+    setup(admin, monkeypatch, [])
+
+    def lines():
+        return {x["key"]: x for x in admin.get("/api/setup/check").get_json()["lines"]}
+    assert "jumpcloud" not in lines() and "ravenna" not in lines()
+    admin.post("/api/lifecycle", {"jumpcloud_on": True})
+    assert lines()["jumpcloud"]["status"] == "fail" and "Service Accounts" in lines()["jumpcloud"]["fix"]
+    admin.post("/api/lifecycle", {"jumpcloud_key": "wrong"})
+    assert lines()["jumpcloud"]["status"] == "fail"
+    admin.post("/api/lifecycle", {"jumpcloud_key": "jc-key"})
+    assert lines()["jumpcloud"]["status"] == "warn" and "bound to your Google Workspace" in lines()["jumpcloud"]["fix"]
+    admin.post("/api/lifecycle", {"jumpcloud_groups": "5f1a2b3c4d5e6f7a8b9c0d1e"})
+    assert lines()["jumpcloud"]["status"] == "ok"
+    admin.post("/api/admits", {"api_key": "nope"})
+    assert lines()["ravenna"]["status"] == "fail"
+    admin.post("/api/admits", {"api_key": "rv-key"})
+    assert lines()["ravenna"]["status"] == "ok"
+

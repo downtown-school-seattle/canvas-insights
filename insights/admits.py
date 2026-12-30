@@ -290,7 +290,9 @@ def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict]) -> 
             where = bb["by_name"].get(_norm(a.get("name_first")) + "|" + _norm(a.get("name_last"))) or \
                 bb["by_name"].get(_norm(first) + "|" + _norm(a.get("name_last")))
             st = "check" if where else "new"
-        rows.append({"ravenna_id": str(a.get("id") or ""), "name": name, "grade": grade_label(cfg, a.get("apply_grade_override") or a.get("apply_grade")),
+        g = str(a.get("apply_grade_override") or a.get("apply_grade") or "").strip()
+        rows.append({"ravenna_id": str(a.get("id") or ""), "name": name, "grade": grade_label(cfg, g),
+                     "grade_n": int(g) if g.isdigit() else None,
                      "host_id": hid, "status": st, "blackbaud": (where or {}).get("host_id", "") if st == "check" else "",
                      "decided": str(a.get("decision_released_date") or "")[:10]})
     now = {r["ravenna_id"] for r in rows}
@@ -349,7 +351,95 @@ def check(by: str, ravenna: Ravenna | None = None, bb: dict | None = None) -> di
            "newly_withdrawn": [r["ravenna_id"] for r in rows if r["status"] == "withdrew"
                                and not any(b["ravenna_id"] == r["ravenna_id"] and b["status"] == "withdrew" for b in before)]}
     _store().put(*LAST, out)
+    if out["newly_withdrawn"]:
+        _withdrawn(out["newly_withdrawn"], by)
     return out
+
+
+# --- Joining checklists, withdrawals and next year's numbers -------------------------------------
+
+
+def coming(last: dict | None = None) -> list[dict]:
+    """The students Ravenna says are enrolling (everyone but those who withdrew)."""
+    last = last if last is not None else (_store().get(*LAST) or {})
+    return [r for r in last.get("rows") or [] if r.get("status") != "withdrew"]
+
+
+def incoming_by_grade(label: str) -> dict[int, int] | None:
+    """How many new students Ravenna expects in each grade, for the school year it's set up for (`label`,
+    like "2027-28"). None when Ravenna isn't set up for that year or hasn't been checked."""
+    last = _store().get(*LAST) or {}
+    if not last.get("rows") or not key():
+        return None
+    enter = re.sub(r"\s", "", config().get("enter_year") or "")          # "2027-2028" or "2027 - 2028"
+    first = re.match(r"(\d{4})", enter)
+    if not first or not label.startswith(first.group(1)):
+        return None
+    out: dict[int, int] = {}
+    for r in coming(last):
+        if r.get("grade_n"):
+            out[int(r["grade_n"])] = out.get(int(r["grade_n"]), 0) + 1
+    return out
+
+
+def checklists(rows: list[dict]) -> dict[str, dict]:
+    """Each Ravenna student's joining checklist (open or closed), by Ravenna ID."""
+    from . import transitions
+
+    out = {}
+    for d in _store().all(transitions.CASES):
+        if d.get("ravenna_id") and d.get("kind") == "arrival":
+            out[str(d["ravenna_id"])] = {"id": d["id"], "status": d.get("status", "open")}
+    return {r["ravenna_id"]: out[r["ravenna_id"]] for r in rows if r["ravenna_id"] in out}
+
+
+def start_checklists(ids: list[str], first_day: str, by: str, ravenna: "Ravenna | None" = None) -> int:
+    """A joining checklist (Arrivals & exits) for each chosen student who is coming and doesn't have one. Their
+    last school is read from Ravenna now, for the checklist's records step; the stored check never keeps it."""
+    from datetime import date as _date_cls
+
+    from . import transitions
+
+    try:
+        day = str(_date_cls.fromisoformat(first_day))
+    except ValueError:
+        raise AdmitsError("Give their first day.", 400)
+    rows = {r["ravenna_id"]: r for r in coming()}
+    have = checklists(list(rows.values()))
+    wanted = {str(i) for i in ids} & set(rows) - set(have)
+    schools = {}
+    if wanted:
+        try:
+            schools = {str(a.get("id")): str(a.get("current_school_name") or "")[:120]
+                       for a in (ravenna or Ravenna()).matriculating() if str(a.get("id")) in wanted}
+        except AdmitsError:
+            schools = {}     # the checklist still starts; its records step just doesn't name the school
+    made = 0
+    for rid in ids:
+        r = rows.get(str(rid))
+        if not r or r["ravenna_id"] in have:
+            continue
+        doc = {"kind": "arrival", "student_id": 0, "student_name": r["name"], "date": day, "note": "",
+               "reason": "", "grade": r.get("grade_n"), "status": "open", "ticks": {}, "created_at": _now(),
+               "created_by": by, "created_by_id": ss.my_id(), "ravenna_id": r["ravenna_id"], "from_school": schools.get(r["ravenna_id"], ""),
+               "start_of_year": True}
+        doc["history"] = [{"at": _now(), "by": by, "what": "Started the joining checklist from New students from Ravenna"}]
+        _store().create(transitions.CASES, doc)
+        made += 1
+    return made
+
+
+def _withdrawn(ravenna_ids: list[str], by: str) -> None:
+    """Someone Ravenna no longer lists as coming: their open joining checklist says so (it isn't closed for them)."""
+    from . import transitions
+
+    gone = set(ravenna_ids)
+    for d in _store().all(transitions.CASES):
+        if str(d.get("ravenna_id") or "") in gone and d.get("status") != "closed" and not d.get("withdrew_at"):
+            _store().update(transitions.CASES, d["id"], lambda doc: {
+                **doc, "withdrew_at": _now(),
+                "history": (doc.get("history") or []) + [{"at": _now(), "by": by,
+                                                          "what": "Ravenna no longer lists them as enrolling"}]})
 
 
 def files(which: str = "new", ravenna: Ravenna | None = None) -> dict[str, list[list[str]]]:
@@ -451,8 +541,13 @@ def page():
 
 
 def _view() -> dict:
-    return {"config": config(), "last": _store().get(*LAST), "connected": bool(key()), "status": STATUS,
-            "files": FILE_TITLES, "admin": ss.is_admin()}
+    from . import transitions
+
+    last = _store().get(*LAST)
+    can_start = transitions.can_handle()
+    return {"config": config(), "last": last, "connected": bool(key()), "status": STATUS,
+            "files": FILE_TITLES, "admin": ss.is_admin(), "can_start_checklists": can_start,
+            "checklists": checklists(coming(last or {})) if can_start and last else {}}
 
 
 @bp.route("/api/admits", methods=["GET", "POST"])
@@ -482,6 +577,27 @@ def api():
     except Exception as e:  # noqa: BLE001 - Blackbaud said no
         current_app.logger.warning("admits check: %s", e)
         return jsonify({"error": "check", "message": f"The check couldn't finish: {str(getattr(e, 'message', '') or e)[:200]}"}), 502
+
+
+@bp.route("/api/admits/checklists", methods=["POST"])
+def checklists_route():
+    """Start joining checklists for chosen students: for the people who handle Arrivals & exits."""
+    from . import transitions
+
+    refused = _guard(write=True)
+    if refused:
+        return refused
+    if not transitions.can_handle():
+        return jsonify({"error": "forbidden", "message": "For the people who handle Arrivals & exits."}), 403
+    body = request.get_json(silent=True) or {}
+    ids = [str(x) for x in body.get("ids") or []][:300]
+    if not ids:
+        return jsonify({"error": "bad", "message": "Choose the students."}), 400
+    try:
+        made = start_checklists(ids, str(body.get("date") or ""), _who())
+    except AdmitsError as e:
+        return jsonify({"error": "admits", "message": e.message}), e.status
+    return jsonify({"made": made, **_view()})
 
 
 @bp.route("/api/admits/files/<name>")

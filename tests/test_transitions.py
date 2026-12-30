@@ -23,7 +23,7 @@ def test_an_arrival_checklist_works_out_what_is_done(admin, cmap_app):
     assert resp.status_code == 201, resp.data
     case = resp.get_json()
     keys = [s["key"] for s in case["steps"]]
-    assert keys == ["classes", "advisor", "accommodations", "plan", "recovery", "welcome"]
+    assert keys == ["classes", "advisor", "accommodations", "plan", "records_in", "recovery", "welcome"]
     assert all(s["state"] == "todo" for s in case["steps"])
     # One open checklist per student and kind.
     assert start(admin).status_code == 409

@@ -19,7 +19,9 @@ def test_the_runbook_carries_over_and_reminds_owners(rapp, fake, admin):  # noqa
     d = admin.get("/api/runbook").get_json()
     assert d["editor"] and len(d["starter"]) == len(runbook.STARTER)
     assert admin.post("/api/runbook/duties", {"starter": True}).get_json()["added"] == len(runbook.STARTER)
-    assert admin.post("/api/runbook/duties", {"starter": True}).status_code == 409
+    # Once added, there's nothing more to offer; a duty added to the starter list later is offered on its own.
+    assert admin.post("/api/runbook/duties", {"starter": True}).get_json()["added"] == 0
+    assert admin.get("/api/runbook").get_json()["starter"] == []
     soon = today() + timedelta(days=3)
     assert admin.post("/api/runbook/duties", {"title": "", "month": 2, "day": 1}).status_code == 400
     assert admin.post("/api/runbook/duties", {"title": "x", "month": 2, "day": 31}).status_code == 400
@@ -133,3 +135,14 @@ def test_handing_over_moves_what_was_ticked_and_can_be_undone(rapp, fake, admin)
     assert admin.post(f"/api/handover/{hid}/undo").status_code == 409
     past = admin.get("/api/handover").get_json()["past"]
     assert past[0]["undone"] and past[0]["from"] == "Ari Advisor"
+
+
+def test_newer_starter_duties_are_offered_to_a_runbook_that_has_some(admin, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(runbook, "STARTER", runbook.STARTER[:3])
+    admin.post("/api/runbook/duties", {"starter": True})
+    assert admin.get("/api/runbook").get_json()["starter"] == []
+    monkeypatch.setattr(runbook, "STARTER", runbook.STARTER + [(3, 15, "Bring newly enrolled students into Blackbaud", "/admits")])
+    d = admin.get("/api/runbook").get_json()
+    assert [s["title"] for s in d["starter"]] == ["Bring newly enrolled students into Blackbaud"] and d["starter_newer"]
+    assert admin.post("/api/runbook/duties", {"starter": True}).get_json()["added"] == 1
+

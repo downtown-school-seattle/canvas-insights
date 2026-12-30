@@ -840,13 +840,26 @@ def _admits_seed():
     now = datetime.now(timezone.utc)
     st.put(*admits.CONFIG, {**admits.config(), "checklist": "Enrollment Checklist 27-28"})
     st.put(*admits.KEY_DOC, {"sealed": admits._box().seal({"key": "demo"}), "by": "Avery Admin", "at": now.isoformat(timespec="seconds")})
-    rows = [{"ravenna_id": "101", "name": "Maya Okafor", "grade": "9th", "host_id": "910001", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
-            {"ravenna_id": "102", "name": "Theo Lindqvist", "grade": "9th", "host_id": "910101", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
-            {"ravenna_id": "103", "name": "Priya Raman", "grade": "10th", "host_id": "910201", "status": "check", "blackbaud": "P-883", "decided": "2027-02-19"},
-            {"ravenna_id": "104", "name": "Jonah Ellis", "grade": "9th", "host_id": "910301", "status": "in_blackbaud", "blackbaud": "", "decided": "2027-02-19"},
-            {"ravenna_id": "105", "name": "Wren Castillo", "grade": "11th", "host_id": "910401", "status": "withdrew", "blackbaud": "", "decided": "2027-02-19"}]
+    rows = [{"ravenna_id": "101", "name": "Maya Okafor", "grade_n": 9, "grade": "9th", "host_id": "910001", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "102", "name": "Theo Lindqvist", "grade_n": 9, "grade": "9th", "host_id": "910101", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "103", "name": "Priya Raman", "grade_n": 10, "grade": "10th", "host_id": "910201", "status": "check", "blackbaud": "P-883", "decided": "2027-02-19"},
+            {"ravenna_id": "104", "name": "Jonah Ellis", "grade_n": 9, "grade": "9th", "host_id": "910301", "status": "in_blackbaud", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "105", "name": "Wren Castillo", "grade_n": 11, "grade": "11th", "host_id": "910401", "status": "withdrew", "blackbaud": "", "decided": "2027-02-19"}]
     st.put(*admits.LAST, {"at": (now - timedelta(hours=1)).isoformat(timespec="seconds"), "by": "Accounts job", "rows": rows,
                           "counts": {k: sum(1 for r in rows if r["status"] == k) for k in admits.STATUS}, "fresh": [], "newly_withdrawn": []})
+    # Joining checklists already started for two of them; Wren has since withdrawn in Ravenna.
+    from insights import transitions
+
+    if not any(d.get("ravenna_id") for d in st.all(transitions.CASES)):
+        for rid, name, grade, school, gone in (("104", "Jonah Ellis", 9, "Lakewood Middle School", False),
+                                                ("105", "Wren Castillo", 11, "Northgate High School", True)):
+            st.create(transitions.CASES, {
+                "kind": "arrival", "student_id": 0, "student_name": name, "date": f"{now.year if now.month < 9 else now.year + 1}-09-02",
+                "note": "", "reason": "", "grade": grade, "status": "open", "ticks": {}, "ravenna_id": rid, "from_school": school,
+                "start_of_year": True, "created_at": now.isoformat(timespec="seconds"), "created_by": "Avery Admin", "created_by_id": TEACHER_ID,
+                **({"withdrew_at": now.isoformat(timespec="seconds")} if gone else {}),
+                "history": [{"at": now.isoformat(timespec="seconds"), "by": "Avery Admin",
+                             "what": "Started the joining checklist from New students from Ravenna"}]})
 
 
 def _retention_seed():
@@ -935,6 +948,7 @@ def demo_transitions_years():
 @app.route("/demo/planner/ahead")
 def demo_planner_ahead():
     _seed_curriculum()
+    _admits_seed()
     sign_in(TEACHER_ID, "Avery Admin", "head@example.org")
     session["desk"] = {"account_id": str(ACCOUNT_ID), "admin": True}
     return redirect("/planner/ahead")
