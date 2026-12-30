@@ -896,6 +896,15 @@ def demo_retention():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/retention")
 
 
+@app.route("/demo/admin-tools")
+def demo_admin_tools():
+    _accounts_seed()
+    _lifecycle_seed()
+    _admits_seed()
+    _retention_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/admin-tools")
+
+
 @app.route("/demo/history")
 def demo_history():
     _accounts_seed()

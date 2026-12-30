@@ -199,8 +199,10 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
 4. (The custom fields in that configuration matter: if you ever change the
    key, keep them.)
 
-   The configuration puts Insights in four places in Canvas: the course
-   menu (teachers only), the left-hand menu, and two for **AI use
+   The configuration puts Insights in five places in Canvas: the course
+   menu (teachers only), the left-hand menu (twice: **Insights** for
+   everyone, and **Admin tools**, which Canvas shows only to people with an
+   account admin role and Insights opens only for its own admins), and two for **AI use
    disclosures**: the bottom of each assignment, quiz and discussion page
    (`assignment_view`, for everyone in the course; it shrinks to nothing on
    pages that don't ask for a disclosure) and the bottom of their Edit pages

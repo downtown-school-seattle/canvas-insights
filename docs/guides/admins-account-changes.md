@@ -4,6 +4,15 @@
 Insights admins. **New students from Ravenna** is in the **Records** menu,
 for Insights admins and the people named for it.
 
+All three are also on one page, **Admin → Admin tools**, which Canvas's
+left-hand menu opens directly: its **Admin tools** item (a sliders icon)
+shows only for people with a Canvas account admin role, and opens only for
+Insights admins and the Ravenna list. Each tool there says where it stands
+since its last check, so you can see at a glance whether anything is
+waiting. To let someone in, add them in **Settings → Who handles what**;
+taking them off works on their next click. The item appears once a Canvas
+admin opens the LTI developer key and saves it again.
+
 ## Account changes
 
 1. Open **Setup** at the bottom. Switch on **Google Workspace accounts**,

@@ -716,6 +716,27 @@ service account domain-wide delegation for one read-only scope,
 `https://www.googleapis.com/auth/admin.directory.user.readonly` (the page
 shows the steps). The last check is kept; **Check again** reads afresh.
 
+## Admin tools
+
+A second item in Canvas's left-hand menu, **Admin tools** (a sliders icon),
+for the work only admins do: **Account changes**, **New students from
+Ravenna** and **Data retention**, each with where it stands from its last
+check (changes ready, students to add, parts of the policy to act on, or a
+stop the accounts job made), plus links to the accounts check, the history
+of changes and Settings. A warning shows when the accounts job's last run
+didn't finish. The page reads only what Insights stored, so it opens at once.
+
+Two locks decide who gets in. Canvas shows the item only to people with an
+account admin role (its `visibility` is `admins`; a school that wants it
+for someone without full admin rights can give them a custom account role
+with no permissions ticked). Insights then opens it only for its own admins
+(Settings → Who handles what, or `INSIGHTS_ADMINS`; until anyone is named,
+any Canvas admin), and for the people on the **New students from Ravenna**
+list, who see just that tool. Anyone else is told who to ask. Everyone's
+access is checked again on every click, so taking someone off a list works
+straight away. The item appears once the LTI developer key has been saved
+again with the new configuration (docs/SETUP.md, the LTI key, step 4).
+
 ## Account changes
 
 **Account changes** (in the Admin menu, for Insights admins) makes the

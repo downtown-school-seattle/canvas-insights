@@ -94,6 +94,9 @@ GROUPS = [
         ("/demo/accounts", "Avery, an administrator", "Accounts check",
          "Blackbaud's people against their Canvas and Google Workspace accounts: who's missing one, whose is suspended, "
          "and accounts still active for people who've left. It only reports.", True),
+        ("/demo/admin-tools", "Avery, an administrator", "Admin tools",
+         "Where Canvas's admins-only menu item lands: account changes, new students from Ravenna and data retention, "
+         "each with where it stands, for the school's Insights admins only.", True),
         ("/demo/lifecycle", "Avery, an administrator", "Account changes",
          "Who joins and leaves, from the school's records: Google accounts made, suspended after the grace days and kept in "
          "the right groups, emails written back to Blackbaud, and lists for door access and the sign-in app. Each kind of "

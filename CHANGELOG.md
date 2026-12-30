@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Admin tools** in Canvas's left-hand menu: a second menu item, shown by Canvas only to account
+  admins and opened by Insights only for its Insights admins (and the Ravenna list, who see only that
+  tool; anyone else is told who to ask). It lands on a page with Account changes, New students from
+  Ravenna and Data retention, each saying where it stands from its last check, a warning when the
+  accounts job's last run didn't finish, and links to the accounts check, the history and Settings.
+  Upgrading: open the LTI developer key in Canvas and **Save** it again so Canvas reads the new
+  configuration (with **Paste JSON**, paste `scripts/canvas_config.py`'s new output first). *(Hudson)*
 - **Account changes** (Admin menu): the accounts check's findings, made. Each check compares the school's
   records with Google Workspace (and JumpCloud for staff, if a school uses it) and plans who needs a
   Google account (the school's email pattern, unit and groups), who's back (turned on again) and who's
