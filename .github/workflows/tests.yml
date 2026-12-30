@@ -113,7 +113,8 @@ jobs:
       - name: Pick the screenshots asked for
         run: |
           gh run download "$RUN" -R "$REPO" -n quality-screenshots -D all
-          words=$(printf '%s\n' "$BODY" | sed -n 's/^[[:space:]]*Screenshots:[[:space:]]*//p' | head -1 | tr ',' ' ' | tr -cd 'a-z0-9 -')
+          # Only a line that starts with "Screenshots:", so an indented example (a code block) is passed over.
+          words=$(printf '%s\n' "$BODY" | sed -n 's/^Screenshots:[[:space:]]*//p' | head -1 | tr ',' ' ' | tr -cd 'a-z0-9 -')
           mkdir keep
           # At most 40 in all, however many words match.
           for w in $words; do

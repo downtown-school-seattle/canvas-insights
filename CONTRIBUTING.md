@@ -58,8 +58,9 @@ every pull request and keeps the screenshots for two weeks.
 
 To have some of a pull request's screenshots kept in the repository too (for
 reviewers, or a Claude session, that can read the repository but can't
-download run artifacts), add a line to its description naming them, matched
-against the file names: `Screenshots: lifecycle, admits`. The desktop and
+download run artifacts), add a line to its description, at the start of the line, naming them, matched
+against the file names: `Screenshots: lifecycle, admits`. An indented line is
+passed over, so an example in a code block doesn't count. The desktop and
 phone screenshots that match (at most 40) are pushed to the branch
 `screenshots/pr-N`, replaced on each run. Delete the branch once the pull
 request is merged. The job that pushes them runs none of the pull request's
