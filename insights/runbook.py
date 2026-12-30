@@ -53,6 +53,7 @@ STARTER = [
     (4, 15, "Pair next year's advisories", "/advisory"),
     (5, 1, "Start joining checklists for next year's new students", "/admits"),
     (7, 15, "Review what the school keeps against the retention policy", "/retention"),
+    (7, 20, "Make next year's Canvas terms and choose them for Courses & rosters", "/blackbaud#setup"),
     (8, 10, "Account changes before the first day: new accounts, leavers, door and sign-in lists", "/lifecycle"),
 ]
 

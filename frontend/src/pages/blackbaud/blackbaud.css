@@ -12,3 +12,7 @@
 .bb-page .bb-confirm { margin: 8px 0; padding-left: 18px; }
 .bb-page .guide .u-notice { margin: 6px 0; }
 .bb-page .guide label.check { display: block; margin: 6px 0; }
+.bb-page .bb-make-terms { margin: 14px 0 20px; padding: 12px 16px 14px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--ink-wash); max-width: 75ch; }
+.bb-page .bb-make-terms .sub-h { margin-top: 0; }
+.bb-page .bb-make-terms ul { margin: 8px 0 12px; }
+.bb-page .bb-make-terms li { margin: 4px 0; }

@@ -76,7 +76,7 @@ export default function Lifecycle() {
       <PageHead kicker="Admin" title="Account changes" actions={<Button variant="primary" busy={busy === "check"} onClick={run}>{plan ? "Check again" : "Check now"}</Button>} />
       <div className="u-stack">
         {plan ? <Sheet title={`Checked ${when(plan.at)}${plan.by ? ` by ${plan.by}` : ""}`}
-          hint={`The school's ${plan.people} current students and staff, against ${plan.google !== null ? `${plan.google} Google accounts` : "Google (not set up)"}${plan.jumpcloud !== null ? ` and ${plan.jumpcloud} JumpCloud accounts` : ""}. Canvas accounts and classes are made from Courses & rosters; a leaver's classes from Arrivals & exits.`}>
+          hint={`The school's ${plan.people} current students and staff${plan.incoming ? ` (with ${plan.incoming} new student${plan.incoming === 1 ? "" : "s"} enrolled for next year)` : ""}, against ${plan.google !== null ? `${plan.google} Google accounts` : "Google (not set up)"}${plan.jumpcloud !== null ? ` and ${plan.jumpcloud} JumpCloud accounts` : ""}. Canvas accounts and classes are made from Courses & rosters; a leaver's classes from Arrivals & exits.`}>
           {plan.halted ? <Notice tone="warn">{plan.halted}</Notice> : null}
           {(plan.notes || []).map((n: string) => <Notice key={n}>{n}</Notice>)}
           <Figures>
@@ -222,6 +222,11 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
           <Check checked={!!f.create_staff} onChange={up("create_staff")}>Make staff's Google accounts (off if JumpCloud makes them)</Check>
         </Full>
       </FieldGroup>
+      {d.incoming_supported ? <FieldGroup title="New students before their first day">
+        <Full><p className="u-small u-muted">From this date, students Blackbaud's admissions lists as enrolled for the coming year count as joining: their accounts, units and groups are made as if they'd started. A family's email is never used as theirs. Anyone who later leaves that status is treated like anyone who leaves.</p></Full>
+        {text("incoming_from", "Count enrolled new students from", "Month and day, like 08-01. Empty: wait until Blackbaud makes them students.", "08-01")}
+        {text("incoming_status", "Blackbaud's status for enrolled", "The admissions status, as your school names it.", "Enrolled")}
+      </FieldGroup> : null}
       <FieldGroup title="Where accounts live">
         {text("student_unit", "Students' unit", "{year} is the class year.", "/Students/{year}")}
         {text("staff_unit", "Staff's unit", undefined, "/Staff")}

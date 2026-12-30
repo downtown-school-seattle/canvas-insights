@@ -9,6 +9,14 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **New students get their accounts before their first day.** From August 1 (Account changes → Setup → **New
+  students before their first day**), students Blackbaud's admissions lists as enrolled for the coming year
+  count as joining: their Google account, unit and groups are made, and they're on the door and sign-in lists.
+  A family's email is never used as theirs. **Joining checklists** from Ravenna now tick **In Blackbaud** and
+  **Google account** themselves. *(Hudson)*
+- **Next year's Canvas terms from Blackbaud's.** Blackbaud → Setup lists the terms Canvas doesn't have yet,
+  with Blackbaud's dates, and makes the ticked ones in Canvas as you, then chooses them. A new runbook duty
+  (July 20) says when. *(Hudson)*
 - **Advisory planner** (Support menu, for admins and the people named for Advisory planning): next year's
   advisories on a drag-and-drop board, grade by grade. It starts from this year's advisees moved up a grade,
   with Ravenna's new students to place; each advisory shows its size against a target, new students and

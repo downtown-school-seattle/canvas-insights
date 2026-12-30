@@ -6,6 +6,18 @@ you're an Insights admin, are named for Courses & rosters on the Settings
 page, or record attendance.
 Setting it up the first time is on **Setup**, step by step.
 
+## Each summer: next year's Canvas terms
+
+**Blackbaud → Setup** matches each of Blackbaud's terms to a Canvas term for
+the school year. When Canvas doesn't have a year's terms yet, **Terms Canvas
+doesn't have yet** lists them with Blackbaud's dates (Full year runs from the
+first term's first day to the last term's last). Tick the ones to make and
+choose **Make the term in Canvas**: Insights makes them in Canvas as you
+(named like "2027-28 Full year"), and chooses them above. A semester can
+stay in Full year's term instead. Then **Save choices**. Canvas keeps the
+terms; rename or delete them in Canvas (Admin → Terms). It's on the runbook
+for July 20.
+
 ## Before a term, or whenever Blackbaud changes
 
 It's four short steps, listed across the top; **Back** and the step names

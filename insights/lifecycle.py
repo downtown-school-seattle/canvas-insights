@@ -49,6 +49,7 @@ import unicodedata
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, Response, current_app, jsonify, request, session
+from flask import g as request_g
 
 from . import settings_store as ss
 from .directory import DirectoryError, Google, JumpCloud
@@ -128,6 +129,8 @@ DEFAULTS = {
     "managed_units": ["/Students", "/Staff"],
     "student_groups": [], "class_groups": "", "staff_groups": [],
     "jumpcloud_on": False, "jumpcloud_groups": [],
+    # New students enrolled for next year count as joining from this date (MM-DD; "" = only once they're students).
+    "incoming_from": "08-01", "incoming_status": "Enrolled",
     "grace_student": 30, "grace_staff": 14,
     "never": [], "max_auto_suspend": 5,
     "automatic": {k: False for k in AUTO},
@@ -200,6 +203,19 @@ def save_config(body: dict) -> dict:
         cfg["jumpcloud_groups"] = [str(x).strip()[:40] for x in items if re.fullmatch(r"[A-Za-z0-9]{6,40}", str(x).strip())][:8]
     if "never" in body:
         cfg["never"] = _clean_email_list(body["never"], 100)
+    if "incoming_from" in body:
+        v = str(body["incoming_from"] or "").strip()
+        if v:
+            try:
+                date.fromisoformat(f"2000-{v}")
+            except ValueError:
+                raise PlanError("Give the date new students count from as month and day, like 08-01.", 400) from None
+        cfg["incoming_from"] = v
+    if "incoming_status" in body:
+        v = str(body["incoming_status"] or "").strip()[:60]
+        if not v:
+            raise PlanError("Give the admissions status Blackbaud uses for enrolled students, like Enrolled.", 400)
+        cfg["incoming_status"] = v
     for k, lo, hi in (("grace_student", 0, 365), ("grace_staff", 0, 365), ("max_auto_suspend", 0, 200)):
         if k in body:
             try:
@@ -266,8 +282,20 @@ def _managed(unit: str, managed: list[str]) -> bool:
     return any(unit == m or unit.startswith(m.rstrip("/") + "/") for m in managed)
 
 
+def incoming_year(cfg: dict, today: date) -> str | None:
+    """The school year ("2027-28") whose enrolled new students count as joining today, or None when that's off.
+    From the set date (August 1, say) until the next one, it's the year that starts that fall."""
+    md = cfg.get("incoming_from") or ""
+    if not md:
+        return None
+    month, day = (int(x) for x in md.split("-"))
+    y = today.year if (today.month, today.day) >= (month, day) else today.year - 1
+    return f"{y}-{str(y + 1)[-2:]}"
+
+
 def records() -> list[dict]:
-    """Who should have accounts now: the school's current students and staff."""
+    """Who should have accounts now: the school's current students and staff, and (from the set date) the new
+    students enrolled for the year that's about to start."""
     from . import accounts, sis
 
     if not sis.connected():
@@ -280,6 +308,29 @@ def records() -> list[dict]:
         key = s.get("email") or f"bb:{uid}"
         out[key] = {"key": key, "email": s.get("email") or "", "name": s.get("name") or f"{first} {last}".strip(),
                     "first": first, "last": last, "kind": "student", "bb_id": str(uid), "year": str(s.get("grad_year") or "")}
+    year = incoming_year(config(), _today()) if sis.supports("incoming") else None
+    if year:
+        cfg = config()
+        have = {s["bb_id"] for s in out.values()}
+        first_year = int(year[:4])
+        try:
+            joining = p.incoming(year, cfg["incoming_status"])
+        except Exception as e:  # noqa: BLE001 - students and staff still count without them
+            current_app.logger.info("lifecycle: couldn't read incoming students: %s", e)
+            joining = []
+            request_g.setdefault("lifecycle_notes", []).append(f"Couldn't read Blackbaud's admissions candidates for {year}, so new students count only once "
+                             "Blackbaud lists them as students. The Blackbaud sign-in needs an admissions role to read them.")
+        for c in joining:
+            if c["id"] in have:
+                continue        # already a student in Blackbaud
+            # A candidate's email is often a family address: only a school address is theirs.
+            domain = (cfg.get("domain") or "").lower()
+            email = c["email"] if domain and c["email"].endswith("@" + domain) else ""
+            key = email or f"bb:{c['id']}"
+            grad = str(first_year + 1 + (12 - c["grade"])) if c.get("grade") else ""
+            out.setdefault(key, {"key": key, "email": email, "name": c["name"], "first": c["first_name"],
+                                 "last": c["last_name"], "kind": "student", "bb_id": c["id"], "year": grad,
+                                 "incoming": year})
     if sis.supports("staff"):
         for u in p.staff(accounts.config()["staff_roles"]):
             name = u.get("name") or ""
@@ -371,7 +422,8 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
             make_here = (p["kind"] == "student" and cfg.get("create_students")) or (p["kind"] == "staff" and cfg.get("create_staff") and not staff_in_jc)
             if not g and make_here:
                 actions.append(_act("google", "create", {**p, "email": email}, target=unit, auto="google_create",
-                                    why="In the school's records, with no Google account."))
+                                    why=(f"Enrolled in Blackbaud for {p['incoming']}, with no Google account." if p.get("incoming")
+                                         else "In the school's records, with no Google account.")))
                 will_have = True
             elif g and g["suspended"] and not staff_in_jc:
                 # Staff in JumpCloud: turning their JumpCloud account back on turns Google back on too.
@@ -492,19 +544,21 @@ def _note_people(who: dict[str, dict], present: list[str], today: date, first_ru
 
 def check(by: str, google: Google | None = None, jc: JumpCloud | None = None, people: list[dict] | None = None) -> dict:
     cfg = config()
+    request_g.pop("lifecycle_notes", None)
     people = records() if people is None else people
     last = _store().get(*PLAN) or {}
     g_users, groups, jc_users = _read_systems(cfg, google, jc)
     today = _today()
     state = _state()
     plan = build(people, state, g_users, groups, jc_users, cfg, today)
+    plan["notes"] += request_g.pop("lifecycle_notes", [])
     _note_people(plan["who"], plan["present"], today, first_run=not state)
     halted = ""
     before = int(last.get("people") or 0)
     if before >= 20 and len(people) < 0.8 * before:
         halted = (f"The school's records list {len(people)} people, against {before} last time. Nothing is done "
                   "automatically until a person checks that's right and checks again.")
-    out = {"at": _now(), "by": by, "people": len(people), "google": None if g_users is None else len(g_users),
+    out = {"at": _now(), "by": by, "people": len(people), "incoming": sum(1 for x in people if x.get("incoming")), "google": None if g_users is None else len(g_users),
            "jumpcloud": None if jc_users is None else len(jc_users), "actions": plan["actions"], "notes": plan["notes"],
            "halted": halted, "counts": _counts(plan["actions"], today)}
     _store().put(*PLAN, out)
@@ -803,6 +857,15 @@ def page():
         "message.html", title="Account changes", message="This page needs Insights' new look, which isn't built on this copy."), 200
 
 
+def _supports(feature: str) -> bool:
+    from . import sis
+
+    try:
+        return sis.connected() and sis.supports(feature)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _view() -> dict:
     from . import blackbaud
 
@@ -817,7 +880,8 @@ def _view() -> dict:
     from .directory import jumpcloud_key
 
     return {"config": cfg, "plan": plan, "auto": AUTO, "verbs": VERBS, "systems": SYSTEMS, "people": people,
-            "jumpcloud_key": bool(jumpcloud_key()), "blackbaud_me": blackbaud.my_signin() if blackbaud.ready() else None,
+            "jumpcloud_key": bool(jumpcloud_key()), "incoming_supported": _supports("incoming"),
+            "incoming_year": incoming_year(cfg, today), "blackbaud_me": blackbaud.my_signin() if blackbaud.ready() else None,
             "scopes": [s for s in (
                 "https://www.googleapis.com/auth/admin.directory.user.readonly",
                 "https://www.googleapis.com/auth/admin.directory.user",

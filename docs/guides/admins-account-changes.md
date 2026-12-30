@@ -26,6 +26,18 @@ admin opens the LTI developer key and saves it again.
      staff are made in JumpCloud, which makes their Google account; leavers
      are suspended in JumpCloud, which suspends Google too. The setup check
      tests the key.
+   - **New students before their first day:** from **Count enrolled new
+     students from** (08-01, August 1, unless you change it), students
+     Blackbaud's admissions lists as enrolled for the coming year count as
+     joining: they get their Google account, unit and class-year groups, and
+     appear on the door and sign-in lists, before Blackbaud makes them
+     students. **Blackbaud's status for enrolled** is the admissions status
+     your school uses (Enrolled, unless it's named differently). A family's
+     email in Blackbaud is never used as theirs: they get one from the email
+     pattern. Anyone who later leaves that status is treated like anyone who
+     leaves, after the grace days. Leave the date empty to wait until
+     Blackbaud makes them students. Reading admissions needs an admissions
+     role on Insights' Blackbaud account; the check says so if it can't.
 2. Choose **Check now**. The first check only notes who's in the school's
    records; from then on, people who join or leave show up.
 3. **Changes** lists what each account needs: **Ready**, **Waiting** (a

@@ -244,6 +244,27 @@ def test_setup_choices_are_checked(bbapp, fake, admin):
     assert r.status_code == 200 and r.get_json()["config"]["terms"][year(bbapp)] == {"Full year": 77}
 
 
+
+def test_missing_canvas_terms_are_made_from_blackbauds_and_chosen(bbapp, fake, admin):
+    connect(bbapp, admin)
+    y, label = bbapp.extensions["first_year"], year(bbapp)
+    fake.terms = [{"id": 77, "name": f"{label} 1st Semester", "start_at": f"{y}-07-01T00:00:00Z"}]
+    ch = admin.get(f"/api/blackbaud/choices?year={label}").get_json()
+    assert ch["blackbaud_terms"] == ["Full year", "1st Semester", "2nd Semester"]
+    assert ch["term_dates"]["Full year"] == {"begin": f"{y}-07-01", "end": f"{y + 1}-06-30"}
+    assert admin.post("/api/blackbaud/terms", {"year": label, "names": ["Full year"]}).status_code == 400   # confirm first
+    teacher = Person(bbapp, fake, 2003, INSTRUCTOR_ROLE, "dean@school.test", "Dana Dean")
+    assert teacher.post("/api/blackbaud/terms", {"year": label, "names": ["Full year"], "confirm": True}).status_code == 403
+    r = admin.post("/api/blackbaud/terms", {"year": label, "names": ["Full year", "1st Semester", "Summer"], "confirm": True})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["made"] == [f"{label} Full year"]             # 1st Semester was there already; Summer isn't Blackbaud's
+    made = next(t for t in fake.terms if t["name"] == f"{label} Full year")
+    assert made["start_at"].startswith(f"{y}-07-01T00:00:00") and made["end_at"].startswith(f"{y + 1}-06-30T23:59:00")
+    assert r.get_json()["config"]["terms"][label] == {"Full year": made["id"], "1st Semester": 77}
+    again = admin.post("/api/blackbaud/terms", {"year": label, "names": ["Full year"], "confirm": True}).get_json()
+    assert again["made"] == [] and len(fake.terms) == 2                 # never made twice
+
+
 # --- Courses & rosters ----------------------------------------------------------------------------------------
 
 
