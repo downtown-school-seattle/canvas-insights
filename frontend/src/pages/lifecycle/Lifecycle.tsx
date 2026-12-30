@@ -4,7 +4,7 @@
 // insights/lifecycle.py for what's checked and the guardrails.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
@@ -164,7 +164,7 @@ function People({ d, onDone }: { d: any; onDone: (o: any) => void }) {
         {p.end_date ? <Tag tone="amber">ends {day(p.end_date)}</Tag> : null}{p.hold_until ? <Tag tone="ink">held until {day(p.hold_until)}</Tag> : null}
       </li>)}</ul> : null}
       <div className="lc-form">
-        <Labelled label="Email">{(id) => <TextInput id={id} type="email" value={email} onChange={setEmail} placeholder="sam.sub@yourschool.org" spellCheck={false} />}</Labelled>
+        <Labelled label="Email">{(id) => <TextInput id={id} type="email" value={email} onChange={setEmail} placeholder="name@school.org" spellCheck={false} />}</Labelled>
         <Labelled label="End date">{(id) => <TextInput id={id} type="date" value={end} onChange={setEnd} />}</Labelled>
         <Labelled label="Hold until">{(id) => <TextInput id={id} type="date" value={hold} onChange={setHold} />}</Labelled>
         <Check checked={left} onChange={setLeft}>Mark as already left</Check>
@@ -193,28 +193,40 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
     <Labelled label={label} hint={hint}>{(id) => <TextInput id={id} value={f[k] || ""} onChange={up(k)} placeholder={placeholder} spellCheck={false} />}</Labelled>;
   return (
     <Sheet title="Setup" tone="setup" hint="How the school's accounts are named and organized, and what Insights may do by itself. Nothing happens automatically until it's switched on here, and then only in the accounts job (docs/SETUP.md).">
-      <div className="lc-setup">
-        <Switch checked={!!f.google_on} onChange={up("google_on")} label="Google Workspace accounts" />
+      <Group title="Google Workspace" first>
+        <div className="lc-full"><Switch checked={!!f.google_on} onChange={up("google_on")} label="Google Workspace accounts" /></div>
         {text("google_admin", "Workspace admin to act as", "The same admin as the accounts check, unless you name another.", "it@yourschool.org")}
         {text("domain", "Domain", undefined, "yourschool.org")}
+      </Group>
+      <Group title="Names for new accounts">
         {text("student_email", "Students' email pattern", "{first}, {last}, {f}, {l}, {year} (class year), {yy}, {domain}. Used only for students Blackbaud has no email for.")}
         {text("staff_email", "Staff email pattern")}
-        <Check checked={!!f.create_students} onChange={up("create_students")}>Make students' Google accounts</Check>
-        <Check checked={!!f.create_staff} onChange={up("create_staff")}>Make staff's Google accounts (off if JumpCloud makes them)</Check>
+        <div className="lc-full lc-checks">
+          <Check checked={!!f.create_students} onChange={up("create_students")}>Make students' Google accounts</Check>
+          <Check checked={!!f.create_staff} onChange={up("create_staff")}>Make staff's Google accounts (off if JumpCloud makes them)</Check>
+        </div>
+      </Group>
+      <Group title="Where accounts live">
         {text("student_unit", "Students' unit", "{year} is the class year.", "/Students/{year}")}
         {text("staff_unit", "Staff's unit", undefined, "/Staff")}
         {text("former_unit", "Move leavers to (optional)", undefined, "/Former")}
         {text("managed_units", "Units Insights may suspend or move in", "Accounts anywhere else are never touched.", "/Students, /Staff")}
+      </Group>
+      <Group title="Groups">
         {text("student_groups", "Every student's groups", undefined, "students@yourschool.org")}
         {text("class_groups", "Class-year group pattern", undefined, "class-of-{year}@yourschool.org")}
         {text("staff_groups", "Every staff member's groups", undefined, "staff@yourschool.org")}
+      </Group>
+      <Group title="People who leave">
         <Labelled label="Grace days before suspending: students">{(id) => <NumberInput id={id} min={0} max={365} value={f.grace_student} onChange={up("grace_student")} />}</Labelled>
         <Labelled label="Grace days before suspending: staff">{(id) => <NumberInput id={id} min={0} max={365} value={f.grace_staff} onChange={up("grace_staff")} />}</Labelled>
-        {text("never", "Never touch", "Shared and service accounts, and anyone else Insights should leave alone.", "office@yourschool.org, forms@yourschool.org")}
-        <Switch checked={!!f.jumpcloud_on} onChange={up("jumpcloud_on")} label="Staff accounts start in JumpCloud" />
+        <div className="lc-full">{text("never", "Never touch", "Shared and service accounts, and anyone else Insights should leave alone.", "office@yourschool.org, forms@yourschool.org")}</div>
+      </Group>
+      <Group title="JumpCloud">
+        <div className="lc-full"><Switch checked={!!f.jumpcloud_on} onChange={up("jumpcloud_on")} label="Staff accounts start in JumpCloud" /></div>
         <Labelled label={`JumpCloud API key${d.jumpcloud_key ? " (saved; paste to replace)" : ""}`}>{(id) => <TextInput id={id} type="password" value={f.jumpcloud_key} onChange={up("jumpcloud_key")} autoComplete="off" />}</Labelled>
         {text("jumpcloud_groups", "JumpCloud groups for new staff (IDs)")}
-      </div>
+      </Group>
       <h3 className="lc-h3">Done automatically by the accounts job</h3>
       <div className="lc-auto">
         {Object.entries(d.auto).map(([k, label]) => <Check key={k} checked={!!f.automatic?.[k]} onChange={(v) => setF((x: any) => ({ ...x, automatic: { ...x.automatic, [k]: v } }))}>{label as string}</Check>)}
@@ -229,5 +241,15 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
         </ol></details>
       <p><Button busy={busy} onClick={save}>Save</Button></p>
     </Sheet>
+  );
+}
+
+/** One titled part of the Setup form: its fields in columns that start level with each other. */
+function Group({ title, first, children }: { title: string; first?: boolean; children: ReactNode }) {
+  return (
+    <section className="lc-group">
+      <h3 className={first ? "lc-h3 lc-first" : "lc-h3"}>{title}</h3>
+      <div className="lc-setup">{children}</div>
+    </section>
   );
 }
