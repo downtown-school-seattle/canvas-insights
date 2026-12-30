@@ -754,9 +754,11 @@ JumpCloud, for schools whose staff accounts start there) and plans:
   back to the person's Blackbaud record; a line in the door-access and
   sign-in lists. An account already there under the pattern with the
   person's name is theirs, not a reason to make another. From August 1 (a
-  setting), new students Blackbaud's admissions lists as enrolled for the
-  coming year count as joining too, so their accounts are ready before the
-  first day; a family's email in Blackbaud is never used as theirs.
+  setting), next year's new students count as joining while they're still
+  candidates in Blackbaud, so their accounts are ready before the first day:
+  the ones Ravenna says are coming once they're found in Blackbaud, or,
+  without Ravenna, candidates with the school's enrolled status. A family's
+  email in Blackbaud is never used as theirs.
 * **Returning:** in the records again with a suspended account: turned back on
   (staff in JumpCloud are turned back on there, and Google follows).
 * **Leaving:** in the records before and not now, or past a temporary staff
@@ -803,9 +805,11 @@ the people named for it in Settings → Who handles what) reads the students
 Ravenna ADMIT says are enrolling (and their households), compares them with
 Blackbaud's students and this year's candidates, and lists each as **not in
 Blackbaud yet**, **in Blackbaud**, **same name in Blackbaud, other ID** or
-**was coming, isn't now**. For the new ones it makes the six files Blackbaud's
-import takes (Core → Import): candidates, parents, relationships, candidate
-roles, decisions and sending schools, in the columns those imports use, with
+**was coming, isn't now**. For the new ones it makes the files Blackbaud's
+import takes (Core → Import): candidates, parents, relationships (student
+and parent), spouses (two parents in one household, in Relationships'
+columns), candidate roles, decisions and sending schools, in the columns
+those imports use, with
 the school's choices (the ID pattern, `{student_id}` and `{host_id}{n}` for
 parents; the enrolling year's label; level, checklist, status, decision and
 relationship words; how grades and dates are written).

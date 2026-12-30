@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Spouses in the Ravenna import files.** New students from Ravenna adds a Spouses file (two parents in one
+  household), after Relationships and in its columns, so the same Blackbaud import template works. Candidates are
+  now found in Blackbaud by their host ID (they were only matched by name), including in July and August, when
+  students starting that fall are still candidates for the year about to start. *(Hudson)*
+- **New students' accounts follow Ravenna.** Account changes counts the students Ravenna says are coming, once
+  they're in Blackbaud as candidates (or, without Ravenna, candidates with Blackbaud's enrolled status). The nightly
+  accounts job now checks Ravenna first. *(Hudson)*
 - **New students get their accounts before their first day.** From August 1 (Account changes → Setup → **New
   students before their first day**), students Blackbaud's admissions lists as enrolled for the coming year
   count as joining: their Google account, unit and groups are made, and they're on the door and sign-in lists.

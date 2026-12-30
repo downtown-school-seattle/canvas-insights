@@ -784,8 +784,9 @@ def accounts_job(app=None) -> int:
     from . import admits, lifecycle, retention
 
     ok, failed = True, {}
-    for name, step in (("account changes", lambda: lifecycle.run_automatic(app)),
-                       ("new students from Ravenna", lambda: admits.run_automatic(app)),
+    # Ravenna first: Account changes counts the new students its check finds in Blackbaud.
+    for name, step in (("new students from Ravenna", lambda: admits.run_automatic(app)),
+                       ("account changes", lambda: lifecycle.run_automatic(app)),
                        ("data retention check", lambda: _retention_if_set_up(app, retention))):
         try:
             log.info("accounts job: %s: %s", name, step())

@@ -223,8 +223,10 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
         </Full>
       </FieldGroup>
       {d.incoming_supported ? <FieldGroup title="New students before their first day">
-        <Full><p className="u-small u-muted">From this date, students Blackbaud's admissions lists as enrolled for the coming year count as joining: their accounts, units and groups are made as if they'd started. A family's email is never used as theirs. Anyone who later leaves that status is treated like anyone who leaves.</p></Full>
-        {text("incoming_from", "Count enrolled new students from", "Month and day, like 08-01. Empty: wait until Blackbaud makes them students.", "08-01")}
+        <Full><p className="u-small u-muted">From this date, new students coming next year count as joining while they're still candidates in Blackbaud: their accounts, units and groups are made as if they'd started. A family's email is never used as theirs. Anyone who stops counting (withdrawn in Ravenna, say) is treated like anyone who leaves, after the grace days.</p></Full>
+        {text("incoming_from", "Count new students from", "Month and day, like 08-01. Empty: wait until Blackbaud makes them students.", "08-01")}
+        <Labelled label="Who counts" hint={f.incoming_by === "status" ? "Candidates with Blackbaud's status for enrolled." : "Once they're in Blackbaud. Without Ravenna set up, Blackbaud's status for enrolled decides."}>{(id) =>
+          <Select id={id} value={f.incoming_by || "ravenna"} onChange={up("incoming_by")} options={[["ravenna", "Ravenna's coming students"], ["status", "Blackbaud's admissions status"]]} />}</Labelled>
         {text("incoming_status", "Blackbaud's status for enrolled", "The admissions status, as your school names it.", "Enrolled")}
       </FieldGroup> : null}
       <FieldGroup title="Where accounts live">

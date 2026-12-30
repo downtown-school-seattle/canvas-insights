@@ -5,9 +5,10 @@ Each check reads Ravenna's applicants who are matriculating (Ravenna's word
 for "will enroll"), and their households, and compares them with Blackbaud's
 students and candidates. It shows who's new (not in Blackbaud yet), who's
 already there, who might be there under another ID (same name), and who was
-coming and isn't any more. For the new ones it makes the six files the
+coming and isn't any more. For the new ones it makes the import files the
 school imports into Blackbaud's admissions (Core → Import): candidates,
-parents, relationships, candidate roles (year, grade, status, checklist),
+parents, relationships, spouses (two parents in one household), candidate
+roles (year, grade, status, checklist),
 decisions and sending schools, in the columns Blackbaud's import expects,
 filled in with the school's own choices (ID pattern, the enrolling year's
 label, the checklist's name...).
@@ -62,20 +63,24 @@ HOUSEHOLD_FIELDS = ("p1_relationship", "p1_name_first", "p1_name_familiar", "p1_
                     "p2_email", "p2_phone_cell", "p2_employer", "p2_job_title", "address1", "city", "state", "zip",
                     "phone_home", "is_primary")
 
-# The six Blackbaud import files, in the columns the school's imports use.
+# The Blackbaud import files, in the order they're imported and the columns the school's imports use.
 FILES = {
     "candidates": ["host_id", "student_id", "lastname", "firstname", "middlename", "preferred_name", "gender", "dob"],
     "parents": ["host_id", "address_1", "city", "state", "zip", "phone", "firstname", "preferred_name", "lastname", "email",
                 "wireless_phone", "business_name", "job_title"],
     "relationships": ["child_host_id", "adult_host_id", "child_lastname", "child_firstname", "adult_firstname",
                       "adult_lastname", "adult_rel_type", "child_rel_type", "resides_with"],
+    # Two parents in one household, with the same columns as Relationships so the same import template works:
+    # the first parent on the left ("child") side, the second on the right.
+    "spouses": ["child_host_id", "adult_host_id", "child_lastname", "child_firstname", "adult_firstname",
+                "adult_lastname", "adult_rel_type", "child_rel_type", "resides_with"],
     "roles": ["host_id", "lastname", "firstname", "enter_year", "level_description", "grade_level_desc", "candidate_status",
               "current_role", "checklist"],
     "decisions": ["host_id", "lastname", "firstname", "enter_year", "school_decision_date", "school_decision"],
     "schools": ["host_id", "lastname", "firstname", "school_name", "school_year_label"],
 }
 FILE_TITLES = {"candidates": "Candidates", "parents": "Parents", "relationships": "Relationships",
-               "roles": "Candidate roles", "decisions": "Decisions", "schools": "Sending schools"}
+               "spouses": "Spouses", "roles": "Candidate roles", "decisions": "Decisions", "schools": "Sending schools"}
 STATUS = {"new": "Not in Blackbaud yet", "in_blackbaud": "In Blackbaud", "check": "Same name in Blackbaud, other ID",
           "withdrew": "Was coming, isn't now"}
 
@@ -114,7 +119,7 @@ def config() -> dict:
     defaults = {"host_id": "{student_id}", "parent_host_id": "{host_id}{n}", "enter_year": enter, "current_year": current,
                 "level": "High School", "candidate_status": "active", "current_role": "candidate",
                 "checklist": f"Enrollment Checklist {enter[2:4]}-{enter[-2:]}", "decision": "Accepted",
-                "adult_rel_type": "Parent", "child_rel_type": "Child", "resides_with": "Y",
+                "adult_rel_type": "Parent", "child_rel_type": "Child", "resides_with": "Y", "spouse_rel_type": "Spouse",
                 "date_format": "MM/DD/YYYY", "grade_labels": "ordinal"}
     return {**defaults, **(_store().get(*CONFIG) or {})}
 
@@ -122,7 +127,7 @@ def config() -> dict:
 def save_config(body: dict) -> dict:
     cfg = config()
     for k in ("host_id", "parent_host_id", "enter_year", "current_year", "level", "candidate_status", "current_role",
-              "checklist", "decision", "adult_rel_type", "child_rel_type", "resides_with"):
+              "checklist", "decision", "adult_rel_type", "child_rel_type", "resides_with", "spouse_rel_type"):
         if k in body:
             cfg[k] = str(body[k] or "").strip()[:80]
     if "{student_id}" not in cfg["host_id"] and "{applicant_id}" not in cfg["host_id"]:
@@ -251,7 +256,8 @@ def _date(cfg: dict, value) -> str:
 
 
 def blackbaud_people() -> dict:
-    """Blackbaud's students and this year's candidates: by host ID, and by name."""
+    """Blackbaud's students and the candidates for the year they enroll for and this one (from July, students
+    starting this fall are still candidates for the year that's about to start): by host ID, and by name."""
     from . import blackbaud as bb
     from . import sis
 
@@ -266,9 +272,21 @@ def blackbaud_people() -> dict:
         by_name.setdefault(_norm(s.get("first_name")) + "|" + _norm(s.get("last_name")), rec)
     cfg = config()
     try:
-        for c in r.values("/v1/admissions/candidates", {"school_year": cfg["enter_year"]}):
+        # Candidates' host IDs are on their user records (the admissions list doesn't have them).
+        for uid, s in bb.role_people(r, cfg.get("current_role") or "candidate").items():
+            rec = {"bb_id": str(uid), "host_id": s.get("host_id", ""), "name": s.get("name", "")}
+            if rec["host_id"]:
+                by_id.setdefault(rec["host_id"], rec)
+            by_name.setdefault(_norm(s.get("first_name")) + "|" + _norm(s.get("last_name")), rec)
+    except Exception as e:  # noqa: BLE001 - the admissions list below still finds them by name
+        current_app.logger.info("admits: couldn't read the candidate role's users: %s", e)
+    try:
+        candidates = []
+        for label in dict.fromkeys([cfg["enter_year"], cfg["current_year"]]):
+            candidates += r.values("/v1/admissions/candidates", {"school_year": label})
+        for c in candidates:
             user = c.get("user") if isinstance(c.get("user"), dict) else c
-            rec = {"bb_id": str(user.get("id") or c.get("user_id") or ""), "host_id": str(user.get("host_id") or c.get("host_id") or ""),
+            rec = {"bb_id": str(c.get("user_id") or (user.get("id") if user is not c else "") or ""), "host_id": str(user.get("host_id") or c.get("host_id") or ""),
                    "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()}
             if rec["host_id"]:
                 by_id.setdefault(rec["host_id"], rec)
@@ -304,7 +322,7 @@ def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict]) -> 
 
 
 def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: dict) -> dict[str, list[list[str]]]:
-    """The six import files' rows (headers first) for these applicants."""
+    """The import files' rows (headers first) for these applicants."""
     out = {k: [cols] for k, cols in FILES.items()}
     for a in applicants:
         hid = host_id(cfg, a)
@@ -318,17 +336,20 @@ def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: di
         if a.get("current_school_name"):
             out["schools"].append([hid, last, first, a["current_school_name"], cfg["current_year"]])
         n = 0
-        seen_adults = set()
+        adults: dict[tuple, str] = {}       # each parent once, with their Blackbaud ID
         for h in households.get(str(a.get("id")), []):
+            here = []
             for p in ("p1", "p2"):
                 if not (h.get(f"{p}_name_first") or h.get(f"{p}_name_last")):
                     continue
                 who = (_norm(h.get(f"{p}_name_first")), _norm(h.get(f"{p}_name_last")), (h.get(f"{p}_email") or "").lower())
-                if who in seen_adults:
+                if who in adults:
+                    here.append((adults[who], p))
                     continue
-                seen_adults.add(who)
                 n += 1
                 adult = cfg["parent_host_id"].replace("{host_id}", hid).replace("{n}", str(n))
+                adults[who] = adult
+                here.append((adult, p))
                 out["parents"].append([adult, h.get("address1") or "", h.get("city") or "", h.get("state") or "", h.get("zip") or "",
                                        h.get("phone_home") or "", h.get(f"{p}_name_first") or "", h.get(f"{p}_name_familiar") or "",
                                        h.get(f"{p}_name_last") or "", h.get(f"{p}_email") or "", h.get(f"{p}_phone_cell") or "",
@@ -336,6 +357,12 @@ def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: di
                 out["relationships"].append([hid, adult, last, first, h.get(f"{p}_name_first") or "", h.get(f"{p}_name_last") or "",
                                              cfg["adult_rel_type"], cfg["child_rel_type"],
                                              cfg["resides_with"] if h.get("is_primary") in (True, 1, "1", None) else ""])
+            if len(here) == 2 and cfg.get("spouse_rel_type") and here[0][0] != here[1][0]:
+                (one, p1), (two, p2) = here
+                pair = [one, two, h.get(f"{p1}_name_last") or "", h.get(f"{p1}_name_first") or "", h.get(f"{p2}_name_first") or "",
+                        h.get(f"{p2}_name_last") or "", cfg["spouse_rel_type"], cfg["spouse_rel_type"], "Y"]
+                if pair not in out["spouses"]:
+                    out["spouses"].append(pair)
     return out
 
 
@@ -381,6 +408,17 @@ def incoming_by_grade(label: str) -> dict[int, int] | None:
         if r.get("grade_n"):
             out[int(r["grade_n"])] = out.get(int(r["grade_n"]), 0) + 1
     return out
+
+
+def coming_in_blackbaud() -> set[str] | None:
+    """The Blackbaud user IDs of the students Ravenna says are coming and the last check found in Blackbaud, or
+    None if Ravenna isn't set up or hasn't been checked (Account changes then goes by Blackbaud's status)."""
+    if not key():
+        return None
+    last = _store().get(*LAST)
+    if not last:
+        return None
+    return {str(r["bb_id"]) for r in last.get("rows") or [] if r.get("status") == "in_blackbaud" and r.get("bb_id")}
 
 
 def checklists(rows: list[dict]) -> dict[str, dict]:
@@ -444,7 +482,7 @@ def _withdrawn(ravenna_ids: list[str], by: str) -> None:
 
 
 def files(which: str = "new", ravenna: Ravenna | None = None) -> dict[str, list[list[str]]]:
-    """The six files, read afresh from Ravenna (only the new students unless which == "all")."""
+    """The import files, read afresh from Ravenna (only the new students unless which == "all")."""
     cfg = config()
     last = _store().get(*LAST) or {}
     wanted = {r["ravenna_id"] for r in last.get("rows") or [] if which == "all" or r["status"] == "new"}
@@ -566,7 +604,7 @@ def api():
             save_key(str(body.get("api_key") or "").strip()[:200], _who())
         if any(k in body for k in ("host_id", "parent_host_id", "enter_year", "current_year", "level", "candidate_status",
                                    "current_role", "checklist", "decision", "adult_rel_type", "child_rel_type",
-                                   "resides_with", "date_format", "grade_labels")):
+                                   "resides_with", "spouse_rel_type", "date_format", "grade_labels")):
             save_config(body)
         if body.get("check"):
             check(_who())

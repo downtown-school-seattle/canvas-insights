@@ -26,18 +26,20 @@ admin opens the LTI developer key and saves it again.
      staff are made in JumpCloud, which makes their Google account; leavers
      are suspended in JumpCloud, which suspends Google too. The setup check
      tests the key.
-   - **New students before their first day:** from **Count enrolled new
-     students from** (08-01, August 1, unless you change it), students
-     Blackbaud's admissions lists as enrolled for the coming year count as
-     joining: they get their Google account, unit and class-year groups, and
-     appear on the door and sign-in lists, before Blackbaud makes them
-     students. **Blackbaud's status for enrolled** is the admissions status
-     your school uses (Enrolled, unless it's named differently). A family's
-     email in Blackbaud is never used as theirs: they get one from the email
-     pattern. Anyone who later leaves that status is treated like anyone who
-     leaves, after the grace days. Leave the date empty to wait until
-     Blackbaud makes them students. Reading admissions needs an admissions
-     role on Insights' Blackbaud account; the check says so if it can't.
+   - **New students before their first day:** from **Count new students
+     from** (08-01, August 1, unless you change it), next year's new
+     students count as joining while they're still candidates in Blackbaud:
+     they get their Google account, unit and class-year groups, and appear on
+     the door and sign-in lists. **Who counts:** by default, the students
+     Ravenna says are coming, once New students from Ravenna finds them in
+     Blackbaud (as candidates, by their Blackbaud ID); or, without Ravenna,
+     candidates with **Blackbaud's status for enrolled**. A family's email in
+     Blackbaud is never used as theirs: they get one from the email pattern.
+     Anyone who stops counting (withdrawn in Ravenna, say) is treated like
+     anyone who leaves, after the grace days. Leave the date empty to wait
+     until Blackbaud makes them students. Reading admissions needs an
+     admissions role on Insights' Blackbaud account; the check says so if it
+     can't.
 2. Choose **Check now**. The first check only notes who's in the school's
    records; from then on, people who join or leave show up.
 3. **Changes** lists what each account needs: **Ready**, **Waiting** (a
@@ -68,10 +70,13 @@ admin opens the LTI developer key and saves it again.
    (look before importing) and **Was coming, isn't now**.
 3. Under **Blackbaud import files**, choose who goes in them (**Not in
    Blackbaud yet**, or **Everyone enrolling** to remake them for everyone),
-   then **Next: Download and import, in order**. The six files are numbered
-   in the order Blackbaud needs them: candidates, parents, relationships,
-   roles, decisions, sending schools. Download each, or **Download all six**,
-   and import them in Blackbaud (Core → Import) in that order.
+   then **Next: Download and import, in order**. The files are numbered in
+   the order Blackbaud needs them: candidates, parents, relationships
+   (student and parent), spouses (two parents in one household), candidate
+   roles, decisions, sending schools. Download each, or **Download them
+   all**, and import them in Blackbaud (Core → Import) in that order. Spouses
+   has the same columns as Relationships, so the same import template works;
+   leave **Spouses' relationship** empty in Setup if you don't want them.
 4. **Joining checklists** (if you also handle Arrivals & exits): tick the
    students, then **Next: Their first day, then start**, give the first day
    and **Start N checklists**. Each opens in Arrivals & exits, with a step to

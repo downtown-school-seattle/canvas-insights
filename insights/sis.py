@@ -165,21 +165,21 @@ class BlackbaudProvider:
 
         return bb.students(self.r)
 
-    def incoming(self, year: str, status: str) -> list[dict]:
-        """Admissions candidates for a school year ("2027-28") whose status is `status` (say "Enrolled"):
-        [{"id", "email", "first_name", "last_name", "name", "grade"}]. Only names, email and the entering
-        grade are kept; the rest of the candidate record (504/IEP flags, family, decisions) is dropped here."""
-        want = status.strip().lower()
+    def incoming(self, year: str) -> list[dict]:
+        """Admissions candidates for a school year ("2027-28"): [{"id", "email", "first_name", "last_name", "name",
+        "grade", "status"}]. Only names, email, the entering grade and the admissions status are kept; the rest of
+        the candidate record (504/IEP flags, family, decisions) is dropped here."""
         out = []
         for c in self.r.values("/v1/admissions/candidates", {"school_year": self.year_label(year)}):
-            if str(c.get("current_status") or "").strip().lower() != want or not c.get("user_id"):
+            if not c.get("user_id"):
                 continue
             first = c.get("preferred_name") or c.get("nickname") or c.get("first_name") or ""
             m = re.search(r"\d+", str(c.get("entering_grade") or ""))
             out.append({"id": str(c["user_id"]), "email": str(c.get("email") or "").strip().lower(),
                         "first_name": first, "last_name": c.get("last_name") or "",
                         "name": f"{first} {c.get('last_name') or ''}".strip(),
-                        "grade": int(m.group()) if m and 1 <= int(m.group()) <= 12 else None})
+                        "grade": int(m.group()) if m and 1 <= int(m.group()) <= 12 else None,
+                        "status": str(c.get("current_status") or "").strip()})
         return out
 
     def staff(self, role_names: list[str]) -> list[dict]:
