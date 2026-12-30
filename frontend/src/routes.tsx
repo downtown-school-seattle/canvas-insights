@@ -37,6 +37,7 @@ const Expected = lazy(() => import("./pages/expected/Expected"));
 const Accounts = lazy(() => import("./pages/accounts/Accounts"));
 const Lifecycle = lazy(() => import("./pages/lifecycle/Lifecycle"));
 const Admits = lazy(() => import("./pages/admits/Admits"));
+const Advisory = lazy(() => import("./pages/advisory/Advisory"));
 const Retention = lazy(() => import("./pages/retention/Retention"));
 const AdminTools = lazy(() => import("./pages/admintools/AdminTools"));
 const History = lazy(() => import("./pages/history/History"));
@@ -77,6 +78,7 @@ export const routes: RouteObject[] = [
   { path: "accounts", element: wrap(<Accounts />) },
   { path: "lifecycle", element: wrap(<Lifecycle />) },
   { path: "admits", element: wrap(<Admits />) },
+  { path: "advisory", element: wrap(<Advisory />) },
   { path: "retention", element: wrap(<Retention />) },
   { path: "admin-tools", element: wrap(<AdminTools />) },
   { path: "history", element: wrap(<History />) },

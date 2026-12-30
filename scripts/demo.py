@@ -896,6 +896,75 @@ def demo_lifecycle():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/lifecycle")
 
 
+def _advisory_seed():
+    """Next year's advisories: about seventy returning students in grades 10 to 12 with their advisors, ten new
+    9th graders from Ravenna, and a few students with support plans."""
+    from datetime import date, datetime, timezone
+
+    from insights import admits, eap, planner
+    from insights import settings_store as ss
+
+    st = app.extensions["request_store"]
+    if st.get("app_meta", "advisory_demo"):
+        return
+    _admits_seed()
+    firsts = ["Ava", "Liam", "Noor", "Mateo", "Zoe", "Kai", "Lena", "Omar", "Iris", "Jude", "Maya", "Ezra", "Sana", "Theo", "Ruby",
+              "Leo", "Nia", "Felix", "Ada", "Milo", "Hana", "Owen", "Isla", "Ravi", "Cleo", "Arlo", "June", "Silas", "Tess", "Emil"]
+    lasts = ["Nguyen", "Okafor", "Lindqvist", "Garcia", "Haddad", "Kim", "Moreau", "Patel", "Reyes", "Sato", "Torres", "Walsh",
+             "Abebe", "Bauer", "Chen", "Dubois", "Ellis", "Fischer", "Gupta", "Hughes", "Ito", "Jensen", "Khan", "Lopez"]
+    advisors = ADVISORY_ADVISORS
+    today = date.today()
+    with app.test_request_context():
+        this = planner.year_of(today)
+        spring_next = this + 2                       # next school year's 12th graders graduate this spring
+        amap, sid, n = {}, 8000, 0
+        # Next year's grades 10, 11 and 12, two advisories each (this year's 9th, 10th and 11th).
+        for grade, pair in ((10, advisors[0:2]), (11, advisors[2:4]), (12, advisors[4:6])):
+            class_of = spring_next + 12 - grade
+            for i in range(23 if grade == 10 else 22):
+                name = f"{firsts[n % len(firsts)]} {lasts[(n * 7) % len(lasts)]}"
+                n += 1
+                sid += 1
+                # One current course with this school year's dates, in the shape the 4-year planner keeps.
+                st.put(planner.STUDENTS, str(sid), {"student_id": sid, "name": name, "email": f"s{sid}@example.org", "class_of": class_of,
+                                                    "history": [{"course_id": 9000 + grade, "code": "ADV", "name": "Advisory", "term": "Full year",
+                                                                 "start": f"{this}-08-25", "end": f"{this + 1}-06-15", "completed": False}]})
+                if not (grade == 11 and i == 21):      # one 11th grader has no advisor yet
+                    a = pair[0] if i % 2 == 0 else pair[1]
+                    amap[str(sid)] = [{"id": a[0], "name": a[1]}]
+        st.put(planner.META, "advisees", {"map": amap})
+        for k in (8003, 8030, 8031, 8050):
+            st.create(eap.CASES, {"student_id": k, "student_name": "", "status": "open", "created_at": datetime.now(timezone.utc).isoformat()})
+        last = st.get(*admits.LAST)
+        extra = [(201 + i, f"{firsts[(i * 5 + 3) % len(firsts)]} {lasts[(i * 3 + 11) % len(lasts)]}") for i in range(7)]
+        last["rows"] = last["rows"] + [{"ravenna_id": str(r), "name": nm, "grade_n": 9, "grade": "9th", "host_id": f"92{r}", "status": "new",
+                                        "blackbaud": "", "decided": "2027-02-19"} for r, nm in extra]
+        st.put(*admits.LAST, last)
+        st.put("app_meta", "advisory_demo", {"at": datetime.now(timezone.utc).isoformat()})
+
+
+ADVISORY_ADVISORS = [(9101, "Jordan Price"), (9102, "Sam Ortiz"), (9103, "Ines Park"), (9104, "Rowan Hale"), (9105, "Morgan Lee"),
+                     (9106, "Dana Whitfield"), (9107, "Chris Bell"), (9108, "Alex Romero")]
+
+
+@app.route("/demo/advisory")
+def demo_advisory():
+    from insights import settings_store as ss
+
+    _advisory_seed()
+    resp = _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/advisory")
+    # Signing in seeds the curriculum demo's advisors; the advisory demo's join them.
+    have = {p["id"]: p for p in ss.editors("advisors")}
+    ss.save_editors("advisors", list(have.values()) + [{"id": i, "name": n} for i, n in ADVISORY_ADVISORS if i not in have], "Demo")
+    # Started, so the tour and the quality check see the board (Start is one button before it).
+    from insights import advisory
+
+    label = advisory.years()[0]
+    if not advisory.plan(label)["groups"]:
+        advisory.start(label, "Avery Admin")
+    return resp
+
+
 @app.route("/demo/admits")
 def demo_admits():
     _admits_seed()

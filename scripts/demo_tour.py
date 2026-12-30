@@ -101,6 +101,9 @@ GROUPS = [
          "Who joins and leaves, from the school's records: Google accounts made, suspended after the grace days and kept in "
          "the right groups, emails written back to Blackbaud, and lists for door access and the sign-in app. Each kind of "
          "change can be left to the nightly accounts job, with limits.", True),
+        ("/demo/advisory", "Avery, an administrator", "Advisory planner",
+         "Next year's advisories, grade by grade: drag students between advisors, with each group's size, new students and "
+         "support plans, who would change advisor, pairs to keep apart, and the Blackbaud import file at the end.", True),
         ("/demo/admits", "Avery, an administrator", "New students from Ravenna",
          "Admitted students who are coming, compared with Blackbaud, and the six Blackbaud import files made for the new ones.", True),
         ("/demo/retention", "Avery, an administrator", "Data retention",
