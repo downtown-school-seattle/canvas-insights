@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Pull requests can keep chosen screenshots in the repository: a line in the description such as
+  `Screenshots: lifecycle, admits` has CI push the matching desktop and phone screenshots (at most 40)
+  to the branch `screenshots/pr-N`, for reviewers and sessions that can't download run artifacts. The
+  job runs none of the pull request's code and skips pull requests from forks. The demo tour and
+  quality check now include Docket's templates and starting one. *(Hudson)*
 - Docket: a task can count toward a goal. Open it and pick one or more goals under **Goals**; anyone who
   can change the task can, and people from outside school never see goals. A goal's progress now counts
   its projects' tasks and its linked tasks, each task once, and its page lists the linked tasks (one

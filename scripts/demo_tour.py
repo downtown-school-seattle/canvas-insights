@@ -124,6 +124,11 @@ GROUPS = [
         ("/demo/docket", "Taylor, a teacher", "Docket",
          "Team tasks for faculty and staff: your tasks, and each team's projects as a list, board, calendar, timeline or "
          "dashboard. Kept apart from student records, and never shown to students.", True),
+        ("/demo/docket-templates", "Taylor, a teacher", "Docket templates",
+         "Work the school does every year, ready to start as a project: safety drills, the Blackbaud rollover, vendors, "
+         "devices, the network, accounts, and staff joining or leaving.", False),
+        ("/demo/docket-template", "Taylor, a teacher", "Starting a template",
+         "Where the project goes, the school year, who holds each role, and every task with its date, before anything is made.", False),
         ("/demo/course-setup", "Avery, an administrator", "Course setup",
          "The school's checklist for getting a course ready: teachers see it as Setup in each course's Insights, "
          "Insights checks what it can in Canvas, and you follow every course and remind teachers.", True),
