@@ -4,13 +4,15 @@
 // insights/lifecycle.py for what's checked and the guardrails.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Button, ButtonLink, Check, Empty, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Switch, Tag, TextInput, plural } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
+import { FieldGroup, Full } from "../../ui/fieldgroup";
+import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./lifecycle.css";
@@ -28,6 +30,7 @@ export default function Lifecycle() {
   const [show, setShow] = useState<string>("ready");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [passwords, setPasswords] = useState<[string, string][]>([]);
+  const [, go] = useStep("make");
   useEffect(() => { document.title = `Account changes · ${appName()}`; remember("Account changes"); }, []);
   const plan = q.data?.plan;
   const changes: any[] = useMemo(() => (plan?.actions || []).filter((a: any) => !["door", "signin"].includes(a.system)), [plan]);
@@ -55,9 +58,14 @@ export default function Lifecycle() {
       toast(failed.length ? `${plural(o.done, "change")} made; ${failed.length} didn't go through: ${failed[0].message}` : `${plural(o.done, "change")} made.`,
         failed.length ? { kind: "error" } : {});
       setPicked(new Set());
+      go(null);
     } catch (e) { toast((e as Error).message, { kind: "error" }); }
     finally { setBusy(""); }
   };
+  // What the review step lists: each kind of change, with how many.
+  const summary = Object.entries(chosen.reduce((m: Record<string, number>, a) => {
+    const k = `${d.verbs[a.verb]} in ${d.systems[a.system]}`; m[k] = (m[k] || 0) + 1; return m;
+  }, {}));
   const signIn = async () => {
     try { const o = await api<any>("/api/blackbaud/link", { purpose: "me" }); window.open(o.url, "_blank", "noopener"); }
     catch (e) { toast((e as Error).message, { kind: "error" }); }
@@ -84,24 +92,32 @@ export default function Lifecycle() {
           <Button size="small" onClick={() => setPasswords([])}>Done</Button>
         </Sheet> : null}
 
-        {plan ? <Sheet flush title="Changes">
-          {needsBlackbaud ? <Notice tone="warn">Writing emails to Blackbaud uses your own Blackbaud sign-in. <Button size="small" onClick={signIn}>Sign in to Blackbaud</Button></Notice> : null}
-          {changes.length ? <DataTable id="lc" rows={shown} rowKey={(a: any) => a.id} findText={(a: any) => `${a.name} ${a.email} ${a.target}`} findLabel="Find a person"
-            noun={["change", "changes"]} empty="Nothing here."
-            pick={{ has: (a: any) => picked.has(a.id), label: (a: any) => `${d.verbs[a.verb]}: ${a.name || a.email}`,
-              disabled: (a: any) => a.status !== "ready" || a.verb === "needs_email",
-              set: (rows: any[], on: boolean) => setPicked((p) => { const n = new Set(p); rows.forEach((a) => (on && a.status === "ready" ? n.add(a.id) : n.delete(a.id))); return n; }) }}
-            tools={<div className="lc-tools">
-              <Segmented label="Show" small value={show} onChange={setShow} options={[["ready", "Ready"], ["waiting", "Waiting"], ["held", "Held"], ["done", "Done"], ["all", "All"]]} />
-              <Button variant="primary" disabled={!chosen.length} busy={busy === "apply"} onClick={make}>{chosen.length ? `Make ${plural(chosen.length, "change")}` : "Tick changes to make"}</Button>
-            </div>}
-            columns={[
-              { key: "name", label: "Person", rowHeader: true, sort: (a: any) => a.name, render: (a: any) => <><Hl>{a.name || a.email}</Hl>{a.kind ? <span className="u-fine"> {a.kind}{a.year ? ` ${a.year}` : ""}</span> : null}</> },
-              { key: "email", label: "Account", sort: (a: any) => a.email, render: (a: any) => <span className="u-small"><Hl>{a.email}</Hl></span> },
-              { key: "what", label: "Change", sort: (a: any) => a.system + a.verb, render: (a: any) => <><strong>{d.verbs[a.verb]}</strong><span className="u-small"> {d.systems[a.system]}{a.target && a.system !== "jumpcloud" ? `: ${a.target}` : ""}</span></> },
-              { key: "status", label: "When", sort: (a: any) => a.due || "", render: (a: any) => <><Tag tone={TONE[a.status]}>{STATE[a.status]}</Tag>{a.status === "waiting" ? <span className="u-fine"> from {day(a.due)}</span> : a.status === "held" ? <span className="u-fine"> until {day(a.held_until)}</span> : a.done?.auto ? <span className="u-fine"> by the job</span> : null}</> },
-              { key: "why", label: "Why", render: (a: any) => <span className="u-small">{a.why}{a.auto && d.config.automatic[a.auto] ? <Tag tone="ink">automatic</Tag> : null}</span> },
-            ]} /> : <Empty title="Nothing to change">Every account matches the school's records.</Empty>}
+        {plan ? <Sheet title="Changes">
+          {changes.length ? <Steps id="make" label="Make account changes"
+            steps={[
+              { key: "pick", title: "Choose the changes", ready: chosen.length ? true : "Tick at least one change that's ready.", body:
+                <DataTable id="lc" rows={shown} rowKey={(a: any) => a.id} findText={(a: any) => `${a.name} ${a.email} ${a.target}`} findLabel="Find a person"
+                  noun={["change", "changes"]} empty="Nothing here."
+                  pick={{ has: (a: any) => picked.has(a.id), label: (a: any) => `${d.verbs[a.verb]}: ${a.name || a.email}`,
+                    disabled: (a: any) => a.status !== "ready" || a.verb === "needs_email",
+                    set: (rows: any[], on: boolean) => setPicked((p) => { const n = new Set(p); rows.forEach((a) => (on && a.status === "ready" ? n.add(a.id) : n.delete(a.id))); return n; }) }}
+                  tools={<Segmented label="Show" small value={show} onChange={setShow} options={[["ready", "Ready"], ["waiting", "Waiting"], ["held", "Held"], ["done", "Done"], ["all", "All"]]} />}
+                  columns={[
+                    { key: "name", label: "Person", rowHeader: true, sort: (a: any) => a.name, render: (a: any) => <><Hl>{a.name || a.email}</Hl>{a.kind ? <span className="u-fine"> {a.kind}{a.year ? ` ${a.year}` : ""}</span> : null}</> },
+                    { key: "email", label: "Account", sort: (a: any) => a.email, render: (a: any) => <span className="u-small"><Hl>{a.email}</Hl></span> },
+                    { key: "what", label: "Change", sort: (a: any) => a.system + a.verb, render: (a: any) => <><strong>{d.verbs[a.verb]}</strong><span className="u-small"> {d.systems[a.system]}{a.target && a.system !== "jumpcloud" ? `: ${a.target}` : ""}</span></> },
+                    { key: "status", label: "When", sort: (a: any) => a.due || "", render: (a: any) => <><Tag tone={TONE[a.status]}>{STATE[a.status]}</Tag>{a.status === "waiting" ? <span className="u-fine"> from {day(a.due)}</span> : a.status === "held" ? <span className="u-fine"> until {day(a.held_until)}</span> : a.done?.auto ? <span className="u-fine"> by the job</span> : null}</> },
+                    { key: "why", label: "Why", render: (a: any) => <span className="u-small">{a.why}{a.auto && d.config.automatic[a.auto] ? <Tag tone="ink">automatic</Tag> : null}</span> },
+                  ]} /> },
+              { key: "check", title: "Check, then make them", body: <div className="u-stack">
+                {needsBlackbaud ? <Notice tone="warn">Writing emails to Blackbaud uses your own Blackbaud sign-in. <Button size="small" onClick={signIn}>Sign in to Blackbaud</Button></Notice> : null}
+                <Review items={summary.map(([what, n]) => [what, n] as [string, number])}
+                  note="Google changes go through the Workspace admin named in Setup; Blackbaud emails through your own Blackbaud sign-in. Each is listed in Changes in Canvas & Blackbaud. A new account's first password is shown here once. A suspended Google account can be restored in Google's Admin console." />
+                <p className="u-small">{[...new Set(chosen.map((a) => a.name || a.email))].join(", ")}</p>
+              </div> },
+            ]}
+            finish={<Button variant="primary" disabled={!chosen.length || needsBlackbaud} busy={busy === "apply" && "Making them…"} onClick={make}>Make {plural(chosen.length, "change")}</Button>} />
+            : <Empty title="Nothing to change">Every account matches the school's records.</Empty>}
         </Sheet> : null}
 
         {plan ? <Lists d={d} onDone={set} /> : null}
@@ -193,45 +209,44 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
     <Labelled label={label} hint={hint}>{(id) => <TextInput id={id} value={f[k] || ""} onChange={up(k)} placeholder={placeholder} spellCheck={false} />}</Labelled>;
   return (
     <Sheet title="Setup" tone="setup" hint="How the school's accounts are named and organized, and what Insights may do by itself. Nothing happens automatically until it's switched on here, and then only in the accounts job (docs/SETUP.md).">
-      <Group title="Google Workspace" first>
-        <div className="lc-full"><Switch checked={!!f.google_on} onChange={up("google_on")} label="Google Workspace accounts" /></div>
+      <FieldGroup title="Google Workspace">
+        <Full><Switch checked={!!f.google_on} onChange={up("google_on")} label="Google Workspace accounts" /></Full>
         {text("google_admin", "Workspace admin to act as", "The same admin as the accounts check, unless you name another.", "it@yourschool.org")}
         {text("domain", "Domain", undefined, "yourschool.org")}
-      </Group>
-      <Group title="Names for new accounts">
+      </FieldGroup>
+      <FieldGroup title="Names for new accounts">
         {text("student_email", "Students' email pattern", "{first}, {last}, {f}, {l}, {year} (class year), {yy}, {domain}. Used only for students Blackbaud has no email for.")}
         {text("staff_email", "Staff email pattern")}
-        <div className="lc-full lc-checks">
+        <Full className="lc-checks">
           <Check checked={!!f.create_students} onChange={up("create_students")}>Make students' Google accounts</Check>
           <Check checked={!!f.create_staff} onChange={up("create_staff")}>Make staff's Google accounts (off if JumpCloud makes them)</Check>
-        </div>
-      </Group>
-      <Group title="Where accounts live">
+        </Full>
+      </FieldGroup>
+      <FieldGroup title="Where accounts live">
         {text("student_unit", "Students' unit", "{year} is the class year.", "/Students/{year}")}
         {text("staff_unit", "Staff's unit", undefined, "/Staff")}
         {text("former_unit", "Move leavers to (optional)", undefined, "/Former")}
         {text("managed_units", "Units Insights may suspend or move in", "Accounts anywhere else are never touched.", "/Students, /Staff")}
-      </Group>
-      <Group title="Groups">
+      </FieldGroup>
+      <FieldGroup title="Groups">
         {text("student_groups", "Every student's groups", undefined, "students@yourschool.org")}
         {text("class_groups", "Class-year group pattern", undefined, "class-of-{year}@yourschool.org")}
         {text("staff_groups", "Every staff member's groups", undefined, "staff@yourschool.org")}
-      </Group>
-      <Group title="People who leave">
+      </FieldGroup>
+      <FieldGroup title="People who leave">
         <Labelled label="Grace days before suspending: students">{(id) => <NumberInput id={id} min={0} max={365} value={f.grace_student} onChange={up("grace_student")} />}</Labelled>
         <Labelled label="Grace days before suspending: staff">{(id) => <NumberInput id={id} min={0} max={365} value={f.grace_staff} onChange={up("grace_staff")} />}</Labelled>
-        <div className="lc-full">{text("never", "Never touch", "Shared and service accounts, and anyone else Insights should leave alone.", "office@yourschool.org, forms@yourschool.org")}</div>
-      </Group>
-      <Group title="JumpCloud">
-        <div className="lc-full"><Switch checked={!!f.jumpcloud_on} onChange={up("jumpcloud_on")} label="Staff accounts start in JumpCloud" /></div>
+        <Full>{text("never", "Never touch", "Shared and service accounts, and anyone else Insights should leave alone.", "office@yourschool.org, forms@yourschool.org")}</Full>
+      </FieldGroup>
+      <FieldGroup title="JumpCloud">
+        <Full><Switch checked={!!f.jumpcloud_on} onChange={up("jumpcloud_on")} label="Staff accounts start in JumpCloud" /></Full>
         <Labelled label={`JumpCloud API key${d.jumpcloud_key ? " (saved; paste to replace)" : ""}`}>{(id) => <TextInput id={id} type="password" value={f.jumpcloud_key} onChange={up("jumpcloud_key")} autoComplete="off" />}</Labelled>
         {text("jumpcloud_groups", "JumpCloud groups for new staff (IDs)")}
-      </Group>
-      <h3 className="lc-h3">Done automatically by the accounts job</h3>
-      <div className="lc-auto">
+      </FieldGroup>
+      <FieldGroup title="Done automatically by the accounts job">
         {Object.entries(d.auto).map(([k, label]) => <Check key={k} checked={!!f.automatic?.[k]} onChange={(v) => setF((x: any) => ({ ...x, automatic: { ...x.automatic, [k]: v } }))}>{label as string}</Check>)}
-        <Labelled label="Most accounts suspended automatically in one night" hint="More than this waits for a person. Nothing is done automatically if the school's records suddenly list far fewer people.">{(id) => <NumberInput id={id} min={0} max={200} value={f.max_auto_suspend} onChange={up("max_auto_suspend")} />}</Labelled>
-      </div>
+        <Full><Labelled label="Most accounts suspended automatically in one night" hint="More than this waits for a person. Nothing is done automatically if the school's records suddenly list far fewer people.">{(id) => <NumberInput id={id} min={0} max={200} value={f.max_auto_suspend} onChange={up("max_auto_suspend")} />}</Labelled></Full>
+      </FieldGroup>
       <details className="lc-how"><summary>Setting up Google</summary>
         <ol>
           <li>In the Google Admin console: Security → Access and data control → API controls → <strong>Manage domain-wide delegation</strong>, then edit Insights' entry (the one the accounts check uses).</li>
@@ -244,12 +259,3 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
   );
 }
 
-/** One titled part of the Setup form: its fields in columns that start level with each other. */
-function Group({ title, first, children }: { title: string; first?: boolean; children: ReactNode }) {
-  return (
-    <section className="lc-group">
-      <h3 className={first ? "lc-h3 lc-first" : "lc-h3"}>{title}</h3>
-      <div className="lc-setup">{children}</div>
-    </section>
-  );
-}

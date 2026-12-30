@@ -3,3 +3,6 @@
 .at-card p { margin: 0; }
 .at-title { font-weight: 600; font-size: var(--fs-md); color: var(--ink-strong); }
 .at-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: var(--fs-sm); }
+.at-also { margin: 22px 0 10px; padding-top: 16px; border-top: 1px solid var(--rule); font: 600 var(--fs-md)/1.3 var(--sans); color: var(--graphite-soft); }
+.at-links > li { display: flex; flex-direction: column; gap: 4px; padding: 0 14px; }
+.at-links p { margin: 0; color: var(--graphite-soft); }

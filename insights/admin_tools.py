@@ -102,7 +102,14 @@ def _admits() -> dict:
         bits.append(f"{c['withdrew']} withdrew")
     if not bits:
         return {**out, "tone": "ok", "status": "Everyone is in Blackbaud.", "at": last.get("at", "")}
-    return {**out, "tone": "todo", "status": "; ".join(bits).capitalize() + ".", "at": last.get("at", "")}
+    return {**out, "tone": "todo", "status": _sentence(bits), "at": last.get("at", "")}
+
+
+def _sentence(bits: list[str]) -> str:
+    """Parts joined into one sentence. Only the first letter is raised: str.capitalize() would turn
+    "Blackbaud" into "blackbaud"."""
+    text = "; ".join(bits)
+    return text[:1].upper() + text[1:] + "."
 
 
 def _retention() -> dict:
@@ -121,7 +128,7 @@ def _retention() -> dict:
         bits.append(_plural(c["review"], "part") + " to review")
     if not bits:
         return {**out, "tone": "ok", "status": "Everything is within the policy.", "at": last.get("at", "")}
-    return {**out, "tone": "todo" if c.get("act") else "ok", "status": "; ".join(bits).capitalize() + ".", "at": last.get("at", "")}
+    return {**out, "tone": "todo" if c.get("act") else "ok", "status": _sentence(bits), "at": last.get("at", "")}
 
 
 def _links() -> list[dict]:

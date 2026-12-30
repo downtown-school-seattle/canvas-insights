@@ -9,12 +9,23 @@ import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Button, ButtonLink, Empty, Figure, Figures, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
+import { FieldGroup } from "../../ui/fieldgroup";
+import { Review, Steps } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./admits.css";
 
 const KEY = ["/api/admits"];
 const when = (s: string) => new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// What each Blackbaud import file holds, in the order Blackbaud needs them (insights/admits.py FILES).
+const HOLDS: Record<string, string> = {
+  candidates: "Each student: Blackbaud ID, name, gender, birthday.",
+  parents: "Each parent: name, address, phones, email, work.",
+  relationships: "Who is whose parent, and who the student lives with.",
+  roles: "The year, level and grade they enroll in, and the checklist.",
+  decisions: "The school's decision and its date.",
+  schools: "The school each student comes from.",
+};
 const TONE: Record<string, "mark" | "green" | "amber" | "red"> = { new: "mark", in_blackbaud: "green", check: "amber", withdrew: "red" };
 
 export default function Admits() {
@@ -57,12 +68,23 @@ export default function Admits() {
             ]} />
         </Sheet> : last ? <Empty title="No one enrolling yet">Ravenna lists no students who are enrolling.</Empty> : null}
         {last ? <Sheet title="Blackbaud import files"
-          hint="Import these in Blackbaud (Core → Import), in order: candidates and parents first, then relationships, roles, decisions and sending schools. They're made from Ravenna when you download them and never kept.">
-          <div className="ad-files">
-            <Segmented label="Students" small value={which} onChange={setWhich} options={[["new", `New (${last.counts.new || 0})`], ["all", "Everyone enrolling"]]} />
-            <ButtonLink variant="primary" href={`/api/admits/files/all${qs}`}>Download all six</ButtonLink>
-            {Object.entries(d.files).map(([k, label]) => <ButtonLink key={k} size="small" href={`/api/admits/files/${k}${qs}`}>{label as string}</ButtonLink>)}
-          </div>
+          hint="Made from Ravenna when you download them and never kept. Import them in Blackbaud (Core → Import) in the order listed: each one needs the ones before it.">
+          <Steps id="import" label="Make Blackbaud import files"
+            steps={[
+              { key: "who", title: "Who goes in the files", body: <div className="u-stack">
+                <Segmented label="Students" value={which} onChange={setWhich} options={[["new", `Not in Blackbaud yet (${last.counts.new || 0})`], ["all", "Everyone enrolling"]]} />
+                <p className="u-small">{(which === "all" ? rows.filter((r) => r.status !== "withdrew") : rows.filter((r) => r.status === "new")).map((r) => r.name).join(", ") || "No one."}</p>
+              </div> },
+              { key: "files", title: "Download and import, in order", body: <div className="u-stack">
+                <ol className="ad-files">{Object.entries(d.files).map(([k, label]) => <li key={k}><div className="ad-file">
+                  <span><strong>{label as string}</strong><span className="u-small u-muted u-line">{HOLDS[k] || ""}</span></span>
+                  <ButtonLink size="small" href={`/api/admits/files/${k}${qs}`}>Download</ButtonLink>
+                </div></li>)}</ol>
+                <Review items={[[which === "all" ? "Everyone enrolling" : "Students not in Blackbaud yet", which === "all" ? rows.filter((r) => r.status !== "withdrew").length : last.counts.new || 0]]}
+                  note="Check each file in Blackbaud's import preview before you accept it." />
+              </div> },
+            ]}
+            finish={<ButtonLink variant="primary" href={`/api/admits/files/all${qs}`}>Download all six</ButtonLink>} />
         </Sheet> : null}
         <Setup d={d} onSaved={(o) => qc.setQueryData(KEY, o)} />
       </div>
@@ -86,23 +108,31 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
     <Labelled label={label} hint={hint}>{(id) => <TextInput id={id} value={f[k] || ""} onChange={up(k)} spellCheck={false} />}</Labelled>;
   return (
     <Sheet title="Setup" tone="setup" hint="What goes in Blackbaud's columns. Match what your past imports used.">
-      <div className="ad-setup">
+      <FieldGroup title="Ravenna">
         {d.admin ? <Labelled label={`Ravenna API key${d.connected ? " (saved; paste to replace)" : ""}`} hint="In Ravenna: Setup → API tokens.">{(id) => <TextInput id={id} type="password" value={f.api_key} onChange={up("api_key")} autoComplete="off" />}</Labelled> : null}
-        {text("host_id", "Student's Blackbaud ID", "{student_id} (Ravenna's student ID) or {applicant_id}.")}
-        {text("parent_host_id", "Parent's Blackbaud ID", "{host_id} (the student's) and {n} (1, 2...).")}
         {text("enter_year", "Year they enroll for", "As Blackbaud labels it, like 2027 - 2028.")}
         {text("current_year", "This school year (for sending schools)")}
+      </FieldGroup>
+      <FieldGroup title="Blackbaud IDs">
+        {text("host_id", "Student's Blackbaud ID", "{student_id} (Ravenna's student ID) or {applicant_id}.")}
+        {text("parent_host_id", "Parent's Blackbaud ID", "{host_id} (the student's) and {n} (1, 2...).")}
+      </FieldGroup>
+      <FieldGroup title="Enrollment">
         {text("level", "Level")}
         {text("checklist", "Checklist")}
         {text("candidate_status", "Candidate status")}
         {text("current_role", "Current role")}
         {text("decision", "Decision")}
+      </FieldGroup>
+      <FieldGroup title="Families">
         {text("adult_rel_type", "Parent's relationship")}
         {text("child_rel_type", "Student's relationship")}
         {text("resides_with", "Resides with")}
+      </FieldGroup>
+      <FieldGroup title="How Blackbaud writes them">
         <Labelled label="Grades">{(id) => <Select id={id} value={f.grade_labels} onChange={up("grade_labels")} options={[["ordinal", "9th"], ["number", "9"], ["grade", "Grade 9"]]} />}</Labelled>
         <Labelled label="Dates">{(id) => <Select id={id} value={f.date_format} onChange={up("date_format")} options={[["MM/DD/YYYY", "02/19/2027"], ["YYYY-MM-DD", "2027-02-19"]]} />}</Labelled>
-      </div>
+      </FieldGroup>
       <p><Button busy={busy} onClick={save}>Save</Button></p>
     </Sheet>
   );

@@ -9,6 +9,7 @@ import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Button, Check, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Sheet, Switch, Tag, TextInput, plural } from "../../ui/basics";
+import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./retention.css";
@@ -38,6 +39,9 @@ export default function Retention() {
     finally { setBusy(""); }
   };
   const findings: any[] = (last?.findings || []).filter((f: any) => !f.rule.startsWith("review:"));
+  const actsOn = (f: any) => (f.items || []).length && ((f.rule === "former_accounts" && f.level === "act") || f.rule === "dormant");
+  const lists = findings.filter(actsOn);
+  const others = findings.filter((f) => !actsOn(f));
   const reviews: any[] = (last?.findings || []).filter((f: any) => f.rule.startsWith("review:"));
   return (
     <div className="rt-page">
@@ -48,7 +52,17 @@ export default function Retention() {
           {(last.problems || []).map((p: string) => <Notice key={p} tone="warn">{p}</Notice>)}
           <Figures>{Object.entries(LEVEL).filter(([k]) => k !== "setup").map(([k, [, label]]) => <Figure key={k} value={last.counts[k] || 0} label={label} hot={k === "act" && !!last.counts[k]} />)}</Figures>
         </Sheet> : <Notice>Check to see where the school's accounts and Insights' own records stand against the policy.</Notice>}
-        {findings.map((f, i) => <Finding key={`${f.rule}${i}`} f={f} d={d} busy={busy} post={post} />)}
+        {lists.map((f, i) => <Finding key={`${f.rule}${i}`} f={f} d={d} busy={busy} post={post} />)}
+        {others.length ? <Sheet title="Other records" hint="Parts of the policy with nothing to tick here: where each stands, and where to fix it.">
+          <ul className="rt-others">{others.map((f, i) => <li key={`${f.rule}${i}`}>
+            <Tag tone={LEVEL[f.level][0]}>{LEVEL[f.level][1]}</Tag>
+            <span><strong>{d.rules[f.rule]?.title || f.rule}</strong><span className="u-small u-muted u-line">{f.text}</span></span>
+            <span className="rt-do">
+              {f.rule === "history" && f.count ? <Button size="small" busy={busy === "trim"} onClick={() => post("/api/retention/act", { action: "trim_history" }, "trim", "Deleted.")}>Delete {plural(f.count, "old entry", "old entries")}</Button> : null}
+              {f.href ? <Link to={f.href}>{f.href.startsWith("/settings") ? "Open it in Settings" : "Open Account changes"}</Link> : null}
+            </span>
+          </li>)}</ul>
+        </Sheet> : null}
         {reviews.length ? <Sheet title="Each year, by hand" hint="What Insights can't see. Tick each one once you've reviewed it this year.">
           <ul className="rt-reviews">{reviews.map((f) => { const k = f.rule.slice(7); return <li key={k}>
             <Tag tone={LEVEL[f.level][0]}>{LEVEL[f.level][1]}</Tag><span>{d.reviews[k]}</span><span className="u-fine">{f.text}</span>
@@ -95,35 +109,53 @@ function Finding({ f, d, busy, post }: { f: any; d: any; busy: string; post: (p:
   const [confirm, setConfirm] = useState("");
   const [noFiles, setNoFiles] = useState(false);
   const [to, setTo] = useState(d.config.drive_to || "");
+  const [, go] = useStep("leavers");
   const title = d.rules[f.rule]?.title || "Accounts";
   const items: any[] = f.items || [];
   const emails = [...picked];
-  const canAct = f.rule === "former_accounts" && f.level === "act";
-  const canSuspend = f.rule === "dormant" && items.length;
+  const chosen = items.filter((i) => picked.has(i.email));
+  const waiting = chosen.filter((i) => !i.transfer);
+  const leavers = f.rule === "former_accounts";
+  const table = (
+    <DataTable id={`rt-${f.rule}`} rows={items} rowKey={(i: any) => i.email} findText={(i: any) => `${i.name} ${i.email}`} findLabel="Find an account" noun={["account", "accounts"]}
+      pick={{ has: (i: any) => picked.has(i.email), label: (i: any) => i.email,
+        set: (rows: any[], on: boolean) => setPicked((p) => { const n = new Set(p); rows.forEach((i) => (on ? n.add(i.email) : n.delete(i.email))); return n; }) }}
+      columns={[
+        { key: "name", label: "Account", rowHeader: true, sort: (i: any) => i.email, render: (i: any) => <><Hl>{i.name || i.email}</Hl> <span className="u-fine">{i.email}</span></> },
+        { key: "days", label: "Days", num: true, sort: (i: any) => i.days, render: (i: any) => <span title={i.how}>{i.days}</span> },
+        { key: "how", label: "Counted from", render: (i: any) => <span className="u-small">{i.how}</span> },
+        ...(leavers ? [{ key: "transfer", label: "Drive files", render: (i: any) => i.transfer ? <Tag tone="green">Handed on</Tag> : <span className="u-fine">Not yet</span> }] : []),
+      ]} />
+  );
+  const remove = async () => {
+    const o = await post("/api/retention/act", { action: "delete", emails, confirm, without_transfer: noFiles }, "delete", "Deleted.");
+    if (o) { setPicked(new Set()); setConfirm(""); setNoFiles(false); go(null); }
+  };
   return (
     <Sheet title={<span className="rt-h"><Tag tone={LEVEL[f.level][0]}>{LEVEL[f.level][1]}</Tag> {title}</span>} hint={f.text}>
-      {f.href ? <p><Link to={f.href}>{f.href.startsWith("/settings") ? "Open it in Settings" : "Open Account changes"}</Link></p> : null}
-      {f.rule === "history" && f.count ? <Button busy={busy === "trim"} onClick={() => post("/api/retention/act", { action: "trim_history" }, "trim", "Deleted.")}>Delete {plural(f.count, "old entry", "old entries")}</Button> : null}
-      {items.length && (canAct || canSuspend) ? <>
-        <DataTable id={`rt-${f.rule}`} rows={items} rowKey={(i: any) => i.email} findText={(i: any) => `${i.name} ${i.email}`} findLabel="Find an account" noun={["account", "accounts"]}
-          pick={{ has: (i: any) => picked.has(i.email), label: (i: any) => i.email,
-            set: (rows: any[], on: boolean) => setPicked((p) => { const n = new Set(p); rows.forEach((i) => (on ? n.add(i.email) : n.delete(i.email))); return n; }) }}
-          columns={[
-            { key: "name", label: "Account", rowHeader: true, sort: (i: any) => i.email, render: (i: any) => <><Hl>{i.name || i.email}</Hl> <span className="u-fine">{i.email}</span></> },
-            { key: "days", label: "Days", num: true, sort: (i: any) => i.days, render: (i: any) => <span title={i.how}>{i.days}</span> },
-            { key: "how", label: "Counted from", render: (i: any) => <span className="u-small">{i.how}</span> },
-            ...(canAct ? [{ key: "transfer", label: "Drive files", render: (i: any) => i.transfer ? <Tag tone="green">Handed on</Tag> : <span className="u-fine">Not yet</span> }] : []),
-          ]} />
-        {canAct ? <div className="rt-act">
-          <Labelled label="Hand their Drive files to">{(id) => <TextInput id={id} type="email" value={to} onChange={setTo} spellCheck={false} />}</Labelled>
-          <Button disabled={!emails.length || !to} busy={busy === "transfer"} onClick={() => post("/api/retention/act", { action: "transfer", emails, to }, "transfer", "Started. Google may take a while to finish.")}>Hand on files ({emails.length})</Button>
-          <Check checked={noFiles} onChange={setNoFiles}>None of their files need handing on</Check>
-          <Labelled label={`Type ${emails.length || "the number"} to delete`} hint="Google can restore a deleted account for 20 days.">{(id) => <TextInput id={id} value={confirm} onChange={setConfirm} inputMode="numeric" />}</Labelled>
-          <Button variant="danger" disabled={!emails.length || confirm !== String(emails.length)} busy={busy === "delete"}
-            onClick={async () => { const o = await post("/api/retention/act", { action: "delete", emails, confirm, without_transfer: noFiles }, "delete", "Deleted."); if (o) { setPicked(new Set()); setConfirm(""); } }}>Delete {plural(emails.length, "account")}</Button>
-        </div> : null}
-        {canSuspend ? <p><Button disabled={!emails.length} busy={busy === "suspend"} onClick={() => post("/api/retention/act", { action: "suspend", emails }, "suspend", "Suspended.")}>Suspend {plural(emails.length, "account")}</Button></p> : null}
-      </> : null}
+      {leavers ? <Steps id="leavers" label="Delete the accounts of people who've left"
+        steps={[
+          { key: "pick", title: "Choose the accounts", ready: picked.size ? true : "Tick at least one account.", body: table },
+          { key: "files", title: "Hand on their Drive files", ready: !waiting.length || noFiles ? true : "Hand on their files, or tick that none need it.", body: <div className="u-stack">
+            <p className="u-small">{waiting.length ? `${plural(waiting.length, "account")} still ${waiting.length === 1 ? "has its" : "have their"} Drive files: ${waiting.map((i) => i.email).join(", ")}.` : "Every chosen account's files have been handed on."}</p>
+            <div className="rt-act">
+              <Labelled label="Hand their Drive files to">{(id) => <TextInput id={id} type="email" value={to} onChange={setTo} spellCheck={false} />}</Labelled>
+              <Button disabled={!waiting.length || !to} busy={busy === "transfer"} onClick={() => post("/api/retention/act", { action: "transfer", emails: waiting.map((i) => i.email), to }, "transfer", "Started. Google may take a while to finish.")}>Hand on files ({waiting.length})</Button>
+            </div>
+            <Check checked={noFiles} onChange={setNoFiles}>None of their files need handing on</Check>
+          </div> },
+          { key: "delete", title: "Delete for good", body: <div className="u-stack">
+            <Review items={[["Accounts to delete", chosen.length], ["Drive files handed on", chosen.length - waiting.length], ...(waiting.length ? [["Deleted with their files", waiting.length] as [string, number]] : [])]}
+              note="Google can restore a deleted account for 20 days. After that its email and files are gone." />
+            <p className="u-small">{chosen.map((i) => i.email).join(", ")}</p>
+            <div className="rt-confirm"><Labelled label={`Type ${chosen.length} to delete`}>{(id) => <TextInput id={id} value={confirm} onChange={setConfirm} inputMode="numeric" />}</Labelled></div>
+          </div> },
+        ]}
+        finish={<Button variant="danger" disabled={!chosen.length || confirm !== String(chosen.length)} busy={busy === "delete" && "Deleting…"} onClick={remove}>Delete {plural(chosen.length, "account")}</Button>} />
+      : <>
+        {table}
+        <p><Button disabled={!emails.length} busy={busy === "suspend"} onClick={() => post("/api/retention/act", { action: "suspend", emails }, "suspend", "Suspended.")}>Suspend {plural(emails.length, "account")}</Button></p>
+      </>}
     </Sheet>
   );
 }

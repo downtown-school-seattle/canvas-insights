@@ -47,12 +47,12 @@ export default function AdminTools() {
       ) : null}
       <Sheet hint="Where each tool stands from its last check. Open one to check again or make changes.">
         <ul className="at-grid">{tools.map((t) => <Card key={t.key} t={t} />)}</ul>
+        {/* The other admin pages: in the same sheet, on the same columns, lighter than the tools above. */}
+        {links.length ? <>
+          <h2 className="at-also">Also for admins</h2>
+          <ul className="at-grid at-links">{links.map((t) => <li key={t.key}><AppLink href={t.href} className="at-title">{t.title}</AppLink><p className="u-small">{t.blurb}</p></li>)}</ul>
+        </> : null}
       </Sheet>
-      {links.length ? (
-        <Sheet title="Also for admins" tone="plain">
-          <ul className="at-grid">{links.map((t) => <Card key={t.key} t={t} />)}</ul>
-        </Sheet>
-      ) : null}
       {job?.ok ? <p className="u-fine">The accounts job last ran {when(job.at)}.</p> : null}
     </>
   );

@@ -1,3 +1,6 @@
-/* New students from Ravenna */
-.ad-files { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.ad-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 16px; align-items: end; margin-bottom: 10px; }
+/* New students from Ravenna: the import files, numbered because Blackbaud needs them in this order. */
+.ad-files { margin: 0; padding-left: 24px; display: grid; gap: 10px; max-width: 640px; }
+.ad-files > li::marker { font-weight: 600; color: var(--graphite-soft); }
+.ad-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.ad-file > span { min-width: 0; }
+.ad-file > .u-btn { flex: none; }
