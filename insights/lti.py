@@ -71,6 +71,9 @@ CUSTOM_FIELDS = {
 }
 # The support view launches with this in its target link.
 SUPPORT_VIEW = "view=support"
+# Admin tools: a second left-hand menu item, shown by Canvas only to account
+# admins and opened by Insights only for its own admins (admin_tools.py).
+ADMIN_VIEW = "view=admin-tools"
 # AI use disclosures: the student's form at the bottom of an assignment, and
 # the teacher's switch at the bottom of its edit page.
 DISCLOSURE_VIEW = "view=disclosure"
@@ -79,6 +82,13 @@ DISCLOSURE_EDIT = "view=disclosure-edit"
 # static/support-icon.svg).
 SUPPORT_ICON_PATH = (
     "M13.5 20a10.5 10.5 0 1 0 21 0a10.5 10.5 0 1 0-21 0ZM17.7 20a6.3 6.3 0 1 1 12.6 0a6.3 6.3 0 1 1-12.6 0ZM4 57V54C4 43.5 13 36 24 36S44 43.5 44 54V57H39.8V54C39.8 45.7 32.7 40.2 24 40.2S8.2 45.7 8.2 54V57ZM38 23a8 8 0 1 0 16 0a8 8 0 1 0-16 0ZM42.2 23a3.8 3.8 0 1 1 7.6 0a3.8 3.8 0 1 1-7.6 0ZM46.5 37.2C54.2 37.4 60 43.3 60 51V57H55.8V51C55.8 45.6 51.7 41.6 46.4 41.4Z"
+)
+
+# Three sliders, on the same 64x64 grid (also in static/admin-icon.svg).
+ADMIN_ICON_PATH = (
+    "M6 14H13V18H6ZM31 14H58V18H31ZM15 16a7 7 0 1 0 14 0a7 7 0 1 0-14 0Z"
+    "M6 30H33V34H6ZM51 30H58V34H51ZM35 32a7 7 0 1 0 14 0a7 7 0 1 0-14 0Z"
+    "M6 46H17V50H6ZM35 46H58V50H35ZM19 48a7 7 0 1 0 14 0a7 7 0 1 0-14 0Z"
 )
 
 
@@ -262,6 +272,8 @@ def launch():
 
     if docket.is_docket_launch(target_link):
         return docket.launch(claims, custom, canvas_user_id)
+    if ADMIN_VIEW in target_link:
+        return _support_launch(claims, custom, canvas_user_id, admin_tools=True)
     if SUPPORT_VIEW in target_link:
         return _support_launch(claims, custom, canvas_user_id)
     if DISCLOSURE_VIEW in target_link:   # both disclosure views
@@ -326,9 +338,11 @@ def _continue(target: str):
     return resp
 
 
-def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
+def _support_launch(claims: dict, custom: dict, canvas_user_id: str, admin_tools: bool = False):
     """Canvas's left-hand menu link: Student support for admins, Requests
-    (test accommodations, planned absences) for everyone.
+    (test accommodations, planned absences) for everyone. With admin_tools,
+    the Admin tools menu item instead, which lands on that page and turns
+    away anyone who isn't an Insights admin (or on the Ravenna list).
 
     Everything is read as the signed-in person, so each person sees only
     what their Canvas role can see."""
@@ -362,6 +376,16 @@ def _support_launch(claims: dict, custom: dict, canvas_user_id: str):
     from . import share
 
     share.remember_tool(custom)
+    if admin_tools:
+        from . import admin_tools as tools
+
+        if not tools.allowed():
+            return tools.refused()
+        target = url_for("admin_tools.page")
+        if current_token() is None:
+            session["go"] = target
+            return _continue(url_for("oauth.start", next="go"))
+        return _continue(target)
     go = share.destination(claims.get(CLAIM + "target_link_uri") or "")
     if go:  # a link someone shared to a page in Insights
         if current_token() is None:
@@ -463,6 +487,18 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
         # built-in icons (icon_url alone shows as a fixed-color image).
         "icon_svg_path_64": SUPPORT_ICON_PATH,
     }
+    # Admin tools (Account changes, new students from Ravenna, data
+    # retention): a second menu item that Canvas shows only to account admins.
+    # Insights decides who of them gets in (admin_tools.py).
+    admin_tools = {
+        "placement": "global_navigation",
+        "message_type": "LtiResourceLinkRequest",
+        "target_link_uri": f"{launch_url}?{ADMIN_VIEW}",
+        "text": "Admin tools",
+        "visibility": "admins",
+        "icon_url": f"{base}/static/admin-icon.svg",
+        "icon_svg_path_64": ADMIN_ICON_PATH,
+    }
     # AI use disclosures: at the bottom of each assignment (and quiz and
     # discussion) page for the class, and of its edit page for teachers. Pages
     # that don't ask for one shrink the space to nothing.
@@ -495,7 +531,7 @@ def build_canvas_config(tool_base_url: str, default: str = "enabled", new_tab: b
                 "platform": "canvas.instructure.com",
                 "domain": urlparse(base).netloc,
                 "privacy_level": "public",
-                "settings": {"placements": [placement, support, disclosure_view, disclosure_edit]},
+                "settings": {"placements": [placement, support, admin_tools, disclosure_view, disclosure_edit]},
             }
         ],
     }

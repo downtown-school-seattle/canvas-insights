@@ -791,6 +791,120 @@ def demo_accounts():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/accounts")
 
 
+def _lifecycle_seed():
+    """A plan after a check with Google set up: people joining, leaving and held, and the lists."""
+    from datetime import date, datetime, timedelta, timezone
+
+    from insights import lifecycle
+
+    st = app.extensions["request_store"]
+    now = datetime.now(timezone.utc)
+    today = date.today()
+    st.put(*lifecycle.CONFIG, {**lifecycle.DEFAULTS, "google_on": True, "google_admin": "it@example.org", "domain": "example.org",
+                               "student_groups": ["students@example.org"], "class_groups": "class-of-{year}@example.org",
+                               "staff_groups": ["staff@example.org"], "never": ["office@example.org", "forms@example.org"],
+                               "automatic": {**lifecycle.DEFAULTS["automatic"], "google_groups": True}})
+    q = {"name": "Quinn Newcomer", "first": "Quinn", "last": "Newcomer", "kind": "student", "bb_id": "5101", "year": "2030",
+         "email": "quinn.newcomer30@example.org"}
+    r = {"name": "Robin Visiting", "first": "Robin", "last": "Visiting", "kind": "staff", "bb_id": "6101", "year": "", "email": "robin.visiting@example.org"}
+    a = {"name": "Ava Graduate", "first": "Ava", "last": "Graduate", "kind": "student", "bb_id": "4101", "year": "2026", "email": "avag26@example.org"}
+    s = {"name": "Sam Sub", "first": "Sam", "last": "Sub", "kind": "staff", "bb_id": "6102", "year": "", "email": "sam.sub@example.org"}
+    soon = (today + timedelta(days=9)).isoformat()
+
+    def act(p, system, verb, target="", due="", auto="", why="", **x):
+        return lifecycle._act(system, verb, {**p, "key": p["email"]}, target=target, due=due, auto=auto, why=why, **x)
+
+    actions = [act(q, "google", "create", "/Students/2030", auto="google_create", why="In the school's records, with no Google account."),
+               act(q, "google", "group_add", "students@example.org", auto="google_groups", why="The school's rules put them in this group."),
+               act(q, "google", "group_add", "class-of-2030@example.org", auto="google_groups", why="The school's rules put them in this group."),
+               act(q, "blackbaud", "email", q["email"], why="Blackbaud has no email for them; this is the one their account has (or will have)."),
+               act(r, "google", "create", "/Staff", auto="google_create", why="In the school's records, with no Google account."),
+               act(a, "google", "suspend", "", due=(today - timedelta(days=2)).isoformat(), auto="google_suspend", why="Not in the school's records since June 20."),
+               act(a, "google", "group_remove", "students@example.org", auto="google_groups", why="Left: no longer in the school's groups."),
+               act(s, "google", "suspend", "", due=soon, auto="google_suspend", why="Their end date."),
+               act(q, "door", "arrive", why="New in the school's records."), act(q, "signin", "arrive", why="New in the school's records."),
+               act(a, "door", "leave", why="Not in the school's records since June 20."), act(a, "signin", "leave", why="Not in the school's records since June 20.")]
+    actions[6]["done"] = {"at": (now - timedelta(hours=9)).isoformat(timespec="seconds"), "by": "Accounts job", "auto": True}
+    st.put(*lifecycle.PLAN, {"at": (now - timedelta(minutes=20)).isoformat(timespec="seconds"), "by": "Avery Admin", "people": 132,
+                             "google": 168, "jumpcloud": None, "actions": actions, "notes": [], "halted": "",
+                             "counts": lifecycle._counts(actions, today)})
+    st.put(lifecycle.PEOPLE, s["email"], {"name": s["name"], "kind": "staff", "first_seen": "2026-01-05", "end_date": soon})
+
+
+def _admits_seed():
+    from datetime import datetime, timedelta, timezone
+
+    from insights import admits
+
+    st = app.extensions["request_store"]
+    now = datetime.now(timezone.utc)
+    st.put(*admits.CONFIG, {**admits.config(), "checklist": "Enrollment Checklist 27-28"})
+    st.put(*admits.KEY_DOC, {"sealed": admits._box().seal({"key": "demo"}), "by": "Avery Admin", "at": now.isoformat(timespec="seconds")})
+    rows = [{"ravenna_id": "101", "name": "Maya Okafor", "grade": "9th", "host_id": "910001", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "102", "name": "Theo Lindqvist", "grade": "9th", "host_id": "910101", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "103", "name": "Priya Raman", "grade": "10th", "host_id": "910201", "status": "check", "blackbaud": "P-883", "decided": "2027-02-19"},
+            {"ravenna_id": "104", "name": "Jonah Ellis", "grade": "9th", "host_id": "910301", "status": "in_blackbaud", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "105", "name": "Wren Castillo", "grade": "11th", "host_id": "910401", "status": "withdrew", "blackbaud": "", "decided": "2027-02-19"}]
+    st.put(*admits.LAST, {"at": (now - timedelta(hours=1)).isoformat(timespec="seconds"), "by": "Accounts job", "rows": rows,
+                          "counts": {k: sum(1 for r in rows if r["status"] == k) for k in admits.STATUS}, "fresh": [], "newly_withdrawn": []})
+
+
+def _retention_seed():
+    from datetime import datetime, timedelta, timezone
+
+    from insights import retention
+
+    st = app.extensions["request_store"]
+    now = datetime.now(timezone.utc)
+    cfg = retention.config()
+    cfg["reviews"] = {"slack": {"at": (now - timedelta(days=40)).isoformat(timespec="seconds"), "by": "Avery Admin"}}
+    st.put(*retention.CONFIG, cfg)
+    findings = [
+        {"rule": "former_accounts", "level": "act", "count": 2, "text": "2 suspended accounts past 365 days.",
+         "items": [{"email": "lee.former@example.org", "name": "Lee Former", "id": "1", "days": 512, "how": "suspended", "transfer": ""},
+                   {"email": "avag24@example.org", "name": "Ava Graduate", "id": "2", "days": 433, "how": "last signed in",
+                    "transfer": (now - timedelta(days=3)).isoformat(timespec="seconds")}]},
+        {"rule": "dormant", "level": "review", "count": 1, "text": "1 active account unused for 180 days or more.",
+         "items": [{"email": "robotics.kiosk@example.org", "name": "Robotics Kiosk", "days": 240, "how": "last signed in"}]},
+        {"rule": "insights_students", "level": "ok", "count": 0, "items": [], "href": "/settings/former",
+         "text": "No former student's records in Insights are past 730 days."},
+        {"rule": "requests", "level": "act", "count": 1, "href": "/settings/requests",
+         "text": "Insights keeps every planned absence and booking (\"how long requests are kept\" is 0). Set it to 730 days in Settings → Requests to match the policy."},
+        {"rule": "history", "level": "ok", "count": 0, "text": "No history entries are older than 730 days."},
+    ] + retention._reviews_part(cfg, datetime.now(timezone.utc).date())
+    st.put(*retention.LAST, {"at": (now - timedelta(minutes=30)).isoformat(timespec="seconds"), "by": "Avery Admin", "findings": findings,
+                             "problems": [], "counts": {lvl: sum(1 for f in findings if f["level"] == lvl) for lvl in ("act", "review", "ok", "setup")}})
+
+
+@app.route("/demo/lifecycle")
+def demo_lifecycle():
+    _accounts_seed()
+    _lifecycle_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/lifecycle")
+
+
+@app.route("/demo/admits")
+def demo_admits():
+    _admits_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/admits")
+
+
+@app.route("/demo/retention")
+def demo_retention():
+    _accounts_seed()
+    _retention_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/retention")
+
+
+@app.route("/demo/admin-tools")
+def demo_admin_tools():
+    _accounts_seed()
+    _lifecycle_seed()
+    _admits_seed()
+    _retention_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/admin-tools")
+
+
 @app.route("/demo/history")
 def demo_history():
     _accounts_seed()

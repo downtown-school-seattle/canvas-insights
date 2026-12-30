@@ -1,9 +1,10 @@
 """Blackbaud Education Management, through Blackbaud's SKY API.
 
 Insights reads Blackbaud to check Canvas against it (Courses & rosters,
-advisors for the 4-year planner) and makes exactly one kind of change there:
-an attendance record for a planned absence, made by the person who chooses
-to, with their own Blackbaud sign-in. Nothing runs on a schedule.
+advisors for the 4-year planner) and makes two kinds of change there: an
+attendance record for a planned absence, and (from Account changes) a
+person's school email once Insights has made their Google account. Each is
+made by the person who chooses to, with their own Blackbaud sign-in.
 
 Two connections, kept apart on purpose:
 
@@ -20,7 +21,8 @@ Two connections, kept apart on purpose:
 
 Every change Insights may make is listed in ``ALLOWED_WRITES``; ``Writer``
 refuses anything else, and tests/test_blackbaud.py checks that the code
-asks for nothing more. There's no PUT, PATCH or DELETE anywhere.
+asks for nothing more. There's one PATCH (a user's email, in
+``Writer.update``) and no PUT or DELETE anywhere.
 
 SKY API limits: 10 calls a second and 25,000 a day per subscription. Reads
 are cached for ten minutes, and throttled calls wait and try again.
@@ -64,7 +66,10 @@ RETRY_DELAYS = (1, 2, 4, 8)
 # else is ever sent. Add to this only with a second maintainer's review.
 ALLOWED_WRITES = frozenset({
     ("POST", "/v1/attendance"),   # one attendance record for a planned absence
+    ("PATCH", "/v1/users"),       # a person's school email, after Account changes made their Google account
 })
+# The only fields a PATCH may send, by path: a user's email and nothing else about them.
+PATCH_FIELDS = {"/v1/users": frozenset({"id", "email"})}
 
 
 class BlackbaudError(SisError):
@@ -252,6 +257,24 @@ class Writer(Reader):
         from .outside import record  # every change Blackbaud accepted, in one history (outside.py)
 
         record("blackbaud", "POST", path, body)
+        return out
+
+    def update(self, path: str, body: dict) -> dict:
+        """One PATCH from ALLOWED_WRITES. Not tried again: Blackbaud may have made the change."""
+        path = _clean_path(path)
+        if ("PATCH", path) not in ALLOWED_WRITES:
+            raise BlackbaudError(f"Insights doesn't make changes at {path} in Blackbaud", 500)
+        if not set(body) <= PATCH_FIELDS.get(path, frozenset()):
+            raise BlackbaudError(f"Insights changes only {', '.join(sorted(PATCH_FIELDS.get(path, ())))} at {path} in Blackbaud", 500)
+        try:
+            resp = self._http.patch(API_URL + path, json=body, headers=self._headers, timeout=60)
+        except requests.RequestException as e:
+            raise BlackbaudError(f"Couldn't reach Blackbaud ({type(e).__name__}); check whether it went through", 504) from e
+        self.calls += 1
+        out = _check(resp, path)
+        from .outside import record
+
+        record("blackbaud", "PATCH", path, body)
         return out
 
 
@@ -489,8 +512,8 @@ def callback():
                           "name": f"{who.get('first_name', '')} {who.get('last_name', '')}".strip(),
                           "roles": sorted({str(r.get('name') or '') for r in who.get("roles") or [] if r.get("name")})})
     _store().put(PEOPLE, str(int(st["u"])), {"sealed": sealed, "at": _now()})
-    return _page("Signed in to Blackbaud", "For the next hour, Insights can record attendance as you. "
-                 "Close this tab and go back to Insights.")
+    return _page("Signed in to Blackbaud", "For the next hour, Insights can make the Blackbaud changes you choose "
+                 "(attendance, school emails) as you. Close this tab and go back to Insights.")
 
 
 # --- Reading what Insights needs ------------------------------------------------------------------
@@ -543,11 +566,14 @@ def students(r: Reader) -> dict[int, dict]:
     out = {}
     for u in r.users_extended(student_base_roles(r)):
         first = u.get("preferred_name") or u.get("nick_name") or u.get("first_name") or ""
+        info = u.get("student_info") if isinstance(u.get("student_info"), dict) else {}
+        grad = str(u.get("grad_year") or u.get("graduation_year") or info.get("grad_year") or info.get("graduation_year") or "").strip()
         out[int(u["id"])] = {"host_id": str(u.get("host_id") or "").strip(),
                              "student_id": str(u.get("student_id") or "").strip(),
                              "email": str(u.get("email") or "").lower(),
                              "first_name": first, "last_name": u.get("last_name") or "",
-                             "name": f"{first} {u.get('last_name') or ''}".strip()}
+                             "name": f"{first} {u.get('last_name') or ''}".strip(),
+                             "grad_year": grad[:4] if grad[:4].isdigit() else ""}
     return out
 
 

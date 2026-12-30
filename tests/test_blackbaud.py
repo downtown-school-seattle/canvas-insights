@@ -107,17 +107,20 @@ def kinds(plan):
 
 
 def test_only_listed_changes_are_ever_sent_to_blackbaud():
-    assert bb.ALLOWED_WRITES == frozenset({("POST", "/v1/attendance")})
-    assert not any(hasattr(bb.Reader, m) for m in ("post", "put", "patch", "delete", "create"))
+    assert bb.ALLOWED_WRITES == frozenset({("POST", "/v1/attendance"), ("PATCH", "/v1/users")})
+    assert not any(hasattr(bb.Reader, m) for m in ("post", "put", "patch", "delete", "create", "update"))
     src = (ROOT / "insights" / "blackbaud.py").read_text()
-    # The only HTTP verbs: GET in Reader, POST to the sign-in, and POST in Writer.create.
-    assert not re.search(r"(_http\(\)|self\._http|requests)\.(put|patch|delete|request)\(", src)
+    # The only HTTP verbs: GET in Reader, POST to the sign-in, POST in Writer.create and PATCH in Writer.update.
+    assert not re.search(r"(_http\(\)|self\._http|requests)\.(put|delete|request)\(", src)
     assert len(re.findall(r"_http\(\)\.post\(", src)) == 1           # the token endpoint
     assert len(re.findall(r"self\._http\.post\(", src)) == 1          # Writer.create
+    assert len(re.findall(r"self\._http\.patch\(", src)) == 1         # Writer.update
     # Every change anywhere in Insights goes through Writer.create, with a listed path.
     for f in (ROOT / "insights").glob("*.py"):
         for m in re.finditer(r"\.create\(\s*\"(/v1/[^\"]+)\"", f.read_text()):
             assert ("POST", m.group(1)) in bb.ALLOWED_WRITES, f"{f.name} sends {m.group(1)}"
+        for m in re.finditer(r"\.update\(\s*\"(/v1/[^\"]+)\"", f.read_text()):
+            assert ("PATCH", m.group(1)) in bb.ALLOWED_WRITES, f"{f.name} sends {m.group(1)}"
 
 
 def test_writer_refuses_anything_unlisted(bbapp):
@@ -127,6 +130,13 @@ def test_writer_refuses_anything_unlisted(bbapp):
     for path in ("/v1/users", "/v1/academics/sections/students", "/v1/attendance/1"):
         with pytest.raises(bb.BlackbaudError):
             w.create(path, {})
+    for path in ("/v1/attendance", "/v1/users/5", "/v1/academics/sections"):
+        with pytest.raises(bb.BlackbaudError):
+            w.update(path, {})
+    # The one PATCH sends a user's id and email, and nothing else about them.
+    for body in ({"id": 5, "email": "a@school.test", "first_name": "X"}, {"id": 5, "roles": []}):
+        with pytest.raises(bb.BlackbaudError, match="only email, id"):
+            w.update("/v1/users", body)
 
 
 # --- Connecting -----------------------------------------------------------------------------------------

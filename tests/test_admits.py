@@ -1,0 +1,139 @@
+"""New students from Ravenna: admitted students who are coming, compared
+with Blackbaud, and the six Blackbaud import files made for the new ones,
+reading only what the files need from Ravenna and changing nothing."""
+
+import csv
+import io
+import zipfile
+
+from insights import admits
+
+from .fake_canvas import TEACHER_ID
+from .fake_directory import RAVENNA, FakeRavenna
+from .test_blackbaud import admin, bbapp, connect  # noqa: F401
+from .test_curriculum import INSTRUCTOR_ROLE
+from .test_desk import Person
+
+APPLICANTS = [
+    {"id": 101, "student_id": 910001, "name_first": "Ana", "name_familiar": "", "name_middle": "M", "name_last": "Aspen",
+     "gender": "F", "birthdate": "2012-03-04", "apply_grade": "9", "decision": "Accept", "decision_released_date": "2027-02-19 10:00:00",
+     "current_school_name": "Hill Middle School", "is_matriculating": 1, "race": "never read", "score_total": "99"},
+    {"id": 102, "student_id": 920001, "name_first": "Benjamin", "name_familiar": "Ben", "name_last": "Birch", "gender": "M",
+     "birthdate": "2011-05-06", "apply_grade": "10", "apply_grade_override": "11", "decision_released_date": "2027-02-19",
+     "is_matriculating": 1},
+    {"id": 103, "student_id": 290001, "name_first": "Cy", "name_last": "Cedar", "apply_grade": "9", "is_matriculating": 1},
+    {"id": 104, "student_id": 291001, "name_first": "Dee", "name_last": "Dogwood", "apply_grade": "12", "is_matriculating": 0},
+]
+HOUSEHOLDS = {101: [{"household_id": 9, "is_primary": True, "p1_relationship": "Mother", "p1_name_first": "Pat", "p1_name_last": "Aspen",
+                     "p1_email": "pat@home.test", "p1_phone_cell": "555-1111", "p1_employer": "Clinic", "p1_job_title": "Nurse",
+                     "p2_name_first": "Sam", "p2_name_last": "Aspen", "p2_email": "sam@home.test", "address1": "1 Main St",
+                     "city": "Seattle", "state": "WA", "zip": "98101", "phone_home": "555-0000", "p1_income": "never read"},
+                    {"household_id": 10, "is_primary": False, "p1_name_first": "Pat", "p1_name_last": "Aspen", "p1_email": "pat@home.test"}]}
+
+
+def ravenna(app, applicants=None):
+    fake = FakeRavenna([dict(a) for a in (applicants or APPLICANTS)], HOUSEHOLDS)
+    app.extensions["http"].mount(RAVENNA, fake)
+    return fake
+
+
+def setup(app, admin):  # noqa: F811
+    assert connect(app, admin).status_code == 200
+    app.extensions["sky"].students = [{"id": 5001, "first_name": "Cy", "last_name": "Cedar", "email": "cy@school.test",
+                                       "host_id": "290001", "student_id": "290001"},
+                                      {"id": 5002, "first_name": "Benjamin", "last_name": "Birch", "email": "", "host_id": "B-77"}]
+    r = admin.post("/api/admits", {"api_key": "rv-key", "enter_year": "2027 - 2028", "current_year": "2026 - 2027",
+                                   "checklist": "Enrollment Checklist 27-28"})
+    assert r.status_code == 200, r.get_json()
+
+
+def test_the_check_finds_whos_new_and_whos_already_there(bbapp, fake, admin):  # noqa: F811
+    rv = ravenna(bbapp)
+    setup(bbapp, admin)
+    last = admin.post("/api/admits", {"check": True}).get_json()["last"]
+    st = {r["name"]: (r["status"], r["host_id"], r["grade"]) for r in last["rows"]}
+    assert st == {"Ana Aspen": ("new", "910001", "9th"), "Ben Birch": ("check", "920001", "11th"),
+                  "Cy Cedar": ("in_blackbaud", "290001", "9th")}
+    assert last["counts"]["new"] == 1 and last["fresh"] == ["101"]
+    # Only the fields the files need are asked for; the key goes in Ravenna's header.
+    asked = next(q for p, q, a in rv.calls if p == "/api/v1/applicants")
+    fields = set(asked["fieldList"].split(","))
+    assert {"race", "ethnicity", "score_total", "is_fa", "tuition_cents"}.isdisjoint(fields) and "birthdate" in fields
+    assert all(a == "apikey rv-key" for _, _, a in rv.calls)
+    stored = str(bbapp.extensions["request_store"].get(*admits.LAST))
+    assert "2012-03-04" not in stored and "Hill Middle" not in stored and "pat@home.test" not in stored
+    assert "rv-key" not in str(bbapp.extensions["request_store"].get(*admits.KEY_DOC))
+
+
+def test_the_six_files_match_blackbauds_import_columns(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"check": True})
+    z = zipfile.ZipFile(io.BytesIO(admin.get("/api/admits/files/all").data))
+    files = {n.split("-", 1)[1][:-4]: list(csv.reader(io.StringIO(z.read(n).decode()))) for n in z.namelist()}
+    assert set(files) == set(admits.FILES)
+    for k, cols in admits.FILES.items():
+        assert files[k][0] == cols
+    assert files["candidates"][1] == ["910001", "910001", "Aspen", "Ana", "M", "", "F", "03/04/2012"]
+    assert files["roles"][1] == ["910001", "Aspen", "Ana", "2027 - 2028", "High School", "9th", "active", "candidate",
+                                 "Enrollment Checklist 27-28"]
+    assert files["decisions"][1] == ["910001", "Aspen", "Ana", "2027 - 2028", "02/19/2027", "Accepted"]
+    assert files["schools"][1] == ["910001", "Aspen", "Ana", "Hill Middle School", "2026 - 2027"]
+    # Two parents (the second household's Pat is the same person), numbered after the student's ID.
+    assert [r[0] for r in files["parents"][1:]] == ["9100011", "9100012"]
+    assert files["parents"][1][9] == "pat@home.test" and "never read" not in str(files)
+    assert files["relationships"][1] == ["910001", "9100011", "Aspen", "Ana", "Pat", "Aspen", "Parent", "Child", "Y"]
+    # Only the new student unless all are asked for.
+    assert len(files["candidates"]) == 2
+    every = list(csv.reader(io.StringIO(admin.get("/api/admits/files/candidates?which=all").get_data(as_text=True))))
+    assert len(every) == 4
+    assert admin.get("/api/admits/files/nope").status_code == 400
+
+
+def test_someone_who_was_coming_and_isnt_now_is_flagged_and_people_hear(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    out = admits.run_automatic(bbapp)
+    assert out["fresh"] == 1
+    store = bbapp.extensions["request_store"]
+    assert any(n["subject"] == "New students from Ravenna" and n["to_id"] == TEACHER_ID for n in store.all("inbox"))
+    ravenna(bbapp, [a for a in APPLICANTS if a["id"] != 101])
+    out = admits.run_automatic(bbapp)
+    assert out["withdrew"] == 1 and out["fresh"] == 0
+    rows = {r["name"]: r["status"] for r in store.get(*admits.LAST)["rows"]}
+    assert rows["Ana Aspen"] == "withdrew"
+    assert admits.run_automatic(bbapp)["withdrew"] == 0        # said once
+
+
+def test_who_may_use_it_and_bad_patterns(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    teacher = Person(bbapp, fake, 2004, INSTRUCTOR_ROLE, "ari@school.test", "Ari Registrar")
+    assert teacher.get("/api/admits").status_code == 403
+    from insights import settings_store
+
+    with bbapp.test_request_context():
+        bbapp.extensions["request_store"].put("app_settings", "school", {"editors": {"admits": [{"id": 2004, "name": "Ari Registrar"}]}})
+        settings_store.forget()
+    assert teacher.get("/api/admits").status_code == 200
+    assert teacher.post("/api/admits", {"api_key": "x"}).status_code == 403          # only admins change the key
+    assert admin.post("/api/admits", {"host_id": "{nothing}"}).status_code == 400
+    assert admin.post("/api/admits", {"parent_host_id": "{host_id}"}).status_code == 400
+
+
+def test_a_refused_key_says_what_to_do(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"api_key": "wrong"})
+    msg = admin.post("/api/admits", {"check": True}).get_json()["message"]
+    assert "refused the API key" in msg
+
+
+def test_grade_labels_and_years():
+    cfg = {"grade_labels": "ordinal"}
+    assert [admits.grade_label(cfg, g) for g in ("9", "11", "12", "1", "2", "3", "K")] == ["9th", "11th", "12th", "1st", "2nd", "3rd", "K"]
+    assert admits.grade_label({"grade_labels": "grade"}, "9") == "Grade 9"
+    from datetime import date
+
+    assert admits._year_labels(date(2026, 12, 30)) == ("2027 - 2028", "2026 - 2027")
+    assert admits._year_labels(date(2027, 8, 1)) == ("2028 - 2029", "2027 - 2028")

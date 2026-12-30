@@ -57,6 +57,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Admins: change settings and choose who can](admins-settings.md)
 - [Admins: the school-year runbook, and handing over work](admins-runbook-handover.md)
 - [Admins: accounts check, and changes in Canvas and Blackbaud](admins-accounts-and-changes.md)
+- [Admins: account changes, new students from Ravenna, and data retention](admins-account-changes.md)
 - [Canvas admins: tidy Canvas, and give teachers last year's courses](admins-canvas-tools.md)
 - [Admins: write the course setup checklist and follow every course](admins-course-setup.md)
 

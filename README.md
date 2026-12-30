@@ -72,6 +72,9 @@ it on from the assignment's Edit page. A copy goes into SpeedGrader.
   teachers, rooms, rules and study hall placed together, exported for the
   SIS to import. Every save is a version; drafts to try things in, a
   timeline, side-by-side comparison of setups and builds, and merging back.
+- **Admin tools** (its own item in the left-hand menu, for Canvas account
+  admins, opening only for Insights' admins): Account changes, new students
+  from Ravenna and data retention, each with where it stands.
 - **Blackbaud (optional):** Canvas's courses, sections and class lists
   compared with Blackbaud's classes and changed only where someone ticks a
   change; optionally (off unless turned on) planned absences recorded in

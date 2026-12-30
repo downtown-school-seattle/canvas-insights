@@ -36,7 +36,8 @@ AREAS = [
     ("/api/support", "Student support", "/support/tags"), ("/api/ai-disclosure", "AI use disclosures", ""), ("/api/courses", "A course's view", ""),
     ("/api/requests", "Requests", "/requests"), ("/api/eap", "Academic support", "/eap"), ("/api/recovery", "Work recovery", "/recovery"),
     ("/api/course-setup", "Course setup", "/course-setup"), ("/api/evals", "Course evaluations", "/evals"),
-    ("/api/cleanup", "Former students", "/settings/former"),
+    ("/api/cleanup", "Former students", "/settings/former"), ("/api/lifecycle", "Account changes", "/lifecycle"),
+    ("/api/retention", "Data retention", "/retention"), ("/api/admits", "New students from Ravenna", "/admits"),
 ]
 TYPES = {"TeacherEnrollment": "a teacher", "StudentEnrollment": "a student", "TaEnrollment": "a TA", "ObserverEnrollment": "an observer"}
 
@@ -69,7 +70,26 @@ def describe(system: str, method: str, path: str, data: dict | None) -> str:
     if system == "blackbaud":
         if path == "/v1/attendance":
             return "Recorded a planned absence in Blackbaud's attendance"
+        if path == "/v1/users" and method == "PATCH":
+            return f"Set the school email in Blackbaud to {d.get('email', '')}".rstrip()
         return f"{method} {path} in Blackbaud"
+    if system == "google":
+        who = d.get("email", "")
+        return {("POST", "/users"): f"Made a Google account: {who}",
+                ("PUT", "/users/suspend"): f"Suspended the Google account {who}",
+                ("PUT", "/users/unsuspend"): f"Turned the Google account {who} back on",
+                ("PUT", "/users/move"): f"Moved {who} to {d.get('unit', '')} in Google",
+                ("POST", "/groups/members"): f"Added {who} to the Google group {d.get('group', '')}",
+                ("DELETE", "/groups/members"): f"Removed {who} from the Google group {d.get('group', '')}",
+                ("DELETE", "/users"): f"Deleted the Google account {who}",
+                ("POST", "/transfers"): "Started handing a former account's Drive files to someone"}.get(
+                    (method, path), f"{method} {path} in Google Workspace")
+    if system == "jumpcloud":
+        who = d.get("email", "")
+        return {("POST", "/systemusers"): f"Made a JumpCloud account: {who}",
+                ("PUT", "/systemusers/suspend"): f"Suspended {who} in JumpCloud",
+                ("PUT", "/systemusers/unsuspend"): f"Turned {who} back on in JumpCloud",
+                ("POST", "/v2/usergroups/members"): f"Added {who} to a JumpCloud group"}.get((method, path), f"{method} {path} in JumpCloud")
     m = re.fullmatch(r"/sections/(\d+)/enrollments", path)
     if m and method == "POST":
         return f"Enrolled {_person(d.get('enrollment[user_id]'))} as {TYPES.get(d.get('enrollment[type]'), 'a member')} (section {m.group(1)})"

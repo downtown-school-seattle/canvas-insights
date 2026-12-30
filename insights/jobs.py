@@ -762,11 +762,53 @@ def job_app():
     return app
 
 
+def _retention_if_set_up(app, retention):
+    from . import lifecycle
+
+    with app.app_context():
+        if not lifecycle.config().get("google_admin"):
+            return {"skipped": "no Google admin named"}
+    return retention.run_automatic(app)
+
+
+def accounts_job(app=None) -> int:
+    """The accounts job (``python -m insights.jobs accounts``): Account changes'
+    check and the changes the school left to Insights, the check for new
+    students in Ravenna, and the data retention check (read only). Unlike the nightly job it reads Blackbaud, so it runs
+    with the same settings and secrets as the web service (docs/SETUP.md)."""
+    if app is None:
+        from . import create_app
+        from .config import Settings
+
+        app = create_app(Settings.from_env())
+    from . import admits, lifecycle, retention
+
+    ok, failed = True, {}
+    for name, step in (("account changes", lambda: lifecycle.run_automatic(app)),
+                       ("new students from Ravenna", lambda: admits.run_automatic(app)),
+                       ("data retention check", lambda: _retention_if_set_up(app, retention))):
+        try:
+            log.info("accounts job: %s: %s", name, step())
+        except Exception as e:  # noqa: BLE001 - one failing doesn't stop the other
+            ok = False
+            failed[name] = str(getattr(e, "message", "") or e)[:300]
+            log.error("accounts job %s failed: %s", name, e)
+    try:
+        with app.app_context():
+            app.extensions["request_store"].put("app_meta", "accounts_job", {
+                "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "ok": ok, "failed": failed})
+    except Exception as e:  # noqa: BLE001
+        log.warning("couldn't record the accounts job: %s", e)
+    return 0 if ok else 1
+
+
 def main() -> int:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(CloudFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     app = job_app()
+    if sys.argv[1:2] == ["accounts"]:  # the insights-accounts job: account changes and new students from Ravenna
+        return accounts_job()
     if sys.argv[1:2] == ["notices"]:  # the insights-notices job: just the waiting emails
         http = app.extensions["http"]
         with app.app_context():

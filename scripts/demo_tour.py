@@ -94,6 +94,18 @@ GROUPS = [
         ("/demo/accounts", "Avery, an administrator", "Accounts check",
          "Blackbaud's people against their Canvas and Google Workspace accounts: who's missing one, whose is suspended, "
          "and accounts still active for people who've left. It only reports.", True),
+        ("/demo/admin-tools", "Avery, an administrator", "Admin tools",
+         "Where Canvas's admins-only menu item lands: account changes, new students from Ravenna and data retention, "
+         "each with where it stands, for the school's Insights admins only.", True),
+        ("/demo/lifecycle", "Avery, an administrator", "Account changes",
+         "Who joins and leaves, from the school's records: Google accounts made, suspended after the grace days and kept in "
+         "the right groups, emails written back to Blackbaud, and lists for door access and the sign-in app. Each kind of "
+         "change can be left to the nightly accounts job, with limits.", True),
+        ("/demo/admits", "Avery, an administrator", "New students from Ravenna",
+         "Admitted students who are coming, compared with Blackbaud, and the six Blackbaud import files made for the new ones.", True),
+        ("/demo/retention", "Avery, an administrator", "Data retention",
+         "The school's retention policy written from its rules, where accounts and Insights' own records stand against it, "
+         "and the actions to bring them in line.", True),
         ("/demo/history", "Avery, an administrator", "Changes in Canvas and Blackbaud",
          "Every change Insights made outside itself, in one list: when, who, and from which part (where its undo is).", True),
         ("/demo/onboarding", "Avery, an administrator", "New staff onboarding",

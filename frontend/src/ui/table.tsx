@@ -245,11 +245,12 @@ export function DataTable<R>({ id, rows: incoming, columns: given, rowKey, findT
                   return (
                     <th key={c.key} scope="col" className={cx(c.num && "num", c.phone === false && "u-no-phone", c.className)} aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}>
                       {c.key === "__pick" && pick ? <PickAll rows={filtered.filter((r) => !pick.disabled?.(r))} has={pick.has} set={pick.set} noun={noun} /> : c.sort ? (
+                        // A column whose label is hidden keeps it inside its sort button, so the button has a name.
                         <button type="button" onClick={() => setSort(on ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })}>
-                          {c.label}<span aria-hidden="true">{on ? (sort!.dir === 1 ? "↑" : "↓") : ""}</span>
+                          {c.label}{c.srLabel ? <span className="u-hide">{c.srLabel}</span> : null}<span aria-hidden="true">{on ? (sort!.dir === 1 ? "↑" : "↓") : ""}</span>
                         </button>
                       ) : c.label}
-                      {c.srLabel ? <span className="u-hide">{c.srLabel}</span> : null}
+                      {c.srLabel && !(c.sort && c.key !== "__pick") ? <span className="u-hide">{c.srLabel}</span> : null}
                     </th>
                   );
                 })}
