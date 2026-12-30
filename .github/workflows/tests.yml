@@ -115,10 +115,11 @@ jobs:
           gh run download "$RUN" -R "$REPO" -n quality-screenshots -D all
           words=$(printf '%s\n' "$BODY" | sed -n 's/^[[:space:]]*Screenshots:[[:space:]]*//p' | head -1 | tr ',' ' ' | tr -cd 'a-z0-9 -')
           mkdir keep
+          # At most 40 in all, however many words match.
           for w in $words; do
-            find all -name "*${w}*-desktop.png" -o -name "*${w}*-phone.png" | head -40 | while read -r f; do cp "$f" keep/; done
-          done
-          ls keep | head -40 > keep/LIST.txt
+            find all \( -name "*${w}*-desktop.png" -o -name "*${w}*-phone.png" \)
+          done | sort -u | head -40 | while read -r f; do cp "$f" keep/; done
+          ls keep > keep/LIST.txt
           cat keep/LIST.txt
       - name: Keep them on screenshots/pr-${{ github.event.pull_request.number }}
         run: |
