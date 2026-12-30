@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Pull requests can keep chosen screenshots in the repository: a line in the description such as
+  `Screenshots: lifecycle, admits` has CI push the matching desktop and phone screenshots (at most 40)
+  to the branch `screenshots/pr-N`, for reviewers and sessions that can't download run artifacts. The
+  job runs none of the pull request's code and skips pull requests from forks. The demo tour and
+  quality check now include Docket's templates and starting one. *(Hudson)*
 - Account changes, New students from Ravenna and Data retention work like Insights' other step-by-step
   jobs. Making account changes is two steps (choose them, then check what will happen). The Ravenna
   import files are two steps (who goes in them, then the six files numbered in Blackbaud's order).

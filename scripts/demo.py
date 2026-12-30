@@ -1120,6 +1120,16 @@ def demo_docket():
     return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/docket")
 
 
+@app.route("/demo/docket-templates")
+def demo_docket_templates():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/docket/templates")
+
+
+@app.route("/demo/docket-template")
+def demo_docket_template():
+    return _as(TEACHER_ID, "Taylor Teacher", "taylor@example.org", to="/docket/templates/safety-drills")
+
+
 @app.route("/demo/course-setup")
 def demo_course_setup():
     _rollover_seed()
