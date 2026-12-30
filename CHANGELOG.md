@@ -9,6 +9,30 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Account changes** (Admin menu): the accounts check's findings, made. Each check compares the school's
+  records with Google Workspace (and JumpCloud for staff, if a school uses it) and plans who needs a
+  Google account (the school's email pattern, unit and groups), who's back (turned on again) and who's
+  left (suspended after the grace days, moved to a former unit, out of the school's groups), with end
+  dates for temporary staff and holds. Ticked changes are made by an admin; each kind can be left to a
+  new nightly **accounts job**, which stops if the records shrink suddenly, never suspends more than the
+  school's limit, only suspends people it saw in the records before, and never touches the never-touch
+  list or accounts outside the units it manages. New emails are written back to Blackbaud with the
+  admin's own sign-in and read back (a Blackbaud import file if Blackbaud doesn't keep them), and lists
+  for door access and the sign-in app are downloaded and marked done. **Needs a second maintainer's
+  review:** this adds one Blackbaud write, `PATCH /v1/users` (a person's email), to `ALLOWED_WRITES`.
+  Upgrading: nothing unless you use it; then add the Google scopes and the job in
+  [SETUP.md](docs/SETUP.md#the-accounts-job). *(Hudson)*
+- **New students from Ravenna** (Records menu): students Ravenna ADMIT says are enrolling, compared with
+  Blackbaud's students and candidates, and the six Blackbaud import files (candidates, parents,
+  relationships, roles, decisions, sending schools) made for the new ones in the school's own columns
+  and words. Reads only what the files need from Ravenna (never race, ethnicity, scores, aid or form
+  answers) and changes nothing anywhere; the accounts job tells the admins and the people named for it
+  when someone new is ready or someone has withdrawn. *(Hudson)*
+- **Data retention** (Admin menu): the school's retention rules written out as a policy to adopt, a check
+  of suspended and unused Google accounts, Insights' own records and the yearly reviews against it, and
+  the actions to act on it: hand a former account's Drive files on, delete accounts past the rule (only
+  after their files are handed on, with the number typed to confirm), suspend unused accounts, trim
+  Insights' history of changes. Nothing here runs by itself; the accounts job only checks. *(Hudson)*
 - Docket: a task can count toward a goal. Open it and pick one or more goals under **Goals**; anyone who
   can change the task can, and people from outside school never see goals. A goal's progress now counts
   its projects' tasks and its linked tasks, each task once, and its page lists the linked tasks (one

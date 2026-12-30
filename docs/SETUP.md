@@ -444,6 +444,49 @@ Keep the list of people with roles on the Google Cloud project short: anyone
 who can deploy code or act as these service accounts could use the
 delegation.
 
+## The accounts job
+
+[Account changes](FEATURES.md#account-changes), [New students from
+Ravenna](FEATURES.md#new-students-from-ravenna) and the [Data
+retention](FEATURES.md#data-retention) check each run once a night in a
+third job, `insights-accounts`, if the school wants them to. Unlike the
+nightly job, it reads Blackbaud (and uses the sealed JumpCloud and Ravenna
+keys), so it runs as Insights' own service account with the same settings
+and secrets as the web app. Nothing it does changes an account unless an
+admin has switched that kind of change on in Account changes → Setup; with
+nothing switched on it only checks and tells the admins what's waiting.
+
+```
+IMAGE=$(gcloud run services describe canvas-insights --region us-west1 --project PROJECT \
+  --format='value(spec.template.spec.containers[0].image)')
+# The same --set-secrets as the web app (gcloud run services describe canvas-insights shows them),
+# including Blackbaud's if it's connected.
+gcloud run jobs deploy insights-accounts --image $IMAGE --region us-west1 --project PROJECT \
+  --service-account canvas-insights@PROJECT.iam.gserviceaccount.com --env-vars-file deploy/env.yaml \
+  --set-secrets SESSION_SECRET=insights-session-secret:latest,TOOL_PRIVATE_KEY=insights-tool-key:latest,API_CLIENT_SECRET=insights-api-secret:latest \
+  --command python --args=-m,insights.jobs,accounts --max-retries 0 --task-timeout 20m
+gcloud run jobs add-iam-policy-binding insights-accounts --region us-west1 --project PROJECT \
+  --member=serviceAccount:$JOB_SA --role=roles/run.invoker
+gcloud scheduler jobs create http insights-accounts --location us-west1 --project PROJECT \
+  --schedule "15 5 * * *" --time-zone "America/Los_Angeles" --http-method POST \
+  --uri "https://run.googleapis.com/v2/projects/PROJECT/locations/us-west1/jobs/insights-accounts:run" \
+  --oauth-service-account-email $JOB_SA
+```
+
+Google Workspace: Account changes acts as the Workspace admin named on its
+page, through the same domain-wide delegation entry as the accounts check.
+Add these scopes to that entry (Google Admin → Security → Access and data
+control → API controls → Manage domain-wide delegation):
+
+* `https://www.googleapis.com/auth/admin.directory.user.readonly` (already there for the accounts check)
+* `https://www.googleapis.com/auth/admin.directory.user` (making, suspending and moving accounts)
+* `https://www.googleapis.com/auth/admin.directory.group.member` (adding and removing group members)
+* `https://www.googleapis.com/auth/admin.datatransfer` (Data retention: handing on a former account's Drive files)
+
+Each part asks Google only for the scope it needs. The job records each run
+for the setup check (`app_meta/accounts_job`), and exits non-zero if a part
+failed, so the alert in [Backups and alerts](#backups-and-alerts) notices.
+
 ## Optional extras
 
 ### Blackbaud

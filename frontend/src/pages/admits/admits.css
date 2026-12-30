@@ -1,0 +1,3 @@
+/* New students from Ravenna */
+.ad-files { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ad-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 16px; align-items: end; margin-bottom: 10px; }

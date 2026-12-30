@@ -9,7 +9,8 @@ and, once set up, their Google Workspace accounts. **People to look at**
 lists who has no Canvas or Google account or a suspended Google account, and
 accounts for people Blackbaud doesn't list (often people who have left).
 Filter by what to look at and by Google organizational unit. It only
-reports: change accounts in Canvas, Google Admin or Patronum. **Setting up
+reports: change accounts in Canvas, Google Admin or Patronum, or from
+[Account changes](admins-account-changes.md). **Setting up
 Google** has the steps for the read-only Google access it needs.
 
 ## Changes in Canvas and Blackbaud

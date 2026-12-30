@@ -26,6 +26,29 @@ def _line(key, label, status, detail="", fix=""):
     return {"key": key, "label": label, "status": status, "detail": detail, "fix": fix}
 
 
+def _accounts_job(store) -> dict | None:
+    """The accounts job, once something would use it (Account changes switched on, or a Ravenna key)."""
+    try:
+        from . import admits, lifecycle
+
+        wanted = any(lifecycle.config()["automatic"].values()) or bool(admits.key())
+        last = store.get("app_meta", "accounts_job") or {}
+    except Exception:  # noqa: BLE001 - never takes the check down
+        return None
+    if not wanted:
+        return None
+    when = last.get("at", "")
+    if not when:
+        return _line("accounts_job", "Accounts job", "warn", "No run recorded yet.",
+                     "Deploy the accounts job and its schedule (docs/SETUP.md, The accounts job).")
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(when.replace("Z", "+00:00"))).total_seconds() / 3600
+    ok = last.get("ok", True) and age < 50
+    return _line("accounts_job", "Accounts job", "ok" if ok else "warn",
+                 f"Last ran {when[:16].replace('T', ' ')} UTC" + ("" if last.get("ok", True) else ", with errors") + "."
+                 + "".join(f" {name.capitalize()}: {err}" for name, err in (last.get("failed") or {}).items()),
+                 "" if ok else "Check the job's logs in Cloud Run (Jobs → insights-accounts).")
+
+
 def _storage() -> dict:
     store = current_app.extensions["request_store"]
     try:
@@ -183,6 +206,9 @@ def _deployment() -> list[dict]:
                          + "".join(f" {name.capitalize()}: {err}" for name, err in failed.items()),
                          "" if ok else "Check the job's logs in Cloud Run (Jobs → insights-nightly)."))
     out.append(_blackbaud())
+    accounts_job = _accounts_job(store)
+    if accounts_job:
+        out.append(accounts_job)
     out += _optional()
     pending = settings_store.deployment_choices()
     out.append(_line("choices", "School choices kept in Insights", "warn" if pending else "ok",

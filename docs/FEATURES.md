@@ -707,13 +707,123 @@ from the school's records (with an SIS ID) or active Google accounts for
 people Blackbaud doesn't list, often people who have left. Filter by what to
 look at and by Google organizational unit. People are matched by email, and
 students also by the Blackbaud ID Canvas keeps as their SIS ID. It only
-reports: accounts are changed in Canvas, Google Admin or Patronum.
+reports: accounts are changed in Canvas, Google Admin or Patronum, or from
+[Account changes](#account-changes).
 
 Canvas is read as the signed-in admin. For Google, an Insights admin names a
 Workspace admin to read as, and a Google Workspace super admin gives the
 service account domain-wide delegation for one read-only scope,
 `https://www.googleapis.com/auth/admin.directory.user.readonly` (the page
 shows the steps). The last check is kept; **Check again** reads afresh.
+
+## Account changes
+
+**Account changes** (in the Admin menu, for Insights admins) makes the
+accounts the accounts check finds missing, and closes the ones of people who
+have left, so start-of-year, end-of-year and mid-year account work is a list
+Insights mostly does itself. Blackbaud (or Veracross) is the list of who
+should have accounts; each **Check** compares it with Google Workspace (and
+JumpCloud, for schools whose staff accounts start there) and plans:
+
+* **Joining:** a Google account (JumpCloud for staff, if it's on) made with
+  the school's email pattern (`{first}.{last}{yy}@{domain}`, only for people
+  Blackbaud has no email for) in the organizational unit the school's rules
+  give (`/Students/{year}`, `/Staff`), and the groups they give (every
+  student's, a class-year group, every staff member's); the new email written
+  back to the person's Blackbaud record; a line in the door-access and
+  sign-in lists. An account already there under the pattern with the
+  person's name is theirs, not a reason to make another.
+* **Returning:** in the records again with a suspended account: turned back on.
+* **Leaving:** in the records before and not now, or past a temporary staff
+  member's end date: after the school's grace days, the account suspended
+  (never deleted here), moved to a former unit if the school names one, taken
+  out of the school's groups; a line in the lists. A hold keeps someone's
+  account open until a date.
+
+Canvas accounts and classes are made by [Courses &
+rosters](BLACKBAUD.md), and a leaver's classes are made inactive from
+[Arrivals & exits](#arrivals--exits); the plan links to both.
+
+Each change is made by ticking it and **Make changes**, or each kind can be
+left to the **accounts job** ([SETUP.md](SETUP.md#the-accounts-job)) to do
+each night. Automatic changes stop if the records suddenly list far fewer
+people than last time, never suspend more than the school's nightly limit,
+only suspend people Insights saw in the records before, never touch the
+addresses on the never-touch list, and only suspend or move accounts in the
+units the school manages. Writing an email to Blackbaud uses the admin's own
+Blackbaud sign-in, so it's never automatic; Insights reads it back, and if
+Blackbaud didn't keep it, the **Blackbaud emails** file (`user_id,
+firstname, lastname, email`) does the same through Blackbaud's import.
+Door access and the sign-in app take a file of who joined and who left:
+download, import there, **Mark done**.
+
+New accounts' first passwords are shown once to the admin who made them
+(changed at first sign-in) and never stored. Stored: the settings, the last
+plan (names, emails, what's planned), and for each person seen in the
+records their name, email, kind, class year, when they were first and last
+seen, when they went missing, an end date or hold, and when Insights
+suspended them. Every change is in [Changes in Canvas and
+Blackbaud](#changes-in-canvas-and-blackbaud); the admins (and whoever last
+saved the setup) get a notice when the job made changes or something waits
+for a person. Google needs three more scopes on the same domain-wide
+delegation as the accounts check: `admin.directory.user`,
+`admin.directory.group.member` and the read-only one it has.
+
+## New students from Ravenna
+
+**New students from Ravenna** (in the Records menu, for Insights admins and
+the people named for it in Settings → Who handles what) reads the students
+Ravenna ADMIT says are enrolling (and their households), compares them with
+Blackbaud's students and this year's candidates, and lists each as **not in
+Blackbaud yet**, **in Blackbaud**, **same name in Blackbaud, other ID** or
+**was coming, isn't now**. For the new ones it makes the six files Blackbaud's
+import takes (Core → Import): candidates, parents, relationships, candidate
+roles, decisions and sending schools, in the columns those imports use, with
+the school's choices (the ID pattern, `{student_id}` and `{host_id}{n}` for
+parents; the enrolling year's label; level, checklist, status, decision and
+relationship words; how grades and dates are written).
+
+It reads only what the files need from Ravenna: names, grade, decision and
+its date, current school, gender and birthdate, and households' names and
+contact details, never race, ethnicity, test scores, financial aid or
+answers to forms. Nothing is changed in Ravenna or Blackbaud. The files are
+made from Ravenna when they're downloaded and never kept; the last check
+keeps each student's Ravenna ID, name, grade, Blackbaud ID and what was
+found. The accounts job checks each night and tells the admins and the
+named people when someone new is ready to import or someone who was coming
+has withdrawn. An Insights admin pastes a Ravenna API key (Ravenna → Setup →
+API tokens); it's sealed before it's stored.
+
+## Data retention
+
+**Data retention** (in the Admin menu, for Insights admins) has three parts.
+
+* **The policy:** a few rules, each on or off with a number of days (former
+  people's Google accounts, accounts nobody uses, Insights' records about
+  former students, planned absences and bookings, Insights' history of
+  changes), written out as paragraphs the school can adopt, with a yearly
+  review of what Insights can't see (Slack, last years' Canvas courses,
+  Blackbaud's former families, Ravenna's applicants who didn't enroll,
+  email retention and holds, backups, paper). The starting numbers are
+  common practice, not legal advice; the page says to check them against
+  state rules and the school's insurer and auditor.
+* **The check:** suspended Google accounts past the rule (from when
+  Insights suspended them, or judged by their last sign-in), active accounts
+  nobody has used, active accounts for people the records no longer list,
+  former students' records in Insights, how long requests are kept, and
+  history entries past the rule. Only accounts in the units Account changes
+  manages.
+* **Actions,** each chosen by an admin and never automatic: hand a former
+  account's Drive files to someone (Google's data transfer, one more scope:
+  `admin.datatransfer`); delete accounts past the rule, only after their
+  files are handed on (or the admin says none need to be) and the number of
+  accounts is typed to confirm (Google can restore a deleted account for 20
+  days); suspend unused accounts; delete old history entries; and, for
+  former students, the existing download-then-delete in Settings → Former
+  students.
+
+The accounts job runs the check (it only reads) and tells the admins when
+something newly needs acting on.
 
 ## Changes in Canvas and Blackbaud
 

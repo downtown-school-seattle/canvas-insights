@@ -24,16 +24,22 @@ behind them.
 - **It reads Blackbaud with an account made for it** (step 5), through the
   SKY API. That connection can only send GET requests: the code has no way to
   send anything else with it, and a test checks.
-- **It changes nothing in Blackbaud** unless an Insights admin turns on
-  recording planned absences (step 10). Then the one change it can make is an
-  attendance record for a planned absence, sent by the person recording it with their **own**
-  Blackbaud sign-in (they need the Attendance Manager role). Insights keeps
-  that sign-in for an hour at most, and never anything that could renew it.
+- **It changes nothing in Blackbaud** except two things, each sent by a
+  person with their **own** Blackbaud sign-in: an attendance record for a
+  planned absence, once an Insights admin turns on recording them (step 10;
+  the person needs the Attendance Manager role), and a person's school
+  email, from [Account changes](FEATURES.md#account-changes), after Insights
+  has made their Google account (the person needs a role that can edit
+  users). Insights reads the email back, since Blackbaud has been known to
+  accept an email change without keeping it. Insights keeps that sign-in for
+  an hour at most, and never anything that could renew it.
 - **It changes Canvas only where someone ticks a change and applies it**,
   with their own Canvas sign-in (a Canvas admin role). It never deletes
   anything in Canvas: removing a student makes their enrollment inactive,
   which can be undone, and a whole run can be undone.
-- **Nothing runs on a schedule.** Home tells the people who run Courses &
+- **Nothing runs on a schedule** here (the accounts job reads Blackbaud each
+  night for Account changes and New students from Ravenna, if a school sets
+  it up, and never writes to it). Home tells the people who run Courses &
   rosters when Blackbaud's rosters have changed since their last compare (a
   single small read every few hours, only while they're using Insights).
 - **What it stores** (Firestore): the connection's tokens, encrypted; the

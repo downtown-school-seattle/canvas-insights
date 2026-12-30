@@ -1,0 +1,16 @@
+/* Account changes */
+.lc-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; }
+.lc-pw { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.lc-pw li { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.lc-pw code { user-select: all; }
+.lc-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.lc-list { display: grid; gap: 6px; align-content: start; }
+.lc-people { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.lc-people li { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lc-form { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: end; }
+.lc-setup, .lc-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 16px; align-items: end; }
+.lc-h3 { font-size: 1rem; margin: 18px 0 8px; }
+.lc-how { margin: 12px 0; }
+.lc-how > summary { cursor: pointer; color: var(--ink); }
+.lc-how ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; max-width: var(--measure); overflow-wrap: anywhere; }
+.lc-how code { margin-right: 6px; }
