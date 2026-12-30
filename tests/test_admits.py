@@ -188,3 +188,31 @@ def test_incoming_numbers_by_grade_for_ravennas_year(bbapp, fake, admin):  # noq
         assert admits.incoming_by_grade("2027-28") == {9: 2, 11: 1}
         assert admits.incoming_by_grade("2028-29") is None
 
+
+
+def test_joining_checklists_tick_blackbaud_and_the_google_account_themselves(bbapp, fake, admin):  # noqa: F811
+    from insights import lifecycle, transitions
+
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"check": True})
+    admin.post("/api/admits/checklists", {"ids": ["101", "102", "103"], "date": "2027-09-02"})
+    store = bbapp.extensions["request_store"]
+    case = {c["ravenna_id"]: c["id"] for c in store.all(transitions.CASES) if c.get("ravenna_id")}
+
+    def step(rid, key):
+        steps = admin.get(f"/api/transitions/{case[rid]}").get_json()["steps"]
+        return next((s for s in steps if s["key"] == key), None)
+
+    assert step("101", "in_blackbaud")["state"] == "todo" and "Import Ana" in step("101", "in_blackbaud")["detail"]
+    assert step("102", "in_blackbaud")["state"] == "todo" and "B-77" in step("102", "in_blackbaud")["detail"]
+    assert step("103", "in_blackbaud")["state"] == "done" and "290001" in step("103", "in_blackbaud")["detail"]
+    assert step("103", "google") is None                       # Account changes isn't using Google
+    assert admin.post("/api/lifecycle", {"google_on": True, "google_admin": "it@school.test", "domain": "school.test"}).status_code == 200
+    assert "from Aug 1" in step("103", "google")["detail"] and step("101", "google")["state"] == "todo"
+    plan = {"at": "2027-08-02T08:00:00+00:00", "actions": [{"id": "x", "system": "google", "verb": "create", "bb_id": "5001",
+                                                             "email": "cy.cedar31@school.test"}]}
+    store.put(*lifecycle.PLAN, plan)
+    assert step("103", "google")["state"] == "todo" and "cy.cedar31@school.test" in step("103", "google")["detail"]
+    store.put(*lifecycle.PLAN, {**plan, "actions": [{**plan["actions"][0], "done": "2027-08-02T08:01:00+00:00"}]})
+    assert step("103", "google")["state"] == "done"

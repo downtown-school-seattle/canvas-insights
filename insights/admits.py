@@ -294,6 +294,7 @@ def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict]) -> 
         rows.append({"ravenna_id": str(a.get("id") or ""), "name": name, "grade": grade_label(cfg, g),
                      "grade_n": int(g) if g.isdigit() else None,
                      "host_id": hid, "status": st, "blackbaud": (where or {}).get("host_id", "") if st == "check" else "",
+                     "bb_id": (where or {}).get("bb_id", "") if st == "in_blackbaud" else "",
                      "decided": str(a.get("decision_released_date") or "")[:10]})
     now = {r["ravenna_id"] for r in rows}
     for b in before:

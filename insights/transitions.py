@@ -216,6 +216,54 @@ def _step(key, title, detail, state, href="", note="", manual=False, extra=None)
             "manual": manual, **(extra or {})}
 
 
+def _joining_systems(doc: dict, first: str, ticked) -> list[dict]:
+    """For a student from Ravenna: whether Blackbaud has them yet (New students from Ravenna's last check) and
+    whether their Google account is made (Account changes). Both tick themselves; nothing here changes either."""
+    from . import admits, lifecycle
+
+    out = []
+    rid = str(doc.get("ravenna_id"))
+    row = next((r for r in (_safe(lambda: _store().get(*admits.LAST), None) or {}).get("rows") or []
+                if str(r.get("ravenna_id")) == rid), None)
+    bb_id = (row or {}).get("bb_id") or ""
+    if row and row["status"] == "in_blackbaud":
+        out.append(_step("in_blackbaud", "In Blackbaud", f"Blackbaud has {first} (ID {row['host_id']}).", "done", "/admits"))
+    elif row and row["status"] == "check":
+        out.append(_step("in_blackbaud", "In Blackbaud", f"Blackbaud has someone with {first}'s name but another ID "
+                         f"({row.get('blackbaud') or 'none'}). Check it on New students from Ravenna.", ticked("in_blackbaud", "todo"),
+                         "/admits", manual=True))
+    else:
+        out.append(_step("in_blackbaud", "In Blackbaud", f"Not in Blackbaud yet. Import {first} with the files on New students "
+                         "from Ravenna; this ticks itself at the next check.", ticked("in_blackbaud", "todo"), "/admits"))
+    cfg = _safe(lifecycle.config, {}) or {}
+    if not cfg.get("google_on"):
+        return out
+    plan = _safe(lambda: _store().get(*lifecycle.PLAN), None) or {}
+    mine = [a for a in plan.get("actions") or [] if bb_id and str(a.get("bb_id")) == bb_id
+            and a.get("system") == "google" and a.get("verb") == "create"]
+    seen = bb_id and any(str(d.get("bb_id")) == bb_id for d in _safe(lambda: _store().all(lifecycle.PEOPLE), []))
+    href = "/lifecycle" if ss.is_admin() else ""
+    if not cfg.get("create_students"):
+        out.append(_step("google", "Google account", f"Make {first}'s Google account (Account changes doesn't make students').",
+                         ticked("google", "todo"), href, manual=True))
+        return out
+    md = cfg.get("incoming_from") or ""
+    if mine and mine[0].get("done"):
+        state, detail = "done", f"Made: {mine[0]['email']}."
+    elif mine:
+        state, detail = "todo", f"Account changes has {mine[0]['email']} ready to make."
+    elif seen and plan:
+        state, detail = "done", "Account changes found their Google account."
+    elif not (row and row["status"] == "in_blackbaud"):
+        state, detail = "todo", "Account changes makes it once Blackbaud has them."
+    elif md:
+        state, detail = "todo", f"Account changes makes it from {_md(f'2000-{md}')}, while Blackbaud lists them as enrolled."
+    else:
+        state, detail = "todo", "Account changes makes it once Blackbaud lists them as a student."
+    out.append(_step("google", "Google account", detail, ticked("google", state), href))
+    return out
+
+
 def steps(doc: dict) -> list[dict]:
     """The checklist for one student, each step worked out where Insights can."""
     sid, name = int(doc.get("student_id") or 0), doc.get("student_name", "")
@@ -247,6 +295,8 @@ def steps(doc: dict) -> list[dict]:
                              f"Ravenna stopped listing {first} as enrolling on {_md(str(doc['withdrew_at']))}. If they aren't "
                              "coming, close this checklist; their Blackbaud record and any account are handled in Blackbaud "
                              "and Account changes.", ticked("coming", "todo"), "/admits", manual=True))
+        if doc.get("ravenna_id"):
+            out += _joining_systems(doc, first, ticked)
         if rows is not None:
             mine = [r for r in rows["rows"] if r["for_student"]]
             made = [r for r in mine if (r.get("result") or {}).get("ok")]

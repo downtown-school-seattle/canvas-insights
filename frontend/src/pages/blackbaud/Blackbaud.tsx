@@ -269,6 +269,36 @@ function Setup({ D, year, setYear }: { D: any; year: string; setYear: (y: string
 }
 
 // The school's choices (step 8).
+// Next year's Canvas terms, made from Blackbaud's (names and dates) by the person, then chosen above.
+function MakeTerms({ year, ch, mapping, onMade }: { year: string; ch: any; mapping: Record<string, number>; onMade: (m: Record<string, number>) => void }) {
+  const confirm = useConfirm();
+  const dates: Record<string, { begin: string; end: string }> = ch.term_dates || {};
+  const inCanvas = new Set((ch.canvas_terms || []).map((t: any) => String(t.name).trim().toLowerCase()));
+  const missing = Object.keys(dates).filter((n) => !mapping[n] && !inCanvas.has(`${year} ${n}`.toLowerCase()) && dates[n].begin && dates[n].end);
+  const [pick, setPick] = useState<string[]>(() => missing.includes("Full year") ? ["Full year"] : missing.slice(0, 1));
+  const [busy, setBusy] = useState(false);
+  if (!missing.length) return null;
+  const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return (
+    <div className="bb-make-terms">
+      <h4 className="sub-h">Terms Canvas doesn't have yet</h4>
+      <p className="hint">Insights can make them in Canvas from Blackbaud's names and dates, as you, and choose them above. A semester can also stay in Full year's term.</p>
+      <ul className="plain">{missing.map((n) => <li key={n}><label className="check"><input type="checkbox" checked={pick.includes(n)}
+        onChange={(e) => setPick(e.target.checked ? [...pick, n] : pick.filter((x) => x !== n))} /> {year} {n} <span className="u-muted">({day(dates[n].begin)} to {day(dates[n].end)})</span></label></li>)}</ul>
+      <Button disabled={!pick.length} busy={busy && "Making…"} onClick={async () => {
+        if (!(await confirm({ title: `Make ${pick.length === 1 ? "this term" : `these ${pick.length} terms`} in Canvas?`,
+          body: `${pick.map((n) => `${year} ${n}`).join(", ")}. Canvas keeps them; you can rename or delete them in Canvas (Admin, Terms).`, yes: "Make them", no: "Not now" }))) return;
+        setBusy(true);
+        try {
+          const r = await api<any>("/api/blackbaud/terms", { year, names: pick, confirm: true });
+          onMade({ ...((r.config.terms || {})[year] || {}) });
+          toast(r.made.length ? `Made ${r.made.join(", ")}.` : "Canvas already had them; they're chosen above.");
+        } catch (e) { err(e); } finally { setBusy(false); }
+      }}>{pick.length === 1 ? "Make the term in Canvas" : `Make ${pick.length || ""} terms in Canvas`.replace("  ", " ")}</Button>
+    </div>
+  );
+}
+
 function Choices({ D, year, setYear }: { D: any; year: string; setYear: (y: string) => void }) {
   const reload = useReload();
   const q = useQuery<any>({ queryKey: [`/api/blackbaud/choices?year=${encodeURIComponent(year)}`] });
@@ -314,6 +344,7 @@ function Choices({ D, year, setYear }: { D: any; year: string; setYear: (y: stri
         </select></td></tr>)}</tbody></table>
         : <Notice tone="error">No Canvas terms read. Courses & rosters reads Canvas as you, which needs a Canvas admin role.</Notice>}
       <p className="hint">Full year is for classes that run more than one term. A one-term class goes in its term's Canvas term, or Full year's if you leave it.</p>
+      <MakeTerms year={year} ch={ch} mapping={mapping} onMade={(m) => { setMapping(m); q.refetch(); }} />
       <h3 className="sub-h">Names for new courses and sections</h3>
       <div className="bb-choices">
         {text("course_name", "Course name", "{course} {code} {term} {year}")}

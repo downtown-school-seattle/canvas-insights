@@ -25,7 +25,10 @@ exits** on the Settings page.
      then **Mark done**.
    - Next year's new students get their checklists from **New students from
      Ravenna** (Records menu), with their last school named, and no work
-     recovery step since they start with everyone.
+     recovery step since they start with everyone. Two steps tick
+     themselves: **In Blackbaud**, at the first check after they're imported,
+     and **Google account**, once Account changes has made it (from August 1
+     for enrolled new students).
 4. **Close the checklist** when it's done. Open checklists with steps left
    show on your Home page.
 

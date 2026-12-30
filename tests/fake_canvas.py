@@ -555,6 +555,12 @@ class FakeCanvas(requests.adapters.BaseAdapter):
     def _rosters_write(self, request, path, form):
         """Courses & rosters' changes: courses, sections, enrollments, users."""
         ok = lambda body: self._response(request, 200, body)  # noqa: E731
+        if path == f"/api/v1/accounts/{ACCOUNT_ID}/terms" and request.method == "POST":
+            self.next_id += 1
+            t = {"id": self.next_id, "name": form["enrollment_term[name]"], "start_at": form.get("enrollment_term[start_at]"),
+                 "end_at": form.get("enrollment_term[end_at]")}
+            self.terms.append(t)
+            return ok(t)
         if path == f"/api/v1/accounts/{ACCOUNT_ID}/courses" and request.method == "POST":
             self.next_id += 1
             c = {"id": self.next_id, "name": form["course[name]"], "course_code": form.get("course[course_code]", ""),

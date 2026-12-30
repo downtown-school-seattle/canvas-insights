@@ -1017,6 +1017,7 @@ ATTENDANCE_ROLE = {"name": "Attendance Manager",
 # The Canvas API calls Courses & rosters adds, as developer key scopes.
 CANVAS_SCOPES = [
     "url:GET|/api/v1/accounts/:account_id/terms",
+    "url:POST|/api/v1/accounts/:account_id/terms",
     "url:POST|/api/v1/accounts/:account_id/courses",
     "url:POST|/api/v1/courses/:course_id/sections",
     "url:POST|/api/v1/sections/:section_id/enrollments",
@@ -1147,11 +1148,9 @@ def choices():
         out["levels"] = bb.levels(r)
         label = bb.year_label(r, year)
         out["blackbaud_year"] = label
-        names = []
-        for t in bb.terms(r, label):
-            if t["name"] and t["name"] not in names:
-                names.append(t["name"])
-        out["blackbaud_terms"] = ["Full year", *names]
+        dates = term_dates(bb.terms(r, label))
+        out["blackbaud_terms"] = list(dates)
+        out["term_dates"] = dates
         try:
             out["excuses"] = bb.excuse_types(r)
         except bb.BlackbaudError as e:
@@ -1165,6 +1164,78 @@ def choices():
         except (CanvasError, CanvasAuthError) as e:
             out["errors"].append("Canvas terms: " + str(e))
     return jsonify(out)
+
+
+def term_dates(terms: list[dict]) -> dict[str, dict]:
+    """Each Blackbaud term name (levels can share one) with its first and last day, Full year first: from the
+    year's first day to its last."""
+    out: dict[str, dict] = {}
+    for t in terms:
+        if not t["name"]:
+            continue
+        d = out.setdefault(t["name"], {"begin": "", "end": ""})
+        if t["begin"] and (not d["begin"] or t["begin"] < d["begin"]):
+            d["begin"] = t["begin"]
+        if t["end"] and t["end"] > d["end"]:
+            d["end"] = t["end"]
+    begins = [d["begin"] for d in out.values() if d["begin"]]
+    ends = [d["end"] for d in out.values() if d["end"]]
+    return {"Full year": {"begin": min(begins, default=""), "end": max(ends, default="")}, **out}
+
+
+def canvas_term_name(year: str, name: str) -> str:
+    return f"{year} {name}"
+
+
+def _local(day: str, end: bool) -> str:
+    """A day's first (or last) minute in the school's time zone, as Canvas wants it."""
+    from datetime import time as clock
+    from zoneinfo import ZoneInfo
+
+    at = datetime.combine(date.fromisoformat(day), clock(23, 59) if end else clock(0, 0),
+                          ZoneInfo(settings_store.school().timezone))
+    return at.isoformat()
+
+
+@bp.route("/api/blackbaud/terms", methods=["POST"])
+@_guard("run")
+def make_terms():
+    """Make the Canvas terms a school year is missing, from Blackbaud's terms and their dates, as the person
+    (Canvas checks they may), and choose them for that year. A term Canvas already has by that name is chosen,
+    not made again. Nothing else in Canvas changes."""
+    body = request.get_json(silent=True) or {}
+    if body.get("confirm") is not True:
+        raise Refusal(400, "Confirm first.")
+    year = _year(body.get("year"))
+    r = bb.reader()
+    dates = term_dates(bb.terms(r, bb.year_label(r, year)))
+    wanted = [n for n in (body.get("names") or []) if n in dates][:12]
+    if not wanted:
+        raise Refusal(400, "Choose the Blackbaud terms to make in Canvas.")
+    client = _client()
+    have = {t["name"].strip().lower(): t["id"] for t in canvas_terms(client)}
+    mapping = dict((config().get("terms") or {}).get(year) or {})
+    made = []
+    for name in wanted:
+        title = canvas_term_name(year, name)
+        tid = have.get(title.lower())
+        if tid is None:
+            d = dates[name]
+            if not (d["begin"] and d["end"]):
+                raise Refusal(409, f"Blackbaud has no dates for {name}, so its Canvas term can't be made yet.")
+            got = client.post(f"/accounts/{_account()}/terms", {"enrollment_term[name]": title,
+                                                                 "enrollment_term[start_at]": _local(d["begin"], False),
+                                                                 "enrollment_term[end_at]": _local(d["end"], True)}) or {}
+            tid = got.get("id")
+            if not tid:
+                raise Refusal(502, f"Canvas didn't return the new term for {name}.")
+            made.append(title)
+        mapping[name] = int(tid)
+    cfg = save_config({"terms": {year: mapping}}, _me()["name"])
+    if made:
+        settings_store.record("rosters", f"Courses & rosters {year}: made Canvas terms " + ", ".join(made))
+    canvas_terms(client)        # the year ribbon keeps the new terms' dates
+    return jsonify({"made": made, "config": cfg})
 
 
 @bp.route("/api/rosters/compare", methods=["POST"])

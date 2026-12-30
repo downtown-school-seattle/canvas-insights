@@ -154,9 +154,11 @@ A Canvas admin does this in **Admin → (root account) → Developer Keys**.
    Courses & rosters (optional; Blackbaud → Setup lists any that are missing):
    creating courses, sections and Canvas accounts from Blackbaud's classes,
    adding students and teachers, making an enrollment inactive or switching it
-   back on, and renaming what Insights created. Made as the person who applies
-   them, who needs a Canvas admin role:
+   back on, renaming what Insights created, and making next year's terms from
+   Blackbaud's. Made as the person who applies them, who needs a Canvas admin
+   role (and, for terms, Canvas's permission to manage them):
    - `url:GET|/api/v1/accounts/:account_id/terms`
+   - `url:POST|/api/v1/accounts/:account_id/terms`
    - `url:POST|/api/v1/accounts/:account_id/courses`
    - `url:POST|/api/v1/courses/:course_id/sections`
    - `url:POST|/api/v1/sections/:section_id/enrollments`

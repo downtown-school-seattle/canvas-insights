@@ -809,6 +809,10 @@ def _lifecycle_seed():
     r = {"name": "Robin Visiting", "first": "Robin", "last": "Visiting", "kind": "staff", "bb_id": "6101", "year": "", "email": "robin.visiting@example.org"}
     a = {"name": "Ava Graduate", "first": "Ava", "last": "Graduate", "kind": "student", "bb_id": "4101", "year": "2026", "email": "avag26@example.org"}
     s = {"name": "Sam Sub", "first": "Sam", "last": "Sub", "kind": "staff", "bb_id": "6102", "year": "", "email": "sam.sub@example.org"}
+    # A new 9th grader enrolled for next year, counted from August 1 (Jonah's joining checklist ticks from this).
+    nxt = today.year if (today.month, today.day) >= (8, 1) else today.year - 1
+    j = {"name": "Jonah Ellis", "first": "Jonah", "last": "Ellis", "kind": "student", "bb_id": "5201", "year": str(nxt + 4),
+         "email": f"jonah.ellis{str(nxt + 4)[-2:]}@example.org", "incoming": f"{nxt}-{str(nxt + 1)[-2:]}"}
     soon = (today + timedelta(days=9)).isoformat()
 
     def act(p, system, verb, target="", due="", auto="", why="", **x):
@@ -818,15 +822,18 @@ def _lifecycle_seed():
                act(q, "google", "group_add", "students@example.org", auto="google_groups", why="The school's rules put them in this group."),
                act(q, "google", "group_add", "class-of-2030@example.org", auto="google_groups", why="The school's rules put them in this group."),
                act(q, "blackbaud", "email", q["email"], why="Blackbaud has no email for them; this is the one their account has (or will have)."),
+               act(j, "google", "create", f"/Students/{j['year']}", auto="google_create",
+                   why=f"Enrolled in Blackbaud for {j['incoming']}, with no Google account."),
+               act(j, "google", "group_add", f"class-of-{j['year']}@example.org", auto="google_groups", why="The school's rules put them in this group."),
                act(r, "google", "create", "/Staff", auto="google_create", why="In the school's records, with no Google account."),
                act(a, "google", "suspend", "", due=(today - timedelta(days=2)).isoformat(), auto="google_suspend", why="Not in the school's records since June 20."),
                act(a, "google", "group_remove", "students@example.org", auto="google_groups", why="Left: no longer in the school's groups."),
                act(s, "google", "suspend", "", due=soon, auto="google_suspend", why="Their end date."),
                act(q, "door", "arrive", why="New in the school's records."), act(q, "signin", "arrive", why="New in the school's records."),
                act(a, "door", "leave", why="Not in the school's records since June 20."), act(a, "signin", "leave", why="Not in the school's records since June 20.")]
-    actions[6]["done"] = {"at": (now - timedelta(hours=9)).isoformat(timespec="seconds"), "by": "Accounts job", "auto": True}
+    actions[8]["done"] = {"at": (now - timedelta(hours=9)).isoformat(timespec="seconds"), "by": "Accounts job", "auto": True}
     st.put(*lifecycle.PLAN, {"at": (now - timedelta(minutes=20)).isoformat(timespec="seconds"), "by": "Avery Admin", "people": 132,
-                             "google": 168, "jumpcloud": None, "actions": actions, "notes": [], "halted": "",
+                             "incoming": 1, "google": 168, "jumpcloud": None, "actions": actions, "notes": [], "halted": "",
                              "counts": lifecycle._counts(actions, today)})
     st.put(lifecycle.PEOPLE, s["email"], {"name": s["name"], "kind": "staff", "first_seen": "2026-01-05", "end_date": soon})
 
@@ -843,7 +850,7 @@ def _admits_seed():
     rows = [{"ravenna_id": "101", "name": "Maya Okafor", "grade_n": 9, "grade": "9th", "host_id": "910001", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
             {"ravenna_id": "102", "name": "Theo Lindqvist", "grade_n": 9, "grade": "9th", "host_id": "910101", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
             {"ravenna_id": "103", "name": "Priya Raman", "grade_n": 10, "grade": "10th", "host_id": "910201", "status": "check", "blackbaud": "P-883", "decided": "2027-02-19"},
-            {"ravenna_id": "104", "name": "Jonah Ellis", "grade_n": 9, "grade": "9th", "host_id": "910301", "status": "in_blackbaud", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "104", "name": "Jonah Ellis", "grade_n": 9, "grade": "9th", "host_id": "910301", "status": "in_blackbaud", "blackbaud": "", "bb_id": "5201", "decided": "2027-02-19"},
             {"ravenna_id": "105", "name": "Wren Castillo", "grade_n": 11, "grade": "11th", "host_id": "910401", "status": "withdrew", "blackbaud": "", "decided": "2027-02-19"}]
     st.put(*admits.LAST, {"at": (now - timedelta(hours=1)).isoformat(timespec="seconds"), "by": "Accounts job", "rows": rows,
                           "counts": {k: sum(1 for r in rows if r["status"] == k) for k in admits.STATUS}, "fresh": [], "newly_withdrawn": []})
@@ -891,6 +898,7 @@ def _retention_seed():
 
 @app.route("/demo/lifecycle")
 def demo_lifecycle():
+    blackbaud_demo.seed(app, fake)      # so Setup offers new students before their first day
     _accounts_seed()
     _lifecycle_seed()
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/lifecycle")
@@ -969,6 +977,17 @@ def demo_advisory():
 def demo_admits():
     _admits_seed()
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/admits")
+
+
+@app.route("/demo/joining")
+def demo_joining():
+    """Jonah's joining checklist from Ravenna: in Blackbaud, and his Google account ready to make."""
+    from insights import transitions
+
+    _admits_seed()
+    _lifecycle_seed()
+    jonah = next(d for d in app.extensions["request_store"].all(transitions.CASES) if d.get("ravenna_id") == "104")
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to=f"/transitions/case/{jonah['id']}")
 
 
 @app.route("/demo/retention")

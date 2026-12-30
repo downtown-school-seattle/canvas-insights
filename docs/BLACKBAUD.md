@@ -96,7 +96,10 @@ behind them.
 7. **Check access.** Tries each read once and says what to fix.
 8. **The school's choices** (on Setup):
    - the school levels to bring in;
-   - which Canvas term each Blackbaud term goes in, per school year;
+   - which Canvas term each Blackbaud term goes in, per school year. Terms
+     Canvas doesn't have yet are listed with Blackbaud's dates, and the ticked
+     ones are made in Canvas as you (named like "2027-28 Full year") and
+     chosen;
    - whether Canvas's SIS user IDs are Blackbaud user IDs, host IDs or
      student IDs (Insights works it out at the first compare);
    - names for new courses (`{course}`), course codes (`{code}`) and sections

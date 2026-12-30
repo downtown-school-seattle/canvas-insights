@@ -421,3 +421,102 @@ def test_the_setup_check_tests_jumpcloud_and_ravenna(bbapp, fake, admin, directo
     admin.post("/api/admits", {"api_key": "rv-key"})
     assert lines()["ravenna"]["status"] == "ok"
 
+
+
+# --- New students before their first day ----------------------------------------------------------
+
+
+class Incoming:
+    """A records provider with one student and three enrolled candidates (one of them that same student)."""
+    features = {"incoming"}
+
+    def __init__(self, fail=False):
+        self.fail, self.asked = fail, []
+
+    def students(self):
+        return {1: {"email": "ana@school.test", "name": "Ana Aspen", "first_name": "Ana", "last_name": "Aspen", "grad_year": "2030"}}
+
+    def incoming(self, year, status):
+        self.asked.append((year, status))
+        if self.fail:
+            raise RuntimeError("403 not an admissions role")
+        return [{"id": "1", "email": "ana@school.test", "first_name": "Ana", "last_name": "Aspen", "name": "Ana Aspen", "grade": 10},
+                {"id": "2", "email": "family@gmail.com", "first_name": "Cy", "last_name": "Cedar", "name": "Cy Cedar", "grade": 9},
+                {"id": "3", "email": "dee@school.test", "first_name": "Dee", "last_name": "Dogwood", "name": "Dee Dogwood", "grade": 10}]
+
+
+def test_the_year_new_students_count_for():
+    cfg = {**CFG, "incoming_from": "08-01"}
+    assert lc.incoming_year(cfg, date(2027, 7, 31)) == "2026-27"      # the year in progress, until August 1
+    assert lc.incoming_year(cfg, date(2027, 8, 1)) == "2027-28"
+    assert lc.incoming_year(cfg, date(2028, 3, 1)) == "2027-28"
+    assert lc.incoming_year({**cfg, "incoming_from": ""}, date(2027, 8, 1)) is None
+
+
+def test_enrolled_new_students_count_from_august_and_get_accounts(bbapp, monkeypatch):  # noqa: F811
+    from insights import sis
+
+    prov = Incoming()
+    monkeypatch.setattr(sis, "connected", lambda: True)
+    monkeypatch.setattr(sis, "provider", lambda: prov)
+    monkeypatch.setattr(lc, "config", lambda: {**CFG, "incoming_from": "08-01", "incoming_status": "Enrolled"})
+    monkeypatch.setattr(lc, "_today", lambda: date(2027, 8, 5))
+    with bbapp.test_request_context():
+        people = {p["name"]: p for p in lc.records()}
+    assert prov.asked == [("2027-28", "Enrolled")]
+    assert sorted(people) == ["Ana Aspen", "Cy Cedar", "Dee Dogwood"]          # Ana once: she's a student already
+    assert "incoming" not in people["Ana Aspen"]
+    assert people["Cy Cedar"]["email"] == "" and people["Cy Cedar"]["year"] == "2031"      # a family address isn't theirs
+    assert people["Dee Dogwood"]["email"] == "dee@school.test" and people["Dee Dogwood"]["year"] == "2030"
+    state = {"ana@school.test": {"first_seen": "2026-09-01", "name": "Ana Aspen", "kind": "student"}}
+    plan = lc.build(list(people.values()), state, [g("ana@school.test")], {}, None, CFG, date(2027, 8, 5))
+    made = {a["email"]: a for a in plan["actions"] if a["verb"] == "create"}
+    assert set(made) == {"cy.cedar31@school.test", "dee@school.test"}
+    assert made["cy.cedar31@school.test"]["target"] == "/Students/2031"
+    assert made["cy.cedar31@school.test"]["why"].startswith("Enrolled in Blackbaud for 2027-28")
+
+
+def test_new_students_that_cant_be_read_leave_a_note_not_a_failure(bbapp, monkeypatch):  # noqa: F811
+    from flask import g as request_g
+
+    from insights import sis
+
+    monkeypatch.setattr(sis, "connected", lambda: True)
+    monkeypatch.setattr(sis, "provider", lambda: Incoming(fail=True))
+    monkeypatch.setattr(lc, "config", lambda: {**CFG, "incoming_from": "08-01"})
+    monkeypatch.setattr(lc, "_today", lambda: date(2027, 8, 5))
+    with bbapp.test_request_context():
+        assert [p["name"] for p in lc.records()] == ["Ana Aspen"]
+        assert "admissions role" in request_g.lifecycle_notes[0]
+    monkeypatch.setattr(lc, "config", lambda: {**CFG, "incoming_from": ""})
+    prov = Incoming()
+    monkeypatch.setattr(sis, "provider", lambda: prov)
+    with bbapp.test_request_context():
+        lc.records()
+    assert prov.asked == []
+
+
+def test_the_new_students_settings_are_checked(bbapp, fake, admin):  # noqa: F811
+    assert admin.post("/api/lifecycle", {"incoming_from": "13-40"}).status_code == 400
+    assert admin.post("/api/lifecycle", {"incoming_status": ""}).status_code == 400
+    r = admin.post("/api/lifecycle", {"incoming_from": "07-15", "incoming_status": "Enrolled - Deposit"})
+    assert r.status_code == 200 and r.get_json()["config"]["incoming_from"] == "07-15"
+    assert admin.post("/api/lifecycle", {"incoming_from": ""}).get_json()["config"]["incoming_from"] == ""
+
+
+def test_blackbaud_candidates_keep_only_names_email_and_grade():
+    from insights.sis import BlackbaudProvider
+
+    class Reader:
+        def values(self, path, params=None):
+            assert path == "/v1/admissions/candidates" and params == {"school_year": "2027 - 2028"}
+            return [{"user_id": 7, "first_name": "Cyrus", "preferred_name": "Cy", "last_name": "Cedar", "email": "c@x.test",
+                     "entering_grade": "9th Grade", "current_status": "Enrolled", "has_iep": True, "has_504": True},
+                    {"user_id": 8, "first_name": "Eve", "last_name": "Elm", "entering_grade": "Kindergarten", "current_status": "enrolled"},
+                    {"user_id": 9, "first_name": "Fay", "last_name": "Fir", "current_status": "Applicant"}]
+
+    p = BlackbaudProvider(Reader())
+    p.year_label = lambda year: "2027 - 2028"
+    got = p.incoming("2027-28", "Enrolled")
+    assert got == [{"id": "7", "email": "c@x.test", "first_name": "Cy", "last_name": "Cedar", "name": "Cy Cedar", "grade": 9},
+                   {"id": "8", "email": "", "first_name": "Eve", "last_name": "Elm", "name": "Eve Elm", "grade": None}]

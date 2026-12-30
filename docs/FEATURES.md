@@ -753,7 +753,10 @@ JumpCloud, for schools whose staff accounts start there) and plans:
   student's, a class-year group, every staff member's); the new email written
   back to the person's Blackbaud record; a line in the door-access and
   sign-in lists. An account already there under the pattern with the
-  person's name is theirs, not a reason to make another.
+  person's name is theirs, not a reason to make another. From August 1 (a
+  setting), new students Blackbaud's admissions lists as enrolled for the
+  coming year count as joining too, so their accounts are ready before the
+  first day; a family's email in Blackbaud is never used as theirs.
 * **Returning:** in the records again with a suspended account: turned back on
   (staff in JumpCloud are turned back on there, and Google follows).
 * **Leaving:** in the records before and not now, or past a temporary staff
@@ -825,7 +828,9 @@ their last school** step naming it (read from Ravenna when the checklist is
 started, and kept on the checklist only), and no work-recovery step, since
 they start with everyone else. If Ravenna stops listing someone as
 enrolling, their checklist opens with **Still coming?** rather than being
-closed for them. [Looking ahead](#looking-ahead) counts the students
+closed for them. Its **In Blackbaud** step ticks itself at the first check
+after they're imported, and its **Google account** step once [Account
+changes](#account-changes) has made it. [Looking ahead](#looking-ahead) counts the students
 Ravenna expects in their own grades for the year Ravenna is set up for,
 unless someone types a number there instead.
 
