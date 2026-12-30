@@ -51,7 +51,7 @@ export default function Runbook() {
           <ul className="rb-list">{now.map((x) => <Row key={x.id} x={x} editor={d.editor} year={d.year} />)}</ul>
         </Sheet> : null}
         {adding ? <Sheet title="A new duty"><Form onDone={() => setAdding(false)} /></Sheet> : null}
-        {d.starter.length ? <Starter starter={d.starter} /> : null}
+        {d.starter.length ? <Starter starter={d.starter} newer={!!d.starter_newer} /> : null}
         {months.length ? <Sheet title={`The ${d.year} school year`} hint={d.editor ? "Every duty, in date order. Owners see theirs on Home as they come due, in their summary email, and on the year ribbon." : "Your duties this school year."}>
           {months.map(([m, rows]) => <section key={m} className="rb-month"><h3 className="rb-month-h">{m}</h3>
             <ul className="rb-list">{rows.map((x) => <Row key={x.id} x={x} editor={d.editor} year={d.year} />)}</ul></section>)}
@@ -63,11 +63,13 @@ export default function Runbook() {
   );
 }
 
-function Starter({ starter }: { starter: any[] }) {
+function Starter({ starter, newer }: { starter: any[]; newer: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   return (
-    <Sheet title="Start with the usual ones" hint="Jobs that come round every year in Insights. Add them all, then give each an owner and change the dates to suit your school.">
+    <Sheet title={newer ? "Newer duties Insights can help with" : "Start with the usual ones"}
+      hint={newer ? "Jobs that come round every year in parts of Insights added since this runbook was started. Add them, then give each an owner and a date that suits your school."
+        : "Jobs that come round every year in Insights. Add them all, then give each an owner and change the dates to suit your school."}>
       <ul className="rb-starter">{starter.map((s, i) => <li key={i}><span className="rb-date">{MONTHS[s.month - 1].slice(0, 3)} {s.day}</span> {s.title}</li>)}</ul>
       <p><Button variant="primary" busy={busy} onClick={async () => {
         setBusy(true);

@@ -49,7 +49,19 @@ STARTER = [
     (5, 15, "Run the graduation audit", "/records"),
     (6, 10, "Run the gradebook check before end-of-year grades", "/support/reports"),
     (6, 20, "Download and clear former students' records", "/settings/former"),
+    (3, 15, "Bring newly enrolled students from Ravenna into Blackbaud", "/admits"),
+    (5, 1, "Start joining checklists for next year's new students", "/admits"),
+    (7, 15, "Review what the school keeps against the retention policy", "/retention"),
+    (8, 10, "Account changes before the first day: new accounts, leavers, door and sign-in lists", "/lifecycle"),
 ]
+
+
+def _missing_starter(have: list[dict]) -> list[tuple]:
+    """Starter duties the runbook doesn't have yet (by title, or by the page they link to), so duties added to the
+    starter list later can be offered to a runbook that already exists."""
+    titles = {(d.get("title") or "").strip().lower() for d in have}
+    links = {d.get("link") or "" for d in have}
+    return [s for s in STARTER if s[2].lower() not in titles and s[3] not in links]
 
 
 def _store():
@@ -149,9 +161,10 @@ def overview():
             out = {"editor": False, "duties": mine, "archived": []}
     except StoreError:
         return jsonify({"error": "store", "message": "Couldn't read just now. Try again in a minute."}), 503
+    missing = _missing_starter(_store().all(DUTIES)) if out["editor"] else []
     out.update({"year": year_label(today), "today": today.isoformat(), "start": year_start(today).isoformat(),
-                "starter": [{"month": m, "day": d, "title": t, "link": link} for m, d, t, link in STARTER]
-                if out["editor"] and not out["duties"] and not out["archived"] else []})
+                "starter": [{"month": m, "day": d, "title": t, "link": link} for m, d, t, link in missing],
+                "starter_newer": bool(out["duties"] or out["archived"])})
     return jsonify(out)
 
 
@@ -198,12 +211,11 @@ def save():
     me = (session.get("user") or {}).get("name", "")
     try:
         if body.get("starter"):
-            if _store().all(DUTIES):
-                return jsonify({"error": "bad", "message": "The runbook already has duties."}), 409
-            for m, d, t, link in STARTER:
+            missing = _missing_starter(_store().all(DUTIES))
+            for m, d, t, link in missing:
                 _store().create(DUTIES, {"title": t, "notes": "", "month": m, "day": d, "owners": [], "lead_days": 7,
                                          "link": link, "created_by": me, "created_at": _now()})
-            return jsonify({"added": len(STARTER)})
+            return jsonify({"added": len(missing)})
         did = body.get("id")
         if did and ("archive" in body):
             doc = _store().get(DUTIES, did)

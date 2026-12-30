@@ -21,6 +21,11 @@ exits** on the Settings page.
    - **Leaving, Canvas enrollments:** **Show their Canvas enrollments**,
      untick any to keep, then **Make the ticked ones inactive**. Nothing is
      deleted; an enrollment can be switched back on in Canvas.
+   - **Records from their last school:** ask for a transcript and records,
+     then **Mark done**.
+   - Next year's new students get their checklists from **New students from
+     Ravenna** (Records menu), with their last school named, and no work
+     recovery step since they start with everyone.
 4. **Close the checklist** when it's done. Open checklists with steps left
    show on your Home page.
 

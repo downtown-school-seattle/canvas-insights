@@ -240,8 +240,10 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
       </FieldGroup>
       <FieldGroup title="JumpCloud">
         <Full><Switch checked={!!f.jumpcloud_on} onChange={up("jumpcloud_on")} label="Staff accounts start in JumpCloud" /></Full>
-        <Labelled label={`JumpCloud API key${d.jumpcloud_key ? " (saved; paste to replace)" : ""}`}>{(id) => <TextInput id={id} type="password" value={f.jumpcloud_key} onChange={up("jumpcloud_key")} autoComplete="off" />}</Labelled>
-        {text("jumpcloud_groups", "JumpCloud groups for new staff (IDs)")}
+        <Labelled label={`JumpCloud API key${d.jumpcloud_key ? " (saved; paste to replace)" : ""}`}
+          hint="A service account's key (JumpCloud: Settings → Service Accounts), with a role that can create and suspend users. Not a person's own key.">{(id) => <TextInput id={id} type="password" value={f.jumpcloud_key} onChange={up("jumpcloud_key")} autoComplete="off" />}</Labelled>
+        {text("jumpcloud_groups", "JumpCloud groups for new staff (IDs)", "Include the group that's bound to your Google Workspace directory: that's how JumpCloud makes their Google account.")}
+        {f.jumpcloud_on ? <Full><p className="u-small u-muted">Staff who leave are suspended in JumpCloud, which suspends their Google account too, so Insights doesn't suspend staff in Google itself. Their Google groups still follow the rules here.</p></Full> : null}
       </FieldGroup>
       <FieldGroup title="Done automatically by the accounts job">
         {Object.entries(d.auto).map(([k, label]) => <Check key={k} checked={!!f.automatic?.[k]} onChange={(v) => setF((x: any) => ({ ...x, automatic: { ...x.automatic, [k]: v } }))}>{label as string}</Check>)}

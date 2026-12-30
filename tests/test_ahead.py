@@ -84,3 +84,31 @@ def test_exits_over_the_years(rapp, admin):  # noqa: F811
     assert by[spring]["arrival"] == 1 and by[spring]["reasons"]["arrival"] == {"Not given": 1}
     ctx.pop()
     assert sum(y["arrival"] + y["exit"] for y in years) == 2   # staff aren't counted
+
+
+def test_ravennas_new_students_count_in_their_own_grades(rapp, admin, monkeypatch):  # noqa: F811
+    from insights import admits
+
+    t = today()
+    with rapp.test_request_context():
+        this = planner.year_of(t)
+        nxt = planner.year_label(this + 1)
+    tenth = this + 4
+    store = rapp.extensions["request_store"]
+    with rapp.test_request_context():
+        store.put(planner.STUDENTS, "1", _student(1, tenth, {nxt: ["GEO"]}))
+        store.put(planner.STUDENTS, "2", _student(2, tenth, {nxt: ["ALG2"]}))
+        store.put(*ahead.DOC, {"size": 2, "per_teacher": 2, "incoming": {}})
+    monkeypatch.setattr(admits, "incoming_by_grade", lambda label: {9: 3, 10: 2} if label == nxt else None)
+    with rapp.test_request_context():
+        year = ahead.project(t)["years"][0]
+    assert year["incoming"] == 5 and year["incoming_from"] == "ravenna" and year["incoming_by_grade"] == {"9": 3, "10": 2}
+    geo = next(c for c in year["courses"] if c["code"] == "GEO")
+    assert geo["estimate"] == 2             # one planned, and half of the two new 10th graders
+    assert year["no_share_grades"] == [9]
+    # A number typed in replaces Ravenna's (all in 9th); clearing it goes back.
+    got = admin.post("/api/planner/ahead", {"incoming": {nxt: 4}}).get_json()["years"][0]
+    assert got["incoming"] == 4 and got["incoming_from"] == "entered" and got["ravenna_by_grade"] == {"9": 3, "10": 2}
+    got = admin.post("/api/planner/ahead", {"incoming": {nxt: None}}).get_json()["years"][0]
+    assert got["incoming_from"] == "ravenna" and got["incoming"] == 5
+

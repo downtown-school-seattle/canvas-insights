@@ -373,7 +373,8 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
                 actions.append(_act("google", "create", {**p, "email": email}, target=unit, auto="google_create",
                                     why="In the school's records, with no Google account."))
                 will_have = True
-            elif g and g["suspended"]:
+            elif g and g["suspended"] and not staff_in_jc:
+                # Staff in JumpCloud: turning their JumpCloud account back on turns Google back on too.
                 actions.append(_act("google", "unsuspend", {**p, "email": email}, target=unit if _managed(g["unit"], managed) else "",
                                     why="In the school's records again, with a suspended Google account."))
             elif g and unit and g["unit"] != unit and _managed(g["unit"], managed) and not first_run:
@@ -412,7 +413,10 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
         held = (s.get("hold_until") or "") >= t
         extra = {"held_until": s["hold_until"]} if held else {}
         g = g_by.get(email)
-        if google_on and g and not g["suspended"] and _managed(g["unit"], managed):
+        # Staff in JumpCloud: suspending them there suspends their Google account too (JumpCloud's Google
+        # Workspace integration), so Insights doesn't also suspend it. Their groups still follow the rules here.
+        jc_staff = jc_on and p["kind"] == "staff" and email in jc_by
+        if google_on and g and not g["suspended"] and _managed(g["unit"], managed) and not jc_staff:
             actions.append(_act("google", "suspend", p, target=cfg.get("former_unit") or "", due=due, auto="google_suspend",
                                 why=f"Not in the school's records since {gone[:10]}.", **extra))
         if google_on and g:

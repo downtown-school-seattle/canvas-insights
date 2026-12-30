@@ -9,6 +9,17 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Staff accounts from JumpCloud: Account changes' setup asks for a JumpCloud **service account** key (not a
+  person's) and the group bound to Google Workspace, and the setup check tests the key and says if no group
+  is named. With JumpCloud on, Insights leaves staff's Google suspensions (and turning them back on) to
+  JumpCloud, whose Google Workspace integration does it, so the two never both act. *(Hudson)*
+- New students from Ravenna, followed through: **joining checklists** for chosen students (two steps: who,
+  then their first day) in Arrivals & exits, each with a **records from their last school** step naming it
+  and no work-recovery step; a checklist opens with **Still coming?** if Ravenna stops listing the student.
+  Looking ahead counts Ravenna's students in their own grades for the year Ravenna is set up for, unless a
+  number is typed in. The setup check tests the Ravenna key. Every arrival checklist now has the records
+  step. The runbook offers four newer yearly duties (Ravenna to Blackbaud, joining checklists, the
+  retention review, account changes before the first day) to runbooks that already exist. *(Hudson)*
 - Pull requests can keep chosen screenshots in the repository: a line in the description such as
   `Screenshots: lifecycle, admits` has CI push the matching desktop and phone screenshots (at most 40)
   to the branch `screenshots/pr-N`, for reviewers and sessions that can't download run artifacts. The

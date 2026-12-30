@@ -137,3 +137,54 @@ def test_grade_labels_and_years():
 
     assert admits._year_labels(date(2026, 12, 30)) == ("2027 - 2028", "2026 - 2027")
     assert admits._year_labels(date(2027, 8, 1)) == ("2028 - 2029", "2027 - 2028")
+
+
+def test_joining_checklists_start_from_ravenna_and_hear_when_someone_withdraws(bbapp, fake, admin):  # noqa: F811
+    from insights import transitions
+
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    d = admin.post("/api/admits", {"check": True}).get_json()
+    assert d["can_start_checklists"] and d["checklists"] == {}
+    assert admin.post("/api/admits/checklists", {"ids": ["101"], "date": "soon"}).status_code == 400
+    out = admin.post("/api/admits/checklists", {"ids": ["101", "102", "999"], "date": "2027-09-02"}).get_json()
+    assert out["made"] == 2 and set(out["checklists"]) == {"101", "102"}
+    assert admin.post("/api/admits/checklists", {"ids": ["101"], "date": "2027-09-02"}).get_json()["made"] == 0   # one each
+    store = bbapp.extensions["request_store"]
+    ana = next(c for c in store.all(transitions.CASES) if c.get("ravenna_id") == "101")
+    assert ana["from_school"] == "Hill Middle School" and ana["grade"] == 9 and ana["kind"] == "arrival"
+    assert "Hill Middle" not in str(store.get(*admits.LAST))      # the stored check still never keeps it
+    page = admin.get(f"/api/transitions/{ana['id']}").get_json()
+    keys = [s["key"] for s in page["steps"]]
+    assert "records_in" in keys and "recovery" not in keys and "coming" not in keys
+    assert next(s for s in page["steps"] if s["key"] == "records_in")["title"] == "Records from Hill Middle School"
+    # Ana stops coming: her checklist says so.
+    ravenna(bbapp, [a for a in APPLICANTS if a["id"] != 101])
+    admin.post("/api/admits", {"check": True})
+    page = admin.get(f"/api/transitions/{ana['id']}").get_json()
+    assert page["steps"][0]["key"] == "coming" and page["withdrew_at"]
+
+
+def test_only_people_who_handle_arrivals_start_checklists(bbapp, fake, admin, monkeypatch):  # noqa: F811
+    from insights import settings_store as ss
+
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"check": True})
+    real = ss.editor_ids
+    monkeypatch.setattr(ss, "editor_ids", lambda area: {TEACHER_ID} if area == admits.LIST else real(area))
+    teacher = Person(bbapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "tara@school.test", "Tara Teacher")
+    d = teacher.get("/api/admits").get_json()
+    assert d["can_start_checklists"] is False and d["checklists"] == {}
+    r = teacher.post("/api/admits/checklists", {"ids": ["101"], "date": "2027-09-02"})
+    assert r.status_code == 403 and "Arrivals" in r.get_json()["message"]
+
+
+def test_incoming_numbers_by_grade_for_ravennas_year(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"check": True})
+    with bbapp.test_request_context():
+        assert admits.incoming_by_grade("2027-28") == {9: 2, 11: 1}
+        assert admits.incoming_by_grade("2028-29") is None
+

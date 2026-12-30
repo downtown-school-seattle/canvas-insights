@@ -242,6 +242,9 @@ def _optional() -> list[dict]:
     out.append(_accounts_line())
     out.append(_docket_line())
     out.append(_public_line())
+    for line in (_jumpcloud_line(), _ravenna_line()):
+        if line:
+            out.append(line)
     return out
 
 
@@ -361,3 +364,50 @@ def keep():
         return jsonify({"error": "csrf", "message": "Reload the page and try again."}), 400
     who = (session.get("user") or {}).get("name", "")
     return jsonify({"kept": settings_store.keep_in_insights(who)})
+
+
+def _jumpcloud_line() -> dict | None:
+    """JumpCloud, once Account changes uses it for staff: the key answers, and new staff land in a group."""
+    try:
+        from . import lifecycle
+        from .directory import DirectoryError, JumpCloud, jumpcloud_key
+
+        cfg = lifecycle.config()
+    except Exception:  # noqa: BLE001 - never takes the check down
+        return None
+    if not cfg.get("jumpcloud_on"):
+        return None
+    if not jumpcloud_key():
+        return _line("jumpcloud", "JumpCloud", "fail", "Staff accounts start in JumpCloud, but there's no JumpCloud key.",
+                     "In JumpCloud: Settings → Service Accounts → New, with a role that can create and suspend users. "
+                     "Paste its API key on Account changes → Setup.")
+    try:
+        n = len(JumpCloud().users())
+    except DirectoryError as e:
+        return _line("jumpcloud", "JumpCloud", "fail", e.message,
+                     "Check the key on Account changes → Setup: a service account's API key, with a role that can manage users.")
+    except Exception as e:  # noqa: BLE001
+        return _line("jumpcloud", "JumpCloud", "fail", f"Couldn't reach JumpCloud ({type(e).__name__}).", "Try again in a minute.")
+    if not cfg.get("jumpcloud_groups"):
+        return _line("jumpcloud", "JumpCloud", "warn", f"The key works ({n} people in JumpCloud), but new staff aren't put in a group.",
+                     "Name the group that's bound to your Google Workspace directory on Account changes → Setup, so new "
+                     "staff get their Google account from JumpCloud.")
+    return _line("jumpcloud", "JumpCloud", "ok", f"The key works ({n} people in JumpCloud). New staff start there and JumpCloud "
+                 "makes and suspends their Google accounts.")
+
+
+def _ravenna_line() -> dict | None:
+    """Ravenna, once a key is saved: it still answers."""
+    try:
+        from . import admits
+
+        if not admits.key():
+            return None
+        admits.Ravenna().read("/applicants", {"per_page": 1, "fieldList": "id"})
+    except Exception as e:  # noqa: BLE001 - a refused key, or Ravenna down
+        msg = getattr(e, "message", "") or type(e).__name__
+        return _line("ravenna", "Ravenna", "fail", f"Ravenna didn't answer with the saved key: {msg}",
+                     "Make a new key in Ravenna (Setup → API tokens) from an account the school owns, and paste it on "
+                     "New students from Ravenna → Setup.")
+    return _line("ravenna", "Ravenna", "ok", "The saved key reads Ravenna.")
+

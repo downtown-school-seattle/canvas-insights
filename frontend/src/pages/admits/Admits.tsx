@@ -7,10 +7,11 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
-import { Button, ButtonLink, Empty, Figure, Figures, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput } from "../../ui/basics";
+import { Link } from "react-router";
+import { Button, ButtonLink, Empty, Figure, Figures, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput, plural } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { FieldGroup } from "../../ui/fieldgroup";
-import { Review, Steps } from "../../ui/steps";
+import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./admits.css";
@@ -86,9 +87,56 @@ export default function Admits() {
             ]}
             finish={<ButtonLink variant="primary" href={`/api/admits/files/all${qs}`}>Download all six</ButtonLink>} />
         </Sheet> : null}
+        {last && d.can_start_checklists ? <Joining d={d} rows={rows} onDone={(o) => qc.setQueryData(KEY, o)} /> : null}
         <Setup d={d} onSaved={(o) => qc.setQueryData(KEY, o)} />
       </div>
     </div>
+  );
+}
+
+// Joining checklists (Arrivals & exits) for next year's new students: choose them, then their first day.
+function Joining({ d, rows, onDone }: { d: any; rows: any[]; onDone: (o: any) => void }) {
+  const coming = rows.filter((r) => r.status !== "withdrew");
+  const have: Record<string, { id: string; status: string }> = d.checklists || {};
+  const open = coming.filter((r) => !have[r.ravenna_id]);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(open.map((r) => r.ravenna_id)));
+  const [day, setDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [, go] = useStep("join");
+  const chosen = open.filter((r) => picked.has(r.ravenna_id));
+  const start = async () => {
+    setBusy(true);
+    try {
+      const o = await api<any>("/api/admits/checklists", { ids: chosen.map((r) => r.ravenna_id), date: day });
+      onDone(o); toast(`${plural(o.made, "checklist")} started.`); go(null);
+    } catch (e) { toast((e as Error).message, { kind: "error" }); }
+    finally { setBusy(false); }
+  };
+  const started = coming.filter((r) => have[r.ravenna_id]);
+  return (
+    <Sheet title="Joining checklists"
+      hint="A checklist for each new student in Arrivals & exits: classes, an advisor, accommodations, their 4-year plan, records from their last school, and who needs to know. If someone stops coming, their checklist says so.">
+      {started.length ? <p className="u-small">{plural(started.length, "student")} already {started.length === 1 ? "has" : "have"} one: <Link to="/transitions">open Arrivals & exits</Link>.</p> : null}
+      {open.length ? <Steps id="join" label="Start joining checklists"
+        steps={[
+          { key: "who", title: "Choose the students", ready: chosen.length ? true : "Tick at least one student.", body:
+            <DataTable id="ad-join" rows={open} rowKey={(r: any) => r.ravenna_id} noun={["student", "students"]} findText={(r: any) => r.name} findLabel="Find a student"
+              pick={{ has: (r: any) => picked.has(r.ravenna_id), label: (r: any) => r.name,
+                set: (rs: any[], on: boolean) => setPicked((p) => { const n = new Set(p); rs.forEach((r) => (on ? n.add(r.ravenna_id) : n.delete(r.ravenna_id))); return n; }) }}
+              columns={[
+                { key: "name", label: "Student", rowHeader: true, sort: (r: any) => r.name, render: (r: any) => <Hl>{r.name}</Hl> },
+                { key: "grade", label: "Grade", sort: (r: any) => r.grade_n || 0, render: (r: any) => r.grade },
+              ]} /> },
+          { key: "when", title: "Their first day, then start", ready: day ? true : "Give their first day.", body: <div className="u-stack">
+            <Labelled label="First day">{(id) => <TextInput id={id} type="date" value={day} onChange={setDay} />}</Labelled>
+            <Review items={[["Joining checklists to start", chosen.length]]}
+              note="Each opens in Arrivals & exits for the people who handle it. Steps tick themselves off as they're done in Insights." />
+            <p className="u-small">{chosen.map((r) => r.name).join(", ")}</p>
+          </div> },
+        ]}
+        finish={<Button variant="primary" disabled={!chosen.length || !day} busy={busy && "Starting…"} onClick={start}>Start {plural(chosen.length, "checklist")}</Button>} />
+        : <p className="u-small">Everyone coming has a joining checklist.</p>}
+    </Sheet>
   );
 }
 

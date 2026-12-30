@@ -754,12 +754,15 @@ JumpCloud, for schools whose staff accounts start there) and plans:
   back to the person's Blackbaud record; a line in the door-access and
   sign-in lists. An account already there under the pattern with the
   person's name is theirs, not a reason to make another.
-* **Returning:** in the records again with a suspended account: turned back on.
+* **Returning:** in the records again with a suspended account: turned back on
+  (staff in JumpCloud are turned back on there, and Google follows).
 * **Leaving:** in the records before and not now, or past a temporary staff
   member's end date: after the school's grace days, the account suspended
   (never deleted here), moved to a former unit if the school names one, taken
   out of the school's groups; a line in the lists. A hold keeps someone's
-  account open until a date.
+  account open until a date. Staff in JumpCloud are suspended there, and
+  JumpCloud's Google Workspace integration suspends their Google account, so
+  Insights doesn't suspend it in Google as well.
 
 Canvas accounts and classes are made by [Courses &
 rosters](BLACKBAUD.md), and a leaver's classes are made inactive from
@@ -814,6 +817,17 @@ found. The accounts job checks each night and tells the admins and the
 named people when someone new is ready to import or someone who was coming
 has withdrawn. An Insights admin pastes a Ravenna API key (Ravenna → Setup →
 API tokens); it's sealed before it's stored.
+
+The people who handle [Arrivals & exits](#arrivals--exits) can start a
+**joining checklist** for each new student from here, in two steps (choose
+the students, then their first day). The checklist has a **records from
+their last school** step naming it (read from Ravenna when the checklist is
+started, and kept on the checklist only), and no work-recovery step, since
+they start with everyone else. If Ravenna stops listing someone as
+enrolling, their checklist opens with **Still coming?** rather than being
+closed for them. [Looking ahead](#looking-ahead) counts the students
+Ravenna expects in their own grades for the year Ravenna is set up for,
+unless someone types a number there instead.
 
 ## Data retention
 
@@ -1346,8 +1360,9 @@ open every student's plan" to limit advisors to their own advisees.
 For the people who keep the planner (and admins), a **Looking ahead** tab
 works out next year's and the year after's sections and teachers from what
 students have planned. For each year it counts the current students who will
-still be enrolled, plus the new students you expect (entered on the tab, counted
-in grade 9). Students who haven't planned that year yet, and the new students,
+still be enrolled, plus the new students you expect: those [New students
+from Ravenna](#new-students-from-ravenna) lists for that year, each in their
+own grade, or a number entered on the tab (counted in grade 9) instead. Students who haven't planned that year yet, and the new students,
 are counted the way planned students in their grade chose; if no one in a grade
 has planned, the tab says so. Sections come from the course's size in that
 year's Scheduler setup, or a size set here; a department's teachers' worth is its

@@ -53,6 +53,15 @@ def _capacities(label: str) -> dict[str, int]:
         return {}
 
 
+def _ravenna(label: str) -> dict[int, int] | None:
+    try:
+        from . import admits
+
+        return admits.incoming_by_grade(label)
+    except Exception:  # noqa: BLE001 - Ravenna not set up, or its last check unreadable
+        return None
+
+
 def project(today) -> dict:
     from .planner import STUDENTS, _class_of, classify, config, is_current, is_sample, summarize, year_label, year_of
 
@@ -94,8 +103,15 @@ def project(today) -> dict:
                                                "planned": 0, "by_grade": {}})
                 row["planned"] += 1
                 row["by_grade"][grade] = row["by_grade"].get(grade, 0) + 1
-        incoming = int((opts["incoming"] or {}).get(label) or 0)
-        waiting = {**unplanned, 9: unplanned.get(9, 0) + incoming}
+        # New students: a number entered here goes to 9th grade; otherwise Ravenna's, grade by grade.
+        entered = label in (opts["incoming"] or {})
+        ravenna = _ravenna(label)
+        by_grade_in = {9: int(opts["incoming"][label] or 0)} if entered else (ravenna or {})
+        by_grade_in = {g: n for g, n in by_grade_in.items() if 9 <= g <= 12 and n}
+        incoming = sum(by_grade_in.values())
+        waiting = dict(unplanned)
+        for g, n in by_grade_in.items():
+            waiting[g] = waiting.get(g, 0) + n
         caps = _capacities(label)
         courses, depts = [], {}
         for key, row in planned.items():
@@ -117,6 +133,9 @@ def project(today) -> dict:
             dep["teachers"] = round(dep["sections"] / per, 1)
         no_share = sorted(g for g, n in waiting.items() if n and not by_grade_planned.get(g))
         years.append({"label": label, "enrolled": enrolled + incoming, "incoming": incoming,
+                      "incoming_from": "entered" if entered else ("ravenna" if ravenna else ""),
+                      "ravenna_by_grade": {str(g): n for g, n in sorted((ravenna or {}).items())} if ravenna else None,
+                      "incoming_by_grade": {str(g): n for g, n in sorted(by_grade_in.items())},
                       "planned_students": sum(by_grade_planned.values()),
                       "unplanned": {str(g): n for g, n in sorted(unplanned.items())}, "no_share_grades": no_share,
                       "courses": sorted(courses, key=lambda c: (c["department"], -c["estimate"])),
@@ -163,7 +182,9 @@ def ahead():
                 if "per_teacher" in body:
                     opts["per_teacher"] = max(1, min(10, int(body["per_teacher"])))
                 if "incoming" in body:
-                    opts["incoming"] = {str(k)[:7]: max(0, min(500, int(v or 0))) for k, v in (body.get("incoming") or {}).items()}
+                    # A year given as null goes back to Ravenna's numbers.
+                    opts["incoming"] = {str(k)[:7]: max(0, min(500, int(v or 0))) for k, v in (body.get("incoming") or {}).items()
+                                        if v is not None}
             except (TypeError, ValueError):
                 return jsonify({"error": "bad", "message": "Use whole numbers."}), 400
             _store().put(*DOC, opts)

@@ -485,6 +485,19 @@ control → API controls → Manage domain-wide delegation):
 * `https://www.googleapis.com/auth/admin.directory.group.member` (adding and removing group members)
 * `https://www.googleapis.com/auth/admin.datatransfer` (Data retention: handing on a former account's Drive files)
 
+JumpCloud (if your staff accounts start there, as they do at schools that
+use JumpCloud's Google Workspace integration): in JumpCloud, **Settings →
+Service Accounts → New**, give it a role that can create and suspend users,
+and choose an API key. Paste the key on **Account changes → Setup**, switch
+on **Staff accounts start in JumpCloud**, and name the user group that's
+bound to your Google Workspace directory under **JumpCloud groups for new
+staff**: new staff are put in it, and JumpCloud makes their Google account.
+A service account belongs to the school rather than to a person, so the key
+keeps working when someone leaves. With JumpCloud on, Insights never makes
+staff's Google accounts and never suspends them in Google: suspending a
+leaver in JumpCloud suspends their Google account too. The setup check tests
+the key and says if no group is named.
+
 Each part asks Google only for the scope it needs. The job records each run
 for the setup check (`app_meta/accounts_job`), and exits non-zero if a part
 failed, so the alert in [Backups and alerts](#backups-and-alerts) notices.
