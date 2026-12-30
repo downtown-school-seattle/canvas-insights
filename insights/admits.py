@@ -364,8 +364,11 @@ def files(which: str = "new", ravenna: Ravenna | None = None) -> dict[str, list[
 
 
 def _csv(rows: list[list[str]]) -> str:
+    """Names and addresses families typed into Ravenna can't run as spreadsheet formulas (cells.py)."""
+    from .cells import safe_row
+
     buf = io.StringIO()
-    csv.writer(buf).writerows(rows)
+    csv.writer(buf).writerows(safe_row(r) for r in rows)
     return buf.getvalue()
 
 

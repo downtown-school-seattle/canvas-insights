@@ -15,6 +15,10 @@ under **Unreleased**; a test checks that each one is signed.
   Deleting leavers' accounts is three (choose, hand on Drive files, type the number). Long setup forms
   come in titled parts with fields that line up, and a sortable column with a hidden heading now names
   its sort button for screen readers. *(Hudson)*
+- From review of the new admin tools: a change still in its grace days can't be made early through the
+  server either (only the page stopped it before); Blackbaud's email write sends a user's id and email and
+  refuses any other field; and the account-change and Ravenna import files are guarded against
+  spreadsheet formulas like every other download, with phone numbers left as written. *(Hudson)*
 - **Admin tools** in Canvas's left-hand menu: a second menu item, shown by Canvas only to account
   admins and opened by Insights only for its Insights admins (and the Ravenna list, who see only that
   tool; anyone else is told who to ask). It lands on a page with Account changes, New students from

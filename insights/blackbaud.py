@@ -68,6 +68,8 @@ ALLOWED_WRITES = frozenset({
     ("POST", "/v1/attendance"),   # one attendance record for a planned absence
     ("PATCH", "/v1/users"),       # a person's school email, after Account changes made their Google account
 })
+# The only fields a PATCH may send, by path: a user's email and nothing else about them.
+PATCH_FIELDS = {"/v1/users": frozenset({"id", "email"})}
 
 
 class BlackbaudError(SisError):
@@ -262,6 +264,8 @@ class Writer(Reader):
         path = _clean_path(path)
         if ("PATCH", path) not in ALLOWED_WRITES:
             raise BlackbaudError(f"Insights doesn't make changes at {path} in Blackbaud", 500)
+        if not set(body) <= PATCH_FIELDS.get(path, frozenset()):
+            raise BlackbaudError(f"Insights changes only {', '.join(sorted(PATCH_FIELDS.get(path, ())))} at {path} in Blackbaud", 500)
         try:
             resp = self._http.patch(API_URL + path, json=body, headers=self._headers, timeout=60)
         except requests.RequestException as e:

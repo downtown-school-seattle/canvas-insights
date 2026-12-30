@@ -11,6 +11,10 @@ def test_cells_that_look_like_formulas_stay_text():
         assert safe_cell(s) == "'" + s
     assert safe_cell("-12") == "-12" and safe_cell("3.5") == "3.5" and safe_cell(None) == "" and safe_cell(2028) == "2028"
     assert safe_row(["Ana", "=1+1"]) == ["Ana", "'=1+1"]
+    # Phone numbers stay as written (import files need them); anything else after a + is still guarded.
+    assert safe_cell("+12065550100") == "+12065550100" and safe_cell("+1 (206) 555-0100") == "+1 (206) 555-0100"
+    for s in ("+1+1", "+123", "+1 206 555 0100+A1", "+SUM(1)"):
+        assert safe_cell(s) == "'" + s
 
 
 def test_pages_and_answers_are_never_kept_by_the_browser(admin):  # noqa: F811

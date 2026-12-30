@@ -362,3 +362,18 @@ def test_a_leaver_stays_on_the_lists_after_their_account_is_suspended(bbapp, fak
     plan = admin.post("/api/lifecycle", {"check": True}).get_json()["plan"]
     got = {(a["system"], a["verb"]) for a in plan["actions"] if a["email"] == "left@school.test" and a["system"] in ("door", "signin")}
     assert got == {("signin", "leave")}
+
+
+def test_a_change_in_its_grace_days_cant_be_made_early(bbapp, fake, admin, directory, monkeypatch):  # noqa: F811
+    lee = person("Lee", "Left", email="left@school.test", year="2027")
+    setup(admin, monkeypatch, [lee])
+    admin.post("/api/lifecycle", {"grace_student": 30})
+    admin.post("/api/lifecycle", {"check": True})
+    monkeypatch.setattr(lc, "records", lambda: [])
+    plan = admin.post("/api/lifecycle", {"check": True}).get_json()["plan"]
+    leave = next(a for a in plan["actions"] if a["verb"] == "suspend")
+    assert leave["status"] == "waiting"
+    out = admin.post("/api/lifecycle/apply", {"ids": [leave["id"]]})
+    assert out.status_code == 409 and "grace days" in out.get_json()["message"]
+    assert directory.users["left@school.test"].get("suspended") is not True
+

@@ -611,6 +611,11 @@ def apply(ids: list[str], by: str, automatic: bool = False, google: Google | Non
         held = [a for a in chosen if status(a, today) == "held"]
         if held:
             raise PlanError(f"{held[0]['name'] or held[0]['email']} is held until {held[0]['held_until']}: take the hold off first.")
+        # The page only lets ready changes be ticked; the server holds to that too.
+        early = [a for a in chosen if status(a, today) == "waiting"]
+        if early:
+            raise PlanError(f"{early[0]['name'] or early[0]['email']}'s grace days run until {early[0]['due']}: "
+                            "that change can be made from then.")
     need_g = any(a["system"] == "google" for a in chosen)
     need_jc = any(a["system"] == "jumpcloud" for a in chosen)
     try:
@@ -902,6 +907,8 @@ def export_route():
     if refused:
         return refused
     system = request.args.get("system", "")
+    from .cells import safe_row
+
     buf = io.StringIO()
     w = csv.writer(buf)
     if system == "blackbaud":
@@ -910,14 +917,14 @@ def export_route():
         plan = _store().get(*PLAN) or {}
         for a in plan.get("actions") or []:
             if a["system"] == "blackbaud" and a["verb"] == "email" and not a.get("done"):
-                w.writerow([a["bb_id"], a["first"], a["last"], a["target"]])
+                w.writerow(safe_row([a["bb_id"], a["first"], a["last"], a["target"]]))
         name = "blackbaud-emails.csv"
     elif system in EXPORTS:
         w.writerow(EXPORT_COLUMNS)
         for verb in ("arrive", "leave"):
             for a in export_rows(system, verb):
-                w.writerow(["Add" if verb == "arrive" else "Remove", a["first"], a["last"], a["name"], a["email"],
-                            a["kind"], a["year"], a["bb_id"]])
+                w.writerow(safe_row(["Add" if verb == "arrive" else "Remove", a["first"], a["last"], a["name"], a["email"],
+                                     a["kind"], a["year"], a["bb_id"]]))
         name = f"{system}-changes.csv"
     else:
         return jsonify({"error": "bad", "message": "Which list?"}), 400

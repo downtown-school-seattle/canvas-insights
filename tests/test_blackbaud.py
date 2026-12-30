@@ -133,6 +133,10 @@ def test_writer_refuses_anything_unlisted(bbapp):
     for path in ("/v1/attendance", "/v1/users/5", "/v1/academics/sections"):
         with pytest.raises(bb.BlackbaudError):
             w.update(path, {})
+    # The one PATCH sends a user's id and email, and nothing else about them.
+    for body in ({"id": 5, "email": "a@school.test", "first_name": "X"}, {"id": 5, "roles": []}):
+        with pytest.raises(bb.BlackbaudError, match="only email, id"):
+            w.update("/v1/users", body)
 
 
 # --- Connecting -----------------------------------------------------------------------------------------
