@@ -33,6 +33,7 @@ is written for the person doing the task, in the words they'll see on screen.
 - [Student support and advisors: Student support](support-student-support.md)
 - [Student support team: the weekly support meeting](support-meetings.md)
 - [Student support team: Patterns](support-patterns.md)
+- [Student support team: pair next year's advisories](support-advisory-planner.md)
 - [Student support and teachers: accommodations at the start of term](accommodations-start-of-term.md)
 - [Advisors: review 4-year plans](advisors-4-year-plans.md)
 - [Advisors and the dean: keep an eye on class attendance](advisors-class-attendance.md)

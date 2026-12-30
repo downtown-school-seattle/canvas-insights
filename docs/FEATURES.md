@@ -1570,6 +1570,38 @@ a Canvas admin role, since changes are made with their own Canvas sign-in.
   absence, who recorded it in Blackbaud and when; a person's own Blackbaud
   sign-in for an hour (`blackbaud_people`).
 
+## Advisory planner
+
+**Advisory planner** (Support menu, for Insights admins and the people named
+for **Advisory planning**, such as the director of student support and the
+head of school) works out next year's advisories on a board. Advisories are
+one grade, and students keep their advisor as they move up, so the plan
+starts from Insights' advisees (Settings → 4-year planner), moved up a
+grade, with the new students [New students from
+Ravenna](#new-students-from-ravenna) expects for that year waiting to be
+placed. Grade by grade, each advisory is a column of student cards: drag a
+card to another advisory (or use its **Move** menu, or the keyboard), add an
+advisory for a new grade's advisors, or give an advisory a new advisor when
+one leaves. Each advisory shows its size against a target, how many are new
+and how many have a support plan (an open academic support plan, or a
+differentiation tag the school counts as an accommodation: a marker and a
+count, never what it is); cards show who would change advisor and any pair
+the school wants kept apart or together, flagged when the plan breaks it.
+**Suggest places** fills a grade's advisories with its unplaced students:
+evenly, spreading support plans, never with someone they're to be kept
+apart from.
+
+Nothing is changed anywhere else. At the end it makes three files: the one
+Blackbaud's Advisory Enrollment import takes (`host_id, school_year_label,
+this_duration, level_description, course_code, section_identifier`; Core →
+System tools → Data import → Advisory Groups), each section's advisors (the
+import doesn't set them), and who changes advisor. Blackbaud IDs come from
+Canvas's SIS IDs and Ravenna; anyone without one is listed and left out.
+Stored: for each school year, the advisories (advisors, grade, section
+name), which advisory each student is in (by Canvas or Ravenna ID), the pairs
+(no reasons), the target size and Blackbaud's words, and a short history of
+changes with who made them (without students' names).
+
 ## College counseling
 
 Name the **counselors** on Settings → College counseling. Counselors choose

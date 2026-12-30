@@ -9,6 +9,13 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Advisory planner** (Support menu, for admins and the people named for Advisory planning): next year's
+  advisories on a drag-and-drop board, grade by grade. It starts from this year's advisees moved up a grade,
+  with Ravenna's new students to place; each advisory shows its size against a target, new students and
+  support plans; cards show advisor changes and pairs to keep apart or together. **Suggest places** fills a
+  grade evenly. It changes nothing elsewhere and ends with Blackbaud's Advisory Enrollment import file, each
+  section's advisors, and who changes advisor. The runbook offers "Pair next year's advisories" in April.
+  *(Hudson)*
 - Staff accounts from JumpCloud: Account changes' setup asks for a JumpCloud **service account** key (not a
   person's) and the group bound to Google Workspace, and the setup check tests the key and says if no group
   is named. With JumpCloud on, Insights leaves staff's Google suspensions (and turning them back on) to

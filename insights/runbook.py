@@ -50,6 +50,7 @@ STARTER = [
     (6, 10, "Run the gradebook check before end-of-year grades", "/support/reports"),
     (6, 20, "Download and clear former students' records", "/settings/former"),
     (3, 15, "Bring newly enrolled students from Ravenna into Blackbaud", "/admits"),
+    (4, 15, "Pair next year's advisories", "/advisory"),
     (5, 1, "Start joining checklists for next year's new students", "/admits"),
     (7, 15, "Review what the school keeps against the retention policy", "/retention"),
     (8, 10, "Account changes before the first day: new accounts, leavers, door and sign-in lists", "/lifecycle"),
