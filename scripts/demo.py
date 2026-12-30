@@ -925,8 +925,10 @@ def _advisory_seed():
                 name = f"{firsts[n % len(firsts)]} {lasts[(n * 7) % len(lasts)]}"
                 n += 1
                 sid += 1
+                # One current course with this school year's dates, in the shape the 4-year planner keeps.
                 st.put(planner.STUDENTS, str(sid), {"student_id": sid, "name": name, "email": f"s{sid}@example.org", "class_of": class_of,
-                                                    "history": [{"course_id": 0, "completed": False}]})
+                                                    "history": [{"course_id": 9000 + grade, "code": "ADV", "name": "Advisory", "term": "Full year",
+                                                                 "start": f"{this}-08-25", "end": f"{this + 1}-06-15", "completed": False}]})
                 if not (grade == 11 and i == 21):      # one 11th grader has no advisor yet
                     a = pair[0] if i % 2 == 0 else pair[1]
                     amap[str(sid)] = [{"id": a[0], "name": a[1]}]
