@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- Account changes, New students from Ravenna and Data retention work like Insights' other step-by-step
+  jobs. Making account changes is two steps (choose them, then check what will happen). The Ravenna
+  import files are two steps (who goes in them, then the six files numbered in Blackbaud's order).
+  Deleting leavers' accounts is three (choose, hand on Drive files, type the number). Long setup forms
+  come in titled parts with fields that line up, and a sortable column with a hidden heading now names
+  its sort button for screen readers. *(Hudson)*
 - **Admin tools** in Canvas's left-hand menu: a second menu item, shown by Canvas only to account
   admins and opened by Insights only for its Insights admins (and the Ravenna list, who see only that
   tool; anyone else is told who to ask). It lands on a page with Account changes, New students from
