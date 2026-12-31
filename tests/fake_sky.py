@@ -100,11 +100,17 @@ class FakeSky(requests.adapters.BaseAdapter):
             return self._resp(request, 200, {"count": 2, "value": self.terms()})
         if path == "/v1/roles":
             extra = [{"id": 60475, "base_role_id": 9, "name": "Candidate"}] if getattr(self, "candidate_users", None) else []
+            extra += [{"id": 60480 + base, "base_role_id": base, "name": name}
+                      for name, (base, _) in getattr(self, "role_users", {}).items()]
             return self._resp(request, 200, {"count": 2 + len(extra), "value": [{"id": 60473, "base_role_id": 14, "name": "Student"},
                                                                    {"id": 60474, "base_role_id": 15, "name": "Teacher"}, *extra]})
         if path == "/v1/users":   # Blackbaud's plain list leaves host and student IDs out
             return self._resp(request, 200, {"count": len(self.students), "value": [
                 {k: v for k, v in u.items() if k not in ("host_id", "student_id")} for u in self.students[:100]]})
+        roles = {str(base): people for base, people in getattr(self, "role_users", {}).values()}
+        if path == "/v1/users/extended" and q.get("base_role_ids", [""])[0] in roles:
+            people = roles[q["base_role_ids"][0]]
+            return self._resp(request, 200, {"count": len(people), "value": people})
         if path == "/v1/users/extended" and q.get("base_role_ids") == ["9"]:
             people = getattr(self, "candidate_users", [])
             return self._resp(request, 200, {"count": len(people), "value": people})

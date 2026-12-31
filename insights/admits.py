@@ -122,6 +122,7 @@ def config() -> dict:
                 "level": "High School", "candidate_status": "active", "current_role": "candidate",
                 "checklist": f"Enrollment Checklist {enter[2:4]}-{enter[-2:]}", "decision": "Accepted",
                 "adult_rel_type": "Parent", "child_rel_type": "Child", "resides_with": "Y", "spouse_rel_type": "Spouse",
+                "parent_roles": "Parent, Parent of Candidate",
                 "date_format": "MM/DD/YYYY", "grade_labels": "ordinal"}
     return {**defaults, **(_store().get(*CONFIG) or {})}
 
@@ -129,7 +130,7 @@ def config() -> dict:
 def save_config(body: dict) -> dict:
     cfg = config()
     for k in ("host_id", "parent_host_id", "enter_year", "current_year", "level", "candidate_status", "current_role",
-              "checklist", "decision", "adult_rel_type", "child_rel_type", "resides_with", "spouse_rel_type"):
+              "checklist", "decision", "adult_rel_type", "child_rel_type", "resides_with", "spouse_rel_type", "parent_roles"):
         if k in body:
             cfg[k] = str(body[k] or "").strip()[:80]
     if cfg["host_id"] != GENERATED and "{student_id}" not in cfg["host_id"] and "{applicant_id}" not in cfg["host_id"]:
@@ -367,9 +368,28 @@ def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict], ids
     return sorted(rows, key=lambda r: (list(STATUS).index(r["status"]), r["name"].lower()))
 
 
-def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: dict) -> dict[str, list[list[str]]]:
-    """The import files' rows (headers first) for these applicants."""
+def _known_parent(known: dict[str, list[dict]], h: dict, p: str) -> str:
+    """The Blackbaud ID of a parent already in Blackbaud (a brother's or sister's parent): same email, and the same
+    first or last name, so two parents who share an email aren't taken for each other. "" if none."""
+    email = (h.get(f"{p}_email") or "").strip().lower()
+    if not email:
+        return ""
+    first, last = _norm(h.get(f"{p}_name_first")), _norm(h.get(f"{p}_name_last"))
+    there = known.get(email) or []
+    for test in (lambda k: _norm(k["first"]) == first, lambda k: _norm(k["last"]) == last):
+        hit = next((k for k in there if test(k)), None)
+        if hit:
+            return hit["host_id"]
+    return ""
+
+
+def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: dict,
+              known: dict[str, list[dict]] | None = None) -> dict[str, list[list[str]]]:
+    """The import files' rows (headers first) for these applicants. Parents already in Blackbaud (`known`, by email)
+    or new for a brother or sister in the same files aren't added again: their relationships use the ID they have."""
+    known = known or {}
     out = {k: [cols] for k, cols in FILES.items()}
+    batch: dict[tuple, str] = {}        # parents added for an earlier student in these files
     ids = generated_ids() if cfg["host_id"] == GENERATED else None
     for a in applicants:
         hid = host_id(cfg, a, ids)
@@ -393,21 +413,28 @@ def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: di
                     continue
                 who = (_norm(h.get(f"{p}_name_first")), _norm(h.get(f"{p}_name_last")), (h.get(f"{p}_email") or "").lower())
                 if who in adults:
-                    here.append((adults[who], p))
+                    here.append((adults[who], p, False))
                     continue
-                n += 1
-                adult = cfg["parent_host_id"].replace("{host_id}", hid).replace("{n}", str(n))
+                adult = _known_parent(known, h, p) or (batch.get(who, "") if who[2] else "")
+                new = not adult
+                if new:
+                    n += 1
+                    adult = cfg["parent_host_id"].replace("{host_id}", hid).replace("{n}", str(n))
+                    batch[who] = adult
                 adults[who] = adult
-                here.append((adult, p))
-                out["parents"].append([adult, h.get("address1") or "", h.get("city") or "", h.get("state") or "", h.get("zip") or "",
-                                       h.get("phone_home") or "", h.get(f"{p}_name_first") or "", h.get(f"{p}_name_familiar") or "",
-                                       h.get(f"{p}_name_last") or "", h.get(f"{p}_email") or "", h.get(f"{p}_phone_cell") or "",
-                                       h.get(f"{p}_employer") or "", h.get(f"{p}_job_title") or ""])
+                here.append((adult, p, new))
+                if new:
+                    out["parents"].append([adult, h.get("address1") or "", h.get("city") or "", h.get("state") or "",
+                                           h.get("zip") or "", h.get("phone_home") or "", h.get(f"{p}_name_first") or "",
+                                           h.get(f"{p}_name_familiar") or "", h.get(f"{p}_name_last") or "",
+                                           h.get(f"{p}_email") or "", h.get(f"{p}_phone_cell") or "",
+                                           h.get(f"{p}_employer") or "", h.get(f"{p}_job_title") or ""])
                 out["relationships"].append([hid, adult, last, first, h.get(f"{p}_name_first") or "", h.get(f"{p}_name_last") or "",
                                              cfg["adult_rel_type"], cfg["child_rel_type"],
                                              cfg["resides_with"] if h.get("is_primary") in (True, 1, "1", None) else ""])
-            if len(here) == 2 and cfg.get("spouse_rel_type") and here[0][0] != here[1][0]:
-                (one, p1), (two, p2) = here
+            # Spouses, unless both parents were already in Blackbaud (their relationship is there too).
+            if len(here) == 2 and cfg.get("spouse_rel_type") and here[0][0] != here[1][0] and (here[0][2] or here[1][2]):
+                (one, p1, _), (two, p2, _) = here
                 pair = [one, two, h.get(f"{p1}_name_last") or "", h.get(f"{p1}_name_first") or "", h.get(f"{p2}_name_first") or "",
                         h.get(f"{p2}_name_last") or "", cfg["spouse_rel_type"], cfg["spouse_rel_type"], "Y"]
                 if pair not in out["spouses"]:
@@ -554,7 +581,28 @@ def files(which: str = "new", ravenna: Ravenna | None = None) -> dict[str, list[
     ravenna = ravenna or Ravenna()
     applicants = [a for a in ravenna.matriculating() if str(a.get("id")) in wanted]
     households = {str(a["id"]): ravenna.households(a["id"]) for a in applicants}
-    return file_rows(applicants, households, cfg)
+    return file_rows(applicants, households, cfg, blackbaud_parents(cfg))
+
+
+def blackbaud_parents(cfg: dict) -> dict[str, list[dict]]:
+    """Parents already in Blackbaud (the parent roles in Setup), by email: {email: [{"host_id", "first", "last"}]}."""
+    from . import blackbaud as bb
+    from . import sis
+
+    if not sis.connected() or sis.choice() != "blackbaud":
+        return {}
+    out: dict[str, list[dict]] = {}
+    try:
+        r = bb.reader()
+        for role in [x.strip() for x in (cfg.get("parent_roles") or "").split(",") if x.strip()]:
+            for s in bb.role_people(r, role).values():
+                if s.get("email") and s.get("host_id"):
+                    out.setdefault(s["email"].lower(), []).append(
+                        {"host_id": s["host_id"], "first": s.get("first_name", ""), "last": s.get("last_name", "")})
+    except Exception as e:  # noqa: BLE001 - never make the files without knowing who's there
+        raise AdmitsError("Couldn't read Blackbaud's parents to check for families already there: "
+                          f"{str(getattr(e, 'message', '') or e)[:160]}", 502) from e
+    return out
 
 
 def _csv(rows: list[list[str]]) -> str:
@@ -669,7 +717,7 @@ def api():
             save_key(str(body.get("api_key") or "").strip()[:200], _who())
         if any(k in body for k in ("host_id", "parent_host_id", "enter_year", "current_year", "level", "candidate_status",
                                    "current_role", "checklist", "decision", "adult_rel_type", "child_rel_type",
-                                   "resides_with", "spouse_rel_type", "date_format", "grade_labels")):
+                                   "resides_with", "spouse_rel_type", "parent_roles", "date_format", "grade_labels")):
             save_config(body)
         if body.get("check"):
             check(_who())
