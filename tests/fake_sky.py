@@ -22,6 +22,7 @@ class FakeSky(requests.adapters.BaseAdapter):
         self.first = first_year
         self.calls: list[tuple[str, str]] = []
         self.attendance: list[dict] = []
+        self.absences: dict[str, list[dict]] = {}   # GET /v1/attendance by day
         self.service_roles = ["SKY API Data Sync", "Schedule Manager"]
         self.sections: list[dict] = []      # SectionRosterModel items
         self.advisories: list[dict] = []
@@ -144,6 +145,8 @@ class FakeSky(requests.adapters.BaseAdapter):
             t = int(q.get("offering_type", ["1"])[0])
             return self._resp(request, 200, [d for d in self.master if lo <= d["calendar_day"][:10] <= hi
                                              and d.get("offering_type", 1) == t])
+        if path == "/v1/attendance" and request.method == "GET":
+            return self._resp(request, 200, {"count": 0, "value": self.absences.get(q["day"][0], [])})
         if path == "/v1/advisories/rosters":
             return self._resp(request, 200, self.advisories)
         if path == "/v1/schedules/meetings" and self.meetings:

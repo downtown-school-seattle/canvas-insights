@@ -325,3 +325,17 @@ def test_the_setup_check_says_whether_the_job_runs(bbapp, admin, cal):  # noqa: 
         run(bbapp, mode="changes")
     with bbapp.test_request_context():
         assert setup_check._class_calendars_line()["status"] == "ok"
+
+
+def test_people_named_for_class_calendars_may_manage_them(bbapp, fake, admin, monkeypatch):  # noqa: F811
+    from insights import settings_store as ss
+
+    from .fake_canvas import TEACHER_ID
+    from .test_curriculum import INSTRUCTOR_ROLE
+    from .test_desk import Person
+
+    teacher = Person(bbapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "tara@school.test", "Tara Teacher")
+    assert teacher.get("/api/class-calendars").status_code == 403
+    real = ss.editor_ids
+    monkeypatch.setattr(ss, "editor_ids", lambda area: {TEACHER_ID} if area == cc.LIST else real(area))
+    assert Person(bbapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "tara@school.test", "Tara Teacher").get("/api/class-calendars").status_code == 200

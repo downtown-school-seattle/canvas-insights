@@ -5,6 +5,7 @@ is written for the person doing the task, in the words they'll see on screen.
 
 **Everyone on staff**
 - [Faculty and staff: Home, the bell and Your settings](staff-home-and-settings.md)
+- [Sign-in: who is and isn't signing in](staff-sign-in.md)
 - [Faculty and staff: Docket, for team tasks](docket.md)
 - [Staff: one student at a glance](students-profiles.md)
 

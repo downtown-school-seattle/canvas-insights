@@ -242,7 +242,7 @@ def _optional() -> list[dict]:
     out.append(_accounts_line())
     out.append(_docket_line())
     out.append(_public_line())
-    for line in (_jumpcloud_line(), _ravenna_line(), _unifi_line(), _workspace_line(), _class_calendars_line()):
+    for line in (_jumpcloud_line(), _ravenna_line(), _unifi_line(), _workspace_line(), _class_calendars_line(), _signin_line()):
         if line:
             out.append(line)
     return out
@@ -451,6 +451,33 @@ def _workspace_line() -> dict | None:
                      "In the Google Admin console, add to Insights' domain-wide delegation: " + ", ".join(s for _, s in missing))
     return _line("workspace", "Signatures, calendars and drives", "ok",
                  "Google allows " + ", ".join(label for _, label in wanted) + ".")
+
+
+def _signin_line() -> dict | None:
+    """Sign-in, once switched on: the job has run lately, and how it went."""
+    try:
+        from datetime import datetime, timezone
+
+        from . import signin
+
+        if not signin.config().get("on"):
+            return None
+        st = current_app.extensions["request_store"].get(*signin.STATUS) or {}
+    except Exception:  # noqa: BLE001
+        return None
+    fix = "IT sets up the insights-signin job with  python3 scripts/setup.py signin  (docs/SETUP.md)."
+    if not st.get("at"):
+        return _line("signin", "Sign-in", "fail", "Switched on, but the sign-in job hasn't run yet.", fix)
+    try:
+        hours = (datetime.now(timezone.utc) - datetime.fromisoformat(st["at"])).total_seconds() / 3600
+    except ValueError:
+        hours = 0
+    if st.get("error"):
+        return _line("signin", "Sign-in", "fail", f"The last run stopped: {st['error']}",
+                     "Check Records → Sign-in → Setup (Sign In App's key, site and groups; the Slack channel).")
+    if hours > 80:
+        return _line("signin", "Sign-in", "fail", f"The sign-in job last ran {int(hours)} hours ago.", fix)
+    return _line("signin", "Sign-in", "ok", f"Last run ({st.get('kind', '')}) worked out {st.get('day', '')}.")
 
 
 def _class_calendars_line() -> dict | None:

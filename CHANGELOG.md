@@ -9,6 +9,16 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Sign-in.** Records → Sign-in brings in the school's own sign-in compliance script. It shows who signed in
+  through Sign In App each school day, by grade, against the students Blackbaud expected (enrolled and not
+  absent), plus staff from their group. It also shows students not regularly signing in, by rules an admin sets
+  (days missed in a row, or a share of recent days), each person's history, and a trend line. Students are
+  matched by an admin's own match, then email, then a name only one entry has (never a guess). Absences come
+  from chosen Blackbaud excuse types or from words, with exclusions first. The `insights-signin` job
+  (`python3 scripts/setup.py signin`) posts the grade summary to a Slack channel at a set time and tells the
+  people named for Sign-in about students newly not signing in, then looks again in the evening. History is kept
+  for the school year. *(Hudson)*
+
 - **Class calendars.** Admin → Class calendars puts every teacher's and student's classes from Blackbaud in their
   own Google Calendar, colour-coded (colour rules by course name or code), and keeps them up to date: the
   `insights-calendars` job (`python3 scripts/setup.py calendars`) reads Blackbaud every 20 minutes in the school day

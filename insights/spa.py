@@ -43,10 +43,10 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "accounts": "accounts.page", "history": "outside.page", "patterns": "patterns.page",
          "expected": "expected.page", "lifecycle": "lifecycle.page", "admits": "admits.page", "retention": "retention.page", "advisory": "advisory.page",
          "admin_tools": "admin_tools.page", "summer": "summer.page", "signatures": "signatures.page",
-         "class-calendars": "class_calendars.page"}
+         "class-calendars": "class_calendars.page", "signin": "signin.page"}
 # Pages made after the classic look was frozen: drawn in the new look for everyone.
 NEW_ONLY = {"meetings", "accommodations", "runbook", "handover", "accounts", "history", "patterns", "expected",
-            "lifecycle", "admits", "retention", "admin_tools", "advisory", "summer", "signatures", "class-calendars"}
+            "lifecycle", "admits", "retention", "admin_tools", "advisory", "summer", "signatures", "class-calendars", "signin"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag. Grouped by the work people come to
@@ -76,6 +76,7 @@ LINKS = [
     ("planner", "academics", "planner.page", "4-year plan", "planner"),
     ("records", "academics", "records.page", "Academic records", "records"),
     ("transitions", "academics", "transitions.page", "Arrivals & exits", "transitions"),
+    ("signin", "academics", "signin.page", "Sign-in", "signin"),
     ("admits", "academics", "admits.page", "New students from Ravenna", "admits"),
     ("scheduler", "academics", "scheduler.page", "Scheduler", "scheduler"),
     ("blackbaud", "academics", "rosters.page", "Blackbaud", "blackbaud"),

@@ -760,7 +760,7 @@ def start_job() -> bool:
 
 
 def can_manage() -> bool:
-    return ss.is_admin() or (session.get("user") or {}).get("id") in ss.editor_ids(LIST)
+    return bool(session.get("user") and not session.get("student") and (ss.is_admin() or ss.my_id() in ss.editor_ids(LIST)))
 
 
 def _guard(write: bool = False):

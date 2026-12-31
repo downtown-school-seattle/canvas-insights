@@ -538,6 +538,23 @@ which needs `https://www.googleapis.com/auth/calendar.events` (already there
 if calendar invites are set up). Nothing happens until an admin switches it
 on in Admin → Class calendars.
 
+## The sign-in job
+
+[Sign-in](guides/staff-sign-in.md) compares Blackbaud's expected students
+with Sign In App's sign-ins each school day. The `insights-signin` job works
+the day out at the time you choose (9:30 by default), posts the summary to
+the Slack channel set on Records → Sign-in, tells the people named for
+Sign-in about students not signing in regularly, and looks again at 6:30pm.
+It reads Blackbaud's attendance, so it runs as the web app's service account
+with the app's settings and secrets.
+
+```
+python3 scripts/setup.py signin
+```
+
+Sign In App's API key and secret are pasted on Records → Sign-in → Setup,
+where they're sealed before they're stored.
+
 ## Optional extras
 
 ### Blackbaud

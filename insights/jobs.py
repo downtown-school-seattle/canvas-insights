@@ -831,6 +831,22 @@ def calendars_job(app=None) -> int:
     return 0 if out.get("ok", True) else 1
 
 
+def signin_job(app=None) -> int:
+    """The sign-in job (``python -m insights.jobs signin``): the day's sign-in summary to Slack and the people
+    named for sign-in, then a second look in the evening (signin.py). Reads Blackbaud, so it runs with the web
+    app's settings, secrets and service account."""
+    if app is None:
+        from . import create_app
+        from .config import Settings
+
+        app = create_app(Settings.from_env())
+    from . import signin
+
+    out = signin.run(app)
+    log.info("sign-in: %s", {k: v for k, v in out.items() if k != "notes"})
+    return 0 if out.get("ok", True) else 1
+
+
 def main() -> int:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(CloudFormatter())
@@ -840,6 +856,8 @@ def main() -> int:
         return accounts_job()
     if sys.argv[1:2] == ["calendars"]:  # the insights-calendars job: classes into everyone's Google Calendar
         return calendars_job()
+    if sys.argv[1:2] == ["signin"]:  # the insights-signin job: the day's sign-in summary and alerts
+        return signin_job()
     if sys.argv[1:2] == ["notices"]:  # the insights-notices job: just the waiting emails
         http = app.extensions["http"]
         with app.app_context():

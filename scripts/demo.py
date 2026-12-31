@@ -1204,6 +1204,70 @@ def demo_signatures():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/signatures")
 
 
+def _signin_seed():
+    """Sign-in from a fake Sign In App: 48 students across four grades and a staff group, three weeks of school
+    days with a few students absent in Blackbaud, a handful who often don't sign in, and two never matched."""
+    import random
+    from datetime import date, timedelta
+
+    from insights import signin as si
+    from tests.fake_signinapp import KEY, SECRET, SIA, FakeSignInApp, member
+
+    st = app.extensions["request_store"]
+    if (st.get(*si.CONFIG) or {}).get("on"):
+        return
+    blackbaud_demo.seed(app, fake)
+    sky = app.extensions["sky"]
+    rnd = random.Random(7)
+    firsts = ["Ava", "Ben", "Cleo", "Dev", "Ezra", "Fay", "Gus", "Hana", "Ivo", "Jade", "Kai", "Lena"]
+    lasts = ["Aldana", "Brooks", "Castillo", "Dunn", "Eaton", "Faber", "Garza", "Holt"]
+    studs, members = [], []
+    for i in range(48):
+        f, l, g = firsts[i % 12], lasts[i // 6], str(9 + i % 4)
+        email = f"{f.lower()}.{l.lower()}{i}@example.org"
+        studs.append({"id": 6000 + i, "first_name": f, "last_name": l, "email": email,
+                      "student_info": {"grade_level": {"abbreviation": g}, "school_level": {"id": 1}}})
+        if i in (13, 31):
+            continue                                       # never matched: not in Sign In App's group
+        members.append(member(9000 + i, f"{l}, {f}" if i % 7 == 0 else f"{f} {l}", "" if i % 7 == 0 else email))
+    sky.students = studs
+    fake_sia = FakeSignInApp()
+    fake_sia.page = 25
+    fake_sia.members = {"10": members, "20": [member(9500 + j, n, f"{n.split()[0].lower()}@example.org") for j, n in enumerate(
+        ["Avery Admin", "Riley Advisor", "Sam Rivera", "Morgan Lee", "Ines Park", "Taylor Teacher", "Quinn Office", "Rowan Coach"])]}
+    app.extensions["http"].mount(SIA, fake_sia)
+    days, d = [], date.today()
+    while len(days) < 15:
+        if d.weekday() < 5:
+            days.append(d)
+        d -= timedelta(days=1)
+    rarely = {6005, 6022, 6040}
+    for day in days:
+        away = set(rnd.sample(range(6000, 6048), 2))
+        sky.absences[day.isoformat()] = [{"student_user_id": a, "excuse_description": "Absent - Sick"} for a in away]
+        for s in studs:
+            if s["id"] in away or (s["id"] in rarely and rnd.random() < 0.7) or rnd.random() < 0.03:
+                continue
+            t = f"{15 + rnd.randint(0, 1):02d}:{rnd.randint(0, 59):02d}:00"
+            fake_sia.visits.append({"returning_visitor_id": 9000 + s["id"] - 6000, "in_datetime": f"{day}T{t}Z", "group": "10"})
+        for j in range(8):
+            if rnd.random() < 0.9:
+                fake_sia.visits.append({"returning_visitor_id": 9500 + j, "in_datetime": f"{day}T15:{rnd.randint(0, 59):02d}:00Z", "group": "20"})
+    with app.test_request_context():
+        st.put(*si.KEY_DOC, {"sealed": si._box().seal({"key": KEY, "secret": SECRET}), "by": "Avery Admin"})
+        st.put(*si.CONFIG, {**si.DEFAULTS, "on": True, "base_url": SIA, "site_id": "1", "student_group": "10",
+                            "staff_group": "20", "window": 10, "slack_channel": "attendance"})
+        si.work_out(days)
+        st.put(*si.STATUS, {"at": si._now(), "ok": True, "kind": "summary", "day": days[0].isoformat()})
+
+
+@app.route("/demo/signin")
+def demo_signin():
+    """Sign-in: today by grade, who isn't regularly signing in, staff, and a student's history."""
+    _signin_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/signin")
+
+
 @app.route("/demo/withdrawn")
 def demo_withdrawn():
     """Wren's checklist: she withdrew in Ravenna after joining began, so it lists what to undo."""
