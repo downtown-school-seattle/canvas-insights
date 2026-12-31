@@ -420,3 +420,48 @@ def test_the_graduating_class_gets_exit_checklists_that_follow_their_accounts(bb
     assert steps["google_leave"]["state"] == "done" and "/Alumni until Dec 7" in steps["google_leave"]["detail"]
     assert steps["drive_leave"]["manual"] and "Takeout" in steps["drive_leave"]["detail"]
     assert steps["records"]["title"] == "Final transcript sent"
+
+
+def test_adding_new_students_to_blackbaud_directly_is_off_until_turned_on_and_never_twice(bbapp, fake, admin):  # noqa: F811
+    from insights import blackbaud as bb
+
+    from .test_blackbaud import connect
+
+    applicants = [dict(a) for a in APPLICANTS] + [
+        {"id": 108, "student_id": 910002, "name_first": "Al", "name_last": "Aspen", "apply_grade": "9", "is_matriculating": 1}]
+    rv = ravenna(bbapp, applicants)
+    rv.households = {**HOUSEHOLDS, 108: [dict(HOUSEHOLDS[101][0])]}
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"check": True})
+    sky = bbapp.extensions["sky"]
+    assert admin.post("/api/admits/blackbaud", {"ids": ["101"], "confirm": True}).get_json()["message"].startswith("Turn on")
+    assert admin.post("/api/admits", {"direct": True}).get_json()["config"]["direct"] is True
+    prev = admin.get("/api/admits/blackbaud?ids=101,108").get_json()
+    assert prev["students"] == ["Ana Aspen", "Al Aspen"] and prev["parents_new"] == 2 and prev["spouses"] == 1
+    assert admin.post("/api/admits/blackbaud", {"ids": ["101", "108"], "confirm": True}).get_json()["message"].startswith("Sign in")
+    connect(bbapp, admin, purpose="me", code="bb-me")
+    out = admin.post("/api/admits/blackbaud", {"ids": ["101", "108"], "confirm": True}).get_json()
+    assert out["failed"] == 0, out
+    users = {u["host_id"]: u for u in sky.made_users}
+    assert set(users) == {"910001", "910002", "9100011", "9100012"}       # two students; Pat and Sam once for both
+    assert users["910001"]["student_id"] == "910001" and users["910001"]["dob"] == "2012-03-04"
+    assert {c["user_id"] for c in sky.made_candidates} == {users["910001"]["id"], users["910002"]["id"]}
+    assert all(c["entering_year"] == "2027 - 2028" and c["checklist_id"] == 77 and c["entering_grade_id"] == 3009
+               for c in sky.made_candidates)
+    kinds = sorted(r["relationship_type"] for r in sky.made_relationships)
+    assert kinds == ["Parent_Child"] * 4 + ["Spouse_Spouse"]
+    # Never twice: a second go makes nothing new.
+    admin.post("/api/admits/blackbaud", {"ids": ["101", "108"], "confirm": True})
+    assert len(sky.made_users) == 4 and len(sky.made_relationships) == 5
+    # The history of outside changes keeps no birthdays.
+    from insights import outside
+
+    logged = str(bbapp.extensions["request_store"].all(outside.LOG))
+    assert "/v1/users" in logged and "2012-03-04" not in logged
+    # And the writer refuses fields that aren't listed.
+    import pytest as _p
+    import requests
+
+    w = bb.Writer("bb-access-me", "k", requests.Session())
+    with _p.raises(bb.BlackbaudError):
+        w.create("/v1/users", {"host_id": "1", "ssn": "x"})

@@ -51,6 +51,7 @@ from .store import StoreError
 bp = Blueprint("admits", __name__)
 
 KEY_DOC = ("app_meta", "ravenna")
+WRITTEN = "admits_written"  # what adding directly made in Blackbaud: "user:<host id>", "cand:<host id>", "rel:<a>:<b>"
 CANVAS = "admits_canvas"    # Canvas accounts made or found for Ravenna students: {"user_id", "at", "by", "made"}
 IDS = "admits_ids"          # generated Blackbaud IDs, one per Ravenna applicant, never changed once given
 GENERATED = "{generated}"
@@ -123,7 +124,7 @@ def config() -> dict:
                 "level": "High School", "candidate_status": "active", "current_role": "candidate",
                 "checklist": f"Enrollment Checklist {enter[2:4]}-{enter[-2:]}", "decision": "Accepted",
                 "adult_rel_type": "Parent", "child_rel_type": "Child", "resides_with": "Y", "spouse_rel_type": "Spouse",
-                "parent_roles": "Parent, Parent of Candidate",
+                "parent_roles": "Parent, Parent of Candidate", "direct": False,
                 "date_format": "MM/DD/YYYY", "grade_labels": "ordinal"}
     return {**defaults, **(_store().get(*CONFIG) or {})}
 
@@ -788,6 +789,124 @@ def files(which: str = "new", ravenna: Ravenna | None = None) -> dict[str, list[
     return file_rows(applicants, households, cfg, blackbaud_parents(cfg))
 
 
+# --- Adding new students to Blackbaud directly (off unless the school turns it on) -------------------
+
+
+def _direct_rows(ids: list[str], ravenna: "Ravenna | None" = None) -> tuple[dict, list[dict], dict, dict]:
+    """The same rows the import files would have, for the chosen new students, with the parents already in Blackbaud."""
+    cfg = config()
+    last = _store().get(*LAST) or {}
+    new = {r["ravenna_id"]: r for r in last.get("rows") or [] if r["status"] == "new" and r.get("host_id")}
+    wanted = [i for i in ids if i in new]
+    ravenna = ravenna or Ravenna()
+    applicants = [a for a in ravenna.matriculating() if str(a.get("id")) in wanted]
+    households = {str(a["id"]): ravenna.households(a["id"]) for a in applicants}
+    known = blackbaud_parents(cfg)
+    return cfg, applicants, file_rows(applicants, households, cfg, known), known
+
+
+def direct_preview(ids: list[str], ravenna: "Ravenna | None" = None) -> dict:
+    cfg, applicants, rows, _ = _direct_rows(ids, ravenna)
+    return {"students": [f"{a.get('name_familiar') or a.get('name_first') or ''} {a.get('name_last') or ''}".strip() for a in applicants],
+            "parents_new": len(rows["parents"]) - 1, "relationships": len(rows["relationships"]) - 1,
+            "spouses": len(rows["spouses"]) - 1, "files_left": ["roles", "decisions", "schools", "parents"]}
+
+
+def add_direct(ids: list[str], by: str, writer, ravenna: "Ravenna | None" = None) -> dict:
+    """Adds the chosen new students to Blackbaud with the person's own sign-in: each student (a user with their
+    Blackbaud ID as host and student ID) and their candidate record, each parent new to Blackbaud, and the student
+    and parent and spouse relationships. Each step is remembered, so a second go carries on and never makes anything
+    twice. Decisions, sending schools and parents' addresses and phones still come from the import files."""
+    cfg = config()
+    if not cfg.get("direct"):
+        raise AdmitsError("Turn on adding new students to Blackbaud directly in Setup first.", 409)
+    if writer is None:
+        raise AdmitsError("Sign in to Blackbaud first: Insights adds them as you.", 409)
+    cfg, applicants, rows, known = _direct_rows(ids, ravenna)
+    if not applicants:
+        raise AdmitsError("Choose students who aren't in Blackbaud yet.", 400)
+    grades = {}
+    for g in writer.values("/v1/gradelevels"):
+        m = re.search(r"\d+", str(g.get("abbreviation") or g.get("name") or ""))
+        if m and g.get("id"):
+            grades.setdefault(int(m.group()), int(g["id"]))
+    checklist = next((int(c["id"]) for c in writer.values("/v1/admissions/checklists")
+                      if str(c.get("name") or "").strip().lower() == (cfg.get("checklist") or "").strip().lower() and c.get("id")), None)
+    store = _store()
+
+    def done(key):
+        return (store.get(WRITTEN, key) or {}).get("made")
+
+    def remember(key, value):
+        store.put(WRITTEN, key, {"made": value, "at": _now(), "by": by})
+
+    ids_by_host = {k["host_id"]: k["id"] for v in known.values() for k in v}
+    results: list[dict] = []
+
+    def attempt(what, fn):
+        try:
+            fn()
+            return True
+        except Exception as e:  # noqa: BLE001 - one refusal is reported; the rest carry on
+            results.append({"what": what, "ok": False, "message": str(getattr(e, "message", "") or e)[:200]})
+            return False
+
+    by_host = {host_id(cfg, a, generated_ids() if cfg["host_id"] == GENERATED else None): a for a in applicants}
+    for hid, a in by_host.items():
+        name = f"{a.get('name_familiar') or a.get('name_first') or ''} {a.get('name_last') or ''}".strip()
+
+        def student(hid=hid, a=a):
+            if not done(f"user:{hid}"):
+                body = {"host_id": hid, "student_id": hid, "first_name": a.get("name_first") or "",
+                        "middle_name": a.get("name_middle") or "", "preferred_name": a.get("name_familiar") or "",
+                        "last_name": a.get("name_last") or "", "gender": str(a.get("gender") or ""),
+                        "dob": str(a.get("birthdate") or "")[:10]}
+                out = writer.create("/v1/users", {k: v for k, v in body.items() if v}, summary={"host_id": hid, "role": "student"})
+                remember(f"user:{hid}", int(out["id"]) if isinstance(out, dict) else int(out))
+            uid = done(f"user:{hid}")
+            if not done(f"cand:{hid}"):
+                g = str(a.get("apply_grade_override") or a.get("apply_grade") or "")
+                body = {"user_id": uid, "entering_year": cfg["enter_year"],
+                        **({"entering_grade_id": grades[int(g)]} if g.isdigit() and int(g) in grades else {}),
+                        **({"checklist_id": checklist} if checklist else {})}
+                writer.create("/v1/admissions/candidates", body, summary={"host_id": hid, "entering_year": cfg["enter_year"]})
+                remember(f"cand:{hid}", uid)
+            ids_by_host[hid] = uid
+
+        if attempt(name, student):
+            results.append({"what": name, "ok": True})
+    for p in rows["parents"][1:]:
+        phost = p[0]
+        name = f"{p[6]} {p[8]}".strip()
+
+        def parent(phost=phost, p=p):
+            if not done(f"user:{phost}"):
+                body = {"host_id": phost, "first_name": p[6], "preferred_name": p[7], "last_name": p[8], "email": p[9]}
+                out = writer.create("/v1/users", {k: v for k, v in body.items() if v}, summary={"host_id": phost, "role": "parent"})
+                remember(f"user:{phost}", int(out["id"]) if isinstance(out, dict) else int(out))
+            ids_by_host[phost] = done(f"user:{phost}")
+
+        if attempt(name, parent):
+            results.append({"what": name, "ok": True})
+    links = [(r[0], r[1], "Parent_Child", r[8] == cfg.get("resides_with")) for r in rows["relationships"][1:]]
+    links += [(r[0], r[1], "Spouse_Spouse", True) for r in rows["spouses"][1:]]
+    for left, right, kind, together in links:
+        a_id, b_id = ids_by_host.get(left), ids_by_host.get(right)
+        if not a_id or not b_id or done(f"rel:{left}:{right}"):
+            continue
+
+        def link(a_id=a_id, b_id=b_id, kind=kind, together=together, left=left, right=right):
+            body = {"left_user": int(b_id), "relationship_type": kind, "resides_with": bool(together)}
+            if kind == "Parent_Child":
+                body.update(list_as_parent=True, give_parental_access=True)
+            writer.create(f"/v1/users/{int(a_id)}/relationships", body, summary={"between": [left, right], "type": kind})
+            remember(f"rel:{left}:{right}", True)
+
+        attempt(f"{'Spouses' if kind == 'Spouse_Spouse' else 'Parent and student'} {left} and {right}", link)
+    ss.record("admits", f"Added {sum(1 for r in results if r['ok'])} people to Blackbaud from Ravenna, directly")
+    return {"results": results, "failed": sum(1 for r in results if not r["ok"])}
+
+
 def blackbaud_parents(cfg: dict) -> dict[str, list[dict]]:
     """Parents already in Blackbaud (the parent roles in Setup), by email: {email: [{"host_id", "first", "last"}]}."""
     from . import blackbaud as bb
@@ -799,10 +918,10 @@ def blackbaud_parents(cfg: dict) -> dict[str, list[dict]]:
     try:
         r = bb.reader()
         for role in [x.strip() for x in (cfg.get("parent_roles") or "").split(",") if x.strip()]:
-            for s in bb.role_people(r, role).values():
+            for uid, s in bb.role_people(r, role).items():
                 if s.get("email") and s.get("host_id"):
                     out.setdefault(s["email"].lower(), []).append(
-                        {"host_id": s["host_id"], "first": s.get("first_name", ""), "last": s.get("last_name", "")})
+                        {"id": uid, "host_id": s["host_id"], "first": s.get("first_name", ""), "last": s.get("last_name", "")})
     except Exception as e:  # noqa: BLE001 - never make the files without knowing who's there
         raise AdmitsError("Couldn't read Blackbaud's parents to check for families already there: "
                           f"{str(getattr(e, 'message', '') or e)[:160]}", 502) from e
@@ -923,6 +1042,12 @@ def api():
             if not ss.is_admin():
                 return jsonify({"error": "forbidden", "message": "Only Insights admins change the Ravenna key."}), 403
             save_key(str(body.get("api_key") or "").strip()[:200], _who())
+        if "direct" in body:
+            if not ss.is_admin():
+                return jsonify({"error": "forbidden", "message": "Only Insights admins turn on adding to Blackbaud directly."}), 403
+            cfg = config()
+            cfg["direct"] = bool(body["direct"])
+            _store().put(*CONFIG, cfg)
         if any(k in body for k in ("host_id", "parent_host_id", "enter_year", "current_year", "level", "candidate_status",
                                    "current_role", "checklist", "decision", "adult_rel_type", "child_rel_type",
                                    "resides_with", "spouse_rel_type", "parent_roles", "date_format", "grade_labels")):
@@ -937,6 +1062,29 @@ def api():
     except Exception as e:  # noqa: BLE001 - Blackbaud said no
         current_app.logger.warning("admits check: %s", e)
         return jsonify({"error": "check", "message": f"The check couldn't finish: {str(getattr(e, 'message', '') or e)[:200]}"}), 502
+
+
+@bp.route("/api/admits/blackbaud", methods=["GET", "POST"])
+def direct_route():
+    """Preview, then add the chosen new students to Blackbaud directly, as the signed-in Insights admin."""
+    from . import blackbaud
+
+    refused = _guard(write=request.method == "POST")
+    if refused:
+        return refused
+    if not ss.is_admin():
+        return jsonify({"error": "forbidden", "message": "Insights admins add students to Blackbaud."}), 403
+    try:
+        if request.method == "GET":
+            ids = [x for x in (request.args.get("ids") or "").split(",") if x][:100]
+            return jsonify({**direct_preview(ids), "me": blackbaud.my_signin()})
+        body = request.get_json(silent=True) or {}
+        if body.get("confirm") is not True:
+            return jsonify({"error": "confirm", "message": "Confirm first."}), 400
+        out = add_direct([str(x) for x in body.get("ids") or []][:100], _who(), blackbaud.my_writer())
+        return jsonify({**out, **_view()})
+    except AdmitsError as e:
+        return jsonify({"error": "admits", "message": e.message}), e.status
 
 
 @bp.route("/api/admits/canvas", methods=["POST"])

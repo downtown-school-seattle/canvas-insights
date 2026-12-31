@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Optional: add new students to Blackbaud directly.** Off unless an Insights admin turns it on: after a preview,
+  New students from Ravenna makes each new student, their candidate record, new parents and the family relationships
+  in Blackbaud with the admin's own sign-in, never twice. Three new Blackbaud writes (POST users, admissions
+  candidates, user relationships), each limited to listed fields. *(Hudson)*
 - **Adoptable by other schools.** docs/ADOPTING.md, the whole path from a Google Cloud project to the first week;
   `python3 scripts/setup.py demo` hosts the public demo as its own Cloud Run service (invented people, no
   secrets, one instance, starts fresh every two hours). *(Hudson)*

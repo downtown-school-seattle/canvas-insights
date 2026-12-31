@@ -31,8 +31,12 @@ behind them.
   email, from [Account changes](FEATURES.md#account-changes), after Insights
   has made their Google account (the person needs a role that can edit
   users). Insights reads the email back, since Blackbaud has been known to
-  accept an email change without keeping it. Insights keeps that sign-in for
-  an hour at most, and never anything that could renew it.
+  accept an email change without keeping it. If a school turns it on (off
+  by default), a third: new students from Ravenna added directly (each
+  student and new parent as a user, the student's candidate record, and the
+  family relationships), by an Insights admin with a role that can create
+  users, candidates and relationships, after a preview. Insights keeps that
+  sign-in for an hour at most, and never anything that could renew it.
 - **It changes Canvas only where someone ticks a change and applies it**,
   with their own Canvas sign-in (a Canvas admin role). It never deletes
   anything in Canvas: removing a student makes their enrollment inactive,

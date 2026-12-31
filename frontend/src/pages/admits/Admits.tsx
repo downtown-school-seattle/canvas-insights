@@ -8,9 +8,9 @@ import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Link } from "react-router";
-import { Button, ButtonLink, Empty, Figure, Figures, Labelled, Loading, Notice, PageHead, Select, Sheet, Tag, TextInput, plural } from "../../ui/basics";
+import { Button, ButtonLink, Empty, Figure, Figures, Labelled, Loading, Notice, PageHead, Select, Sheet, Switch, Tag, TextInput, plural } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
-import { FieldGroup } from "../../ui/fieldgroup";
+import { FieldGroup, Full } from "../../ui/fieldgroup";
 import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
@@ -70,6 +70,7 @@ export default function Admits() {
               { key: "status", label: "", srLabel: "Found", sort: (r: any) => r.status, render: (r: any) => <Tag tone={TONE[r.status]}>{d.status[r.status]}</Tag> },
             ]} />
         </Sheet> : last ? <Empty title="No one enrolling yet">Ravenna lists no students who are enrolling.</Empty> : null}
+        {last && d.admin && d.config.direct && last.counts.new ? <Direct rows={rows} onDone={(o) => qc.setQueryData(KEY, o)} /> : null}
         {last && Object.keys(d.progress || {}).length ? <Journey d={d} rows={rows} onDone={(o) => qc.setQueryData(KEY, o)} /> : null}
         {last ? <Sheet title="Blackbaud import files"
           hint="Made from Ravenna when you download them and never kept. Import them in Blackbaud (Core → Import) in the order listed: each one needs the ones before it.">
@@ -94,6 +95,44 @@ export default function Admits() {
         <Setup d={d} onSaved={(o) => qc.setQueryData(KEY, o)} />
       </div>
     </div>
+  );
+}
+
+// Adding new students to Blackbaud directly (off unless an admin turns it on in Setup): a preview, then as you.
+function Direct({ rows, onDone }: { rows: any[]; onDone: (o: any) => void }) {
+  const confirm = useConfirm();
+  const fresh = rows.filter((r) => r.status === "new" && r.host_id);
+  const [prev, setPrev] = useState<any>(null);
+  const [busy, setBusy] = useState("");
+  const ids = fresh.map((r) => r.ravenna_id);
+  const preview = async () => {
+    setBusy("preview");
+    try { setPrev(await api<any>(`/api/admits/blackbaud?ids=${ids.join(",")}`)); } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(""); }
+  };
+  const signIn = async () => {
+    try { const o = await api<any>("/api/blackbaud/link", { purpose: "me" }); window.open(o.url, "_blank", "noopener"); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); }
+  };
+  const add = async () => {
+    if (!(await confirm({ title: `Add ${plural(prev.students.length, "student")} to Blackbaud?`, body: `${prev.students.join(", ")}, ${plural(prev.parents_new, "new parent")} and ${plural(prev.relationships + prev.spouses, "relationship")}, made in Blackbaud as you. Anything already made is never made again.`, yes: "Add them", no: "Not now" }))) return;
+    setBusy("add");
+    try {
+      const o = await api<any>("/api/admits/blackbaud", { ids, confirm: true });
+      onDone(o);
+      const bad = (o.results || []).filter((x: any) => !x.ok);
+      toast(bad.length ? `Added what could be added; ${bad.map((x: any) => `${x.what}: ${x.message}`).join("; ")}` : "Added. Import the remaining files for roles, decisions and addresses.", { kind: bad.length ? "error" : undefined });
+      setPrev(null);
+    } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(""); }
+  };
+  return (
+    <Sheet tone="ask" title="Add to Blackbaud directly" hint="Instead of importing the candidates, parents, relationships and spouses files. Made with your own Blackbaud sign-in.">
+      {!prev ? <Button busy={busy === "preview"} onClick={preview}>Preview {plural(fresh.length, "new student")}</Button> : <div className="u-stack">
+        <Review items={[["Students", prev.students.length], ["New parents", prev.parents_new], ["Relationships", prev.relationships], ["Spouses", prev.spouses]]}
+          note={`Still from the files: ${prev.files_left.join(", ")}.`} />
+        {prev.me ? <p><Button variant="primary" busy={busy === "add"} onClick={add}>Add {plural(prev.students.length, "student")} to Blackbaud</Button></p>
+          : <p><Button onClick={signIn}>Sign in to Blackbaud</Button> <span className="u-small u-muted">then preview again.</span></p>}
+      </div>}
+    </Sheet>
   );
 }
 
@@ -203,6 +242,7 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
     setBusy(true);
     const body: any = { ...f };
     if (!body.api_key || !d.admin) delete body.api_key;
+    if (!d.admin || body.direct === d.config.direct) delete body.direct;
     try { onSaved(await api<any>("/api/admits", body)); setF((x: any) => ({ ...x, api_key: "" })); toast("Saved."); }
     catch (e) { toast((e as Error).message, { kind: "error" }); }
     finally { setBusy(false); }
@@ -238,6 +278,10 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
         {text("spouse_rel_type", "Spouses' relationship", "For two parents in one household. Empty: no Spouses file rows.")}
         {text("parent_roles", "Parents' roles in Blackbaud", "A parent already in Blackbaud with one of these roles (a brother's or sister's, matched by email and name) isn't added again: the new student's relationship uses their ID.")}
       </FieldGroup>
+      {d.admin ? <FieldGroup title="Adding them to Blackbaud">
+        <Full><Switch checked={!!f.direct} onChange={up("direct")} label="Add new students to Blackbaud directly, instead of the first files" /></Full>
+        <Full><p className="u-small u-muted">Off: you import the files, as now. On: Insights admins can add each new student (with their Blackbaud ID), their candidate record, new parents and the family relationships straight into Blackbaud, as themselves, after a preview. Candidate roles, decisions, sending schools and parents' addresses and phones still come from the files.</p></Full>
+      </FieldGroup> : null}
       <FieldGroup title="How Blackbaud writes them">
         <Labelled label="Grades">{(id) => <Select id={id} value={f.grade_labels} onChange={up("grade_labels")} options={[["ordinal", "9th"], ["number", "9"], ["grade", "Grade 9"]]} />}</Labelled>
         <Labelled label="Dates">{(id) => <Select id={id} value={f.date_format} onChange={up("date_format")} options={[["MM/DD/YYYY", "02/19/2027"], ["YYYY-MM-DD", "2027-02-19"]]} />}</Labelled>

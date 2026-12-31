@@ -107,7 +107,10 @@ def kinds(plan):
 
 
 def test_only_listed_changes_are_ever_sent_to_blackbaud():
-    assert bb.ALLOWED_WRITES == frozenset({("POST", "/v1/attendance"), ("PATCH", "/v1/users")})
+    assert bb.ALLOWED_WRITES == frozenset({("POST", "/v1/attendance"), ("PATCH", "/v1/users"),
+                                           # Adding new students from Ravenna directly (off unless a school turns it on):
+                                           ("POST", "/v1/users"), ("POST", "/v1/admissions/candidates"),
+                                           ("POST", "/v1/users/{id}/relationships")})
     assert not any(hasattr(bb.Reader, m) for m in ("post", "put", "patch", "delete", "create", "update"))
     src = (ROOT / "insights" / "blackbaud.py").read_text()
     # The only HTTP verbs: GET in Reader, POST to the sign-in, POST in Writer.create and PATCH in Writer.update.
@@ -117,8 +120,9 @@ def test_only_listed_changes_are_ever_sent_to_blackbaud():
     assert len(re.findall(r"self\._http\.patch\(", src)) == 1         # Writer.update
     # Every change anywhere in Insights goes through Writer.create, with a listed path.
     for f in (ROOT / "insights").glob("*.py"):
-        for m in re.finditer(r"\.create\(\s*\"(/v1/[^\"]+)\"", f.read_text()):
-            assert ("POST", m.group(1)) in bb.ALLOWED_WRITES, f"{f.name} sends {m.group(1)}"
+        for m in re.finditer(r"\.create\(\s*f?\"(/v1/[^\"]+)\"", f.read_text()):
+            path = re.sub(r"\{[^}]+\}", "{id}", m.group(1))
+            assert ("POST", path) in bb.ALLOWED_WRITES, f"{f.name} sends {m.group(1)}"
         for m in re.finditer(r"\.update\(\s*\"(/v1/[^\"]+)\"", f.read_text()):
             assert ("PATCH", m.group(1)) in bb.ALLOWED_WRITES, f"{f.name} sends {m.group(1)}"
 
