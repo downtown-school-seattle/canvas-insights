@@ -21,7 +21,7 @@ const when = (s: string) => new Date(s).toLocaleString(undefined, { month: "shor
 // What each Blackbaud import file holds, in the order Blackbaud needs them (insights/admits.py FILES).
 const HOLDS: Record<string, string> = {
   candidates: "Each student: Blackbaud ID, name, gender, birthday.",
-  parents: "Each parent: name, address, phones, email, work.",
+  parents: "Each new parent: name, address, phones, email, work. Parents already in Blackbaud are left out.",
   relationships: "Who is whose parent, and who the student lives with.",
   spouses: "Two parents in one household. Same columns as Relationships, so the same import works.",
   roles: "The year, level and grade they enroll in, and the checklist.",
@@ -83,7 +83,7 @@ export default function Admits() {
                   <ButtonLink size="small" href={`/api/admits/files/${k}${qs}`}>Download</ButtonLink>
                 </div></li>)}</ol>
                 <Review items={[[which === "all" ? "Everyone enrolling" : "Students not in Blackbaud yet", which === "all" ? rows.filter((r) => r.status !== "withdrew").length : last.counts.new || 0]]}
-                  note="Check each file in Blackbaud's import preview before you accept it." />
+                  note="Parents already in Blackbaud (a brother's or sister's) aren't added again; their relationships use the IDs they have. Check each file in Blackbaud's import preview before you accept it." />
               </div> },
             ]}
             finish={<ButtonLink variant="primary" href={`/api/admits/files/all${qs}`}>Download them all</ButtonLink>} />
@@ -182,6 +182,7 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
         {text("child_rel_type", "Student's relationship")}
         {text("resides_with", "Resides with")}
         {text("spouse_rel_type", "Spouses' relationship", "For two parents in one household. Empty: no Spouses file rows.")}
+        {text("parent_roles", "Parents' roles in Blackbaud", "A parent already in Blackbaud with one of these roles (a brother's or sister's, matched by email and name) isn't added again: the new student's relationship uses their ID.")}
       </FieldGroup>
       <FieldGroup title="How Blackbaud writes them">
         <Labelled label="Grades">{(id) => <Select id={id} value={f.grade_labels} onChange={up("grade_labels")} options={[["ordinal", "9th"], ["number", "9"], ["grade", "Grade 9"]]} />}</Labelled>

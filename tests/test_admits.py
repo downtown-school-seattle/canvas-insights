@@ -270,3 +270,24 @@ def test_generated_ids_follow_the_class_year_start_year_and_number(bbapp, fake, 
     assert [r[0] for r in files["parents"][1:]] == ["3111011", "3111012"]
     assert "Noone" not in str(files)
     assert admin.post("/api/admits", {"host_id": "nothing"}).status_code == 400
+
+
+def test_parents_already_in_blackbaud_or_added_for_a_sibling_arent_added_again(bbapp, fake, admin):  # noqa: F811
+    """Pat Aspen is already a parent at the school (an older child's); Sam isn't. Ana's new brother Al comes too."""
+    applicants = [dict(a) for a in APPLICANTS] + [
+        {"id": 108, "student_id": 910002, "name_first": "Al", "name_last": "Aspen", "apply_grade": "9", "is_matriculating": 1}]
+    fake_rv = ravenna(bbapp, applicants)
+    fake_rv.households = {**HOUSEHOLDS, 108: [dict(HOUSEHOLDS[101][0])]}       # a copy: other tests share HOUSEHOLDS
+    setup(bbapp, admin)
+    bbapp.extensions["sky"].role_users = {"Parent": (4, [
+        {"id": 7001, "first_name": "Pat", "last_name": "Aspen", "email": "PAT@home.test", "host_id": "2801011"},
+        {"id": 7002, "first_name": "Lee", "last_name": "Other", "email": "pat@home.test", "host_id": "2801012"}])}
+    admin.post("/api/admits", {"check": True})
+    z = zipfile.ZipFile(io.BytesIO(admin.get("/api/admits/files/all").data))
+    files = {n.split("-", 1)[1][:-4]: list(csv.reader(io.StringIO(z.read(n).decode()))) for n in z.namelist()}
+    # Pat isn't a new parent; Sam is, once (numbered from Ana, the first of the two).
+    assert [r[0] for r in files["parents"][1:]] == ["9100011"] and files["parents"][1][6] == "Sam"
+    rel = sorted((r[0], r[1]) for r in files["relationships"][1:])
+    assert rel == [("910001", "2801011"), ("910001", "9100011"), ("910002", "2801011"), ("910002", "9100011")]
+    # Pat and Sam are spouses once; Sam is new, so the relationship is too.
+    assert [r[:2] for r in files["spouses"][1:]] == [["2801011", "9100011"]]

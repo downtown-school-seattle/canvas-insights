@@ -88,6 +88,11 @@ admin opens the LTI developer key and saves it again.
    all**, and import them in Blackbaud (Core → Import) in that order. Spouses
    has the same columns as Relationships, so the same import template works;
    leave **Spouses' relationship** empty in Setup if you don't want them.
+   A parent already in Blackbaud (a brother's or sister's, with one of the
+   roles under **Parents' roles in Blackbaud**, and the same email and first
+   or last name) isn't added again: the new student's relationship uses the
+   ID they have, and spouses who are both there already are left alone. A
+   parent new to two brothers or sisters in the same files is added once.
 4. **Joining checklists** (if you also handle Arrivals & exits): tick the
    students, then **Next: Their first day, then start**, give the first day
    and **Start N checklists**. Each opens in Arrivals & exits, with a step to

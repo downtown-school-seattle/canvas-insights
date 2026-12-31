@@ -9,6 +9,9 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Brothers and sisters don't duplicate parents.** The Ravenna import files leave out parents already in
+  Blackbaud (with a parent role, matched by email and first or last name) and parents added for a brother or sister
+  in the same files; the new student's relationships use the IDs those parents have. *(Hudson)*
 - **Blackbaud IDs generated for new students.** New students from Ravenna → Setup → Student's Blackbaud ID →
   Generated: class year, the year of school they start in, then the next number from 101 (292103), given at the
   check, used as host ID and student ID, and kept for good. Parents follow with 1, 2... New Google accounts carry

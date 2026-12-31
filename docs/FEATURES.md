@@ -810,7 +810,9 @@ Blackbaud yet**, **in Blackbaud**, **same name in Blackbaud, other ID** or
 import takes (Core → Import): candidates, parents, relationships (student
 and parent), spouses (two parents in one household, in Relationships'
 columns), candidate roles, decisions and sending schools, in the columns
-those imports use, with
+those imports use (parents already in Blackbaud, a brother's or sister's
+found by email and name, aren't added again: relationships use their IDs),
+with
 the school's choices (the ID pattern, `{student_id}` and `{host_id}{n}` for
 parents, or IDs Insights generates and keeps: class year, start year and a
 number from 101, like 292103, the same as host and student ID; the enrolling year's label; level, checklist, status, decision and
