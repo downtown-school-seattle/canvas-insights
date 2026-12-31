@@ -9,6 +9,15 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Class calendars.** Admin → Class calendars puts every teacher's and student's classes from Blackbaud in their
+  own Google Calendar, colour-coded (colour rules by course name or code), and keeps them up to date: the
+  `insights-calendars` job (`python3 scripts/setup.py calendars`) reads Blackbaud every 20 minutes in the school day
+  and only changes calendars whose classes changed, checking every calendar in full each night. A class is one
+  series a month (RDATEs, so rotating schedules work), about a hundred events a student a year rather than a
+  thousand, worked many people at a time and optionally split across Cloud Run tasks. Only its own events are ever
+  touched, and earlier months are left alone. Try it on one person first; the setup check watches the job. Merges
+  now also redeploy the accounts and class calendars jobs. *(Hudson)*
+
 - **Email signatures, in place of Signature Satori.** Admin → Email signatures designs them: templates of blocks
   (text with fields from Google's directory, labels, links and colours; logo; each person's photo; links and icons;
   divider; space; campaign banner; pasted HTML that's cleaned on save), stacked or side by side with a line between,

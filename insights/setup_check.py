@@ -242,7 +242,7 @@ def _optional() -> list[dict]:
     out.append(_accounts_line())
     out.append(_docket_line())
     out.append(_public_line())
-    for line in (_jumpcloud_line(), _ravenna_line(), _unifi_line(), _workspace_line()):
+    for line in (_jumpcloud_line(), _ravenna_line(), _unifi_line(), _workspace_line(), _class_calendars_line()):
         if line:
             out.append(line)
     return out
@@ -451,6 +451,36 @@ def _workspace_line() -> dict | None:
                      "In the Google Admin console, add to Insights' domain-wide delegation: " + ", ".join(s for _, s in missing))
     return _line("workspace", "Signatures, calendars and drives", "ok",
                  "Google allows " + ", ".join(label for _, label in wanted) + ".")
+
+
+def _class_calendars_line() -> dict | None:
+    """Class calendars, once switched on: the job has run lately, and how it went."""
+    try:
+        from datetime import datetime, timezone
+
+        from . import class_calendars as cc
+
+        if not cc.config().get("on"):
+            return None
+        st = cc.status()
+    except Exception:  # noqa: BLE001
+        return None
+    fix = "IT sets up the insights-calendars job with  python3 scripts/setup.py calendars  (docs/SETUP.md)."
+    if not st.get("at"):
+        return _line("class_calendars", "Class calendars", "fail", "Switched on, but the calendars job hasn't run yet.", fix)
+    try:
+        hours = (datetime.now(timezone.utc) - datetime.fromisoformat(st["at"].replace("Z", "+00:00"))).total_seconds() / 3600
+    except ValueError:
+        hours = 0
+    if hours > 30:
+        return _line("class_calendars", "Class calendars", "fail", f"The calendars job last ran {int(hours)} hours ago.",
+                     "Check the insights-calendars job and its schedule in Google Cloud. " + fix)
+    if st.get("error") or st.get("error_count"):
+        what = st.get("error") or f"{st['error_count']} people's calendars couldn't be changed, like {st['errors'][0]['email']}: {st['errors'][0]['error']}"
+        return _line("class_calendars", "Class calendars", "fail", what,
+                     "Most often the web app's domain-wide delegation is missing https://www.googleapis.com/auth/calendar.events.")
+    return _line("class_calendars", "Class calendars", "ok",
+                 f"Last run {st.get('mode', '')} took {st.get('seconds', '?')} seconds, with no problems.")
 
 
 def _ravenna_line() -> dict | None:

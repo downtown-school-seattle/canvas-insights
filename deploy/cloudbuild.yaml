@@ -1,5 +1,5 @@
 # Redeploys Insights from GitHub: builds the image, then updates the app,
-# the nightly job and (if there is one) the notices job to it. Settings and secrets already on them are kept, so
+# the nightly job and (where there are) the notices, accounts and class calendars jobs to it. Settings and secrets already on them are kept, so
 # deploy/env.yaml never leaves Cloud Shell.
 #
 # Used by a Cloud Build trigger: `python3 scripts/setup.py autodeploy` makes
@@ -26,6 +26,11 @@ steps:
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: bash
     args: ["-c", "if gcloud run jobs describe ${_NOTICES} --region ${_REGION} > /dev/null 2>&1; then gcloud run jobs update ${_NOTICES} --image ${_IMAGE}:${COMMIT_SHA} --region ${_REGION} --quiet; else echo 'No ${_NOTICES} job (python3 scripts/setup.py notices adds it); skipped.'; fi"]
+  - id: more-jobs
+    # The accounts and class calendars jobs, where a school has them, run the same code as the app.
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args: ["-c", "for j in insights-accounts insights-calendars; do if gcloud run jobs describe $$j --region ${_REGION} > /dev/null 2>&1; then gcloud run jobs update $$j --image ${_IMAGE}:${COMMIT_SHA} --region ${_REGION} --quiet; else echo \"No $$j job; skipped.\"; fi; done"]
 
 substitutions:
   _REGION: us-west1

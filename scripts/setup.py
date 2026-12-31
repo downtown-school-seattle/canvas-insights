@@ -7,6 +7,7 @@
     python3 scripts/setup.py notices    add the job that emails teachers right away
     python3 scripts/setup.py blackbaud  enter or change Blackbaud's SKY API keys (optional)
     python3 scripts/setup.py docket     make the database for Docket, team tasks for staff (optional)
+    python3 scripts/setup.py calendars  add the job that keeps everyone's classes in Google Calendar (optional)
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -340,6 +341,69 @@ def notices() -> None:
     deploy_notices(project, region, job_sa, app_sa)
     say("\nDone. Teachers who have opened Insights now get an email when something needs them, from "
         "REMINDER_SENDER (or the calendar organizer), using the summary email's Gmail delegation.")
+
+
+CALENDARS_JOB = "insights-calendars"
+
+
+def _app_secrets(project: str, region: str) -> list[str]:
+    """The web app's secrets, as --set-secrets wants them, for a job that runs with the app's settings."""
+    raw = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
+                 "--format=json"]).stdout or "{}"
+    try:
+        env = json.loads(raw)["spec"]["template"]["spec"]["containers"][0].get("env") or []
+    except (KeyError, IndexError, ValueError):
+        env = []
+    out = []
+    for e in env:
+        ref = (e.get("valueFrom") or {}).get("secretKeyRef") or {}
+        if ref.get("name"):
+            out.append(f"{e['name']}={ref['name']}:{ref.get('key') or 'latest'}")
+    return out
+
+
+def calendars() -> None:
+    """The class calendars job (insights/class_calendars.py): everyone's classes from Blackbaud into their Google
+    Calendar, every 20 minutes in the school day and in full each night. Runs as the web app (it reads Blackbaud,
+    and acts as people through the app's calendar.events delegation)."""
+    project, region, _ = choose_project()
+    env = read_env()
+    tz = env.get("SETUP_TIMEZONE", "America/Los_Angeles")
+    app_sa, job_sa = accounts(project, region)
+    step("The class calendars job")
+    gcloud("services", "enable", "calendar-json.googleapis.com", project=project)
+    image = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
+                   "--format=value(spec.template.spec.containers[0].image)"]).stdout.strip()
+    source = ["--image", image] if image else ["--source", str(ROOT)]
+    secrets = _app_secrets(project, region)
+    say("  The work is split across tasks, each changing calendars many at a time. One task is plenty for a few")
+    say("  hundred people; add more for thousands (the first reads Blackbaud once and shares it).")
+    tasks = ask("Tasks", env.get("CALENDARS_TASKS", "1"), env="CALENDARS_TASKS")
+    tasks = str(max(1, min(20, int(tasks or 1)))) if str(tasks or "1").isdigit() else "1"
+    write_env({"CALENDARS_TASKS": tasks})
+    gcloud("run", "jobs", "deploy", CALENDARS_JOB, *source, "--region", region, "--service-account", app_sa,
+           "--env-vars-file", str(ENV), *(["--set-secrets", ",".join(secrets)] if secrets else []),
+           "--command", "python", "--args=-m,insights.jobs,calendars", "--tasks", tasks, "--parallelism", tasks,
+           "--max-retries", "0", "--task-timeout", "30m", "--memory", "1Gi", project=project)
+    for member in (job_sa, app_sa):    # the schedules start it as the job account; admins' "run now" as the app
+        gcloud("run", "jobs", "add-iam-policy-binding", CALENDARS_JOB, "--region", region,
+               f"--member=serviceAccount:{member}", "--role=roles/run.invoker", "--format=none", project=project)
+    uri = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/jobs/{CALENDARS_JOB}:run"
+    for name, when in ((CALENDARS_JOB, "*/20 6-17 * * 1-5"), (f"{CALENDARS_JOB}-night", "15 2 * * *")):
+        exists = quiet(["gcloud", "scheduler", "jobs", "describe", name, "--location", region, "--project", project]).returncode == 0
+        gcloud("scheduler", "jobs", "update" if exists else "create", "http", name, "--location", region,
+               "--schedule", when, "--time-zone", tz, "--http-method", "POST", "--uri", uri,
+               "--oauth-service-account-email", job_sa, project=project)
+    say(f"""
+Done. The job checks Blackbaud every 20 minutes from 6am to 6pm on weekdays, and checks every calendar in
+full at 2:15am ({tz}).
+
+It acts as each person with the web app's domain-wide delegation, which needs
+  https://www.googleapis.com/auth/calendar.events
+(already there if calendar invites are set up; otherwise Google Admin → Security → API controls →
+Manage domain-wide delegation → the web app's entry).
+
+Then in Insights: Admin → Class calendars. Try it on one person, then switch it on.""")
 
 
 def blackbaud() -> None:
@@ -712,7 +776,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo", "calendars"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -732,6 +796,8 @@ def main(argv: list[str] | None = None) -> None:
         public()
     elif a.action == "demo":
         demo()
+    elif a.action == "calendars":
+        calendars()
     else:
         setup(only_canvas=a.action == "canvas")
 

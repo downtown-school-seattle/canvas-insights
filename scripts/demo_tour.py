@@ -115,6 +115,9 @@ GROUPS = [
         ("/demo/signatures", "Avery, an administrator", "Email signatures",
          "Everyone's Gmail signature designed once: templates for faculty, staff and students, a campaign banner on its "
          "dates, fields people fill in themselves, and a preview as anyone.", True),
+        ("/demo/calendars", "Avery, an administrator", "Class calendars",
+         "Everyone's classes from Blackbaud in their own Google Calendar, colour-coded by course, as a series a month: "
+         "changed only where Blackbaud changed, checked in full each night, and tried on one person first.", True),
         ("/demo/withdrawn", "Avery, an administrator", "A new student who withdrew",
          "Withdrawn in Ravenna after their joining began: their checklist lists what to undo in Blackbaud, Google and Canvas.", True),
         ("/demo/retention", "Avery, an administrator", "Data retention",
