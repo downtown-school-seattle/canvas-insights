@@ -42,7 +42,11 @@ function Colours({ colors, value, onChange, label }: { colors: any[]; value: str
 }
 
 export default function ClassCalendars() {
-  const q = useQuery<any>({ queryKey: KEY });
+  // While a run is going (or asked for), look again every few seconds; the run itself is on the server.
+  const q = useQuery<any>({ queryKey: KEY, refetchInterval: (query) => {
+    const v: any = query.state.data;
+    return v?.live?.running || v?.asked?.mode ? 4000 : false;
+  } });
   useEffect(() => { document.title = `Class calendars · ${appName()}`; remember("Class calendars"); }, []);
   if (q.isPending) return <><PageHead kicker="Admin" title="Class calendars" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Admin" title="Class calendars" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
@@ -73,11 +77,12 @@ function Standing({ d }: { d: any }) {
       if (mode === "remove") await api("/api/class-calendars", { on: false });
       const v = await api<any>("/api/class-calendars/run", { mode });
       qc.setQueryData(KEY, v);
-      toast(v.started ? "Started. This page shows the result when it's done." : "Asked for: the next scheduled run does it.");
+      toast(v.started ? "Started. It runs on the server: close this page if you like, and you'll get a notification when it's done." : "Asked for: the next scheduled run does it.");
     } catch (e) { err(e); } finally { setBusy(""); }
   };
   return (
-    <Sheet title="Where it stands" hint="The job checks Blackbaud every 20 minutes in the school day and only changes the calendars of people whose classes changed. Each night it checks every calendar, putting back classes someone deleted or edited.">
+    <Sheet title="Where it stands" hint="The job checks every calendar on its schedule (each night, or each Monday, as IT set it): it puts in what changed in Blackbaud and puts back classes someone deleted or edited. Runs happen on the server, so nobody needs to keep this page open; whoever starts one hears when it's done.">
+      <Live live={d.live} />
       <Figures>
         <Figure value={d.people} label="people" />
         <Figure value={d.events} label="class events" />
@@ -94,13 +99,34 @@ function Standing({ d }: { d: any }) {
       {(s.issues || []).length ? <details className="cc-issues"><summary>What didn't add up ({s.issue_count})</summary>
         <ul>{s.issues.map((x: any, i: number) => <li key={i}>{x.detail || x.kind}</li>)}</ul></details> : null}
       {(s.errors || []).length ? <ul className="cc-errors">{s.errors.slice(0, 8).map((e: any) => <li key={e.email}><strong>{e.email}</strong>: {e.error}</li>)}</ul> : null}
-      {d.asked?.mode ? <p className="u-small u-muted">Waiting to run: {MODES[d.asked.mode] || d.asked.mode}, asked {when(d.asked.at)}.</p> : null}
+      {d.asked?.mode && !d.live?.running ? <p className="u-small u-muted">Waiting to start: {MODES[d.asked.mode] || d.asked.mode}, asked {when(d.asked.at)}. Cloud Run takes a minute or so to start it.</p> : null}
       <div className="cc-actions">
         <Button busy={busy === "changes"} disabled={!d.config.on} onClick={() => ask("changes")}>Check for changes now</Button>
         <Button busy={busy === "full"} disabled={!d.config.on} onClick={() => ask("full")}>Check every calendar now</Button>
         <Button busy={busy === "remove"} onClick={() => ask("remove")}>Take the classes out…</Button>
       </div>
     </Sheet>
+  );
+}
+
+/** The run going now: what it's doing, how many calendars of how many, and that it doesn't need this page. */
+function Live({ live }: { live: any }) {
+  if (!live) return null;
+  if (live.stuck) return <Notice tone="warn">A run started {when(live.started)} hasn't finished. It may have stopped without saying: check the job's logs, or start another.</Notice>;
+  if (!live.running) return null;
+  const pctDone = live.total ? Math.round((100 * live.done) / live.total) : 0;
+  const what = live.phase === "reading" ? "Reading Blackbaud" : `Updating calendars: ${live.done} of ${plural(live.total, "person", "people")}`;
+  return (
+    <div className="cc-live" role="status" aria-live="polite">
+      <p className="cc-live-what"><strong>{MODES[live.mode] ? `Running (${MODES[live.mode]})` : "Running"}</strong> · {what}</p>
+      <div className="cc-live-bar" role="progressbar" aria-label="Calendars updated" aria-valuemin={0} aria-valuemax={100} aria-valuenow={live.phase === "reading" ? 0 : pctDone}>
+        <span className={live.phase === "reading" ? "is-waiting" : ""} style={live.phase === "reading" ? undefined : { width: `${pctDone}%` }} />
+      </div>
+      <p className="u-small u-muted">
+        Started {when(live.started)}{live.by ? ` by ${live.by}` : ""}{live.tasks > 1 ? `, split ${live.tasks} ways` : ""}. So far {Number(live.made).toLocaleString()} events made, {Number(live.changed).toLocaleString()} changed, {Number(live.removed).toLocaleString()} taken out{live.errors ? `, ${plural(live.errors, "problem")}` : ""}.
+        {" "}It runs on the server: you can close this page.{live.by ? ` ${live.by.split(" ")[0]} gets a notification when it's done.` : ""}
+      </p>
+    </div>
   );
 }
 

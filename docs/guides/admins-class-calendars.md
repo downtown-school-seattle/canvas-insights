@@ -51,16 +51,24 @@ block the Master Schedule has no times for, say), **Stop and change nothing**
 leaves every calendar as it is and lists what to look at; **Note it and carry
 on** syncs anyway. If Blackbaud ever answers with no meetings at all,
 calendars are always left alone. To keep within Blackbaud's daily limit,
-runs in the day re-read the next two weeks and use what was read before for
-the rest; the nightly run re-reads everything.
+**Check for changes now** re-reads the next two weeks and uses what was read
+before for the rest; the scheduled run re-reads everything.
 
-**How it keeps up.** The `insights-calendars` job reads Blackbaud every 20
-minutes in the school day and changes only the calendars of people whose
-classes changed (a room change, a new student, someone leaving a class), so
-most runs take seconds and call Google not at all. Each night it checks every
-calendar in full and puts back classes someone deleted or edited. **Where it
-stands** shows the last run and anyone whose calendar couldn't be changed;
-**Check for changes now** and **Check every calendar now** start a run.
+**How it keeps up.** The `insights-calendars` job runs at 2:15am each night
+(or each Monday, if IT chose weekly when setting it up). It reads Blackbaud,
+checks every calendar, puts in what changed (a room change, a new student,
+someone leaving a class) and puts back classes someone deleted or edited.
+**Check for changes now** (only the people whose classes changed) and **Check
+every calendar now** start a run straight away.
+
+**Big runs.** Runs happen on the server, not in your browser, so nobody needs
+to keep the page open. While one is going, **Where it stands** shows what it's
+doing and how many calendars it has updated so far. Whoever started it gets a
+notification when it's done (in Insights, and in Slack if they use it), with
+how many calendars were updated and anything that went wrong. If a scheduled
+run goes wrong, the people named for Class calendars hear. Each person's
+calendar is saved as soon as it's done, so a run that stops part way keeps
+what it did, and the next run carries on.
 
 **What it never does.** It only changes the events it made (each is marked as
 Insights'), never anything else in anyone's calendar. Months before this one

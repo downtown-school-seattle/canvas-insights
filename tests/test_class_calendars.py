@@ -339,3 +339,58 @@ def test_people_named_for_class_calendars_may_manage_them(bbapp, fake, admin, mo
     real = ss.editor_ids
     monkeypatch.setattr(ss, "editor_ids", lambda area: {TEACHER_ID} if area == cc.LIST else real(area))
     assert Person(bbapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "tara@school.test", "Tara Teacher").get("/api/class-calendars").status_code == 200
+
+
+def test_big_runs_show_how_far_they_have_got_and_tell_whoever_asked(bbapp, admin, cal, monkeypatch):  # noqa: F811
+    school(bbapp, admin, on=True)
+    told = []
+    monkeypatch.setattr("insights.notify.log", lambda people, subject, body, slack=True: told.append((set(people), subject, body)))
+    r = admin.post("/api/class-calendars/run", {"mode": "full"}).get_json()
+    assert r["asked"] == "full"
+    seen = []
+    real = cc._progress
+
+    def watch(task, execution, fields, fresh=False):
+        real(task, execution, fields, fresh)
+        if fields.get("phase") == "writing" or "done" in fields:
+            seen.append(admin.get("/api/class-calendars").get_json()["live"])
+    monkeypatch.setattr(cc, "_progress", watch)
+    with bbapp.app_context():
+        a = cc.run(bbapp, task=0, tasks=2, execution="e9")
+        assert not told                                               # one task still to go
+        b = cc.run(bbapp, task=1, tasks=2, execution="e9")
+    assert a["mode"] == b["mode"] == "full"
+    assert seen[0]["running"] and seen[0]["phase"] == "writing" and seen[0]["mode"] == "full"
+    live = admin.get("/api/class-calendars").get_json()["live"]
+    assert not live["running"] and live["phase"] == "done" and live["done"] == live["total"] == 3 and live["made"] == 8
+    assert len(told) == 1                                             # told once, by the last task to finish
+    who, subject, body = told[0]
+    assert len(who) == 1 and "done" in subject and "3 of 3 calendars" in body and "8 events made" in body
+    with bbapp.app_context():                                         # people are saved as each finishes
+        assert len(bbapp.extensions["request_store"].all(cc.STATE)) == 3
+
+
+def test_a_scheduled_run_that_goes_wrong_tells_the_people_named(bbapp, admin, cal, monkeypatch):  # noqa: F811
+    from insights import settings_store as ss
+
+    school(bbapp, admin, on=True)
+    told = []
+    monkeypatch.setattr("insights.notify.log", lambda people, subject, body, slack=True: told.append((set(people), subject, body)))
+    real = ss.editor_ids
+    monkeypatch.setattr(ss, "editor_ids", lambda area: {4242} if area == cc.LIST else real(area))
+    with bbapp.app_context():
+        run(bbapp, mode="changes", execution="ok1")
+    assert not told                                                   # a scheduled run that went well: quiet
+    cal.refuse.add("sam@school.test")
+    with bbapp.app_context():
+        run(bbapp, mode="full", execution="bad1")
+    assert told and told[0][0] == {4242} and "1 had a problem" in told[0][2]
+    told.clear()
+    monkeypatch.setattr(cc, "_wait_for_plan", lambda store, execution, **kw: (_ for _ in ()).throw(cc.CalendarError("no plan", 504)))
+    with bbapp.app_context():
+        bbapp.extensions["request_store"].put(*cc.LIVE, {"execution": "stop1", "mode": "full", "tasks": 2, "started": cc._now(),
+                                                         "finished": [0], "told": False, "by_id": 0})
+        with pytest.raises(cc.CalendarError):
+            cc.run(bbapp, mode="full", task=1, tasks=2, execution="stop1")
+    assert told and "stopped" in told[0][1] and "no plan" in told[0][2]
+    assert admin.get("/api/class-calendars").get_json()["live"]["failed"] == ["no plan"]

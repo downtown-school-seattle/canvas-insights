@@ -118,6 +118,9 @@ GROUPS = [
         ("/demo/calendars", "Avery, an administrator", "Class calendars",
          "Everyone's classes from Blackbaud in their own Google Calendar, colour-coded by course, as a series a month: "
          "changed only where Blackbaud changed, checked in full each night, and tried on one person first.", True),
+        ("/demo/calendars-running", "Avery, an administrator", "A big calendar run",
+         "A run part way through: how many calendars it has updated, on the server, with a notification to whoever "
+         "started it when it's done.", False),
         ("/demo/signin", "Avery, an administrator", "Sign-in",
          "Who signed in through Sign In App today, by grade, against who Blackbaud expected; students not signing "
          "in regularly, by the school's rules; staff; and each person's history.", True),

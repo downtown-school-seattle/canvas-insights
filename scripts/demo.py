@@ -610,6 +610,21 @@ def _calendars_seed():
         cc.run(app, mode="full", task=0, tasks=1, execution="demo")
 
 
+@app.route("/demo/calendars-running")
+def demo_calendars_running():
+    """Class calendars with a big run part way through, as the page shows it."""
+    from insights import class_calendars as cc
+
+    _calendars_seed()
+    st = app.extensions["request_store"]
+    st.put(*cc.LIVE, {"execution": "demo-big", "mode": "full", "tasks": 2, "started": cc._now(), "by": "Avery Admin",
+                      "by_id": TEACHER_ID, "finished": [], "told": False})
+    for t, done in ((0, 61), (1, 57)):
+        st.put(cc.PROGRESS, f"t{t}", {"execution": "demo-big", "task": t, "phase": "writing", "total": 104, "done": done,
+                                      "people": 208, "made": done * 31, "changed": 4, "removed": 1, "errors": 0, "at": cc._now()})
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/class-calendars")
+
+
 @app.route("/demo/calendars")
 def demo_calendars():
     """Class calendars: on, with a run's result, colour rules, and trying it on one person."""

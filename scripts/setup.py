@@ -365,7 +365,7 @@ def _app_secrets(project: str, region: str) -> list[str]:
 
 def calendars() -> None:
     """The class calendars job (insights/class_calendars.py): everyone's classes from Blackbaud into their Google
-    Calendar, every 20 minutes in the school day and in full each night. Runs as the web app (it reads Blackbaud,
+    Calendar, every night (or every Monday) at 2:15am. Runs as the web app (it reads Blackbaud,
     and acts as people through the app's calendar.events delegation)."""
     project, region, _ = choose_project()
     env = read_env()
@@ -382,22 +382,31 @@ def calendars() -> None:
     tasks = ask("Tasks", env.get("CALENDARS_TASKS", "1"), env="CALENDARS_TASKS")
     tasks = str(max(1, min(20, int(tasks or 1)))) if str(tasks or "1").isdigit() else "1"
     write_env({"CALENDARS_TASKS": tasks})
+    say("  How often: nightly puts a change made in Blackbaud today in calendars by morning; weekly runs Monday at")
+    say("  2:15am. Admins can always start a run from Admin → Class calendars.")
+    often = str(ask("Nightly or weekly", env.get("CALENDARS_SCHEDULE", "nightly"), env="CALENDARS_SCHEDULE") or "nightly").strip().lower()
+    often = "weekly" if often.startswith("w") else "nightly"
+    write_env({"CALENDARS_SCHEDULE": often})
     gcloud("run", "jobs", "deploy", CALENDARS_JOB, *source, "--region", region, "--service-account", app_sa,
            "--env-vars-file", str(ENV), *(["--set-secrets", ",".join(secrets)] if secrets else []),
            "--command", "python", "--args=-m,insights.jobs,calendars", "--tasks", tasks, "--parallelism", tasks,
-           "--max-retries", "0", "--task-timeout", "30m", "--memory", "1Gi", project=project)
-    for member in (job_sa, app_sa):    # the schedules start it as the job account; admins' "run now" as the app
+           "--max-retries", "0", "--task-timeout", "3h", "--memory", "1Gi", project=project)
+    for member in (job_sa, app_sa):    # the schedule starts it as the job account; admins' "run now" as the app
         gcloud("run", "jobs", "add-iam-policy-binding", CALENDARS_JOB, "--region", region,
                f"--member=serviceAccount:{member}", "--role=roles/run.invoker", "--format=none", project=project)
     uri = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/jobs/{CALENDARS_JOB}:run"
-    for name, when in ((CALENDARS_JOB, "*/20 6-17 * * 1-5"), (f"{CALENDARS_JOB}-night", "15 2 * * *")):
-        exists = quiet(["gcloud", "scheduler", "jobs", "describe", name, "--location", region, "--project", project]).returncode == 0
-        gcloud("scheduler", "jobs", "update" if exists else "create", "http", name, "--location", region,
-               "--schedule", when, "--time-zone", tz, "--http-method", "POST", "--uri", uri,
-               "--oauth-service-account-email", job_sa, project=project)
+    when = "15 2 * * 1" if often == "weekly" else "15 2 * * *"
+    exists = quiet(["gcloud", "scheduler", "jobs", "describe", CALENDARS_JOB, "--location", region, "--project", project]).returncode == 0
+    gcloud("scheduler", "jobs", "update" if exists else "create", "http", CALENDARS_JOB, "--location", region,
+           "--schedule", when, "--time-zone", tz, "--http-method", "POST", "--uri", uri,
+           "--oauth-service-account-email", job_sa, project=project)
+    old = f"{CALENDARS_JOB}-night"        # earlier versions had a 20-minute schedule and a separate nightly one
+    if quiet(["gcloud", "scheduler", "jobs", "describe", old, "--location", region, "--project", project]).returncode == 0:
+        gcloud("scheduler", "jobs", "delete", old, "--location", region, "--quiet", project=project)
     say(f"""
-Done. The job checks Blackbaud every 20 minutes from 6am to 6pm on weekdays, and checks every calendar in
-full at 2:15am ({tz}).
+Done. The job checks every calendar in full at 2:15am {"each Monday" if often == "weekly" else "each night"} ({tz}),
+putting in changes from Blackbaud and putting back classes someone deleted or edited. Whoever starts a run
+from Admin → Class calendars hears when it's done.
 
 It acts as each person with the web app's domain-wide delegation, which needs
   https://www.googleapis.com/auth/calendar.events
