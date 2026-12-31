@@ -1,0 +1,7 @@
+LIST.txt
+demo-admits-desktop.png
+demo-admits-phone.png
+demo-joining-desktop.png
+demo-joining-phone.png
+demo-withdrawn-desktop.png
+demo-withdrawn-phone.png
