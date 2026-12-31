@@ -51,6 +51,8 @@ from .store import StoreError
 bp = Blueprint("admits", __name__)
 
 KEY_DOC = ("app_meta", "ravenna")
+IDS = "admits_ids"          # generated Blackbaud IDs, one per Ravenna applicant, never changed once given
+GENERATED = "{generated}"
 CONFIG = ("app_meta", "admits")
 LAST = ("app_meta", "admits_last")
 LIST = "admits"
@@ -130,8 +132,8 @@ def save_config(body: dict) -> dict:
               "checklist", "decision", "adult_rel_type", "child_rel_type", "resides_with", "spouse_rel_type"):
         if k in body:
             cfg[k] = str(body[k] or "").strip()[:80]
-    if "{student_id}" not in cfg["host_id"] and "{applicant_id}" not in cfg["host_id"]:
-        raise AdmitsError("The Blackbaud ID pattern needs {student_id} or {applicant_id}.", 400)
+    if cfg["host_id"] != GENERATED and "{student_id}" not in cfg["host_id"] and "{applicant_id}" not in cfg["host_id"]:
+        raise AdmitsError("The Blackbaud ID pattern needs {student_id} or {applicant_id}, or is {generated}.", 400)
     if "{host_id}" not in cfg["parent_host_id"] or "{n}" not in cfg["parent_host_id"]:
         raise AdmitsError("The parents' ID pattern needs {host_id} and {n} (1 or 2), like {host_id}{n}.", 400)
     if "date_format" in body and body["date_format"] in ("MM/DD/YYYY", "YYYY-MM-DD"):
@@ -228,9 +230,50 @@ def _norm(s) -> str:
     return re.sub(r"[^a-z]", "", unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower())
 
 
-def host_id(cfg: dict, a: dict) -> str:
+def host_id(cfg: dict, a: dict, ids: dict[str, str] | None = None) -> str:
+    """The student's Blackbaud ID (host ID and student ID alike): from the pattern, or the one generated for them."""
+    if cfg["host_id"] == GENERATED:
+        return (ids or {}).get(str(a.get("id") or ""), "")
     return (cfg["host_id"].replace("{student_id}", str(a.get("student_id") or ""))
             .replace("{applicant_id}", str(a.get("id") or "")))
+
+
+def generated_ids() -> dict[str, str]:
+    return {d["id"]: str(d.get("bb") or "") for d in _store().all(IDS) if d.get("bb")}
+
+
+def id_prefix(cfg: dict, grade) -> str:
+    """The first three digits of a generated ID: the class year's last two digits, then the year of school they
+    start in (9th grade is 1, 10th is 2...). "" if the grade or the enrolling year can't say."""
+    g, year = str(grade or "").strip(), re.match(r"\s*(\d{4})", cfg.get("enter_year") or "")
+    first = int(cfg.get("first_grade") or 9)
+    if not g.isdigit() or not year or not 1 <= int(g) - first + 1 <= 9 or int(g) > 12:
+        return ""
+    grad = int(year.group(1)) + (12 - int(g)) + 1
+    return f"{grad % 100:02d}{int(g) - first + 1}"
+
+
+def assign_ids(rows: list[dict], names: dict[str, tuple[str, str]], cfg: dict, taken: set[str], by: str) -> int:
+    """Generated IDs for the new students who don't have one: each prefix's next number from 101, after the
+    highest Blackbaud or Insights already uses, in order of last name then first. Kept for good once given."""
+    have = generated_ids()
+    used = set(taken) | set(have.values())
+    made = 0
+    for r in sorted((r for r in rows if r["status"] == "new" and not r["host_id"]),
+                    key=lambda r: tuple(_norm(x) for x in names.get(r["ravenna_id"], ("", "")))):
+        prefix = id_prefix(cfg, r.get("grade_n"))
+        if not prefix:
+            continue
+        nums = [int(h[3:]) for h in used if len(h) == 6 and h.isdigit() and h.startswith(prefix)]
+        n = max([100, *nums]) + 1
+        if n > 999:
+            raise AdmitsError(f"Every ID starting {prefix} is used (up to {prefix}999).", 409)
+        new = f"{prefix}{n}"
+        _store().put(IDS, r["ravenna_id"], {"bb": new, "at": _now(), "by": by})
+        used.add(new)
+        r["host_id"] = new
+        made += 1
+    return made
 
 
 def grade_label(cfg: dict, grade) -> str:
@@ -296,10 +339,13 @@ def blackbaud_people() -> dict:
     return {"by_id": by_id, "by_name": by_name}
 
 
-def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict]) -> list[dict]:
+def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict], ids: dict[str, str] | None = None) -> list[dict]:
     rows = []
     for a in applicants:
-        hid = host_id(cfg, a)
+        hid = host_id(cfg, a, ids)
+        legacy = str(a.get("student_id") or "")
+        if cfg["host_id"] == GENERATED and not hid and legacy in bb["by_id"]:
+            hid = legacy        # imported before IDs were generated, under Ravenna's student ID: that's theirs
         first = a.get("name_familiar") or a.get("name_first") or ""
         name = f"{first} {a.get('name_last') or ''}".strip()
         if hid and hid in bb["by_id"]:
@@ -324,8 +370,11 @@ def compare(applicants: list[dict], bb: dict, cfg: dict, before: list[dict]) -> 
 def file_rows(applicants: list[dict], households: dict[str, list[dict]], cfg: dict) -> dict[str, list[list[str]]]:
     """The import files' rows (headers first) for these applicants."""
     out = {k: [cols] for k, cols in FILES.items()}
+    ids = generated_ids() if cfg["host_id"] == GENERATED else None
     for a in applicants:
-        hid = host_id(cfg, a)
+        hid = host_id(cfg, a, ids)
+        if not hid:
+            continue        # no ID yet (a generated one needs their grade): never a blank ID in Blackbaud
         last, first = a.get("name_last") or "", a.get("name_first") or ""
         out["candidates"].append([hid, hid, last, first, a.get("name_middle") or "", a.get("name_familiar") or "",
                                   str(a.get("gender") or ""), _date(cfg, a.get("birthdate"))])
@@ -372,7 +421,14 @@ def check(by: str, ravenna: Ravenna | None = None, bb: dict | None = None) -> di
     applicants = ravenna.matriculating()
     bb = bb if bb is not None else blackbaud_people()
     before = (_store().get(*LAST) or {}).get("rows") or []
-    rows = compare(applicants, bb, cfg, before)
+    generated = cfg["host_id"] == GENERATED
+    rows = compare(applicants, bb, cfg, before, generated_ids() if generated else None)
+    if generated:
+        for r in rows:          # a student found under Ravenna's ID keeps it
+            if r["status"] == "in_blackbaud" and r["host_id"] and r["ravenna_id"] not in generated_ids():
+                _store().put(IDS, r["ravenna_id"], {"bb": r["host_id"], "at": _now(), "by": by, "found": True})
+        assign_ids(rows, {str(a.get("id")): (a.get("name_last") or "", a.get("name_first") or "") for a in applicants},
+                   cfg, set(bb["by_id"]), by)
     seen_new = {r["ravenna_id"] for r in before if r["status"] == "new"}
     out = {"at": _now(), "by": by, "rows": rows, "counts": {k: sum(1 for r in rows if r["status"] == k) for k in STATUS},
            "fresh": [r["ravenna_id"] for r in rows if r["status"] == "new" and r["ravenna_id"] not in seen_new],
@@ -408,6 +464,15 @@ def incoming_by_grade(label: str) -> dict[int, int] | None:
         if r.get("grade_n"):
             out[int(r["grade_n"])] = out.get(int(r["grade_n"]), 0) + 1
     return out
+
+
+def blackbaud_ids() -> dict[str, str]:
+    """{Blackbaud user ID: their Blackbaud ID (host ID)} for the students the last check found in Blackbaud."""
+    try:
+        rows = (_store().get(*LAST) or {}).get("rows") or []
+    except Exception:  # noqa: BLE001 - only a nicety for Account changes
+        return {}
+    return {str(r["bb_id"]): r["host_id"] for r in rows if r.get("status") == "in_blackbaud" and r.get("bb_id") and r.get("host_id")}
 
 
 def coming_in_blackbaud() -> set[str] | None:

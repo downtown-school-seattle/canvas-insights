@@ -52,7 +52,8 @@ class FakeGoogle(requests.adapters.BaseAdapter):
                 return _resp(request, 409, {"error": {"message": "Entity already exists."}})
             self.users[body["primaryEmail"]] = {"primaryEmail": body["primaryEmail"], "id": str(len(self.users) + 1000),
                                                 "suspended": False, "orgUnitPath": body.get("orgUnitPath", "/"),
-                                                "fullName": f"{body['name']['givenName']} {body['name']['familyName']}"}
+                                                "fullName": f"{body['name']['givenName']} {body['name']['familyName']}",
+                                                **({"externalIds": body["externalIds"]} if body.get("externalIds") else {})}
             return _resp(request, 200, {"primaryEmail": body["primaryEmail"]})
         m = re.fullmatch(rf"{base}/users/([^/]+)", path)
         if m and request.method == "PUT":

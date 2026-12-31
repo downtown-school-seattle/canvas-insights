@@ -541,3 +541,15 @@ def test_blackbaud_candidates_keep_only_names_email_and_grade():
                    {"id": "8", "email": "", "first_name": "Eve", "last_name": "Elm", "name": "Eve Elm", "grade": None, "status": "enrolled"},
                    {"id": "9", "email": "", "first_name": "Fay", "last_name": "Fir", "name": "Fay Fir", "grade": None, "status": "Applicant"}]
     assert "has_iep" not in str(got) and "True" not in str(got)
+
+
+def test_a_new_students_google_account_carries_their_id(bbapp, fake, admin, directory, monkeypatch):  # noqa: F811
+    old = person("Old", "Hand", kind="staff", email="old@school.test")
+    ana = {**person("Ana", "Aspen", bb_id=11), "student_id": "311101"}
+    setup(admin, monkeypatch, [old, ana])
+    admin.post("/api/lifecycle", {"check": True})      # the first check notes who's here
+    plan = admin.post("/api/lifecycle", {"check": True}).get_json()["plan"]
+    make = next(a for a in plan["actions"] if a["verb"] == "create" and a["system"] == "google")
+    assert make["student_id"] == "311101"
+    assert admin.post("/api/lifecycle/apply", {"ids": [make["id"]]}).status_code == 200
+    assert directory.users[make["email"]]["externalIds"] == [{"type": "organization", "value": "311101"}]

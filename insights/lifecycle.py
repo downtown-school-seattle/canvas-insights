@@ -310,17 +310,17 @@ def records() -> list[dict]:
         last = s.get("last_name") or " ".join((s.get("name") or "").split(" ")[1:])
         key = s.get("email") or f"bb:{uid}"
         out[key] = {"key": key, "email": s.get("email") or "", "name": s.get("name") or f"{first} {last}".strip(),
-                    "first": first, "last": last, "kind": "student", "bb_id": str(uid), "year": str(s.get("grad_year") or "")}
+                    "first": first, "last": last, "kind": "student", "bb_id": str(uid), "year": str(s.get("grad_year") or ""),
+                    "student_id": str(s.get("student_id") or s.get("host_id") or "")}
     year = incoming_year(config(), _today()) if sis.supports("incoming") else None
     if year:
         cfg = config()
         have = {s["bb_id"] for s in out.values()}
         first_year = int(year[:4])
-        coming = None
-        if cfg.get("incoming_by") == "ravenna":
-            from . import admits
+        from . import admits
 
-            coming = admits.coming_in_blackbaud()     # None: Ravenna isn't set up, so Blackbaud's status decides
+        coming = admits.coming_in_blackbaud() if cfg.get("incoming_by") == "ravenna" else None
+        ids = admits.blackbaud_ids()      # a candidate's Blackbaud ID (host and student ID), from the Ravenna check     # None: Ravenna isn't set up, so Blackbaud's status decides
         want = (cfg.get("incoming_status") or "").strip().lower()
         try:
             joining = [c for c in p.incoming(year)
@@ -340,7 +340,7 @@ def records() -> list[dict]:
             grad = str(first_year + 1 + (12 - c["grade"])) if c.get("grade") else ""
             out.setdefault(key, {"key": key, "email": email, "name": c["name"], "first": c["first_name"],
                                  "last": c["last_name"], "kind": "student", "bb_id": c["id"], "year": grad,
-                                 "incoming": year})
+                                 "incoming": year, "student_id": ids.get(c["id"], "")})
     if sis.supports("staff"):
         for u in p.staff(accounts.config()["staff_roles"]):
             name = u.get("name") or ""
@@ -358,6 +358,7 @@ def _act(system, verb, person, target="", due="", auto="", why="", **extra) -> d
     return {"id": _id(system, verb, email or person.get("key"), target), "system": system, "verb": verb, "email": email,
             "name": person.get("name", ""), "kind": person.get("kind", ""), "bb_id": person.get("bb_id", ""),
             "year": person.get("year", ""), "first": person.get("first", ""), "last": person.get("last", ""),
+            "student_id": person.get("student_id", ""),
             "target": target, "due": due, "auto": auto, "why": why, **extra}
 
 
@@ -602,7 +603,8 @@ def _apply_one(a: dict, cfg: dict, google: Google | None, jc: JumpCloud | None, 
         if google is None:
             raise PlanError("Google Workspace isn't set up here.")
         if verb == "create":
-            password = google.create_user(a["email"], a["first"], a["last"], a["target"] or "/")
+            password = google.create_user(a["email"], a["first"], a["last"], a["target"] or "/",
+                                          employee_id=a.get("student_id") or "")
             return {"ok": True, **({"password": password} if show_password else {})}
         if verb == "suspend":
             google.suspend(a["email"], a["target"])

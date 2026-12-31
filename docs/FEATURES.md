@@ -758,7 +758,8 @@ JumpCloud, for schools whose staff accounts start there) and plans:
   candidates in Blackbaud, so their accounts are ready before the first day:
   the ones Ravenna says are coming once they're found in Blackbaud, or,
   without Ravenna, candidates with the school's enrolled status. A family's
-  email in Blackbaud is never used as theirs.
+  email in Blackbaud is never used as theirs. A student's Google account is
+  made with their Blackbaud student ID as its Employee ID.
 * **Returning:** in the records again with a suspended account: turned back on
   (staff in JumpCloud are turned back on there, and Google follows).
 * **Leaving:** in the records before and not now, or past a temporary staff
@@ -811,7 +812,8 @@ and parent), spouses (two parents in one household, in Relationships'
 columns), candidate roles, decisions and sending schools, in the columns
 those imports use, with
 the school's choices (the ID pattern, `{student_id}` and `{host_id}{n}` for
-parents; the enrolling year's label; level, checklist, status, decision and
+parents, or IDs Insights generates and keeps: class year, start year and a
+number from 101, like 292103, the same as host and student ID; the enrolling year's label; level, checklist, status, decision and
 relationship words; how grades and dates are written).
 
 It reads only what the files need from Ravenna: names, grade, decision and

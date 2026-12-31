@@ -140,7 +140,7 @@ class Google:
         return out
 
     # Changing.
-    def create_user(self, email: str, first: str, last: str, unit: str, recovery: str = "") -> str:
+    def create_user(self, email: str, first: str, last: str, unit: str, recovery: str = "", employee_id: str = "") -> str:
         """Makes the account with a password nobody keeps (changed at first
         sign-in) and returns that password, for the one person who asked to see it."""
         password = temporary_password()
@@ -148,6 +148,8 @@ class Google:
                 "password": password, "changePasswordAtNextLogin": True, "orgUnitPath": unit or "/"}
         if recovery:
             body["recoveryEmail"] = recovery
+        if employee_id:     # Google's "Employee ID": the student's ID from the school's records, the same everywhere
+            body["externalIds"] = [{"type": "organization", "value": employee_id}]
         self._call("users", "POST", f"{DIRECTORY}/users", json=body)
         _record("google", "POST", "/users", {"email": email, "unit": unit})
         return password
