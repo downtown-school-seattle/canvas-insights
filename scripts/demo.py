@@ -586,15 +586,27 @@ def _calendars_seed():
                 return f"tok-{subject}-demo"
 
         class DemoCalendar(cc.Calendar):
-            def __init__(self, http, auth, email, sleep=None):
-                super().__init__(session_, Auth(), email, sleep)
+            def __init__(self, http, auth, email, sleep=None, pace=None):
+                super().__init__(session_, Auth(), email, sleep, pace)
         cc.Calendar, cc._demo = DemoCalendar, True
     today = date.today()
     _periods_seed(today)
+    sky = app.extensions["sky"]
+    # The Academic Master Schedule: each block's times on each day, as the meetings above have them.
+    days: dict = {}
+    for m in sky.meetings:
+        b = {"block": m["block_name"], "start_time": m["start_time"][11:16], "end_time": m["end_time"][11:16]}
+        days.setdefault(m["meeting_date"][:10], {"calendar_day": m["meeting_date"][:10] + "T00:00:00", "offering_type": 1, "blocks": []})
+        if b not in days[m["meeting_date"][:10]]["blocks"]:
+            days[m["meeting_date"][:10]]["blocks"].append(b)
+    sky.master = list(days.values())
     if not (st.get(*cc.CONFIG) or {}).get("on"):
-        st.put(*cc.CONFIG, {**cc.DEFAULTS, "on": True, "until": (today + timedelta(days=89)).isoformat(),
-                            "rules": [{"match": "ALG", "color": "9"}, {"match": "Chem", "color": "10"}, {"match": "Biology", "color": "2"},
-                                      {"match": "Spanish", "color": "6"}, {"match": "Literature", "color": "3"}, {"match": "Design", "color": "5"}]})
+        st.put(*cc.CONFIG, {**cc.DEFAULTS, "on": True, "types": [1], "until": (today + timedelta(days=89)).isoformat(),
+                            "rules": [{"match": "ASB", "color": "5", "hex": ""}, {"match": "Class Meeting", "color": "5", "hex": ""},
+                                      {"match": "Block 1", "color": "7", "hex": "#006272"}, {"match": "Block 2", "color": "7", "hex": "#006272"},
+                                      {"match": "Block 3", "color": "7", "hex": "#006272"}, {"match": "Block 4", "color": "6", "hex": "#ff6a13"},
+                                      {"match": "Block 5", "color": "6", "hex": "#ff6a13"}, {"match": "Block 6", "color": "6", "hex": "#ff6a13"},
+                                      {"match": "Lunch", "color": "8", "hex": ""}]})
         cc.run(app, mode="full", task=0, tasks=1, execution="demo")
 
 

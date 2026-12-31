@@ -84,11 +84,15 @@ function Standing({ d }: { d: any }) {
         <Figure value={d.with_errors} label="with a problem" hot={d.with_errors > 0} />
       </Figures>
       {s.at ? <p className="cc-last">
-        Last run {when(s.at)}: {MODES[s.mode] || s.mode}{s.email ? ` (${s.email})` : ""}, {plural(s.worked || 0, "person", "people")} updated
-        {" "}({s.made || 0} made, {s.changed || 0} changed, {s.removed || 0} taken out) in {s.seconds ?? "?"} seconds{s.tasks > 1 ? `, split ${s.tasks} ways` : ""}.
-        {" "}{s.ok === false ? <Tag tone="red">{s.error ? "Failed" : plural(s.error_count || 0, "problem")}</Tag> : <Tag tone="green">OK</Tag>}
+        Last run {when(s.at)}: {MODES[s.mode] || s.mode}{s.email ? ` (${s.email})` : ""}
+        {s.error ? "" : <>, {plural(s.worked || 0, "person", "people")} updated ({s.made || 0} made, {s.changed || 0} changed, {s.removed || 0} taken out{s.replaced ? `, ${s.replaced} from the old sync replaced` : ""})</>}
+        {" "}in {s.seconds ?? "?"} seconds{s.tasks > 1 ? `, split ${s.tasks} ways` : ""}.
+        {" "}{s.ok === false ? <Tag tone="red">{s.error ? "Stopped" : plural(s.error_count || 0, "problem")}</Tag> : <Tag tone="green">OK</Tag>}
       </p> : <p className="u-muted">No run yet.</p>}
+      {s.at && !s.error ? <p className="u-small u-muted">Blackbaud: {plural(s.days_read || 0, "day")} read{s.recovered ? `, ${plural(s.recovered, "meeting")} it left out added back from the Master Schedule` : ""}{s.issue_count ? `, ${plural(s.issue_count, "thing")} that didn't add up` : ""}.</p> : null}
       {s.error ? <Notice tone="error">{s.error}</Notice> : null}
+      {(s.issues || []).length ? <details className="cc-issues"><summary>What didn't add up ({s.issue_count})</summary>
+        <ul>{s.issues.map((x: any, i: number) => <li key={i}>{x.detail || x.kind}</li>)}</ul></details> : null}
       {(s.errors || []).length ? <ul className="cc-errors">{s.errors.slice(0, 8).map((e: any) => <li key={e.email}><strong>{e.email}</strong>: {e.error}</li>)}</ul> : null}
       {d.asked?.mode ? <p className="u-small u-muted">Waiting to run: {MODES[d.asked.mode] || d.asked.mode}, asked {when(d.asked.at)}.</p> : null}
       <div className="cc-actions">
@@ -116,6 +120,9 @@ function Setup({ d }: { d: any }) {
       <FieldGroup title="Who">
         <Full><Switch checked={!!f.on} onChange={up("on")} label="Keep everyone's classes in their Google Calendar" /></Full>
         <Full className="cc-checks"><Check checked={!!f.teachers} onChange={up("teachers")}>Teachers</Check><Check checked={!!f.students} onChange={up("students")}>Students</Check></Full>
+        <Full className="cc-checks"><span className="u-small">From</span>
+          {([[1, "Academics"], [2, "Activities"], [3, "Advisory"]] as [number, string][]).map(([t, name]) => <Check key={t} checked={(f.types || []).includes(t)}
+            onChange={(v) => up("types")(v ? [...(f.types || []), t].sort() : (f.types || []).filter((x: number) => x !== t))}>{name}</Check>)}</Full>
         <Labelled label="Leave out (one email a line)" hint="People who'd rather not have them.">{(id) =>
           <TextArea id={id} rows={3} value={f.skip} onChange={up("skip")} spellCheck={false} />}</Labelled>
         <Labelled label="Last day" hint="Blank: June 30 of this school year.">{(id) =>
@@ -125,23 +132,39 @@ function Setup({ d }: { d: any }) {
         <Full><Segmented label="Each class as" value={f.mode} onChange={up("mode")}
           options={[["series", "A series each month (fast)"], ["single", "One event per meeting"]]} /></Full>
         <Labelled label="Title">{(id) => <Select id={id} value={f.title} onChange={up("title")}
-          options={[["course", "The course"], ["course_section", "The course and section"]]} />}</Labelled>
+          options={[["section", "The section's name in Blackbaud"], ["course", "The course"], ["course_section", "The course and section"]]} />}</Labelled>
+        <Labelled label="Shown as free time" hint="Events with any of these words (in the block, title or course) don't make people look busy.">{(id) =>
+          <TextInput id={id} value={(f.free_words || []).join(", ")} onChange={(v) => up("free_words")(v.split(",").map((x) => x.trim()).filter(Boolean))} />}</Labelled>
         <Full className="cc-checks">
+          <Check checked={!!f.students_free} onChange={up("students_free")}>Students' classes are free time</Check>
           <Check checked={!!f.block_in_title} onChange={up("block_in_title")}>Block in the title</Check>
           <Check checked={!!f.reminders} onChange={up("reminders")}>Each person's own calendar reminders</Check>
         </Full>
+        <Full><Check checked={!!f.replace_old} onChange={up("replace_old")}>Replace the events the school's old sync script made</Check>
+          <p className="u-small u-muted">From this month on, in each person's calendar as Insights puts theirs in: only events the script marked as its own (hubSource "hub").</p></Full>
+      </FieldGroup>
+      <FieldGroup title="Checking Blackbaud">
+        <Full><Segmented label="When Blackbaud's data doesn't add up" value={f.check} onChange={up("check")}
+          options={[["strict", "Stop and change nothing"], ["audit", "Note it and carry on"], ["off", "Don't check"]]} />
+          <p className="u-small u-muted">Insights reads each day and offering type on its own (Blackbaud can leave meetings out of bigger requests) and checks them against the rosters and the Academic Master Schedule, adding back meetings Blackbaud left out. If Blackbaud suddenly has no meetings at all, calendars are always left as they are.</p></Full>
       </FieldGroup>
       <FieldGroup title="Colours">
         <Full><Segmented label="Colour" value={f.color_by} onChange={up("color_by")}
           options={[["course", "A colour for each course"], ["one", "One colour for every class"]]} /></Full>
         {f.color_by === "one" ? <Full><Colours colors={d.colors} value={f.color || "7"} onChange={up("color")} label="Every class" /></Full> : null}
         <Full>
-          <p className="u-small u-muted">Rules come first: a course whose name has the text, or whose code starts with it, gets that colour (MATH, Science, Spanish...). Other courses keep a colour picked from their name.</p>
+          <p className="u-small u-muted">Rules come first, top to bottom: an event whose block, title or course has the text, or whose course code starts with it, gets that colour (put ASB above Block 4, say). Other courses keep a colour picked from their name. A rule's own colour (your school's, like #006272) is added to each calendar as a custom label; where Google won't, the Google colour is used.</p>
           {(f.rules || []).map((r: any, i: number) => <div key={i} className="cc-rule">
-            <Labelled label="Name or code has">{(id) => <TextInput id={id} value={r.match} onChange={(v) => setRule(i, { match: v })} />}</Labelled>
-            <Labelled label="Colour">{(id) => <span className="cc-rule-pick"><Swatch hex={d.colors.find((c: any) => c.id === r.color)?.hex || "#999"} />
+            <Labelled label="Block, title or code has">{(id) => <TextInput id={id} value={r.match} onChange={(v) => setRule(i, { match: v })} />}</Labelled>
+            <Labelled label="Google colour">{(id) => <span className="cc-rule-pick"><Swatch hex={d.colors.find((c: any) => c.id === r.color)?.hex || "#999"} />
               <Select id={id} value={r.color} onChange={(v) => setRule(i, { color: v })} options={d.colors.map((c: any) => [c.id, c.name] as [string, string])} /></span>}</Labelled>
+            <Labelled label="Own colour (optional)">{(id) => <span className="cc-rule-pick">
+              <input id={id} type="color" value={r.hex || "#006272"} onChange={(e) => setRule(i, { hex: e.target.value })} />
+              {r.hex ? <><code>{r.hex}</code><Button size="small" onClick={() => setRule(i, { hex: "" })}>None</Button></> : <span className="u-small u-muted">None</span>}</span>}</Labelled>
             <Button size="small" onClick={() => up("rules")(f.rules.filter((_: any, j: number) => j !== i))}>Take out</Button>
+            <span className="cc-rule-move">
+              <Button size="small" disabled={i === 0} aria-label={`Move ${r.match || "rule"} up`} onClick={() => { const x = [...f.rules]; [x[i - 1], x[i]] = [x[i], x[i - 1]]; up("rules")(x); }}>Up</Button>
+            </span>
           </div>)}
           <Button size="small" onClick={() => up("rules")([...(f.rules || []), { match: "", color: "7" }])}>Add a colour rule</Button>
         </Full>
@@ -180,8 +203,8 @@ function TryOne({ d }: { d: any }) {
       {pv ? pv.classes.length ? <>
         <p className="u-small u-muted">{plural(pv.classes.length, "class", "classes")} from {pv.from} to {pv.to}, as {plural(pv.events, "calendar event")}.{pv.skipped ? " They're on the leave-out list." : ""}</p>
         <ul className="cc-classes">{pv.classes.map((c: any) => <li key={c.title + c.section}>
-          <Swatch hex={color(c.color)?.hex || "#999"} name={color(c.color)?.name} />
-          <span><strong>{c.title}</strong><span className="u-small u-muted u-line">{c.times.join(", ")}{c.room ? ` · room ${c.room}` : ""} · {plural(c.meetings, "meeting")}</span></span>
+          <Swatch hex={c.hex || color(c.color)?.hex || "#999"} name={c.hex || color(c.color)?.name} />
+          <span><strong>{c.title}</strong><span className="u-small u-muted u-line">{c.times.join(", ")}{c.room ? ` · ${/^room/i.test(c.room) ? "" : "room "}${c.room}` : ""} · {plural(c.meetings, "meeting")}{c.free ? " · free time" : ""}</span></span>
         </li>)}</ul>
         <Button variant="primary" busy={busy === "put"} onClick={put}>Put these in their calendar now</Button>
       </> : <p className="u-muted">No classes in Blackbaud for {pv.email} from {pv.from} to {pv.to}.</p> : null}

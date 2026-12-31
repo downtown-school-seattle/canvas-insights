@@ -790,12 +790,19 @@ days; reached through an address such as a Cloudflare Tunnel), which
 replaces the door-access list.
 
 **Class calendars** (Admin, for admins and the people they name) keeps every
-teacher's and student's classes from Blackbaud in their own Google Calendar,
-colour-coded by course (colour rules by name or code first, otherwise a colour
-picked from the course's name), as them through the web app's
+teacher's and student's classes, activities and advisory from Blackbaud in
+their own Google Calendar, colour-coded (rules by block, title or course code
+first, with the school's own colours as custom event labels; otherwise a
+colour picked from the course's name), as them through the web app's
 `calendar.events` delegation. A class that meets at the same time and room
 through a month is one event with the other days as RDATEs (rotating schedules
-work), or one event per meeting if the school prefers. The `insights-calendars`
+work), or one event per meeting if the school prefers. Blackbaud is read one
+day and one offering type a request, and checked against the rosters and the
+Academic Master Schedule: meetings it left out are added back, and data that
+doesn't add up stops the run before Google is touched (or is noted, if the
+school prefers); a Blackbaud with no meetings at all never empties calendars.
+Free-time words (lunch, clubs) and students' classes don't block free/busy.
+It can replace the events the school's earlier sync script made. The `insights-calendars`
 job reads Blackbaud every 20 minutes in the school day and only calls Google for
 people whose classes changed (each person's events are fingerprinted), working
 many calendars at once and optionally split across Cloud Run tasks; each night

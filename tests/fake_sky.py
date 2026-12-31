@@ -30,6 +30,10 @@ class FakeSky(requests.adapters.BaseAdapter):
         self.repeat_marker = False          # Blackbaud's habit of repeating the marker user on the next page
         self.blocks: dict[int, str] = {}
         self.meetings: list[dict] = []     # /v1/schedules/meetings with times; blocks alone otherwise
+        self.activities: list[dict] = []   # /v1/activities/rosters
+        self.master: list[dict] = []       # /v1/academics/schedules/master rows: {"calendar_day", "offering_type", "blocks": [...]}
+        self.drop_meetings: set = set()    # (section_id, day) pairs schedules/meetings leaves out, as Blackbaud can
+        self.roster_pages = 0              # serve rosters in pages of this many (next_link), 0 for one page
         self.refreshes = 0
 
     def _resp(self, request, status=200, body=None, headers=None):
@@ -124,13 +128,30 @@ class FakeSky(requests.adapters.BaseAdapter):
             marker = int(q["marker"][0]) if q.get("marker") else None
             start = 0 if marker is None else ids.index(marker) + (0 if self.repeat_marker else 1)
             return self._resp(request, 200, {"count": len(self.students), "value": self.students[start:start + 1000]})
+        if path in ("/v1/academics/rosters", "/v1/activities/rosters") and not q.get("last_modified"):
+            rows = self.sections if path == "/v1/academics/rosters" else self.activities
+            if self.roster_pages:
+                page = int((q.get("page") or ["1"])[0])
+                part = rows[(page - 1) * self.roster_pages:page * self.roster_pages]
+                more = page * self.roster_pages < len(rows)
+                nxt = f"https://api.sky.blackbaud.com/school{path}?school_year={q['school_year'][0]}&page={page + 1}" if more else None
+                return self._resp(request, 200, {"count": len(part), "value": part, **({"next_link": nxt} if nxt else {})})
+            return self._resp(request, 200, rows)
         if path == "/v1/academics/rosters":
             return self._resp(request, 200, self.changed if q.get("last_modified") else self.sections)
+        if path == "/v1/academics/schedules/master":
+            lo, hi = q["start_date"][0][:10], q["end_date"][0][:10]
+            t = int(q.get("offering_type", ["1"])[0])
+            return self._resp(request, 200, [d for d in self.master if lo <= d["calendar_day"][:10] <= hi
+                                             and d.get("offering_type", 1) == t])
         if path == "/v1/advisories/rosters":
             return self._resp(request, 200, self.advisories)
         if path == "/v1/schedules/meetings" and self.meetings:
             lo, hi = q["start_date"][0], (q.get("end_date") or q["start_date"])[0]
-            got = [m for m in self.meetings if lo <= m["meeting_date"][:10] <= hi]
+            types = set((q.get("offering_types") or ["1"])[0].split(","))
+            got = [m for m in self.meetings if lo <= m["meeting_date"][:10] <= hi
+                   and str(m.get("offering_type", 1)) in types
+                   and (m["section_id"], m["meeting_date"][:10]) not in self.drop_meetings]
             return self._resp(request, 200, {"count": len(got), "value": got})
         if path == "/v1/schedules/meetings":
             return self._resp(request, 200, {"count": len(self.blocks), "value": [
