@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Joining, step by step.** New students from Ravenna shows each coming student in one row: Blackbaud ID,
+  Blackbaud, Google, Canvas, classes, advisor and checklist, each ticking itself. Insights admins make new students'
+  Canvas accounts from it once their Google account is there (school email login, Blackbaud ID as SIS ID, as
+  themselves, after a confirm); their checklist links to the account. Joining checklists' advisor step ticks from
+  the advisory planner. A student who withdraws in Ravenna gets a checklist of what to undo (Blackbaud record,
+  Google suspension date, Canvas enrollments), which turns back if they're listed again. *(Hudson)*
 - **Brothers and sisters don't duplicate parents.** The Ravenna import files leave out parents already in
   Blackbaud (with a parent role, matched by email and first or last name) and parents added for a brother or sister
   in the same files; the new student's relationships use the IDs those parents have. *(Hudson)*

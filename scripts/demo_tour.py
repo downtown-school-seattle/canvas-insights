@@ -109,6 +109,8 @@ GROUPS = [
         ("/demo/joining", "Avery, an administrator", "A new student's joining checklist",
          "A student from Ravenna, from admission to first day: their checklist ticks In Blackbaud and Google account "
          "itself, and names their last school for the records request.", True),
+        ("/demo/withdrawn", "Avery, an administrator", "A new student who withdrew",
+         "Withdrawn in Ravenna after their joining began: their checklist lists what to undo in Blackbaud, Google and Canvas.", True),
         ("/demo/retention", "Avery, an administrator", "Data retention",
          "The school's retention policy written from its rules, where accounts and Insights' own records stand against it, "
          "and the actions to bring them in line.", True),

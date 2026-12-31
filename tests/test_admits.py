@@ -291,3 +291,106 @@ def test_parents_already_in_blackbaud_or_added_for_a_sibling_arent_added_again(b
     assert rel == [("910001", "2801011"), ("910001", "9100011"), ("910002", "2801011"), ("910002", "9100011")]
     # Pat and Sam are spouses once; Sam is new, so the relationship is too.
     assert [r[:2] for r in files["spouses"][1:]] == [["2801011", "9100011"]]
+
+
+def _joining_setup(bbapp, fake, admin):  # noqa: F811
+    """Ravenna checked (Cy Cedar is in Blackbaud as user 5001), Google on in Account changes, and Cy's checklist."""
+    from insights import lifecycle
+
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"check": True})
+    admin.post("/api/admits/checklists", {"ids": ["101", "103"], "date": "2027-09-02"})
+    assert admin.post("/api/lifecycle", {"google_on": True, "google_admin": "it@school.test", "domain": "school.test"}).status_code == 200
+    store = bbapp.extensions["request_store"]
+    store.put(lifecycle.PEOPLE, "cy@school.test", {"name": "Cy Cedar", "kind": "student", "bb_id": "5001", "first_seen": "2027-08-01"})
+    store.put(*lifecycle.PLAN, {"at": "2027-08-02T08:00:00+00:00", "actions": []})
+    return store
+
+
+def test_each_coming_student_shows_where_they_are_on_the_way_in(bbapp, fake, admin):  # noqa: F811
+    from insights import advisory
+
+    store = _joining_setup(bbapp, fake, admin)
+    with bbapp.test_request_context():
+        label = advisory.years()[0]
+    store.put(advisory.PLANS, label, {"groups": [{"id": "g1", "advisors": [], "grade": 9, "section": "Park 9"}],
+                                      "placed": {"r:103": "g1"}, "pairs": [], "history": []})
+    d = admin.get("/api/admits").get_json()
+    cy, ana = d["progress"]["103"], d["progress"]["101"]
+    assert cy["blackbaud"][0] == "done" and cy["google"] == ["done", "cy@school.test"]
+    assert cy["canvas"][0] == "ready" and cy["advisor"] == ["done", "Park 9"] and cy["checklist"][0] == "ready"
+    assert ana["blackbaud"] == ["ready", "Import the files"] and ana["google"][0] == "waiting" and ana["canvas"][0] == "waiting"
+    assert "102" in d["progress"] and d["canvas_needed"] == ["103"]
+    # Cy's checklist: the advisor step ticks from the planner.
+    cid = d["progress"]["103"]["checklist_id"]
+    adv = next(s for s in admin.get(f"/api/transitions/{cid}").get_json()["steps"] if s["key"] == "advisor")
+    assert adv["state"] == "done" and "Park 9" in adv["detail"]
+
+
+def test_canvas_accounts_are_found_or_made_as_the_admin(bbapp, fake, admin):  # noqa: F811
+    from insights import transitions
+
+    store = _joining_setup(bbapp, fake, admin)
+    fake.account_users = [{"id": 900, "name": "Someone Else", "sis_user_id": "1", "login_id": "else@school.test"}]
+    assert admin.post("/api/admits/canvas", {"action": "make", "ids": ["103"]}).status_code == 400      # confirm first
+    teacher = Person(bbapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "tara@school.test", "Tara Teacher")
+    assert teacher.post("/api/admits/canvas", {"action": "check"}).status_code == 403
+    out = admin.post("/api/admits/canvas", {"action": "check"}).get_json()
+    assert out["found"] == 0 and out["canvas_needed"] == ["103"]
+    out = admin.post("/api/admits/canvas", {"action": "make", "ids": ["103"], "confirm": True}).get_json()
+    assert out["made"] == [{"name": "Cy Cedar", "ok": True}] and out["canvas_needed"] == []
+    made = fake.account_users[-1]
+    assert made["sis_user_id"] == "290001" and made["login_id"] == "cy@school.test"
+    assert out["progress"]["103"]["canvas"] == ["done", "Made"]
+    cy = next(c for c in store.all(transitions.CASES) if c.get("ravenna_id") == "103")
+    assert cy["student_id"] == made["id"]                         # the checklist now knows their Canvas account
+    step = next(s for s in admin.get(f"/api/transitions/{cy['id']}").get_json()["steps"] if s["key"] == "canvas")
+    assert step["state"] == "done"
+    # Made once: a second go makes nothing.
+    again = admin.post("/api/admits/canvas", {"action": "make", "ids": ["103"], "confirm": True}).get_json()
+    assert again["made"] == [] and len(fake.account_users) == 2
+
+
+def test_a_canvas_account_already_there_is_found_not_made_again(bbapp, fake, admin):  # noqa: F811
+    _joining_setup(bbapp, fake, admin)
+    fake.account_users = [{"id": 901, "name": "Cy Cedar", "sis_user_id": "290001", "login_id": "cy@school.test"}]
+    out = admin.post("/api/admits/canvas", {"action": "check"}).get_json()
+    assert out["found"] == 1 and out["progress"]["103"]["canvas"] == ["done", "Found"] and len(fake.account_users) == 1
+
+
+def test_a_late_withdrawal_lists_what_to_undo_and_coming_back_restores_it(bbapp, fake, admin):  # noqa: F811
+    from insights import lifecycle, transitions
+
+    store = _joining_setup(bbapp, fake, admin)
+    store.put(*lifecycle.PLAN, {"at": "2027-08-02T08:00:00+00:00", "actions": [
+        {"id": "s", "system": "google", "verb": "suspend", "email": "cy@school.test", "due": "2027-09-01"}]})
+    ravenna(bbapp, [a for a in APPLICANTS if a["id"] != 103])
+    admin.post("/api/admits", {"check": True})
+    cy = next(c for c in store.all(transitions.CASES) if c.get("ravenna_id") == "103")
+    steps = {s["key"]: s for s in admin.get(f"/api/transitions/{cy['id']}").get_json()["steps"]}
+    assert list(steps) == ["coming", "bb_record", "google_off", "classes"]
+    assert "290001 stays theirs" in steps["bb_record"]["detail"]
+    assert steps["google_off"]["state"] == "todo" and "Sep 1" in steps["google_off"]["detail"]
+    assert steps["classes"]["state"] == "done"                     # no Canvas account was made
+    ravenna(bbapp)                                                 # back in Ravenna
+    admin.post("/api/admits", {"check": True})
+    cy = next(c for c in store.all(transitions.CASES) if c.get("ravenna_id") == "103")
+    assert not cy.get("withdrew_at") and "enrolling again" in cy["history"][-1]["what"]
+    keys = [s["key"] for s in admin.get(f"/api/transitions/{cy['id']}").get_json()["steps"]]
+    assert "in_blackbaud" in keys and "coming" not in keys
+
+
+def test_new_students_generated_ids_reach_the_advisory_file(bbapp, fake, admin):  # noqa: F811
+    from insights import advisory
+
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    admin.post("/api/admits", {"host_id": "{generated}"})
+    admin.post("/api/admits", {"check": True})
+    with bbapp.test_request_context():
+        ana = next(r for r in admits.coming() if r["ravenna_id"] == "101")
+        label = advisory.years()[0]
+        admits.save_config({"enter_year": f"{label[:4]} - {int(label[:4]) + 1}"})
+        people = advisory.roster(label)
+        assert people["r:101"]["host_id"] == ana["host_id"] and ana["host_id"].endswith("101")

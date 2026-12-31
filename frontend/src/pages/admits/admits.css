@@ -4,3 +4,4 @@
 .ad-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
 .ad-file > span { min-width: 0; }
 .ad-file > .u-btn { flex: none; }
+.ad-canvas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

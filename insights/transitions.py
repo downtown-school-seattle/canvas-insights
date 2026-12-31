@@ -216,6 +216,66 @@ def _step(key, title, detail, state, href="", note="", manual=False, extra=None)
             "manual": manual, **(extra or {})}
 
 
+def _planned(doc: dict) -> dict | None:
+    from . import admits
+
+    return admits.planned_advisory(str(doc["ravenna_id"]))
+
+
+def _ravenna_row(doc: dict) -> dict | None:
+    from . import admits
+
+    rid = str(doc.get("ravenna_id"))
+    return next((r for r in (_safe(lambda: _store().get(*admits.LAST), None) or {}).get("rows") or []
+                 if str(r.get("ravenna_id")) == rid), None)
+
+
+def _withdrawal_steps(doc: dict, first: str, ticked) -> list[dict]:
+    """A student from Ravenna who withdrew after their joining began: what to undo, each step where Insights can see
+    it. Their Blackbaud ID stays theirs; it's never given to anyone else."""
+    from . import admits, lifecycle
+
+    row = _ravenna_row(doc) or {}
+    out = [_step("coming", "Withdrawn in Ravenna",
+                 f"Ravenna stopped listing {first} as enrolling on {_md(str(doc['withdrew_at']))}. If that's a mistake, fix it in "
+                 "Ravenna: the next check brings back their joining steps. Otherwise undo what was done below, then close the checklist.",
+                 ticked("coming", "todo"), "/admits", manual=True)]
+    hid = row.get("host_id") or ""
+    if row.get("bb_id") or hid:
+        out.append(_step("bb_record", "Blackbaud record",
+                         f"Change {first}'s candidate status in Blackbaud (Insights doesn't change it)."
+                         + (f" Their ID {hid} stays theirs and isn't given to anyone else." if hid else ""),
+                         ticked("bb_record", "todo"), manual=True))
+    else:
+        out.append(_step("bb_record", "Blackbaud record", "They weren't in Blackbaud yet: nothing to change.", "done"))
+    lc = _safe(lifecycle.config, {}) or {}
+    if lc.get("google_on"):
+        bb = str(row.get("bb_id") or "")
+        person = next((d for d in _safe(lambda: _store().all(lifecycle.PEOPLE), []) if bb and str(d.get("bb_id")) == bb), None)
+        plan = _safe(lambda: _store().get(*lifecycle.PLAN), None) or {}
+        if not person:
+            state, detail = "done", "No Google account was made."
+        elif person.get("suspended_at"):
+            state, detail = "done", f"{person['id']} is suspended."
+        else:
+            due = next((a.get("due") for a in plan.get("actions") or []
+                        if a.get("email") == person["id"] and a.get("verb") == "suspend" and a.get("system") in ("google", "jumpcloud")), "")
+            state, detail = "todo", (f"Account changes suspends {person['id']} after the grace days"
+                                     + (f", on {_md(due)}." if due else "."))
+        out.append(_step("google_off", "Google account", detail, ticked("google_off", state),
+                         "/lifecycle" if ss.is_admin() else ""))
+    canvas = _safe(lambda: _store().get(admits.CANVAS, str(doc["ravenna_id"])), None)
+    if doc.get("student_id"):
+        out.append(_step("classes", "Canvas enrollments",
+                         f"Make {first}'s Canvas enrollments inactive. Nothing is deleted; their Canvas account stays "
+                         "(delete it in Canvas if you want).", ticked("classes", "todo"), manual=True, extra={"canvas": True}))
+    else:
+        out.append(_step("classes", "Canvas enrollments",
+                         "No Canvas account was made." if not canvas else "Their Canvas account isn't linked to this checklist.",
+                         "done" if not canvas else ticked("classes", "todo"), manual=bool(canvas)))
+    return out
+
+
 def _joining_systems(doc: dict, first: str, ticked) -> list[dict]:
     """For a student from Ravenna: whether Blackbaud has them yet (New students from Ravenna's last check) and
     whether their Google account is made (Account changes). Both tick themselves; nothing here changes either."""
@@ -261,6 +321,11 @@ def _joining_systems(doc: dict, first: str, ticked) -> list[dict]:
     else:
         state, detail = "todo", "Account changes makes it once Blackbaud lists them as a student."
     out.append(_step("google", "Google account", detail, ticked("google", state), href))
+    c = _safe(lambda: _store().get(admits.CANVAS, rid), None)
+    out.append(_step("canvas", "Canvas account", (f"{'Made' if c.get('made') else 'Found'} in Canvas." if c else
+                     "Made on New students from Ravenna once their Google account is there (from "
+                     f"{_md(f'2000-{md}')})." if md else "Made on New students from Ravenna once their Google account is there."),
+                     "done" if c else ticked("canvas", "todo"), "/admits"))
     return out
 
 
@@ -288,13 +353,9 @@ def steps(doc: dict) -> list[dict]:
 
     if doc["kind"] == "staff":
         out = _staff_steps(doc, ticked, today)
+    elif doc["kind"] == "arrival" and doc.get("withdrew_at"):
+        out = _withdrawal_steps(doc, first, ticked)
     elif doc["kind"] == "arrival":
-        if doc.get("withdrew_at"):
-            # From New students from Ravenna: Ravenna stopped listing them as enrolling.
-            out.append(_step("coming", "Still coming?",
-                             f"Ravenna stopped listing {first} as enrolling on {_md(str(doc['withdrew_at']))}. If they aren't "
-                             "coming, close this checklist; their Blackbaud record and any account are handled in Blackbaud "
-                             "and Account changes.", ticked("coming", "todo"), "/admits", manual=True))
         if doc.get("ravenna_id"):
             out += _joining_systems(doc, first, ticked)
         if rows is not None:
@@ -310,9 +371,16 @@ def steps(doc: dict) -> list[dict]:
         else:
             out.append(_step("classes", "Canvas classes", "Add them to their classes in Canvas (Courses & rosters does this once Blackbaud is connected).",
                              ticked("classes", "todo"), manual=True))
-        out.append(_step("advisor", "An advisor",
-                         f"{advisor['name']} is {first}'s advisor." if advisor else "No advisor yet. Read advisories from Blackbaud, or set one, on Settings → 4-year planner.",
-                         "done" if advisor else ticked("advisor", "todo"), "/settings#planner/advisees", manual=not advisor))
+        planned = None if advisor or not doc.get("ravenna_id") else _safe(lambda: _planned(doc), None)
+        if planned:
+            out.append(_step("advisor", "An advisor", f"Placed in {planned['section']}"
+                             + (f" with {' and '.join(planned['advisors'])}" if planned["advisors"] else "")
+                             + " in the advisory planner.", "done", "/advisory"))
+        else:
+            out.append(_step("advisor", "An advisor",
+                             f"{advisor['name']} is {first}'s advisor." if advisor else "No advisor yet. Place them in the advisory planner, read advisories from Blackbaud, or set one on Settings → 4-year planner.",
+                             "done" if advisor else ticked("advisor", "todo"), "/advisory" if doc.get("ravenna_id") else "/settings#planner/advisees",
+                             manual=not advisor))
         out.append(_step("accommodations", "Accommodations",
                          "If they have a learning plan, add their differentiation tags in Canvas so tests and Student support know.",
                          ticked("accommodations", "todo"), "/support", manual=True, extra={"optional": True}))
@@ -693,8 +761,8 @@ def inactivate(cid):
     """Make the chosen enrollments inactive, as the signed-in person (Canvas
     checks they may). Inactive, never deleted: it can be switched back on."""
     doc = _case(cid)
-    if doc.get("kind") != "exit":
-        raise Refusal(409, "Only an exit makes enrollments inactive.")
+    if doc.get("kind") != "exit" and not (doc.get("kind") == "arrival" and doc.get("withdrew_at")):
+        raise Refusal(409, "Only an exit, or a new student who withdrew, makes enrollments inactive.")
     body = request.get_json(silent=True) or {}
     wanted = {int(x) for x in body.get("enrollments") or [] if str(x).isdigit()}
     if not wanted:
