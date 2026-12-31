@@ -16,7 +16,12 @@ under **Unreleased**; a test checks that each one is signed.
   series a month (RDATEs, so rotating schedules work), about a hundred events a student a year rather than a
   thousand, worked many people at a time and optionally split across Cloud Run tasks. Only its own events are ever
   touched, and earlier months are left alone. Try it on one person first; the setup check watches the job. Merges
-  now also redeploy the accounts and class calendars jobs. *(Hudson)*
+  now also redeploy the accounts and class calendars jobs. Then, with what the school's own sync script learned:
+  Activities and Advisory too; one day and one offering type a Blackbaud request; meetings checked against the
+  rosters and the Academic Master Schedule, with left-out meetings added back and a strict check that stops
+  before touching Google; never emptying calendars when Blackbaud goes quiet; colour rules by block with the
+  school's own colours as custom event labels; free-time words; section-name titles; nonsense rooms hidden; and
+  replacing the old script's events. *(Hudson)*
 
 - **Email signatures, in place of Signature Satori.** Admin → Email signatures designs them: templates of blocks
   (text with fields from Google's directory, labels, links and colours; logo; each person's photo; links and icons;

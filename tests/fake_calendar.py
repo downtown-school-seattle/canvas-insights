@@ -21,6 +21,9 @@ class FakeCalendar(requests.adapters.BaseAdapter):
         self.calls: list[tuple[str, str, str]] = []    # (person, method, event id)
         self.slow_once: set[str] = set()                # people whose next call answers 429
         self.refuse: set[str] = set()                   # people Google won't let Insights act as
+        self.labels: dict[str, list] = {}               # each person's custom event labels
+        self.no_labels: set[str] = set()                # people whose calendar refuses custom labels
+        self.label_writes: list[str] = []               # ids written with eventLabelVersion=1
 
     def send(self, request, **kwargs):
         url = urlparse(request.url)
@@ -28,6 +31,13 @@ class FakeCalendar(requests.adapters.BaseAdapter):
         who = re.match(r"Bearer tok-(.+?)-", request.headers.get("Authorization", ""))
         person = who.group(1) if who else ""
         body = json.loads(request.body) if request.body else {}
+        if path == "/calendar/v3/calendars/primary":
+            self.calls.append((person, request.method, "calendar"))
+            if person in self.no_labels:
+                return _resp(request, 403, {"error": {"message": "Custom labels aren't available"}})
+            if request.method == "PATCH":
+                self.labels[person] = body["labelProperties"]["eventLabels"]
+            return _resp(request, 200, {"labelProperties": {"eventLabels": self.labels.get(person, [])}})
         m = re.fullmatch(r"/calendar/v3/calendars/primary/events(?:/([^/]+))?", path)
         if not m:
             return _resp(request, 404, {"error": {"message": "not faked"}})
@@ -43,8 +53,15 @@ class FakeCalendar(requests.adapters.BaseAdapter):
             want = (q.get("privateExtendedProperty") or [""])[0]
             k, _, v = want.partition("=")
             items = [e for e in mine.values() if e.get("status") != "cancelled"
-                     and (e.get("extendedProperties") or {}).get("private", {}).get(k) == v]
+                     and (e.get("extendedProperties") or {}).get("private", {}).get(k) == v
+                     and (not q.get("timeMin") or (e.get("start") or {}).get("dateTime", "9") >= q["timeMin"][0])]
             return _resp(request, 200, {"items": items})
+        if body.get("eventLabelId"):
+            if (q.get("eventLabelVersion") or [""])[0] != "1":
+                return _resp(request, 400, {"error": {"message": "eventLabelId needs eventLabelVersion=1"}})
+            if not any(x["id"] == body["eventLabelId"] for x in self.labels.get(person, [])):
+                return _resp(request, 400, {"error": {"message": "No such label"}})
+            self.label_writes.append(eid)
         if request.method == "POST":
             if eid in mine:
                 return _resp(request, 409, {"error": {"message": "The requested identifier already exists."}})

@@ -11,21 +11,48 @@ Google Cloud, many calendars at a time, and only touches what changed.
   calendar now** makes them in that person's calendar while you wait. Try it
   on yourself.
 - **Setup.** Switch on **Keep everyone's classes in their Google Calendar**,
-  choose teachers, students or both, anyone to leave out, and the last day
-  (June 30 of the school year unless you say otherwise).
+  choose teachers, students or both, which of Academics, Activities and
+  Advisory to include (Lunch, Clubs and Assembly are usually activities),
+  anyone to leave out, and the last day (June 30 of the school year unless
+  you say otherwise).
 - **Events.** **A series each month** makes a class that meets at the same
   time and room through a month one calendar event with its other days added
   (rotating schedules work; there's no weekly pattern needed). That keeps a
   student's year to about a hundred events instead of a thousand, which is
   what makes the first run take minutes rather than hours. **One event per
-  meeting** is there if you'd rather. The title is the course (and section,
-  if you like) with the block; reminders are off unless you turn on each
-  person's own.
+  meeting** is there if you'd rather. The title is the section's name in
+  Blackbaud (or the course, or course and section; the block too if you
+  like); reminders are off unless you turn on each person's own. Events
+  with **Shown as free time** words (lunch, community time, clubs, ASB)
+  don't make people look busy, and students' classes are free time unless
+  you untick it.
+- **Replacing the old sync.** **Replace the events the school's old sync
+  script made** takes out, from this month on, only the events that script
+  marked as its own (`hubSource` "hub"), as Insights puts each person's in,
+  so nobody sees everything twice.
 - **Colours.** Each course gets one of Google Calendar's eleven colours,
-  picked from its name so it stays the same. **Colour rules** come first: a
-  course whose name has the text, or whose code starts with it, gets the
-  rule's colour (`MATH`, `Science`, `Spanish`). Or choose one colour for
+  picked from its name so it stays the same. **Colour rules** come first,
+  top to bottom: an event whose block, title or course has the text, or
+  whose course code starts with it, gets the rule's colour. Put the
+  exceptions first (ASB and Class Meeting yellow, above Block 4 orange). A
+  rule can have the school's **own colour** (DTS teal #006272, orange
+  #FF6A13): Insights adds it to each calendar as a custom event label, and
+  uses the rule's Google colour where Google won't. Or choose one colour for
   every class.
+
+**Checking Blackbaud.** Blackbaud's list of meetings can leave some out,
+especially from requests for several days or offering types at once. So
+Insights asks for one day of one type at a time, then checks the meetings
+against the rosters and the Academic Master Schedule: a section's block (from
+its roster), and that block's times each day between its students' first
+enrolment and last departure, say which meetings it should have, and missing
+ones are added back. When something doesn't add up (a section meeting in a
+block the Master Schedule has no times for, say), **Stop and change nothing**
+leaves every calendar as it is and lists what to look at; **Note it and carry
+on** syncs anyway. If Blackbaud ever answers with no meetings at all,
+calendars are always left alone. To keep within Blackbaud's daily limit,
+runs in the day re-read the next two weeks and use what was read before for
+the rest; the nightly run re-reads everything.
 
 **How it keeps up.** The `insights-calendars` job reads Blackbaud every 20
 minutes in the school day and changes only the calendars of people whose
