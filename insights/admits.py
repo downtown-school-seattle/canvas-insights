@@ -51,6 +51,7 @@ from .store import StoreError
 bp = Blueprint("admits", __name__)
 
 KEY_DOC = ("app_meta", "ravenna")
+CANVAS = "admits_canvas"    # Canvas accounts made or found for Ravenna students: {"user_id", "at", "by", "made"}
 IDS = "admits_ids"          # generated Blackbaud IDs, one per Ravenna applicant, never changed once given
 GENERATED = "{generated}"
 CONFIG = ("app_meta", "admits")
@@ -464,6 +465,7 @@ def check(by: str, ravenna: Ravenna | None = None, bb: dict | None = None) -> di
     _store().put(*LAST, out)
     if out["newly_withdrawn"]:
         _withdrawn(out["newly_withdrawn"], by)
+    _coming_again({r["ravenna_id"] for r in rows if r["status"] != "withdrew"}, by)
     return out
 
 
@@ -571,6 +573,208 @@ def _withdrawn(ravenna_ids: list[str], by: str) -> None:
                 **doc, "withdrew_at": _now(),
                 "history": (doc.get("history") or []) + [{"at": _now(), "by": by,
                                                           "what": "Ravenna no longer lists them as enrolling"}]})
+
+
+def _coming_again(coming_ids: set[str], by: str) -> None:
+    """Someone Ravenna lists as enrolling again: their checklist stops saying they withdrew."""
+    from . import transitions
+
+    for d in _store().all(transitions.CASES):
+        if d.get("withdrew_at") and str(d.get("ravenna_id") or "") in coming_ids:
+            _store().update(transitions.CASES, d["id"], lambda doc: {
+                **{k: v for k, v in doc.items() if k != "withdrew_at"},
+                "history": (doc.get("history") or []) + [{"at": _now(), "by": by, "what": "Ravenna lists them as enrolling again"}]})
+
+
+# --- Joining, step by step: Google, Canvas, classes, advisor --------------------------------------
+
+
+def _lifecycle_people() -> dict[str, dict]:
+    """Account changes' people, by Blackbaud user ID (their email is the record's ID)."""
+    from . import lifecycle
+
+    return {str(d["bb_id"]): {**d, "email": d["id"]} for d in _store().all(lifecycle.PEOPLE) if d.get("bb_id")}
+
+
+def _planned_advisories() -> dict[str, dict]:
+    """Ravenna students placed in the advisory planner (next year, then this one): {"r:<id>": {"section", "advisors"}}."""
+    from . import advisory
+
+    out: dict[str, dict] = {}
+    try:
+        names = advisory.advisors()
+        for label in advisory.years():
+            doc = advisory.plan(label)
+            groups = {g["id"]: g for g in doc["groups"]}
+            for k, gid in doc["placed"].items():
+                if k.startswith("r:") and gid in groups and k not in out:
+                    g = groups[gid]
+                    out[k] = {"section": g.get("section", ""), "advisors": [names[i] for i in g["advisors"] if i in names]}
+    except Exception as e:  # noqa: BLE001 - only one column of the view
+        current_app.logger.info("admits: no advisory plan: %s", e)
+    return out
+
+
+def planned_advisory(ravenna_id: str) -> dict | None:
+    return _planned_advisories().get(f"r:{ravenna_id}")
+
+
+def _latest_run() -> dict:
+    from . import rosters
+
+    runs = _store().all(rosters.RUNS)
+    return max(runs, key=lambda r: r.get("stamp", 0)) if runs else {}
+
+
+def progress(rows: list[dict], lists: dict[str, dict]) -> dict[str, dict]:
+    """Each coming student's way from Ravenna to their first day, read from the parts of Insights that do each step:
+    {ravenna id: {"id", "blackbaud", "google", "canvas", "classes", "advisor", "checklist"}}, each a (state, text) pair:
+    done, ready (a person can do it now), waiting (on an earlier step or a date), off (not used here)."""
+    from . import lifecycle
+
+    lc = lifecycle.config()
+    plan = _store().get(*lifecycle.PLAN) or {}
+    creates = {str(a.get("bb_id")): a for a in plan.get("actions") or []
+               if a.get("system") == "google" and a.get("verb") == "create" and a.get("bb_id")}
+    people = _lifecycle_people()
+    canvas = {d["id"]: d for d in _store().all(CANVAS)}
+    placed = _planned_advisories()
+    run = _latest_run()
+    applied = run.get("applied") or {}
+    md = lc.get("incoming_from") or ""
+    when = f"from {_month_day(md)}" if md else "once Blackbaud makes them a student"
+    out = {}
+    for r in rows:
+        if r["status"] == "withdrew":
+            continue
+        rid, bb = r["ravenna_id"], str(r.get("bb_id") or "")
+        here = r["status"] == "in_blackbaud"
+        p, a = people.get(bb) if bb else None, creates.get(bb) if bb else None
+        st: dict[str, tuple[str, str]] = {}
+        st["id"] = (("done", r["host_id"]) if r["host_id"] else
+                    ("waiting", "Needs their grade") if r["status"] == "new" else ("waiting", "After the name check"))
+        st["blackbaud"] = (("done", "In Blackbaud") if here else
+                           ("ready", "Check the name match") if r["status"] == "check" else ("ready", "Import the files"))
+        if not lc.get("google_on"):
+            st["google"] = ("off", "Not made here")
+        elif a and a.get("done"):
+            st["google"] = ("done", a["email"])
+        elif a:
+            st["google"] = ("ready", f"{a['email']} ready to make")
+        elif p and plan:
+            st["google"] = ("done", p["email"])
+        else:
+            st["google"] = ("waiting", when if here else "After Blackbaud")
+        c = canvas.get(rid)
+        st["canvas"] = (("done", "Made" if c.get("made") else "Found") if c else
+                        ("ready", "Ready to make") if st["google"][0] == "done" else ("waiting", "After Google"))
+        uid = c.get("user_id") if c else None
+        name = r["name"].strip().lower()
+        mine = [x for x in run.get("rows") or [] if x["kind"] in ("enroll", "reactivate")
+                and ((uid and x.get("user_id") == uid) or (not x.get("user_id") and (x.get("name") or "").strip().lower() == name))]
+        made = [x for x in mine if (applied.get(x["id"]) or {}).get("ok")]
+        st["classes"] = (("done", f"{len(made)} class{'es' if len(made) != 1 else ''}") if mine and len(made) == len(mine) else
+                         ("ready", f"{len(mine) - len(made)} to add in Courses & rosters") if mine else
+                         ("waiting", "Not in a compare yet"))
+        g = placed.get(f"r:{rid}")
+        st["advisor"] = ("done", " and ".join(g["advisors"]) or g["section"]) if g else ("ready", "Place in the advisory planner")
+        cl = lists.get(rid)
+        st["checklist"] = (("done", "Closed") if cl and cl["status"] == "closed" else ("ready", "Open") if cl else ("waiting", "Not started"))
+        out[rid] = {k: list(v) for k, v in st.items()} | {"checklist_id": cl["id"] if cl else ""}
+    return out
+
+
+def _month_day(md: str) -> str:
+    try:
+        d = date.fromisoformat(f"2000-{md}")
+    except ValueError:
+        return md
+    return f"{d:%b} {d.day}"
+
+
+def canvas_needed(rows: list[dict], prog: dict | None = None) -> list[dict]:
+    """Coming students with a Google account (made or found by Account changes) and a Blackbaud ID, and no Canvas
+    account Insights knows of: the ones a Canvas account can be made for now, with their school email as login."""
+    prog = prog if prog is not None else progress(rows, {})
+    people = _lifecycle_people()
+    out = []
+    for r in rows:
+        st = prog.get(r["ravenna_id"])
+        if not st or st["canvas"][0] != "ready" or not r.get("host_id"):
+            continue
+        p = people.get(str(r.get("bb_id") or ""))
+        if p and not p.get("missing_since"):
+            out.append({"ravenna_id": r["ravenna_id"], "name": r["name"], "email": p["email"], "sis_id": r["host_id"],
+                        "first": (p.get("name") or r["name"]).split(" ")[0], "last": " ".join((p.get("name") or r["name"]).split(" ")[1:])})
+    return out
+
+
+def _link_checklist(ravenna_id: str, user_id: int, by: str) -> None:
+    """Their joining checklist now knows their Canvas account (classes, advisor, plan and enrollments steps use it)."""
+    from . import transitions
+
+    for d in _store().all(transitions.CASES):
+        if str(d.get("ravenna_id") or "") == ravenna_id and not d.get("student_id"):
+            _store().update(transitions.CASES, d["id"], lambda doc: {
+                **doc, "student_id": int(user_id),
+                "history": (doc.get("history") or []) + [{"at": _now(), "by": by, "what": "Linked their Canvas account"}]})
+
+
+def _canvas_users(client) -> tuple[dict, dict]:
+    acct = str((session.get("desk") or {}).get("account_id") or "1")
+    by_sis, by_login = {}, {}
+    for u in client.get_all(f"/accounts/{acct}/users", {"per_page": 100}):
+        if u.get("sis_user_id"):
+            by_sis[str(u["sis_user_id"])] = u
+        if u.get("login_id"):
+            by_login[str(u["login_id"]).lower()] = u
+    return by_sis, by_login
+
+
+def canvas_accounts(action: str, ids: list[str], by: str, client=None) -> dict:
+    """Canvas accounts for coming students, as the signed-in person (Canvas checks they may). "check" finds the
+    ones Canvas already has (by Blackbaud ID as SIS ID, or school email as login) and links them; "make" checks
+    first, then makes the chosen ones still missing: login their school email, SIS ID their Blackbaud ID, the login
+    method Courses & rosters uses. Nothing else in Canvas changes."""
+    from . import rosters
+    from .desk import _client
+
+    client = client or _client()
+    rows = (_store().get(*LAST) or {}).get("rows") or []
+    needed = canvas_needed(rows)
+    by_sis, by_login = _canvas_users(client)
+    found = 0
+    for n in needed:
+        u = by_sis.get(n["sis_id"]) or by_login.get(n["email"])
+        if u:
+            _store().put(CANVAS, n["ravenna_id"], {"user_id": u["id"], "at": _now(), "by": by, "made": False})
+            _link_checklist(n["ravenna_id"], u["id"], by)
+            found += 1
+    results = []
+    if action == "make":
+        cfg = rosters.config()
+        acct = str((session.get("desk") or {}).get("account_id") or "1")
+        left = {n["ravenna_id"]: n for n in canvas_needed(rows)}
+        for rid in ids:
+            n = left.get(str(rid))
+            if not n:
+                continue
+            data = {"user[name]": n["name"], "user[sortable_name]": f"{n['last']}, {n['first']}".strip(", "),
+                    "pseudonym[unique_id]": n["email"], "pseudonym[sis_user_id]": n["sis_id"],
+                    "pseudonym[send_confirmation]": "false", "communication_channel[type]": "email",
+                    "communication_channel[address]": n["email"], "communication_channel[skip_confirmation]": "true"}
+            if cfg.get("auth_provider"):
+                data["pseudonym[authentication_provider_id]"] = cfg["auth_provider"]
+            try:
+                u = client.post(f"/accounts/{acct}/users", data) or {}
+                _store().put(CANVAS, n["ravenna_id"], {"user_id": u["id"], "at": _now(), "by": by, "made": True})
+                _link_checklist(n["ravenna_id"], u["id"], by)
+                results.append({"name": n["name"], "ok": True})
+            except Exception as e:  # noqa: BLE001 - one refusal doesn't stop the rest
+                results.append({"name": n["name"], "ok": False, "message": str(getattr(e, "message", "") or e)[:200]})
+        if any(x["ok"] for x in results):
+            ss.record("admits", f"Made {sum(1 for x in results if x['ok'])} Canvas account(s) for new students from Ravenna")
+    return {"found": found, "made": results}
 
 
 def files(which: str = "new", ravenna: Ravenna | None = None) -> dict[str, list[list[str]]]:
@@ -697,9 +901,13 @@ def _view() -> dict:
 
     last = _store().get(*LAST)
     can_start = transitions.can_handle()
+    rows = (last or {}).get("rows") or []
+    lists = checklists(coming(last or {})) if last else {}
+    prog = progress(rows, lists) if last else {}
     return {"config": config(), "last": last, "connected": bool(key()), "status": STATUS,
             "files": FILE_TITLES, "admin": ss.is_admin(), "can_start_checklists": can_start,
-            "checklists": checklists(coming(last or {})) if can_start and last else {}}
+            "checklists": lists if can_start else {}, "progress": prog,
+            "canvas_needed": [n["ravenna_id"] for n in canvas_needed(rows, prog)] if last else []}
 
 
 @bp.route("/api/admits", methods=["GET", "POST"])
@@ -729,6 +937,32 @@ def api():
     except Exception as e:  # noqa: BLE001 - Blackbaud said no
         current_app.logger.warning("admits check: %s", e)
         return jsonify({"error": "check", "message": f"The check couldn't finish: {str(getattr(e, 'message', '') or e)[:200]}"}), 502
+
+
+@bp.route("/api/admits/canvas", methods=["POST"])
+def canvas_route():
+    """Find or make coming students' Canvas accounts, as the signed-in Insights admin."""
+    from .canvas import CanvasAuthError, CanvasError
+
+    refused = _guard(write=True)
+    if refused:
+        return refused
+    if not ss.is_admin():
+        return jsonify({"error": "forbidden", "message": "Insights admins make Canvas accounts."}), 403
+    body = request.get_json(silent=True) or {}
+    action = "make" if body.get("action") == "make" else "check"
+    if action == "make" and body.get("confirm") is not True:
+        return jsonify({"error": "confirm", "message": "Confirm first."}), 400
+    try:
+        out = canvas_accounts(action, [str(x) for x in body.get("ids") or []][:200], _who())
+    except CanvasAuthError:
+        from .oauth import clear_token
+
+        clear_token()
+        return jsonify({"error": "reauth", "message": "Your Canvas sign-in has expired.", "reauth_url": "/oauth/start?next=home"}), 401
+    except CanvasError as e:
+        return jsonify({"error": "canvas", "message": f"Canvas said no: {e}"}), 502
+    return jsonify({**out, **_view()})
 
 
 @bp.route("/api/admits/checklists", methods=["POST"])

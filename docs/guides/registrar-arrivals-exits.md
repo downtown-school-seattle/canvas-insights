@@ -25,10 +25,18 @@ exits** on the Settings page.
      then **Mark done**.
    - Next year's new students get their checklists from **New students from
      Ravenna** (Records menu), with their last school named, and no work
-     recovery step since they start with everyone. Two steps tick
-     themselves: **In Blackbaud**, at the first check after they're imported,
-     and **Google account**, once Account changes has made it (from August 1
-     for enrolled new students).
+     recovery step since they start with everyone. Some steps tick
+     themselves: **In Blackbaud**, at the first check after they're imported;
+     **Google account**, once Account changes has made it (from August 1 for
+     enrolled new students); **Canvas account**, once it's made or found on New
+     students from Ravenna; and **An advisor**, once they're placed in the
+     advisory planner.
+   - If a new student withdraws in Ravenna after their checklist started, it
+     changes to what to undo: **Blackbaud record** (change their candidate
+     status there; their ID stays theirs), **Google account** (Account changes
+     suspends it after the grace days, with the date), and **Canvas
+     enrollments** (**Show their Canvas enrollments**, then make them
+     inactive). If Ravenna lists them again, the joining steps come back.
 4. **Close the checklist** when it's done. Open checklists with steps left
    show on your Home page.
 

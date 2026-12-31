@@ -835,10 +835,17 @@ the students, then their first day). The checklist has a **records from
 their last school** step naming it (read from Ravenna when the checklist is
 started, and kept on the checklist only), and no work-recovery step, since
 they start with everyone else. If Ravenna stops listing someone as
-enrolling, their checklist opens with **Still coming?** rather than being
-closed for them. Its **In Blackbaud** step ticks itself at the first check
-after they're imported, and its **Google account** step once [Account
-changes](#account-changes) has made it. [Looking ahead](#looking-ahead) counts the students
+enrolling, their checklist turns into what to undo (their Blackbaud record,
+the Google suspension Account changes schedules, their Canvas enrollments)
+rather than being closed for them, and turns back if Ravenna lists them
+again. Its **In Blackbaud** step ticks itself at the first check after
+they're imported, **Google account** once [Account
+changes](#account-changes) has made it, **Canvas account** once it's made
+here, and **An advisor** once they're placed in the [advisory
+planner](#advisory-planner). **Joining, step by step** shows every coming
+student in one row across those steps, and Insights admins make their
+Canvas accounts from it (as themselves, after a confirm; login the school
+email, SIS ID the Blackbaud ID), once their Google account is there. [Looking ahead](#looking-ahead) counts the students
 Ravenna expects in their own grades for the year Ravenna is set up for,
 unless someone types a number there instead.
 

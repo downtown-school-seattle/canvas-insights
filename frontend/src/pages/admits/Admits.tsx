@@ -14,6 +14,7 @@ import { FieldGroup } from "../../ui/fieldgroup";
 import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
+import { useConfirm } from "../../ui/overlay";
 import "./admits.css";
 
 const KEY = ["/api/admits"];
@@ -69,6 +70,7 @@ export default function Admits() {
               { key: "status", label: "", srLabel: "Found", sort: (r: any) => r.status, render: (r: any) => <Tag tone={TONE[r.status]}>{d.status[r.status]}</Tag> },
             ]} />
         </Sheet> : last ? <Empty title="No one enrolling yet">Ravenna lists no students who are enrolling.</Empty> : null}
+        {last && Object.keys(d.progress || {}).length ? <Journey d={d} rows={rows} onDone={(o) => qc.setQueryData(KEY, o)} /> : null}
         {last ? <Sheet title="Blackbaud import files"
           hint="Made from Ravenna when you download them and never kept. Import them in Blackbaud (Core → Import) in the order listed: each one needs the ones before it.">
           <Steps id="import" label="Make Blackbaud import files"
@@ -92,6 +94,58 @@ export default function Admits() {
         <Setup d={d} onSaved={(o) => qc.setQueryData(KEY, o)} />
       </div>
     </div>
+  );
+}
+
+// Each coming student's way in, one row each, read from the parts of Insights that do each step
+// (insights/admits.py progress): Blackbaud ID, Blackbaud, Google, Canvas, classes, advisor, checklist.
+const STAGES: [string, string][] = [["id", "ID"], ["blackbaud", "Blackbaud"], ["google", "Google"], ["canvas", "Canvas"],
+  ["classes", "Classes"], ["advisor", "Advisor"], ["checklist", "Checklist"]];
+
+function Stage({ v }: { v?: [string, string] }) {
+  if (!v) return null;
+  const [state, text] = v;
+  if (state === "done") return <Tag tone="green">{text || "Done"}</Tag>;
+  if (state === "ready") return <Tag tone="mark">{text}</Tag>;
+  return <span className="u-small u-muted">{state === "off" ? "—" : text || "Waiting"}</span>;
+}
+
+function Journey({ d, rows, onDone }: { d: any; rows: any[]; onDone: (o: any) => void }) {
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState("");
+  const coming = rows.filter((r) => d.progress[r.ravenna_id]);
+  const need: string[] = d.canvas_needed || [];
+  const names = coming.filter((r) => need.includes(r.ravenna_id)).map((r) => r.name);
+  const canvas = async (action: "check" | "make") => {
+    if (action === "make" && !(await confirm({ title: `Make ${plural(need.length, "Canvas account")}?`,
+      body: `${names.join(", ")}. Each gets their school email as login and their Blackbaud ID as SIS ID, made in Canvas as you.`, yes: "Make them", no: "Not now" }))) return;
+    setBusy(action);
+    try {
+      const o = await api<any>("/api/admits/canvas", action === "make" ? { action, ids: need, confirm: true } : { action });
+      onDone(o);
+      const ok = (o.made || []).filter((x: any) => x.ok).length, bad = (o.made || []).filter((x: any) => !x.ok);
+      toast(action === "check" ? (o.found ? `Found ${plural(o.found, "Canvas account")} already there.` : "No Canvas accounts found for them yet.")
+        : bad.length ? `Made ${ok}; ${bad.map((x: any) => `${x.name}: ${x.message}`).join("; ")}` : `Made ${plural(ok, "Canvas account")}.`, { kind: bad.length ? "error" : undefined });
+    } catch (e) { toast((e as Error).message, { kind: "error" }); }
+    finally { setBusy(""); }
+  };
+  return (
+    <Sheet flush title="Joining, step by step"
+      hint="Where each coming student is, from their Blackbaud ID to their first day. Each step ticks itself as the page that does it finishes it.">
+      <DataTable id="ad-journey" rows={coming} rowKey={(r: any) => r.ravenna_id} findText={(r: any) => r.name} findLabel="Find a student"
+        noun={["student", "students"]} empty="No one matches."
+        tools={d.admin ? <div className="ad-canvas">
+          <Button size="small" busy={busy === "check"} onClick={() => canvas("check")}>Check Canvas</Button>
+          <Button size="small" variant="primary" disabled={!need.length} busy={busy === "make"} onClick={() => canvas("make")}>
+            {need.length ? `Make ${plural(need.length, "Canvas account")}` : "No Canvas accounts to make"}</Button>
+        </div> : undefined}
+        columns={[
+          { key: "name", label: "Student", rowHeader: true, sort: (r: any) => r.name,
+            render: (r: any) => d.progress[r.ravenna_id].checklist_id ? <Link to={`/transitions/case/${d.progress[r.ravenna_id].checklist_id}`}><Hl>{r.name}</Hl></Link> : <Hl>{r.name}</Hl> },
+          ...STAGES.map(([k, label]) => ({ key: k, label, sort: (r: any) => (d.progress[r.ravenna_id][k] || [""])[0],
+            render: (r: any) => <Stage v={d.progress[r.ravenna_id][k]} /> })),
+        ]} />
+    </Sheet>
   );
 }
 

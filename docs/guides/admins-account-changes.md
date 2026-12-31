@@ -97,7 +97,17 @@ admin opens the LTI developer key and saves it again.
    students, then **Next: Their first day, then start**, give the first day
    and **Start N checklists**. Each opens in Arrivals & exits, with a step to
    ask their last school for records. If Ravenna later stops listing someone,
-   their checklist starts with **Still coming?**.
+   their checklist lists what to undo.
+   - **Joining, step by step** shows each coming student in one row: their
+     Blackbaud ID, Blackbaud, Google, Canvas, classes, advisor and checklist,
+     each ticking itself as the page that does it finishes. A student's name
+     opens their checklist.
+   - **Canvas accounts** (Insights admins): once a student's Google account
+     is there, **Make N Canvas accounts** makes them in Canvas as you (login
+     their school email, SIS ID their Blackbaud ID, the login method
+     Courses & rosters uses), after a confirm. **Check Canvas** first finds
+     any Canvas already has, so none is made twice. Their checklist is then
+     linked to the Canvas account.
 5. Looking ahead (4-year planner) counts these students in their own grades
    for next year, unless someone types a number there.
 
