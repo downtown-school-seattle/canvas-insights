@@ -9,7 +9,7 @@ import { api } from "../../lib/api";
 import { useUnsavedGuard } from "../../lib/state";
 import { remember } from "../../shell/Find";
 import { Button, Check, Labelled, Loading, Notice, PageHead, Progress, Select, Sheet, Tag, TextArea, TextInput, cx, plural, Help } from "../../ui/basics";
-import { useConfirm } from "../../ui/overlay";
+import { Dialog, useConfirm } from "../../ui/overlay";
 import { Steps } from "../../ui/steps";
 import { SidePanel, usePanel, WithPanel } from "../../ui/panel";
 import { PersonSearch, type Person } from "../../ui/pick";
@@ -47,7 +47,7 @@ export default function Transitions() {
   return (
     <WithPanel panel={cid ? <CasePanel key={cid} id={cid} onClose={close} /> : null}>
       <PageHead kicker="Arrivals & exits" title={cur === "new" ? "Start a checklist" : cur === "years" ? "Over the years" : "Arrivals & exits"}
-        actions={cur !== "new" ? <Button variant="primary" onClick={() => nav("/transitions/new")}>Start a checklist</Button> : null} />
+        actions={cur !== "new" ? <div className="tr-head-actions"><Graduates /><Button variant="primary" onClick={() => nav("/transitions/new")}>Start a checklist</Button></div> : null} />
       <nav className="u-tabs" aria-label="Arrivals & exits">
         {[["open", "Open"], ["new", "Start a checklist"], ["closed", "Closed"], ["years", "Over the years"]].map(([k, t]) => <Link key={k} to={k === "open" ? "/transitions" : `/transitions/${k}`} aria-current={k === cur ? "page" : undefined}>{t}</Link>)}
       </nav>
@@ -69,6 +69,42 @@ export default function Transitions() {
       )}
     </WithPanel>
   );
+}
+
+// The graduating class: an exit checklist for each of them (reason Graduated), from the last day.
+function Graduates() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [last, setLast] = useState("");
+  const [found, setFound] = useState<{ year: number; students: { id: number; name: string }[] } | null>(null);
+  const [busy, setBusy] = useState("");
+  const look = async (v: string) => {
+    setLast(v); setFound(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+    setBusy("look");
+    try { setFound(await api<any>(`/api/transitions/graduates?date=${v}`)); } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(""); }
+  };
+  const start = async () => {
+    setBusy("start");
+    try {
+      const r = await api<any>("/api/transitions/graduates", { date: last, confirm: true });
+      toast(`Started ${plural(r.made, "exit checklist")} for the class of ${r.year}.`);
+      qc.invalidateQueries({ predicate: (x) => String(x.queryKey[0]).startsWith("/api/transitions") });
+      setOpen(false); setFound(null); setLast("");
+    } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(""); }
+  };
+  const n = found?.students.length || 0;
+  return <>
+    <Button onClick={() => setOpen(true)}>Graduating class</Button>
+    <Dialog open={open} onOpenChange={setOpen} title="Exit checklists for the graduating class"
+      description="One each, with their reason as Graduated: Canvas enrollments, open plans and requests, their accounts and their final transcript."
+      foot={<><Button onClick={() => setOpen(false)}>Not now</Button><Button variant="primary" disabled={!n} busy={busy === "start"} onClick={start}>{n ? `Start ${plural(n, "checklist")}` : "Start checklists"}</Button></>}>
+      <Labelled label="Their last day">{(id) => <TextInput id={id} type="date" value={last} onChange={look} />}</Labelled>
+      {busy === "look" ? <Loading /> : found ? (n
+        ? <p className="u-small">The class of {found.year}: {found.students.slice(0, 12).map((s) => s.name).join(", ")}{n > 12 ? `, and ${n - 12} more` : ""}.</p>
+        : <p className="u-small u-muted">No one in the class of {found.year} without an exit checklist already.</p>) : null}
+    </Dialog>
+  </>;
 }
 
 function useCase(id: string) { return useQuery<any>({ queryKey: [`/api/transitions/${encodeURIComponent(id)}`] }); }

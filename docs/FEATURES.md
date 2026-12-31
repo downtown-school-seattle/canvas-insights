@@ -770,6 +770,24 @@ JumpCloud, for schools whose staff accounts start there) and plans:
   JumpCloud's Google Workspace integration suspends their Google account, so
   Insights doesn't suspend it in Google as well.
 
+**Graduates** (students who leave in their class year) can move to an
+alumni unit after the grace days and be suspended later (or kept), when the
+school names one. Arrivals & exits starts an exit checklist for the whole
+graduating class at once (reason Graduated), and every leaver's checklist
+follows their Google account, Drive handover and door access from here.
+
+The rest of an account manager is planned and made the same way, each part
+switched on in Setup: **signatures** from the school's template (staff and
+students can differ; filled in from Google's directory, escaped, set as the
+person only when they differ), **school calendars** added to each person's
+list, a **shared drive for each class** in Blackbaud this year (teachers
+manage it, students in the role chosen; members added, never removed), a
+leaver's **Drive files handed** to an account the school names after the
+grace days, and **door access in UniFi Access** through its API (a user with
+the school's access policies for each person; turned off after the grace
+days; reached through an address such as a Cloudflare Tunnel), which
+replaces the door-access list.
+
 Canvas accounts and classes are made by [Courses &
 rosters](BLACKBAUD.md), and a leaver's classes are made inactive from
 [Arrivals & exits](#arrivals--exits); the plan links to both.

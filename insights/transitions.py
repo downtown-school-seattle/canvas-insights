@@ -422,14 +422,121 @@ def steps(doc: dict) -> list[dict]:
         out.append(_step("advisor", "Advisor and teachers know",
                          (f"Let {advisor['name']} (advisor) and their teachers know." if advisor else "Let their advisor and teachers know."),
                          ticked("advisor", "todo"), manual=True))
-        out.append(_step("records", "Records sent",
-                         "Transcript and records to the new school, from your student information system. Insights keeps their 4-year plan and history; they move to Former students once they're in no active course.",
+        out += _safe(lambda: _leaving_accounts(doc, first, ticked), [])
+        grad = doc.get("reason") == "Graduated"
+        out.append(_step("records", "Final transcript sent" if grad else "Records sent",
+                         ("Their final transcript, to the college or wherever they've asked, from your student information system."
+                          if grad else "Transcript and records to the new school, from your student information system.")
+                         + " Insights keeps their 4-year plan and history; they move to Former students once they're in no active course."
+                         + " Their Blackbaud ID stays theirs and is never given to anyone else.",
                          ticked("records", "todo"), "/settings/former", manual=True))
     for st in out:
         t = ticks.get(st["key"])
         if t:
             st["ticked_by"], st["ticked_at"] = t.get("by", ""), t.get("at", "")
     return out
+
+
+def _leaving_accounts(doc: dict, first: str, ticked) -> list[dict]:
+    """A leaver's accounts, as Account changes has them: their Google account (suspended, or an alumni unit for a
+    while for a graduate), their Drive files, their door access. Each ticks itself as Account changes makes it."""
+    from . import lifecycle
+    from .planner import STUDENTS
+
+    lc = lifecycle.config()
+    if not (lc.get("google_on") or lc.get("unifi_on")):
+        return []
+    href = "/lifecycle" if ss.is_admin() else ""
+    email = str((_store().get(STUDENTS, str(doc.get("student_id") or 0)) or {}).get("email") or "").lower()
+    if not email:
+        return [_step("accounts", "Accounts closed", f"Insights doesn't know {first}'s school email: check Account changes.",
+                      ticked("accounts", "todo"), href, manual=True)]
+    person = _store().get(lifecycle.PEOPLE, email) or {}
+    plan = _store().get(*lifecycle.PLAN) or {}
+    mine = [a for a in plan.get("actions") or [] if a.get("email") == email]
+    pending = [a for a in mine if not a.get("done")]
+
+    def due(a):
+        return f" on {_md(a['due'])}" if a.get("due") else ""
+
+    out = []
+    if lc.get("google_on"):
+        sus = next((a for a in pending if a["system"] == "google" and a["verb"] == "suspend"), None)
+        move = next((a for a in mine if a["system"] == "google" and a["verb"] == "move" and a.get("auto") == "google_graduates"), None)
+        if person.get("suspended_at"):
+            state, detail = "done", f"{email} is suspended."
+        elif move and move.get("done"):
+            state, detail = "done", f"{email} is in {move['target']}" + (
+                f" until {_md(sus['due'])}, then suspended." if sus and sus.get("due") else ", kept as an alumni account.")
+        elif move or sus:
+            a = move or sus
+            state, detail = "todo", f"Account changes {'moves it to ' + a['target'] if a is move else 'suspends ' + email}{due(a)}."
+        elif not person:
+            state, detail = "done", "No Google account here."
+        else:
+            state, detail = "todo", f"Account changes suspends {email} after the grace days, once Blackbaud no longer lists {first}."
+        out.append(_step("google_leave", "Google account", detail, ticked("google_leave", state), href))
+        if lc.get("handover_to") and "student" in (lc.get("handover_kinds") or []):
+            t = next((a for a in pending if a["verb"] == "transfer"), None)
+            out.append(_step("drive_leave", "Drive files",
+                             f"Handed to {person.get('transferred_to')}." if person.get("transferred_at") else
+                             f"Account changes hands them to {lc['handover_to']}{due(t) if t else ' after the grace days'}.",
+                             "done" if person.get("transferred_at") else ticked("drive_leave", "todo"), href))
+        elif doc.get("reason") == "Graduated":
+            out.append(_step("drive_leave", "Their files",
+                             f"Remind {first} to download what they want to keep (Google Takeout) before their account is suspended.",
+                             ticked("drive_leave", "todo"), manual=True, extra={"optional": True}))
+    if lc.get("unifi_on") and "student" in (lc.get("unifi_kinds") or []):
+        off = next((a for a in mine if a["system"] == "unifi" and a["verb"] == "deactivate"), None)
+        out.append(_step("door_leave", "Door access",
+                         "Turned off." if off and off.get("done") else
+                         f"Account changes turns it off{due(off)}." if off else "Account changes turns it off after the grace days.",
+                         "done" if off and off.get("done") else ticked("door_leave", "todo"), href))
+    return out
+
+
+def _graduating(day: date) -> tuple[int, list[dict]]:
+    """The class graduating on a last day, and its students with no open exit checklist."""
+    from .planner import STUDENTS
+
+    start_month = ss.school().year_start_month
+    year = day.year + (1 if day.month >= start_month else 0)
+    open_exits = {d.get("student_id") for d in _store().all(CASES) if d.get("kind") == "exit" and d.get("status") != "closed"}
+    from .planner import _class_of, config as planner_config
+
+    cfg = planner_config()
+
+    def class_of(d):        # kept on the record, or worked out from their email the way the 4-year planner does
+        return d.get("class_of") or _class_of(d.get("email", ""), cfg)
+
+    out = [{"id": int(d["student_id"]), "name": d.get("name", "")} for d in _store().all(STUDENTS)
+           if str(class_of(d) or "") == str(year) and d.get("student_id") and int(d["student_id"]) not in open_exits]
+    return year, sorted(out, key=lambda s: s["name"].split(" ")[-1].lower())
+
+
+@bp.route("/api/transitions/graduates", methods=["GET", "POST"])
+@_guard
+def graduates():
+    """The graduating class: everyone in it, then an exit checklist each (reason Graduated), after a yes."""
+    body = (request.get_json(silent=True) or {}) if request.method == "POST" else request.args
+    try:
+        day = date.fromisoformat(str(body.get("date") or ""))
+    except ValueError:
+        raise Refusal(400, "Give their last day.")
+    year, students = _graduating(day)
+    if request.method == "GET":
+        return jsonify({"year": year, "students": students})
+    if body.get("confirm") is not True:
+        raise Refusal(400, "Confirm first.")
+    me = _me()
+    for s in students:
+        doc = {"kind": "exit", "student_id": s["id"], "student_name": s["name"], "date": str(day), "note": "",
+               "reason": "Graduated", "grade": 12, "status": "open", "ticks": {}, "created_at": _now(),
+               "created_by": me["name"], "created_by_id": me["id"]}
+        doc["history"] = _log(doc, f"Started the exit checklist for the class of {year}")
+        _store().create(CASES, doc)
+    ss.record("transitions", f"Started exit checklists for {len(students)} graduating students (class of {year})")
+    return jsonify({"year": year, "made": len(students)})
 
 
 CHECKINS = (30, 60, 90)
@@ -575,7 +682,7 @@ def find_students():
 
 
 # Why a student joins or leaves mid-year (optional), for Over the years.
-REASONS = {"exit": ["Moving away", "Another school", "Cost", "Academic fit", "Social or emotional fit", "Health", "Other"],
+REASONS = {"exit": ["Graduated", "Moving away", "Another school", "Cost", "Academic fit", "Social or emotional fit", "Health", "Other"],
            "arrival": ["Moving here", "From another school", "Academic fit", "Social or emotional fit", "Other"]}
 
 

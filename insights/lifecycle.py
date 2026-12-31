@@ -69,12 +69,23 @@ AUTO = {
     "google_suspend": "Suspend the Google accounts of people who've left, after the grace days",
     "jumpcloud_create": "Make JumpCloud accounts for staff who join",
     "jumpcloud_suspend": "Suspend the JumpCloud accounts of staff who've left, after the grace days",
+    "google_signatures": "Set signatures from the school's template",
+    "google_calendars": "Add the school's calendars to people's lists",
+    "google_drives": "Make class shared drives and add their teachers and students",
+    "google_transfer": "Hand leavers' Drive files to the person named, after the grace days",
+    "google_graduates": "Move graduates' accounts to the alumni unit",
+    "unifi_create": "Give door access to people who join (or return)",
+    "unifi_deactivate": "Turn off door access for people who've left, after the grace days",
 }
 VERBS = {"create": "Make account", "suspend": "Suspend", "unsuspend": "Turn back on", "move": "Move to unit",
          "group_add": "Add to group", "group_remove": "Take out of group", "email": "Write email to Blackbaud",
-         "arrive": "Add to list", "leave": "Take off list", "needs_email": "Needs an email"}
+         "arrive": "Add to list", "leave": "Take off list", "needs_email": "Needs an email",
+         "signature": "Set signature", "calendar_add": "Add calendar", "drive_create": "Make shared drive",
+         "drive_add": "Add to shared drive", "transfer": "Hand over Drive files", "activate": "Turn on", "deactivate": "Turn off"}
 SYSTEMS = {"google": "Google Workspace", "jumpcloud": "JumpCloud", "blackbaud": "Blackbaud", "door": "Door access & IDs",
-           "signin": "Sign-in app"}
+           "signin": "Sign-in app", "gmail": "Signatures", "calendar": "Calendars", "drive": "Class shared drives",
+           "unifi": "UniFi Access (doors)"}
+WORKSPACE = ("gmail", "calendar", "drive", "unifi")      # planned and made by workspace.py
 EXPORTS = ("door", "signin")
 
 
@@ -134,6 +145,13 @@ DEFAULTS = {
     "incoming_from": "08-01", "incoming_by": "ravenna", "incoming_status": "Enrolled",
     "grace_student": 30, "grace_staff": 14,
     "never": [], "max_auto_suspend": 5,
+    # The rest of an account manager (workspace.py).
+    "signatures_on": False, "signature_staff": "{name}\n{title}, {school}\n{phone}", "signature_students": "",
+    "staff_calendars": [], "student_calendars": [],
+    "drives_on": False, "drive_name": "{course} {identifier} {year}", "drive_student_role": "writer",
+    "handover_to": "", "handover_kinds": ["staff"],
+    "graduates_unit": "", "graduates_keep_days": 180,
+    "unifi_on": False, "unifi_url": "", "unifi_kinds": ["staff"], "unifi_staff_policies": [], "unifi_student_policies": [],
     "automatic": {k: False for k in AUTO},
 }
 
@@ -168,7 +186,7 @@ def _clean_email_list(v, limit=40) -> list[str]:
 
 def save_config(body: dict) -> dict:
     cfg = config()
-    for k in ("google_on", "create_students", "create_staff", "jumpcloud_on"):
+    for k in ("google_on", "create_students", "create_staff", "jumpcloud_on", "signatures_on", "drives_on", "unifi_on"):
         if k in body:
             cfg[k] = bool(body[k])
     for k in ("google_admin",):
@@ -185,7 +203,7 @@ def save_config(body: dict) -> dict:
             if v and "@" not in v:
                 raise PlanError("An email pattern needs an @, like {first}.{last}@{domain}.", 400)
             cfg[k] = v
-    for k in ("student_unit", "staff_unit", "former_unit"):
+    for k in ("student_unit", "staff_unit", "former_unit", "graduates_unit"):
         if k in body:
             cfg[k] = _clean_unit(body[k])
     if "managed_units" in body:
@@ -204,6 +222,37 @@ def save_config(body: dict) -> dict:
         cfg["jumpcloud_groups"] = [str(x).strip()[:40] for x in items if re.fullmatch(r"[A-Za-z0-9]{6,40}", str(x).strip())][:8]
     if "never" in body:
         cfg["never"] = _clean_email_list(body["never"], 100)
+    for k in ("signature_staff", "signature_students"):
+        if k in body:
+            cfg[k] = str(body[k] or "").replace("\r", "")[:1000]
+    for k in ("staff_calendars", "student_calendars"):
+        if k in body:
+            items = body[k] if isinstance(body[k], list) else re.split(r"[\s,]+", str(body[k] or ""))
+            cfg[k] = [x.strip()[:200] for x in items if re.fullmatch(r"[A-Za-z0-9._%+\-#]+@[A-Za-z0-9.\-]+", x.strip())][:12]
+    if "drive_name" in body:
+        v = str(body["drive_name"] or "").strip()[:100]
+        if v and "{course}" not in v and "{identifier}" not in v and "{code}" not in v:
+            raise PlanError("The shared drive name needs {course}, {code} or {identifier}, so each class's is its own.", 400)
+        cfg["drive_name"] = v
+    if body.get("drive_student_role") in ("reader", "commenter", "writer", "fileOrganizer"):
+        cfg["drive_student_role"] = body["drive_student_role"]
+    if "handover_to" in body:
+        v = str(body["handover_to"] or "").strip().lower()[:200]
+        if v and "@" not in v:
+            raise PlanError("Name who receives leavers' Drive files by email address.", 400)
+        cfg["handover_to"] = v
+    for k in ("handover_kinds", "unifi_kinds"):
+        if k in body and isinstance(body[k], list):
+            cfg[k] = [x for x in body[k] if x in ("staff", "student")]
+    if "unifi_url" in body:
+        v = str(body["unifi_url"] or "").strip().rstrip("/")[:200]
+        if v and not v.startswith("https://"):
+            raise PlanError("UniFi Access's address starts https:// (a Cloudflare Tunnel to the console, say).", 400)
+        cfg["unifi_url"] = v
+    for k in ("unifi_staff_policies", "unifi_student_policies"):
+        if k in body:
+            items = body[k] if isinstance(body[k], list) else re.split(r"[\s,]+", str(body[k] or ""))
+            cfg[k] = [x.strip()[:64] for x in items if re.fullmatch(r"[A-Za-z0-9\-]{6,64}", x.strip())][:8]
     if "incoming_from" in body:
         v = str(body["incoming_from"] or "").strip()
         if v:
@@ -219,7 +268,8 @@ def save_config(body: dict) -> dict:
         if not v:
             raise PlanError("Give the admissions status Blackbaud uses for enrolled students, like Enrolled.", 400)
         cfg["incoming_status"] = v
-    for k, lo, hi in (("grace_student", 0, 365), ("grace_staff", 0, 365), ("max_auto_suspend", 0, 200)):
+    for k, lo, hi in (("grace_student", 0, 365), ("grace_staff", 0, 365), ("max_auto_suspend", 0, 200),
+                      ("graduates_keep_days", 0, 1095)):
         if k in body:
             try:
                 cfg[k] = max(lo, min(hi, int(body[k])))
@@ -372,7 +422,7 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
     jc_by = {u["email"]: u for u in jumpcloud or []}
     taken = set(g_by) | set(jc_by) | {p["email"] for p in people if p["email"]}
     never = set(cfg.get("never") or [])
-    managed = cfg.get("managed_units") or []
+    managed = (cfg.get("managed_units") or []) + ([cfg["graduates_unit"]] if cfg.get("graduates_unit") else [])
     google_on = cfg.get("google_on") and google is not None
     jc_on = cfg.get("jumpcloud_on") and jumpcloud is not None
     first_run = not state
@@ -479,9 +529,25 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
         # Staff in JumpCloud: suspending them there suspends their Google account too (JumpCloud's Google
         # Workspace integration), so Insights doesn't also suspend it. Their groups still follow the rules here.
         jc_staff = jc_on and p["kind"] == "staff" and email in jc_by
+        if (google_on and g and cfg.get("handover_to") and p["kind"] in (cfg.get("handover_kinds") or [])
+                and not s.get("transferred_at") and email != cfg["handover_to"]):
+            actions.append(_act("google", "transfer", p, target=cfg["handover_to"], due=due, auto="google_transfer",
+                                why=f"Left: their Drive files go to {cfg['handover_to']}.", **extra))
         if google_on and g and not g["suspended"] and _managed(g["unit"], managed) and not jc_staff:
-            actions.append(_act("google", "suspend", p, target=cfg.get("former_unit") or "", due=due, auto="google_suspend",
-                                why=f"Not in the school's records since {gone[:10]}.", **extra))
+            if graduated(s, gone, cfg):
+                # Graduates keep their account a while in the alumni unit, then it's suspended (or kept, with 0 days).
+                unit = cfg["graduates_unit"]
+                if g["unit"] != unit:
+                    actions.append(_act("google", "move", p, target=unit, due=due, auto="google_graduates",
+                                        why=f"Graduated (class of {s.get('year')}): to {unit}.", **extra))
+                keep = int(cfg.get("graduates_keep_days") or 0)
+                if keep:
+                    later = (date.fromisoformat(gone[:10]) + timedelta(days=keep)).isoformat()
+                    actions.append(_act("google", "suspend", p, target="", due=later, auto="google_suspend",
+                                        why=f"Graduated (class of {s.get('year')}): kept {keep} days.", graduate=True, **extra))
+            else:
+                actions.append(_act("google", "suspend", p, target=cfg.get("former_unit") or "", due=due, auto="google_suspend",
+                                    why=f"Not in the school's records since {gone[:10]}.", **extra))
         if google_on and g:
             for grp in managed_groups:
                 if email in groups.get(grp, set()):
@@ -499,6 +565,12 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
         notes.append("First check: Insights has noted everyone in the school's records. From now on, people who join or "
                      "leave show up here. Anyone who left before today can be marked as left below (accounts check).")
     return {"actions": actions, "notes": notes, "present": sorted(present), "who": who}
+
+
+def graduated(s: dict, gone: str, cfg: dict) -> bool:
+    """A student who left in (or after) their class year, when the school has an alumni unit for graduates."""
+    year = str(s.get("year") or "")
+    return bool(cfg.get("graduates_unit") and s.get("kind") == "student" and year.isdigit() and gone and int(year) <= int(gone[:4]))
 
 
 def _read_systems(cfg: dict, google: Google | None = None, jc: JumpCloud | None = None):
@@ -558,11 +630,22 @@ def check(by: str, google: Google | None = None, jc: JumpCloud | None = None, pe
     request_g.pop("lifecycle_notes", None)
     people = records() if people is None else people
     last = _store().get(*PLAN) or {}
+    if cfg.get("google_on") and google is None:
+        google = Google(cfg["google_admin"])
     g_users, groups, jc_users = _read_systems(cfg, google, jc)
     today = _today()
     state = _state()
     plan = build(people, state, g_users, groups, jc_users, cfg, today)
     plan["notes"] += request_g.pop("lifecycle_notes", [])
+    # The rest of an account manager: signatures, calendars, class drives, door access (workspace.py).
+    from . import workspace
+
+    outside, notes = workspace.read(cfg, google, today)
+    plan["notes"] += notes
+    plan["actions"] += workspace.plan(plan["who"], set(plan["present"]), state, {u["email"]: u for u in g_users or []},
+                                      cfg, today, school=ss.school().name, **outside)
+    if cfg.get("unifi_on"):         # UniFi Access is kept in step itself: no door-access list to import
+        plan["actions"] = [a for a in plan["actions"] if a["system"] != "door"]
     _note_people(plan["who"], plan["present"], today, first_run=not state)
     halted = ""
     before = int(last.get("people") or 0)
@@ -599,6 +682,10 @@ def status(a: dict, today: date | None = None) -> str:
 def _apply_one(a: dict, cfg: dict, google: Google | None, jc: JumpCloud | None, writer=None, reader=None,
                show_password: bool = False) -> dict:
     sysname, verb = a["system"], a["verb"]
+    if sysname in WORKSPACE or verb == "transfer":
+        from . import workspace
+
+        return workspace.apply_one(a, cfg, google)
     if sysname == "google":
         if google is None:
             raise PlanError("Google Workspace isn't set up here.")
@@ -673,10 +760,10 @@ def apply(ids: list[str], by: str, automatic: bool = False, google: Google | Non
         if plan.get("halted"):
             return {"results": {}, "halted": plan["halted"]}
         chosen = [a for a in chosen if a.get("auto") and cfg["automatic"].get(a["auto"]) and status(a, today) == "ready"]
-        suspends = [a for a in chosen if a["verb"] == "suspend"]
+        suspends = [a for a in chosen if a["verb"] in ("suspend", "deactivate")]
         if len(suspends) > int(cfg.get("max_auto_suspend") or 0):
             keep = {a["id"] for a in suspends[: int(cfg.get("max_auto_suspend") or 0)]}
-            chosen = [a for a in chosen if a["verb"] != "suspend" or a["id"] in keep]
+            chosen = [a for a in chosen if a["verb"] not in ("suspend", "deactivate") or a["id"] in keep]
     else:
         held = [a for a in chosen if status(a, today) == "held"]
         if held:
@@ -686,7 +773,7 @@ def apply(ids: list[str], by: str, automatic: bool = False, google: Google | Non
         if early:
             raise PlanError(f"{early[0]['name'] or early[0]['email']}'s grace days run until {early[0]['due']}: "
                             "that change can be made from then.")
-    need_g = any(a["system"] == "google" for a in chosen)
+    need_g = any(a["system"] in ("google", "gmail", "drive", "calendar") for a in chosen)
     need_jc = any(a["system"] == "jumpcloud" for a in chosen)
     try:
         google = google or (Google(cfg["google_admin"]) if need_g and cfg.get("google_on") else None)
@@ -889,15 +976,21 @@ def _view() -> dict:
     people = sorted(({"email": d["id"], "name": d.get("name", ""), "kind": d.get("kind", ""), "end_date": d.get("end_date", ""),
                       "hold_until": d.get("hold_until", ""), "missing_since": d.get("missing_since", "")}
                      for d in _store().all(PEOPLE) if d.get("end_date") or d.get("hold_until")), key=lambda x: x["name"].lower())
-    from .directory import jumpcloud_key
+    from . import workspace
+    from .directory import jumpcloud_key, unifi_key
 
     return {"config": cfg, "plan": plan, "auto": AUTO, "verbs": VERBS, "systems": SYSTEMS, "people": people,
-            "jumpcloud_key": bool(jumpcloud_key()), "incoming_supported": _supports("incoming"),
+            "jumpcloud_key": bool(jumpcloud_key()), "unifi_key": bool(unifi_key()), "drive_roles": workspace.ROLES,
+            "placeholders": list(workspace.PLACEHOLDERS), "incoming_supported": _supports("incoming"),
             "incoming_year": incoming_year(cfg, today), "blackbaud_me": blackbaud.my_signin() if blackbaud.ready() else None,
-            "scopes": [s for s in (
-                "https://www.googleapis.com/auth/admin.directory.user.readonly",
-                "https://www.googleapis.com/auth/admin.directory.user",
-                "https://www.googleapis.com/auth/admin.directory.group.member")]}
+            "scopes": [s for s, on in (
+                ("https://www.googleapis.com/auth/admin.directory.user.readonly", True),
+                ("https://www.googleapis.com/auth/admin.directory.user", True),
+                ("https://www.googleapis.com/auth/admin.directory.group.member", True),
+                ("https://www.googleapis.com/auth/admin.datatransfer", bool(cfg.get("handover_to"))),
+                ("https://www.googleapis.com/auth/gmail.settings.basic", bool(cfg.get("signatures_on"))),
+                ("https://www.googleapis.com/auth/calendar", bool(cfg.get("staff_calendars") or cfg.get("student_calendars"))),
+                ("https://www.googleapis.com/auth/drive", bool(cfg.get("drives_on")))) if on]}
 
 
 @bp.route("/api/lifecycle", methods=["GET", "POST"])
@@ -909,6 +1002,10 @@ def api():
         return jsonify(_view())
     body = request.get_json(silent=True) or {}
     try:
+        if "unifi_key" in body:
+            from .directory import save_unifi_key
+
+            save_unifi_key(str(body.get("unifi_key") or "").strip()[:300], _who())
         if "jumpcloud_key" in body:
             from .directory import save_jumpcloud_key
 

@@ -37,8 +37,21 @@ exits** on the Settings page.
      suspends it after the grace days, with the date), and **Canvas
      enrollments** (**Show their Canvas enrollments**, then make them
      inactive). If Ravenna lists them again, the joining steps come back.
+   - A leaver's checklist follows their accounts in Account changes: **Google
+     account** (suspended, or in the alumni unit until a date for a
+     graduate), **Drive files** (handed on, if the school does) and **Door
+     access** (turned off, with UniFi Access), each ticking itself.
 4. **Close the checklist** when it's done. Open checklists with steps left
    show on your Home page.
+
+## The graduating class
+
+At the end of the year, **Graduating class** (next to Start a checklist)
+starts an exit checklist for every student in the class, with their reason
+as Graduated. Give their last day; it lists the class (anyone who already has
+an open exit checklist is left out), then **Start N checklists**. Each has
+their Canvas enrollments, open plans and requests, their accounts, a
+reminder to download their files, and **Final transcript sent**.
 
 ## New staff
 

@@ -13,6 +13,9 @@ or [click around the demo in GitHub Codespaces](https://codespaces.new/downtown-
 (invented people and a pretend Canvas; runs on your own GitHub account's free
 hours). More in [Trying the demo](docs/DEMO.md).
 
+**Use it at your school:** [Adopting Insights](docs/ADOPTING.md) is the whole path, from a Google Cloud
+project to the first week, with a public demo you can host for colleagues.
+
 ## What it does
 
 **In each course (teachers):**

@@ -38,9 +38,16 @@ READ_USERS = "https://www.googleapis.com/auth/admin.directory.user.readonly"
 WRITE_USERS = "https://www.googleapis.com/auth/admin.directory.user"
 GROUP_MEMBERS = "https://www.googleapis.com/auth/admin.directory.group.member"
 DATA_TRANSFER = "https://www.googleapis.com/auth/admin.datatransfer"
-SCOPES = {"read": READ_USERS, "users": WRITE_USERS, "groups": GROUP_MEMBERS, "transfer": DATA_TRANSFER}
+GMAIL_SETTINGS = "https://www.googleapis.com/auth/gmail.settings.basic"     # signatures, as each person
+DRIVE = "https://www.googleapis.com/auth/drive"                            # class shared drives, as the admin
+CALENDAR = "https://www.googleapis.com/auth/calendar"                      # school calendars in each person's list
+SCOPES = {"read": READ_USERS, "users": WRITE_USERS, "groups": GROUP_MEMBERS, "transfer": DATA_TRANSFER,
+          "gmail": GMAIL_SETTINGS, "drive": DRIVE, "calendar": CALENDAR}
 USER_FIELDS = ("nextPageToken,users(id,primaryEmail,name/fullName,name/givenName,name/familyName,suspended,archived,"
-               "orgUnitPath,lastLoginTime,creationTime,recoveryEmail)")
+               "orgUnitPath,lastLoginTime,creationTime,recoveryEmail,organizations(title,department,primary),phones(value,type))")
+GMAIL = "https://gmail.googleapis.com/gmail/v1"
+DRIVE_API = "https://www.googleapis.com/drive/v3"
+CALENDAR_API = "https://www.googleapis.com/calendar/v3"
 
 JUMPCLOUD = "https://console.jumpcloud.com/api"
 
@@ -87,16 +94,16 @@ class Google:
         self.auth = auth or GoogleAuth(self.http)
         self.sleep = sleep
 
-    def _token(self, what: str) -> str:
+    def _token(self, what: str, subject: str = "") -> str:
         from .google import GoogleError
 
         try:
-            return self.auth.delegated_token(self.admin, SCOPES[what])
+            return self.auth.delegated_token(subject or self.admin, SCOPES[what])
         except GoogleError as e:
             raise DirectoryError(str(e), 409) from e
 
-    def _call(self, what: str, method: str, url: str, **kw):
-        headers = {"Authorization": f"Bearer {self._token(what)}"}
+    def _call(self, what: str, method: str, url: str, as_user: str = "", **kw):
+        headers = {"Authorization": f"Bearer {self._token(what, as_user)}"}
         resp = None
         for delay in (1, 2, 4, None):
             resp = self.http.request(method, url, headers=headers, timeout=30, **kw)
@@ -119,10 +126,15 @@ class Google:
             body = self._call("read", "GET", f"{DIRECTORY}/users", params=params)
             for u in body.get("users") or []:
                 name = u.get("name") or {}
+                orgs = u.get("organizations") or []
+                org = next((o for o in orgs if o.get("primary")), orgs[0] if orgs else {})
+                phones = u.get("phones") or []
+                phone = next((p.get("value") for p in phones if p.get("type") == "work"), phones[0].get("value") if phones else "")
                 out.append({"id": str(u.get("id") or ""), "email": str(u.get("primaryEmail") or "").lower(),
                             "name": name.get("fullName", ""), "suspended": bool(u.get("suspended") or u.get("archived")),
                             "unit": u.get("orgUnitPath") or "/", "last_login": u.get("lastLoginTime") or "",
-                            "created": u.get("creationTime") or ""})
+                            "created": u.get("creationTime") or "", "title": str(org.get("title") or ""),
+                            "department": str(org.get("department") or ""), "phone": str(phone or "")})
             page = body.get("nextPageToken")
             if not page:
                 break
@@ -190,6 +202,49 @@ class Google:
         """Deletes an account. Only Data retention calls this, after an admin confirms."""
         self._call("users", "DELETE", f"{DIRECTORY}/users/{quote(email)}")
         _record("google", "DELETE", "/users", {"email": email})
+
+    # Signatures, shared drives and calendars (in place of an account manager like Patronum).
+    def set_signature(self, email: str, html: str) -> None:
+        """The person's Gmail signature, set as them (domain-wide delegation for gmail.settings.basic)."""
+        self._call("gmail", "PATCH", f"{GMAIL}/users/{quote(email)}/settings/sendAs/{quote(email)}", as_user=email,
+                   json={"signature": html})
+        _record("google", "PATCH", "/gmail/sendAs/signature", {"email": email})
+
+    def create_shared_drive(self, name: str, request_id: str) -> str:
+        """A shared drive made by the admin (who's its first manager). The request ID makes a retry harmless."""
+        out = self._call("drive", "POST", f"{DRIVE_API}/drives", params={"requestId": request_id}, json={"name": name[:100]})
+        _record("google", "POST", "/drive/drives", {"name": name})
+        return str(out.get("id") or "")
+
+    def drive_members(self, drive_id: str) -> dict[str, str]:
+        """{email: role} of a shared drive's members."""
+        out, page = {}, None
+        for _ in range(50):
+            params = {"supportsAllDrives": "true", "useDomainAdminAccess": "true", "pageSize": 100,
+                      "fields": "nextPageToken,permissions(emailAddress,role,type)", **({"pageToken": page} if page else {})}
+            body = self._call("drive", "GET", f"{DRIVE_API}/files/{quote(drive_id)}/permissions", params=params)
+            for p in body.get("permissions") or []:
+                if p.get("emailAddress"):
+                    out[str(p["emailAddress"]).lower()] = str(p.get("role") or "")
+            page = body.get("nextPageToken")
+            if not page:
+                break
+        return out
+
+    def add_drive_member(self, drive_id: str, email: str, role: str) -> None:
+        params = {"supportsAllDrives": "true", "useDomainAdminAccess": "true", "sendNotificationEmail": "false"}
+        self._call("drive", "POST", f"{DRIVE_API}/files/{quote(drive_id)}/permissions", params=params,
+                   json={"type": "user", "role": role, "emailAddress": email})
+        _record("google", "POST", "/drive/permissions", {"drive": drive_id, "email": email, "role": role})
+
+    def add_calendar(self, email: str, calendar_id: str) -> None:
+        """Adds a calendar to the person's list, as them. Already there is fine."""
+        try:
+            self._call("calendar", "POST", f"{CALENDAR_API}/users/me/calendarList", as_user=email, json={"id": calendar_id})
+        except DirectoryError as e:
+            if "already" not in e.message.lower() and "409" not in e.message:
+                raise
+        _record("google", "POST", "/calendar/calendarList", {"email": email, "calendar": calendar_id})
 
     def transfer_drive(self, from_id: str, to_id: str) -> str:
         """Hands every Drive file a (former) person owns to someone else. Returns the transfer's ID."""
@@ -297,3 +352,84 @@ class JumpCloud:
     def add_to_group(self, group_id: str, user_id: str, email: str = "") -> None:
         self._call("POST", f"/v2/usergroups/{quote(group_id)}/members", json={"op": "add", "type": "user", "id": user_id})
         _record("jumpcloud", "POST", "/v2/usergroups/members", {"group": group_id, "email": email})
+
+
+# --- UniFi Access -----------------------------------------------------------------------------------
+
+UNIFI_DOC = ("app_meta", "unifi")
+
+
+def unifi_key() -> str:
+    from .security import TokenBox
+
+    doc = current_app.extensions["request_store"].get(*UNIFI_DOC) or {}
+    if not doc.get("key"):
+        return ""
+    try:
+        return str((TokenBox(current_app.config["SETTINGS"].session_secret, b"unifi-key").open(doc["key"]) or {}).get("key") or "")
+    except Exception:  # noqa: BLE001 - a key sealed with another secret
+        return ""
+
+
+def save_unifi_key(key: str, by: str) -> None:
+    from datetime import datetime, timezone
+
+    from .security import TokenBox
+
+    store = current_app.extensions["request_store"]
+    if not key:
+        store.delete(*UNIFI_DOC)
+        return
+    sealed = TokenBox(current_app.config["SETTINGS"].session_secret, b"unifi-key").seal({"key": key})
+    store.put(*UNIFI_DOC, {"key": sealed, "by": by, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+
+
+class UniFi:
+    """Door access users in UniFi Access, through its own API (the console's port 12445, reached at the address the
+    school gives: through a Cloudflare Tunnel, say, since Insights runs outside the school's network)."""
+
+    def __init__(self, base: str, key: str = "", http=None):
+        self.base = (base or "").rstrip("/")
+        if not self.base.startswith("https://"):
+            raise DirectoryError("Give UniFi Access's address, starting https:// (Account changes → Setup).", 409)
+        self.key = key or unifi_key()
+        if not self.key:
+            raise DirectoryError("Paste a UniFi Access API token first (Account changes → Setup).", 409)
+        self.http = http or _http()
+
+    def _call(self, method: str, path: str, **kw):
+        resp = self.http.request(method, f"{self.base}/api/v1/developer{path}",
+                                 headers={"Authorization": f"Bearer {self.key}", "Accept": "application/json"}, timeout=30, **kw)
+        if resp.status_code >= 400:
+            raise DirectoryError(f"UniFi Access said no (HTTP {resp.status_code}): {resp.text[:200]}",
+                                 502 if resp.status_code >= 500 else 409)
+        body = resp.json() if resp.content else {}
+        if isinstance(body, dict) and body.get("code") not in (None, "SUCCESS"):
+            raise DirectoryError(f"UniFi Access said no: {body.get('msg') or body.get('code')}", 409)
+        return body.get("data") if isinstance(body, dict) and "data" in body else body
+
+    def users(self) -> list[dict]:
+        out, page = [], 1
+        for _ in range(100):
+            rows = self._call("GET", "/users", params={"page_num": page, "page_size": 100}) or []
+            for u in rows:
+                out.append({"id": str(u.get("id") or ""), "email": str(u.get("user_email") or u.get("email") or "").lower(),
+                            "active": str(u.get("status") or "ACTIVE").upper() == "ACTIVE"})
+            if len(rows) < 100:
+                break
+            page += 1
+        return out
+
+    def create(self, email: str, first: str, last: str, number: str = "", policies: list[str] | None = None) -> str:
+        body = {"first_name": first or email.split("@")[0], "last_name": last or "-", "user_email": email,
+                **({"employee_number": number} if number else {})}
+        out = self._call("POST", "/users", json=body) or {}
+        uid = str(out.get("id") or "")
+        if uid and policies:
+            self._call("PUT", f"/users/{quote(uid)}/access_policies", json={"access_policy_ids": policies})
+        _record("unifi", "POST", "/users", {"email": email})
+        return uid
+
+    def set_active(self, user_id: str, active: bool, email: str = "") -> None:
+        self._call("PUT", f"/users/{quote(user_id)}", json={"status": "ACTIVE" if active else "DEACTIVATED"})
+        _record("unifi", "PUT", "/users/status", {"email": email, "active": active})

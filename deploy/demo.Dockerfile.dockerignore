@@ -1,0 +1,15 @@
+.git
+.venv
+__pycache__
+*.pyc
+docs
+.pytest_cache
+school.toml
+*.pem
+.env
+frontend/node_modules
+insights/static/app
+insights/static/docket
+docket/tests
+docket/web/node_modules
+docket/web/.build

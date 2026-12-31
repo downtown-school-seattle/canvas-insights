@@ -485,7 +485,16 @@ control → API controls → Manage domain-wide delegation):
 * `https://www.googleapis.com/auth/admin.directory.user.readonly` (already there for the accounts check)
 * `https://www.googleapis.com/auth/admin.directory.user` (making, suspending and moving accounts)
 * `https://www.googleapis.com/auth/admin.directory.group.member` (adding and removing group members)
-* `https://www.googleapis.com/auth/admin.datatransfer` (Data retention: handing on a former account's Drive files)
+* `https://www.googleapis.com/auth/admin.datatransfer` (Data retention, and Account changes' leavers' Drive handover: handing on a former account's Drive files)
+* `https://www.googleapis.com/auth/gmail.settings.basic` (Account changes: signatures, set as each person)
+* `https://www.googleapis.com/auth/calendar` (Account changes: school calendars in each person's list)
+* `https://www.googleapis.com/auth/drive` (Account changes: class shared drives)
+
+Add only the ones for parts you switch on. Door access in UniFi Access needs no
+Google permission; it needs an address Insights can reach the console's API at
+(port 12445; a Cloudflare Tunnel from a machine on the school's network is the
+usual way) and an API token from UniFi Access (Settings → General → Advanced →
+API Token) that can view and edit users.
 
 JumpCloud (if your staff accounts start there, as they do at schools that
 use JumpCloud's Google Workspace integration): in JumpCloud, **Settings →

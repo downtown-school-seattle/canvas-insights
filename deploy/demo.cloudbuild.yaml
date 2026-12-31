@@ -1,0 +1,27 @@
+# The public demo (python3 scripts/setup.py demo): builds deploy/demo.Dockerfile and deploys it as its own Cloud
+# Run service, open to anyone, with no secrets and none of the school's settings. Best in a project of its own.
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]          # so deploy/demo.Dockerfile.dockerignore is the ignore file
+    args: ["build", "-f", "deploy/demo.Dockerfile", "-t", "${_IMAGE}:${BUILD_ID}", "."]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}:${BUILD_ID}"]
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "deploy", "${_SERVICE}", "--image", "${_IMAGE}:${BUILD_ID}", "--region", "${_REGION}",
+           "--allow-unauthenticated", "--min-instances", "0", "--max-instances", "1", "--memory", "1Gi",
+           "--set-env-vars", "DEMO_RESET_MINUTES=${_RESET}", "--quiet"]
+
+substitutions:
+  _REGION: us-west1
+  _SERVICE: insights-demo
+  _RESET: "120"
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/insights-demo/insights-demo
+
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
