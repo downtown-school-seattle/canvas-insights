@@ -8,6 +8,7 @@
     python3 scripts/setup.py blackbaud  enter or change Blackbaud's SKY API keys (optional)
     python3 scripts/setup.py docket     make the database for Docket, team tasks for staff (optional)
     python3 scripts/setup.py calendars  add the job that keeps everyone's classes in Google Calendar (optional)
+    python3 scripts/setup.py signin     add the job for the daily sign-in summary and alerts (optional)
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -406,6 +407,46 @@ Manage domain-wide delegation → the web app's entry).
 Then in Insights: Admin → Class calendars. Try it on one person, then switch it on.""")
 
 
+SIGNIN_JOB = "insights-signin"
+
+
+def signin() -> None:
+    """The sign-in job (insights/signin.py): the day's sign-in summary and alerts at a set time on weekdays, then a
+    second look in the evening. Runs as the web app (it reads Blackbaud's attendance)."""
+    project, region, _ = choose_project()
+    env = read_env()
+    tz = env.get("SETUP_TIMEZONE", "America/Los_Angeles")
+    app_sa, job_sa = accounts(project, region)
+    step("The sign-in job")
+    image = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
+                   "--format=value(spec.template.spec.containers[0].image)"]).stdout.strip()
+    source = ["--image", image] if image else ["--source", str(ROOT)]
+    secrets = _app_secrets(project, region)
+    when = ask("Time of the day's summary (24-hour, after sign-in closes)", env.get("SIGNIN_TIME", "09:30"), env="SIGNIN_TIME")
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", when or "")
+    if not m or int(m.group(1)) > 13 or int(m.group(2)) > 59:
+        sys.exit("Give the summary's time like 09:30 (before 2pm). Run  python3 scripts/setup.py signin  to try again.")
+    write_env({"SIGNIN_TIME": when})
+    gcloud("run", "jobs", "deploy", SIGNIN_JOB, *source, "--region", region, "--service-account", app_sa,
+           "--env-vars-file", str(ENV), *(["--set-secrets", ",".join(secrets)] if secrets else []),
+           "--command", "python", "--args=-m,insights.jobs,signin", "--max-retries", "0", "--task-timeout", "15m", project=project)
+    gcloud("run", "jobs", "add-iam-policy-binding", SIGNIN_JOB, "--region", region,
+           f"--member=serviceAccount:{job_sa}", "--role=roles/run.invoker", "--format=none", project=project)
+    uri = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/jobs/{SIGNIN_JOB}:run"
+    for name, cron in ((SIGNIN_JOB, f"{int(m.group(2))} {int(m.group(1))} * * 1-5"), (f"{SIGNIN_JOB}-evening", "30 18 * * 1-5")):
+        exists = quiet(["gcloud", "scheduler", "jobs", "describe", name, "--location", region, "--project", project]).returncode == 0
+        gcloud("scheduler", "jobs", "update" if exists else "create", "http", name, "--location", region,
+               "--schedule", cron, "--time-zone", tz, "--http-method", "POST", "--uri", uri,
+               "--oauth-service-account-email", job_sa, project=project)
+    say(f"""
+Done. On weekdays the job works out the day's sign-in at {when} ({tz}): the summary goes to the Slack channel
+set on Records → Sign-in, and the people named for sign-in hear about students not signing in regularly. At
+6:30pm it looks again, for late sign-ins.
+
+Then in Insights: Records → Sign-in → Setup. Paste the key and secret of a Sign In App API client (Sign In App:
+Manage → Integrations → API clients), choose the site and the student and staff groups, and switch it on.""")
+
+
 def blackbaud() -> None:
     """Enter (or change) the SKY application's ID and secret and the
     subscription key, then redeploy. Insights' Blackbaud → Setup page walks
@@ -776,7 +817,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo", "calendars"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo", "calendars", "signin"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -798,6 +839,8 @@ def main(argv: list[str] | None = None) -> None:
         demo()
     elif a.action == "calendars":
         calendars()
+    elif a.action == "signin":
+        signin()
     else:
         setup(only_canvas=a.action == "canvas")
 

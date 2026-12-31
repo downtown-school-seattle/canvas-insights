@@ -235,4 +235,17 @@ def test_calendars_adds_the_class_calendars_job_and_its_schedules(env):
 
 def test_cloudbuild_updates_the_accounts_and_calendars_jobs_when_there_are():
     text = (ROOT / "deploy/cloudbuild.yaml").read_text()
-    assert "for j in insights-accounts insights-calendars" in text
+    assert "for j in insights-accounts insights-calendars insights-signin" in text
+
+
+def test_signin_adds_the_sign_in_job_at_the_schools_time(env):
+    repo, e, tmp = env
+    run(repo, e)
+    (tmp / "log").write_text("")
+    out = run(repo, e, "signin", INSIGHTS_SIGNIN_TIME="09:45")
+    c = [" ".join(x) for x in calls(tmp)]
+    job = next(x for x in c if x.startswith("run jobs deploy insights-signin"))
+    assert "--args=-m,insights.jobs,signin" in job and "canvas-insights@hill-insights" in job
+    assert any(x.startswith("scheduler jobs create http insights-signin ") and "45 9 * * 1-5" in x for x in c)
+    assert any(x.startswith("scheduler jobs create http insights-signin-evening") and "30 18 * * 1-5" in x for x in c)
+    assert "API clients" in out

@@ -1,0 +1,28 @@
+/* Sign-in: today's figures over the year's line, by grade beside who's missing; a person's school days as a strip. */
+.si-page .u-notice { margin-bottom: 14px; }
+.si-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
+@media (max-width: 900px) { .si-split { grid-template-columns: 1fr; } }
+.si-trend { margin: 14px 0 0; }
+.si-trend svg { width: 100%; max-width: 720px; height: auto; display: block; }
+.si-grid { stroke: var(--rule); stroke-width: 1; }
+.si-axis { fill: var(--ink); opacity: .7; font-size: var(--fs-xs); }
+.si-line { fill: none; stroke: var(--brand, var(--ink)); stroke-width: 2; stroke-linejoin: round; }
+.si-dot { fill: var(--brand, var(--ink)); stroke: var(--paper); stroke-width: 2; }
+.si-group + .si-group { margin-top: 10px; }
+.si-group h3 { margin: 0 0 4px; font-weight: 600; }
+.si-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.si-notes { margin: 0; padding-left: 18px; }
+.si-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.si-checks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+.si-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.si-rule .u-number { width: 5.5em; }
+.si-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.si-day { border: 1px solid var(--rule); border-radius: var(--radius); padding: 6px 8px; font-size: var(--fs-sm); }
+.si-day-date { display: block; font-weight: 600; }
+.si-day.is-in { border-left: 4px solid var(--green); }
+.si-day.is-missing, .si-day.is-unmatched { border-left: 4px solid var(--red); }
+.si-day.is-absent { border-left: 4px dashed var(--rule-strong); opacity: .75; }
+
+.si-share { display: inline-flex; align-items: center; gap: 0.5rem; justify-content: flex-end; }
+.si-bar { display: inline-block; inline-size: 4rem; block-size: 0.375rem; border-radius: 999px; background: var(--ink-wash); overflow: hidden; }
+.si-bar > span { display: block; block-size: 100%; border-radius: 999px; background: var(--ink-strong); }

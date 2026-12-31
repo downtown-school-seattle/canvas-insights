@@ -789,6 +789,20 @@ the school's access policies for each person; turned off after the grace
 days; reached through an address such as a Cloudflare Tunnel), which
 replaces the door-access list.
 
+**Sign-in** (Records, for admins and the people they name) compares
+Blackbaud and Sign In App each school day: the students enrolled and not
+absent in Blackbaud (excuse types an admin picks, or words with exclusions
+checked first), against those who signed in at the school's site, by grade,
+and the staff group against its sign-ins. Students are matched by an admin's
+own match, then email, then a name only one Sign In App entry has, never a
+guess between two. Each day is kept per person for the school year, giving
+each person's history and a trend line. Students count as not regularly
+signing in by the school's rules: days missed in a row, or below a share of
+recent days, with absent days not counting. The `insights-signin` job posts
+the grade-by-grade summary to a Slack channel at a set time, and tells the
+people named for Sign-in once per stretch about a student who starts not
+signing in regularly. It looks again in the evening.
+
 **Class calendars** (Admin, for admins and the people they name) keeps every
 teacher's and student's classes, activities and advisory from Blackbaud in
 their own Google Calendar, colour-coded (rules by block, title or course code

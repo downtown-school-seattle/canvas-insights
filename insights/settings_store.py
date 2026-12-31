@@ -75,11 +75,12 @@ PEOPLE_LISTS = {"advisors": "Advisors",
                 "admits": "New students from Ravenna (Blackbaud import files for admitted students)",
                 "advisory": "Advisory planning (next year's advisor pairings)",
                 "signatures": "Email signatures (templates, campaigns and images)",
-                "class_calendars": "Class calendars (everyone's classes in Google Calendar)"}
+                "class_calendars": "Class calendars (everyone's classes in Google Calendar)",
+                "signin": "Sign-in (who is and isn't signing in; told about students not signing in regularly)"}
 # Which Settings area each people list is shown and logged with.
 LIST_AREA = {"advisors": "planner", "absence_viewers": "requests", "booking_viewers": "requests",
              "change_processors": "requests", "transitions": "admins", "canvas_tools": "admins",
-             "attendance": "admins", "admits": "admins", "advisory": "admins", "signatures": "admins", "class_calendars": "admins"}
+             "attendance": "admins", "admits": "admins", "advisory": "admins", "signatures": "admins", "class_calendars": "admins", "signin": "admins"}
 
 _lock = threading.Lock()
 

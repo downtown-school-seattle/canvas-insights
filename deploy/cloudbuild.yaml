@@ -27,10 +27,10 @@ steps:
     entrypoint: bash
     args: ["-c", "if gcloud run jobs describe ${_NOTICES} --region ${_REGION} > /dev/null 2>&1; then gcloud run jobs update ${_NOTICES} --image ${_IMAGE}:${COMMIT_SHA} --region ${_REGION} --quiet; else echo 'No ${_NOTICES} job (python3 scripts/setup.py notices adds it); skipped.'; fi"]
   - id: more-jobs
-    # The accounts and class calendars jobs, where a school has them, run the same code as the app.
+    # The accounts, class calendars and sign-in jobs, where a school has them, run the same code as the app.
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: bash
-    args: ["-c", "for j in insights-accounts insights-calendars; do if gcloud run jobs describe $$j --region ${_REGION} > /dev/null 2>&1; then gcloud run jobs update $$j --image ${_IMAGE}:${COMMIT_SHA} --region ${_REGION} --quiet; else echo \"No $$j job; skipped.\"; fi; done"]
+    args: ["-c", "for j in insights-accounts insights-calendars insights-signin; do if gcloud run jobs describe $$j --region ${_REGION} > /dev/null 2>&1; then gcloud run jobs update $$j --image ${_IMAGE}:${COMMIT_SHA} --region ${_REGION} --quiet; else echo \"No $$j job; skipped.\"; fi; done"]
 
 substitutions:
   _REGION: us-west1
