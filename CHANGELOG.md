@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **The rest of an account manager in Account changes** (in place of Patronum): signatures from the school's
+  template, school calendars in people's lists, a shared drive for each class in Blackbaud, leavers' Drive files
+  handed on after the grace days, and door access kept in step in UniFi Access through its API (replacing the
+  door-access list). Each is switched on in Setup, planned with the accounts, made by a person or left to the
+  accounts job, and checked by the setup check. *(Hudson)*
 - **New school year** (Admin menu): August's work as one guided run in the order it depends on (Canvas terms →
   courses, sections and class lists → content → advisories → accounts → dates and course setup), each step with
   where it stands, a preview and a yes, using the same calls as its own page. *(Hudson)*

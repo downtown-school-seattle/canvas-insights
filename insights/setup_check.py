@@ -242,7 +242,7 @@ def _optional() -> list[dict]:
     out.append(_accounts_line())
     out.append(_docket_line())
     out.append(_public_line())
-    for line in (_jumpcloud_line(), _ravenna_line()):
+    for line in (_jumpcloud_line(), _ravenna_line(), _unifi_line(), _workspace_line()):
         if line:
             out.append(line)
     return out
@@ -394,6 +394,63 @@ def _jumpcloud_line() -> dict | None:
                      "staff get their Google account from JumpCloud.")
     return _line("jumpcloud", "JumpCloud", "ok", f"The key works ({n} people in JumpCloud). New staff start there and JumpCloud "
                  "makes and suspends their Google accounts.")
+
+
+def _unifi_line() -> dict | None:
+    """UniFi Access, once Account changes keeps door access in step: the address and token answer."""
+    try:
+        from . import lifecycle
+        from .directory import DirectoryError, UniFi, unifi_key
+
+        cfg = lifecycle.config()
+    except Exception:  # noqa: BLE001 - never takes the check down
+        return None
+    if not cfg.get("unifi_on"):
+        return None
+    if not cfg.get("unifi_url") or not unifi_key():
+        return _line("unifi", "UniFi Access", "fail", "Door access is on, but its address or API token is missing.",
+                     "On Account changes → Setup: UniFi Access's address (a Cloudflare Tunnel to the console's port 12445, say) "
+                     "and an API token (UniFi Access → Settings → General → Advanced → API Token) that can view and edit users.")
+    try:
+        n = len(UniFi(cfg["unifi_url"]).users())
+    except DirectoryError as e:
+        return _line("unifi", "UniFi Access", "fail", e.message, "Check the address and token on Account changes → Setup.")
+    except Exception as e:  # noqa: BLE001
+        return _line("unifi", "UniFi Access", "fail", f"Couldn't reach UniFi Access at {cfg['unifi_url']} ({type(e).__name__}).",
+                     "Insights runs outside the school's network: the console's API needs an address it can reach, like a Cloudflare Tunnel.")
+    return _line("unifi", "UniFi Access", "ok", f"Reached ({n} door access users). People who join get one; leavers' are turned off.")
+
+
+def _workspace_line() -> dict | None:
+    """Signatures, calendars and class drives: each one's Google permission, tried with the Workspace admin."""
+    try:
+        from . import lifecycle
+        from .directory import SCOPES
+
+        cfg = lifecycle.config()
+    except Exception:  # noqa: BLE001
+        return None
+    wanted = [(k, label) for k, label, on in (
+        ("gmail", "signatures", cfg.get("signatures_on")),
+        ("calendar", "school calendars", cfg.get("staff_calendars") or cfg.get("student_calendars")),
+        ("drive", "class shared drives", cfg.get("drives_on")),
+        ("transfer", "leavers' Drive handover", cfg.get("handover_to"))) if on]
+    if not wanted or not cfg.get("google_on") or not cfg.get("google_admin"):
+        return None
+    from .google import GoogleAuth
+
+    missing = []
+    for k, label in wanted:
+        try:
+            GoogleAuth(current_app.extensions["http"]).delegated_token(cfg["google_admin"], SCOPES[k])
+        except Exception:  # noqa: BLE001 - a refusal names the scope below
+            missing.append((label, SCOPES[k]))
+    if missing:
+        return _line("workspace", "Signatures, calendars and drives", "fail",
+                     "Google refused: " + ", ".join(label for label, _ in missing) + ".",
+                     "In the Google Admin console, add to Insights' domain-wide delegation: " + ", ".join(s for _, s in missing))
+    return _line("workspace", "Signatures, calendars and drives", "ok",
+                 "Google allows " + ", ".join(label for _, label in wanted) + ".")
 
 
 def _ravenna_line() -> dict | None:

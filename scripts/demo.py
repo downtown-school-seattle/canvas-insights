@@ -803,7 +803,9 @@ def _lifecycle_seed():
     st.put(*lifecycle.CONFIG, {**lifecycle.DEFAULTS, "google_on": True, "google_admin": "it@example.org", "domain": "example.org",
                                "student_groups": ["students@example.org"], "class_groups": "class-of-{year}@example.org",
                                "staff_groups": ["staff@example.org"], "never": ["office@example.org", "forms@example.org"],
-                               "automatic": {**lifecycle.DEFAULTS["automatic"], "google_groups": True}})
+                               "automatic": {**lifecycle.DEFAULTS["automatic"], "google_groups": True, "google_signatures": True},
+                               "signatures_on": True, "signature_staff": "{name}\n{title}, {school}\n{phone}",
+                               "staff_calendars": ["events@example.org"], "drives_on": True, "handover_to": "archive@example.org"})
     q = {"name": "Quinn Newcomer", "first": "Quinn", "last": "Newcomer", "kind": "student", "bb_id": "5101", "year": "2030",
          "email": "quinn.newcomer30@example.org"}
     r = {"name": "Robin Visiting", "first": "Robin", "last": "Visiting", "kind": "staff", "bb_id": "6101", "year": "", "email": "robin.visiting@example.org"}
@@ -830,7 +832,15 @@ def _lifecycle_seed():
                act(a, "google", "group_remove", "students@example.org", auto="google_groups", why="Left: no longer in the school's groups."),
                act(s, "google", "suspend", "", due=soon, auto="google_suspend", why="Their end date."),
                act(q, "door", "arrive", why="New in the school's records."), act(q, "signin", "arrive", why="New in the school's records."),
-               act(a, "door", "leave", why="Not in the school's records since June 20."), act(a, "signin", "leave", why="Not in the school's records since June 20.")]
+               act(a, "door", "leave", why="Not in the school's records since June 20."), act(a, "signin", "leave", why="Not in the school's records since June 20."),
+               act(r, "gmail", "signature", "from the school's template", auto="google_signatures", why="Their signature isn't the school's template.",
+                   html="Robin Visiting<br>Visiting teacher, Demo School", fp="sig1"),
+               act(r, "calendar", "calendar_add", "events@example.org", auto="google_calendars", why="The school adds this calendar to everyone's list."),
+               lifecycle._act("drive", "drive_create", {"name": "Algebra 1 ALG1-2 2026-27", "kind": "class", "key": "601"},
+                              target="Algebra 1 ALG1-2 2026-27", auto="google_drives", lead="601", year="2026-27",
+                              why="1 teacher and 18 students in Blackbaud; no shared drive yet.",
+                              members=[["tara@example.org", "organizer"]]),
+               act(s, "google", "transfer", "archive@example.org", due=soon, auto="google_transfer", why="Left: their Drive files go to archive@example.org.")]
     actions[8]["done"] = {"at": (now - timedelta(hours=9)).isoformat(timespec="seconds"), "by": "Accounts job", "auto": True}
     st.put(*lifecycle.PLAN, {"at": (now - timedelta(minutes=20)).isoformat(timespec="seconds"), "by": "Avery Admin", "people": 132,
                              "incoming": 1, "google": 168, "jumpcloud": None, "actions": actions, "notes": [], "halted": "",

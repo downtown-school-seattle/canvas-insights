@@ -150,3 +150,87 @@ class FakeRavenna(requests.adapters.BaseAdapter):
 
     def close(self):
         pass
+
+
+WORKSPACE_HOSTS = ("https://gmail.googleapis.com", "https://www.googleapis.com")
+
+
+class FakeWorkspace(requests.adapters.BaseAdapter):
+    """Gmail signatures, shared drives and calendar lists: the calls Account changes' extras make."""
+
+    def __init__(self):
+        super().__init__()
+        self.signatures: dict[str, str] = {}
+        self.drives: dict[str, dict] = {}            # id -> {"name", "members": {email: role}}
+        self.calendars: dict[str, set[str]] = {}
+        self.calls: list[tuple[str, str, dict]] = []
+
+    def send(self, request, **kwargs):
+        url = urlparse(request.url)
+        path = unquote(url.path)
+        q = parse_qs(url.query)
+        body = json.loads(request.body) if request.body else {}
+        self.calls.append((request.method, path, body))
+        m = re.fullmatch(r"/gmail/v1/users/([^/]+)/settings/sendAs/([^/]+)", path)
+        if m and request.method == "PATCH":
+            self.signatures[m.group(1)] = body["signature"]
+            return _resp(request, 200, {"sendAsEmail": m.group(2), "signature": body["signature"]})
+        if path == "/drive/v3/drives" and request.method == "POST":
+            rid = q["requestId"][0]
+            did = next((k for k, v in self.drives.items() if v["request"] == rid), None)
+            if not did:
+                did = f"drive{len(self.drives) + 1}"
+                self.drives[did] = {"name": body["name"], "members": {}, "request": rid}
+            return _resp(request, 200, {"id": did, "name": body["name"]})
+        m = re.fullmatch(r"/drive/v3/files/([^/]+)/permissions", path)
+        if m and m.group(1) in self.drives:
+            d = self.drives[m.group(1)]
+            if request.method == "POST":
+                d["members"][body["emailAddress"]] = body["role"]
+                return _resp(request, 200, {"id": "p", "role": body["role"]})
+            return _resp(request, 200, {"permissions": [{"emailAddress": e, "role": r, "type": "user"} for e, r in d["members"].items()]})
+        if path == "/calendar/v3/users/me/calendarList" and request.method == "POST":
+            who = request.headers.get("Authorization", "").split("-")[1]
+            self.calendars.setdefault(who, set()).add(body["id"])
+            return _resp(request, 200, {"id": body["id"]})
+        return _resp(request, 404, {"error": {"message": f"fake: no {request.method} {path}"}})
+
+    def close(self):
+        pass
+
+
+UNIFI = "https://doors.school.test"
+
+
+class FakeUniFi(requests.adapters.BaseAdapter):
+    def __init__(self, users=None):
+        super().__init__()
+        self.users = {f"u{i}": {"id": f"u{i}", "user_email": u["email"], "status": u.get("status", "ACTIVE"), "policies": []}
+                      for i, u in enumerate(users or [])}
+        self.calls: list[tuple[str, str, dict, str]] = []
+
+    def send(self, request, **kwargs):
+        url = urlparse(request.url)
+        path = unquote(url.path)
+        body = json.loads(request.body) if request.body else {}
+        self.calls.append((request.method, path, body, request.headers.get("Authorization", "")))
+        ok = lambda data: _resp(request, 200, {"code": "SUCCESS", "msg": "success", "data": data})  # noqa: E731
+        if path == "/api/v1/developer/users" and request.method == "GET":
+            return ok(list(self.users.values()))
+        if path == "/api/v1/developer/users" and request.method == "POST":
+            uid = f"u{len(self.users)}"
+            self.users[uid] = {"id": uid, "user_email": body["user_email"], "status": "ACTIVE", "policies": [],
+                               "first_name": body["first_name"], "employee_number": body.get("employee_number", "")}
+            return ok({"id": uid, "user_email": body["user_email"]})
+        m = re.fullmatch(r"/api/v1/developer/users/([^/]+)/access_policies", path)
+        if m and request.method == "PUT":
+            self.users[m.group(1)]["policies"] = body["access_policy_ids"]
+            return ok(None)
+        m = re.fullmatch(r"/api/v1/developer/users/([^/]+)", path)
+        if m and request.method == "PUT":
+            self.users[m.group(1)]["status"] = body["status"]
+            return ok(None)
+        return _resp(request, 404, {"code": "CODE_NOT_FOUND", "msg": f"fake: no {request.method} {path}"})
+
+    def close(self):
+        pass

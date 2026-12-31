@@ -41,6 +41,28 @@ admin opens the LTI developer key and saves it again.
      until Blackbaud makes them students. Reading admissions needs an
      admissions role on Insights' Blackbaud account; the check says so if it
      can't.
+   - **The rest of an account manager** (in place of Patronum or similar),
+     each switched on in Setup and listed with the other changes:
+     - **Signatures:** a template for staff (and one for students, if you
+       want), one line each, with {name}, {title}, {school}, {phone} and the
+       like. Title, department and phone come from Google's directory; a line
+       whose details are all empty is left out. A signature is set only when
+       it differs from the template's.
+     - **School calendars:** calendar IDs added to every staff member's (or
+       student's) calendar list.
+     - **Class shared drives:** one for each class in Blackbaud this year,
+       named from a pattern, with its teachers managing it and its students
+       in the role you choose. Members are added, never taken off.
+     - **Leavers' Drive files:** after their grace days, a leaver's Drive
+       files go to the account you name (an archive account, say).
+     - **Door access in UniFi Access:** each person (staff, students, or
+       both) gets a door access user with the access policies you name;
+       leavers' are turned off after the grace days, and turned on again if
+       they return. Insights runs outside the school, so UniFi Access needs an
+       address it can reach: a Cloudflare Tunnel to the console's port 12445.
+       With this on, the door-access list isn't needed.
+     **Setting up Google** lists the extra delegation permissions these need,
+     and the setup check says if Google refuses one.
 2. Choose **Check now**. The first check only notes who's in the school's
    records; from then on, people who join or leave show up.
 3. **Changes** lists what each account needs: **Ready**, **Waiting** (a

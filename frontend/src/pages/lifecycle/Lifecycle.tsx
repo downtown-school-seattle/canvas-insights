@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
-import { Button, ButtonLink, Check, Empty, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Switch, Tag, TextInput, plural } from "../../ui/basics";
+import { Button, ButtonLink, Check, Empty, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Switch, Tag, TextArea, TextInput, plural } from "../../ui/basics";
 import { Segmented } from "../../ui/pick";
 import { FieldGroup, Full } from "../../ui/fieldgroup";
 import { Review, Steps, useStep } from "../../ui/steps";
@@ -194,14 +194,17 @@ function People({ d, onDone }: { d: any; onDone: (o: any) => void }) {
 function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
   const c = d.config;
   const [f, setF] = useState<any>(() => ({ ...c, student_groups: (c.student_groups || []).join(", "), staff_groups: (c.staff_groups || []).join(", "),
-    managed_units: (c.managed_units || []).join(", "), never: (c.never || []).join(", "), jumpcloud_groups: (c.jumpcloud_groups || []).join(", "), jumpcloud_key: "" }));
+    managed_units: (c.managed_units || []).join(", "), never: (c.never || []).join(", "), jumpcloud_groups: (c.jumpcloud_groups || []).join(", "), jumpcloud_key: "",
+    staff_calendars: (c.staff_calendars || []).join(", "), student_calendars: (c.student_calendars || []).join(", "),
+    unifi_staff_policies: (c.unifi_staff_policies || []).join(", "), unifi_student_policies: (c.unifi_student_policies || []).join(", "), unifi_key: "" }));
   const [busy, setBusy] = useState(false);
   const up = (k: string) => (v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const save = async () => {
     setBusy(true);
     const body: any = { ...f, managed_units: f.managed_units.split(",").map((s: string) => s.trim()).filter(Boolean) };
     if (!body.jumpcloud_key) delete body.jumpcloud_key;
-    try { onSaved(await api<any>("/api/lifecycle", body)); setF((x: any) => ({ ...x, jumpcloud_key: "" })); toast("Saved."); }
+    if (!body.unifi_key) delete body.unifi_key;
+    try { onSaved(await api<any>("/api/lifecycle", body)); setF((x: any) => ({ ...x, jumpcloud_key: "", unifi_key: "" })); toast("Saved."); }
     catch (e) { toast((e as Error).message, { kind: "error" }); }
     finally { setBusy(false); }
   };
@@ -251,6 +254,42 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
           hint="A service account's key (JumpCloud: Settings → Service Accounts), with a role that can create and suspend users. Not a person's own key.">{(id) => <TextInput id={id} type="password" value={f.jumpcloud_key} onChange={up("jumpcloud_key")} autoComplete="off" />}</Labelled>
         {text("jumpcloud_groups", "JumpCloud groups for new staff (IDs)", "Include the group that's bound to your Google Workspace directory: that's how JumpCloud makes their Google account.")}
         {f.jumpcloud_on ? <Full><p className="u-small u-muted">Staff who leave are suspended in JumpCloud, which suspends their Google account too, so Insights doesn't suspend staff in Google itself. Their Google groups still follow the rules here.</p></Full> : null}
+      </FieldGroup>
+      <FieldGroup title="Signatures">
+        <Full><Switch checked={!!f.signatures_on} onChange={up("signatures_on")} label="Set everyone's Gmail signature from a template" /></Full>
+        <Labelled label="Staff's signature" hint={`One line each. ${d.placeholders.map((p: string) => `{${p}}`).join(" ")}. Title, department and phone come from Google's directory; a line whose details are all empty is left out.`}>{(id) =>
+          <TextArea id={id} rows={4} value={f.signature_staff || ""} onChange={up("signature_staff")} spellCheck={false} />}</Labelled>
+        <Labelled label="Students' signature" hint="Empty: students' signatures are left alone.">{(id) =>
+          <TextArea id={id} rows={4} value={f.signature_students || ""} onChange={up("signature_students")} spellCheck={false} />}</Labelled>
+      </FieldGroup>
+      <FieldGroup title="School calendars">
+        {text("staff_calendars", "Added to every staff member's calendar list", "Calendar IDs (Google Calendar → the calendar's settings → Integrate calendar), separated by commas.", "events@yourschool.org")}
+        {text("student_calendars", "Added to every student's calendar list", undefined, "schedule@yourschool.org")}
+      </FieldGroup>
+      <FieldGroup title="Class shared drives">
+        <Full><Switch checked={!!f.drives_on} onChange={up("drives_on")} label="A shared drive for each class in Blackbaud this year" /></Full>
+        {text("drive_name", "Drive name", "{course} {code} {identifier} {year} {teacher}", "{course} {identifier} {year}")}
+        <Labelled label="Students can" hint="Teachers manage their class's drive. Members are added here, never taken off.">{(id) =>
+          <Select id={id} value={f.drive_student_role || "writer"} onChange={up("drive_student_role")} options={Object.entries(d.drive_roles) as [string, string][]} />}</Labelled>
+      </FieldGroup>
+      <FieldGroup title="Leavers' Drive files">
+        {text("handover_to", "Hand leavers' Drive files to", "After their grace days, a leaver's Drive files go to this account (an archive account, say). Empty: not handed on here (Data retention can do it later).", "archive@yourschool.org")}
+        <Full className="lc-checks">
+          {(["staff", "student"] as const).map((k) => <Check key={k} checked={(f.handover_kinds || []).includes(k)}
+            onChange={(v) => setF((x: any) => ({ ...x, handover_kinds: v ? [...(x.handover_kinds || []), k] : (x.handover_kinds || []).filter((y: string) => y !== k) }))}>{k === "staff" ? "Staff" : "Students"}</Check>)}
+        </Full>
+      </FieldGroup>
+      <FieldGroup title="Door access in UniFi Access">
+        <Full><Switch checked={!!f.unifi_on} onChange={up("unifi_on")} label="Keep UniFi Access's users in step (instead of the door-access list)" /></Full>
+        {text("unifi_url", "UniFi Access's address", "Where Insights reaches the console's API (port 12445), from outside the school: a Cloudflare Tunnel to it, say.", "https://doors.yourschool.org")}
+        <Labelled label={`UniFi Access API token${d.unifi_key ? " (saved; paste to replace)" : ""}`} hint="UniFi Access → Settings → General → Advanced → API Token, with permission to view and edit users.">{(id) =>
+          <TextInput id={id} type="password" value={f.unifi_key} onChange={up("unifi_key")} autoComplete="off" />}</Labelled>
+        {text("unifi_staff_policies", "Staff's access policies (IDs)", "Given to each new staff member's door access user.")}
+        {text("unifi_student_policies", "Students' access policies (IDs)")}
+        <Full className="lc-checks">
+          {(["staff", "student"] as const).map((k) => <Check key={k} checked={(f.unifi_kinds || []).includes(k)}
+            onChange={(v) => setF((x: any) => ({ ...x, unifi_kinds: v ? [...(x.unifi_kinds || []), k] : (x.unifi_kinds || []).filter((y: string) => y !== k) }))}>{k === "staff" ? "Staff get door access" : "Students get door access"}</Check>)}
+        </Full>
       </FieldGroup>
       <FieldGroup title="Done automatically by the accounts job">
         {Object.entries(d.auto).map(([k, label]) => <Check key={k} checked={!!f.automatic?.[k]} onChange={(v) => setF((x: any) => ({ ...x, automatic: { ...x.automatic, [k]: v } }))}>{label as string}</Check>)}
