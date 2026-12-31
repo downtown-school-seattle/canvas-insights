@@ -168,7 +168,7 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
             onChange={(v: string) => up("host_id")(v === "custom" ? (d.config.host_id || "{student_id}") : v)}
             options={[["{generated}", "Generated (292103)"], ["{student_id}", "Ravenna's student ID"], ["{applicant_id}", "Ravenna's applicant ID"],
               ...(["{generated}", "{student_id}", "{applicant_id}"].includes(d.config.host_id) ? [] : [["custom", d.config.host_id] as [string, string]])]} />}</Labelled>
-        {text("parent_host_id", "Parent's Blackbaud ID", "{host_id} (the student's) and {n} (1, 2...).")}
+        {text("parent_host_id", "Parent's Blackbaud ID", "{host_id} (the student's) and {n} (1, 2...): 292103's parents are 2921031 and 2921032.")}
       </FieldGroup>
       <FieldGroup title="Enrollment">
         {text("level", "Level")}
