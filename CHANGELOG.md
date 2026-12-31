@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Blackbaud IDs generated for new students.** New students from Ravenna → Setup → Student's Blackbaud ID →
+  Generated: class year, the year of school they start in, then the next number from 101 (292103), given at the
+  check, used as host ID and student ID, and kept for good. Parents follow with 1, 2... New Google accounts carry
+  the student's ID as their Employee ID. *(Hudson)*
 - **Spouses in the Ravenna import files.** New students from Ravenna adds a Spouses file (two parents in one
   household), after Relationships and in its columns, so the same Blackbaud import template works. Candidates are
   now found in Blackbaud by their host ID (they were only matched by name), including in July and August, when

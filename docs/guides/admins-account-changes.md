@@ -35,7 +35,8 @@ admin opens the LTI developer key and saves it again.
      Blackbaud (as candidates, by their Blackbaud ID); or, without Ravenna,
      candidates with **Blackbaud's status for enrolled**. A family's email in
      Blackbaud is never used as theirs: they get one from the email pattern.
-     Anyone who stops counting (withdrawn in Ravenna, say) is treated like
+     A new Google account carries the student's Blackbaud ID as its Employee
+     ID. Anyone who stops counting (withdrawn in Ravenna, say) is treated like
      anyone who leaves, after the grace days. Leave the date empty to wait
      until Blackbaud makes them students. Reading admissions needs an
      admissions role on Insights' Blackbaud account; the check says so if it
@@ -65,6 +66,16 @@ admin opens the LTI developer key and saves it again.
 1. An Insights admin pastes a Ravenna API key in **Setup** (Ravenna → Setup →
    API tokens), and checks the ID pattern, the year they enroll for and the
    other words Blackbaud's columns need.
+   - **Student's Blackbaud ID → Generated (292103):** each new student gets
+     an ID at the check: the class year's last two digits, the year of school
+     they start in (9th grade is 1, 10th is 2...), then the next number from
+     101 after the highest Blackbaud already has for those three digits
+     (alphabetically by last name within one check). 292103 is the class of
+     2029, started as a sophomore, third. It goes in both the host ID and the
+     student ID, and Insights keeps it: it never changes. Parents follow it
+     with 1, 2... (2921031). A student with no grade in Ravenna gets no ID
+     and stays out of the files until they have one. Students imported
+     before, under Ravenna's student ID, keep that.
 2. **Check now** lists the students Ravenna says are enrolling: **Not in
    Blackbaud yet**, **In Blackbaud**, **Same name in Blackbaud, other ID**
    (look before importing) and **Was coming, isn't now**.

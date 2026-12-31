@@ -65,7 +65,7 @@ export default function Admits() {
             columns={[
               { key: "name", label: "Student", rowHeader: true, sort: (r: any) => r.name, render: (r: any) => <Hl>{r.name}</Hl> },
               { key: "grade", label: "Grade", sort: (r: any) => r.grade, render: (r: any) => r.grade },
-              { key: "host_id", label: "Blackbaud ID", sort: (r: any) => r.host_id, render: (r: any) => <span className="u-small">{r.host_id}{r.blackbaud ? ` (Blackbaud has ${r.blackbaud})` : ""}</span> },
+              { key: "host_id", label: "Blackbaud ID", sort: (r: any) => r.host_id, render: (r: any) => <span className="u-small">{r.host_id || (r.status === "new" ? "No ID yet (needs their grade)" : "")}{r.blackbaud ? ` (Blackbaud has ${r.blackbaud})` : ""}</span> },
               { key: "status", label: "", srLabel: "Found", sort: (r: any) => r.status, render: (r: any) => <Tag tone={TONE[r.status]}>{d.status[r.status]}</Tag> },
             ]} />
         </Sheet> : last ? <Empty title="No one enrolling yet">Ravenna lists no students who are enrolling.</Empty> : null}
@@ -163,8 +163,12 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
         {text("current_year", "This school year (for sending schools)")}
       </FieldGroup>
       <FieldGroup title="Blackbaud IDs">
-        {text("host_id", "Student's Blackbaud ID", "{student_id} (Ravenna's student ID) or {applicant_id}.")}
-        {text("parent_host_id", "Parent's Blackbaud ID", "{host_id} (the student's) and {n} (1, 2...).")}
+        <Labelled label="Student's Blackbaud ID" hint={f.host_id === "{generated}" ? "Class year, the year of school they start in (9th is 1), then the next number from 101: 292103. The same value is their host ID and student ID, and stays theirs." : "{student_id} (Ravenna's student ID) or {applicant_id}."}>{(id) =>
+          <Select id={id} value={["{generated}", "{student_id}", "{applicant_id}"].includes(f.host_id) ? f.host_id : "custom"}
+            onChange={(v: string) => up("host_id")(v === "custom" ? (d.config.host_id || "{student_id}") : v)}
+            options={[["{generated}", "Generated (292103)"], ["{student_id}", "Ravenna's student ID"], ["{applicant_id}", "Ravenna's applicant ID"],
+              ...(["{generated}", "{student_id}", "{applicant_id}"].includes(d.config.host_id) ? [] : [["custom", d.config.host_id] as [string, string]])]} />}</Labelled>
+        {text("parent_host_id", "Parent's Blackbaud ID", "{host_id} (the student's) and {n} (1, 2...): 292103's parents are 2921031 and 2921032.")}
       </FieldGroup>
       <FieldGroup title="Enrollment">
         {text("level", "Level")}

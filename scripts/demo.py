@@ -845,13 +845,16 @@ def _admits_seed():
 
     st = app.extensions["request_store"]
     now = datetime.now(timezone.utc)
-    st.put(*admits.CONFIG, {**admits.config(), "checklist": "Enrollment Checklist 27-28"})
+    st.put(*admits.CONFIG, {**admits.config(), "checklist": "Enrollment Checklist 27-28", "host_id": admits.GENERATED})
     st.put(*admits.KEY_DOC, {"sealed": admits._box().seal({"key": "demo"}), "by": "Avery Admin", "at": now.isoformat(timespec="seconds")})
-    rows = [{"ravenna_id": "101", "name": "Maya Okafor", "grade_n": 9, "grade": "9th", "host_id": "910001", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
-            {"ravenna_id": "102", "name": "Theo Lindqvist", "grade_n": 9, "grade": "9th", "host_id": "910101", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
-            {"ravenna_id": "103", "name": "Priya Raman", "grade_n": 10, "grade": "10th", "host_id": "910201", "status": "check", "blackbaud": "P-883", "decided": "2027-02-19"},
-            {"ravenna_id": "104", "name": "Jonah Ellis", "grade_n": 9, "grade": "9th", "host_id": "910301", "status": "in_blackbaud", "blackbaud": "", "bb_id": "5201", "decided": "2027-02-19"},
-            {"ravenna_id": "105", "name": "Wren Castillo", "grade_n": 11, "grade": "11th", "host_id": "910401", "status": "withdrew", "blackbaud": "", "decided": "2027-02-19"}]
+    rows = [{"ravenna_id": "101", "name": "Maya Okafor", "grade_n": 9, "grade": "9th", "host_id": "311103", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "102", "name": "Theo Lindqvist", "grade_n": 9, "grade": "9th", "host_id": "311102", "status": "new", "blackbaud": "", "decided": "2027-02-19"},
+            {"ravenna_id": "103", "name": "Priya Raman", "grade_n": 10, "grade": "10th", "host_id": "", "status": "check", "blackbaud": "P-883", "decided": "2027-02-19"},
+            {"ravenna_id": "104", "name": "Jonah Ellis", "grade_n": 9, "grade": "9th", "host_id": "311101", "status": "in_blackbaud", "blackbaud": "", "bb_id": "5201", "decided": "2027-02-19"},
+            {"ravenna_id": "105", "name": "Wren Castillo", "grade_n": 11, "grade": "11th", "host_id": "293101", "status": "withdrew", "blackbaud": "", "decided": "2027-02-19"}]
+    for r in rows:
+        if r["host_id"]:
+            st.put(admits.IDS, r["ravenna_id"], {"bb": r["host_id"], "at": now.isoformat(timespec="seconds"), "by": "Accounts job"})
     st.put(*admits.LAST, {"at": (now - timedelta(hours=1)).isoformat(timespec="seconds"), "by": "Accounts job", "rows": rows,
                           "counts": {k: sum(1 for r in rows if r["status"] == k) for k in admits.STATUS}, "fresh": [], "newly_withdrawn": []})
     # Joining checklists already started for two of them; Wren has since withdrawn in Ravenna.

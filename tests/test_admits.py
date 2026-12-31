@@ -239,3 +239,34 @@ def test_candidates_are_found_by_their_host_id_and_count_as_coming(bbapp, fake, 
     assert ana["status"] == "in_blackbaud" and ana["bb_id"] == "5003"
     with bbapp.test_request_context():
         assert admits.coming_in_blackbaud() == {"5001", "5003"}       # Cy (a student) and Ana (a candidate)
+
+
+def test_generated_ids_follow_the_class_year_start_year_and_number(bbapp, fake, admin):  # noqa: F811
+    with bbapp.test_request_context():
+        cfg = {**admits.config(), "enter_year": "2027 - 2028"}
+        assert admits.id_prefix(cfg, 9) == "311" and admits.id_prefix(cfg, 10) == "302" and admits.id_prefix(cfg, 12) == "284"
+        assert admits.id_prefix(cfg, 8) == "" and admits.id_prefix(cfg, "") == ""
+    applicants = [dict(a) for a in APPLICANTS] + [
+        {"id": 105, "student_id": 1, "name_first": "Abe", "name_last": "Zane", "apply_grade": "10", "is_matriculating": 1},
+        {"id": 106, "student_id": 2, "name_first": "Bo", "name_last": "Adams", "apply_grade": "10", "is_matriculating": 1},
+        {"id": 107, "student_id": 3, "name_first": "Cal", "name_last": "Noone", "is_matriculating": 1}]
+    ravenna(bbapp, applicants)
+    setup(bbapp, admin)
+    # Blackbaud already has 302101 (another sophomore starter), so the next ones go on from there.
+    bbapp.extensions["sky"].students.append({"id": 5009, "first_name": "Old", "last_name": "Hand", "email": "", "host_id": "302101"})
+    assert admin.post("/api/admits", {"host_id": "{generated}", "enter_year": "2027 - 2028"}).status_code == 200
+    rows = {r["name"]: r for r in admin.post("/api/admits", {"check": True}).get_json()["last"]["rows"]}
+    assert rows["Ana Aspen"]["host_id"] == "311101"                           # class of 2031, started in 9th, first
+    assert rows["Bo Adams"]["host_id"] == "302102" and rows["Abe Zane"]["host_id"] == "302103"   # A before Z
+    assert rows["Cy Cedar"]["host_id"] == "290001" and rows["Cy Cedar"]["status"] == "in_blackbaud"  # imported before: keeps it
+    assert rows["Cal Noone"]["host_id"] == ""                                  # no grade, no ID
+    # Kept for good: a second check gives no one a new number.
+    again = {r["name"]: r["host_id"] for r in admin.post("/api/admits", {"check": True}).get_json()["last"]["rows"]}
+    assert again["Ana Aspen"] == "311101" and again["Abe Zane"] == "302103"
+    # The files use them for host and student ID alike, parents follow with 1, 2..., and Cal stays out.
+    z = zipfile.ZipFile(io.BytesIO(admin.get("/api/admits/files/all").data))
+    files = {n.split("-", 1)[1][:-4]: list(csv.reader(io.StringIO(z.read(n).decode()))) for n in z.namelist()}
+    assert files["candidates"][1][:2] == ["311101", "311101"]
+    assert [r[0] for r in files["parents"][1:]] == ["3111011", "3111012"]
+    assert "Noone" not in str(files)
+    assert admin.post("/api/admits", {"host_id": "nothing"}).status_code == 400
