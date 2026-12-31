@@ -1,5 +1,5 @@
 // New students from Ravenna: admitted students who are coming, compared with
-// Blackbaud, and the six Blackbaud import files for the new ones. Reads only;
+// Blackbaud, and the Blackbaud import files for the new ones. Reads only;
 // see insights/admits.py for what's read from Ravenna and what never is.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,7 @@ const HOLDS: Record<string, string> = {
   candidates: "Each student: Blackbaud ID, name, gender, birthday.",
   parents: "Each parent: name, address, phones, email, work.",
   relationships: "Who is whose parent, and who the student lives with.",
+  spouses: "Two parents in one household. Same columns as Relationships, so the same import works.",
   roles: "The year, level and grade they enroll in, and the checklist.",
   decisions: "The school's decision and its date.",
   schools: "The school each student comes from.",
@@ -85,7 +86,7 @@ export default function Admits() {
                   note="Check each file in Blackbaud's import preview before you accept it." />
               </div> },
             ]}
-            finish={<ButtonLink variant="primary" href={`/api/admits/files/all${qs}`}>Download all six</ButtonLink>} />
+            finish={<ButtonLink variant="primary" href={`/api/admits/files/all${qs}`}>Download them all</ButtonLink>} />
         </Sheet> : null}
         {last && d.can_start_checklists ? <Joining d={d} rows={rows} onDone={(o) => qc.setQueryData(KEY, o)} /> : null}
         <Setup d={d} onSaved={(o) => qc.setQueryData(KEY, o)} />
@@ -176,6 +177,7 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
         {text("adult_rel_type", "Parent's relationship")}
         {text("child_rel_type", "Student's relationship")}
         {text("resides_with", "Resides with")}
+        {text("spouse_rel_type", "Spouses' relationship", "For two parents in one household. Empty: no Spouses file rows.")}
       </FieldGroup>
       <FieldGroup title="How Blackbaud writes them">
         <Labelled label="Grades">{(id) => <Select id={id} value={f.grade_labels} onChange={up("grade_labels")} options={[["ordinal", "9th"], ["number", "9"], ["grade", "Grade 9"]]} />}</Labelled>

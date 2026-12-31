@@ -436,13 +436,14 @@ class Incoming:
     def students(self):
         return {1: {"email": "ana@school.test", "name": "Ana Aspen", "first_name": "Ana", "last_name": "Aspen", "grad_year": "2030"}}
 
-    def incoming(self, year, status):
-        self.asked.append((year, status))
+    def incoming(self, year):
+        self.asked.append(year)
         if self.fail:
             raise RuntimeError("403 not an admissions role")
-        return [{"id": "1", "email": "ana@school.test", "first_name": "Ana", "last_name": "Aspen", "name": "Ana Aspen", "grade": 10},
-                {"id": "2", "email": "family@gmail.com", "first_name": "Cy", "last_name": "Cedar", "name": "Cy Cedar", "grade": 9},
-                {"id": "3", "email": "dee@school.test", "first_name": "Dee", "last_name": "Dogwood", "name": "Dee Dogwood", "grade": 10}]
+        return [{"id": "1", "email": "ana@school.test", "first_name": "Ana", "last_name": "Aspen", "name": "Ana Aspen", "grade": 10, "status": "Enrolled"},
+                {"id": "2", "email": "family@gmail.com", "first_name": "Cy", "last_name": "Cedar", "name": "Cy Cedar", "grade": 9, "status": "Enrolled"},
+                {"id": "3", "email": "dee@school.test", "first_name": "Dee", "last_name": "Dogwood", "name": "Dee Dogwood", "grade": 10, "status": "Enrolled"},
+                {"id": "4", "email": "", "first_name": "Eve", "last_name": "Elm", "name": "Eve Elm", "grade": 9, "status": "Active"}]
 
 
 def test_the_year_new_students_count_for():
@@ -459,12 +460,12 @@ def test_enrolled_new_students_count_from_august_and_get_accounts(bbapp, monkeyp
     prov = Incoming()
     monkeypatch.setattr(sis, "connected", lambda: True)
     monkeypatch.setattr(sis, "provider", lambda: prov)
-    monkeypatch.setattr(lc, "config", lambda: {**CFG, "incoming_from": "08-01", "incoming_status": "Enrolled"})
+    monkeypatch.setattr(lc, "config", lambda: {**CFG, "incoming_from": "08-01", "incoming_by": "status", "incoming_status": "Enrolled"})
     monkeypatch.setattr(lc, "_today", lambda: date(2027, 8, 5))
     with bbapp.test_request_context():
         people = {p["name"]: p for p in lc.records()}
-    assert prov.asked == [("2027-28", "Enrolled")]
-    assert sorted(people) == ["Ana Aspen", "Cy Cedar", "Dee Dogwood"]          # Ana once: she's a student already
+    assert prov.asked == ["2027-28"]
+    assert sorted(people) == ["Ana Aspen", "Cy Cedar", "Dee Dogwood"]          # Ana once: she's a student already; Eve isn't enrolled
     assert "incoming" not in people["Ana Aspen"]
     assert people["Cy Cedar"]["email"] == "" and people["Cy Cedar"]["year"] == "2031"      # a family address isn't theirs
     assert people["Dee Dogwood"]["email"] == "dee@school.test" and people["Dee Dogwood"]["year"] == "2030"
@@ -496,11 +497,29 @@ def test_new_students_that_cant_be_read_leave_a_note_not_a_failure(bbapp, monkey
     assert prov.asked == []
 
 
+def test_with_ravenna_its_coming_students_count_whatever_blackbauds_status(bbapp, monkeypatch):  # noqa: F811
+    from insights import admits, sis
+
+    prov = Incoming()
+    monkeypatch.setattr(sis, "connected", lambda: True)
+    monkeypatch.setattr(sis, "provider", lambda: prov)
+    monkeypatch.setattr(lc, "config", lambda: {**CFG, "incoming_from": "08-01", "incoming_by": "ravenna", "incoming_status": "Enrolled"})
+    monkeypatch.setattr(lc, "_today", lambda: date(2027, 8, 5))
+    monkeypatch.setattr(admits, "coming_in_blackbaud", lambda: {"2", "4"})        # Ravenna: Cy and Eve are coming
+    with bbapp.test_request_context():
+        assert sorted(p["name"] for p in lc.records()) == ["Ana Aspen", "Cy Cedar", "Eve Elm"]
+    monkeypatch.setattr(admits, "coming_in_blackbaud", lambda: None)              # no Ravenna: Blackbaud's status decides
+    with bbapp.test_request_context():
+        assert sorted(p["name"] for p in lc.records()) == ["Ana Aspen", "Cy Cedar", "Dee Dogwood"]
+
+
 def test_the_new_students_settings_are_checked(bbapp, fake, admin):  # noqa: F811
     assert admin.post("/api/lifecycle", {"incoming_from": "13-40"}).status_code == 400
     assert admin.post("/api/lifecycle", {"incoming_status": ""}).status_code == 400
-    r = admin.post("/api/lifecycle", {"incoming_from": "07-15", "incoming_status": "Enrolled - Deposit"})
+    r = admin.post("/api/lifecycle", {"incoming_from": "07-15", "incoming_status": "Enrolled - Deposit", "incoming_by": "status"})
     assert r.status_code == 200 and r.get_json()["config"]["incoming_from"] == "07-15"
+    assert r.get_json()["config"]["incoming_by"] == "status"
+    assert admin.post("/api/lifecycle", {"incoming_by": "anything"}).get_json()["config"]["incoming_by"] == "status"
     assert admin.post("/api/lifecycle", {"incoming_from": ""}).get_json()["config"]["incoming_from"] == ""
 
 
@@ -517,6 +536,8 @@ def test_blackbaud_candidates_keep_only_names_email_and_grade():
 
     p = BlackbaudProvider(Reader())
     p.year_label = lambda year: "2027 - 2028"
-    got = p.incoming("2027-28", "Enrolled")
-    assert got == [{"id": "7", "email": "c@x.test", "first_name": "Cy", "last_name": "Cedar", "name": "Cy Cedar", "grade": 9},
-                   {"id": "8", "email": "", "first_name": "Eve", "last_name": "Elm", "name": "Eve Elm", "grade": None}]
+    got = p.incoming("2027-28")
+    assert got == [{"id": "7", "email": "c@x.test", "first_name": "Cy", "last_name": "Cedar", "name": "Cy Cedar", "grade": 9, "status": "Enrolled"},
+                   {"id": "8", "email": "", "first_name": "Eve", "last_name": "Elm", "name": "Eve Elm", "grade": None, "status": "enrolled"},
+                   {"id": "9", "email": "", "first_name": "Fay", "last_name": "Fir", "name": "Fay Fir", "grade": None, "status": "Applicant"}]
+    assert "has_iep" not in str(got) and "True" not in str(got)

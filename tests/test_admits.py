@@ -83,6 +83,9 @@ def test_the_six_files_match_blackbauds_import_columns(bbapp, fake, admin):  # n
     assert [r[0] for r in files["parents"][1:]] == ["9100011", "9100012"]
     assert files["parents"][1][9] == "pat@home.test" and "never read" not in str(files)
     assert files["relationships"][1] == ["910001", "9100011", "Aspen", "Ana", "Pat", "Aspen", "Parent", "Child", "Y"]
+    # Pat and Sam share the first household: spouses, once (Pat's second household has no one else).
+    assert files["spouses"][1:] == [["9100011", "9100012", "Aspen", "Pat", "Sam", "Aspen", "Spouse", "Spouse", "Y"]]
+    assert list(admits.FILES).index("spouses") == list(admits.FILES).index("relationships") + 1
     # Only the new student unless all are asked for.
     assert len(files["candidates"]) == 2
     every = list(csv.reader(io.StringIO(admin.get("/api/admits/files/candidates?which=all").get_data(as_text=True))))
@@ -216,3 +219,23 @@ def test_joining_checklists_tick_blackbaud_and_the_google_account_themselves(bba
     assert step("103", "google")["state"] == "todo" and "cy.cedar31@school.test" in step("103", "google")["detail"]
     store.put(*lifecycle.PLAN, {**plan, "actions": [{**plan["actions"][0], "done": "2027-08-02T08:01:00+00:00"}]})
     assert step("103", "google")["state"] == "done"
+
+
+def test_no_spouses_when_the_school_leaves_the_type_empty(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    assert admin.post("/api/admits", {"spouse_rel_type": ""}).status_code == 200
+    admin.post("/api/admits", {"check": True})
+    rows = list(csv.reader(io.StringIO(admin.get("/api/admits/files/spouses").get_data(as_text=True))))
+    assert rows == [admits.FILES["spouses"]]
+
+
+def test_candidates_are_found_by_their_host_id_and_count_as_coming(bbapp, fake, admin):  # noqa: F811
+    ravenna(bbapp)
+    setup(bbapp, admin)
+    bbapp.extensions["sky"].candidate_users = [{"id": 5003, "first_name": "Ana", "last_name": "Aspen", "email": "", "host_id": "910001"}]
+    last = admin.post("/api/admits", {"check": True}).get_json()["last"]
+    ana = next(r for r in last["rows"] if r["name"] == "Ana Aspen")
+    assert ana["status"] == "in_blackbaud" and ana["bb_id"] == "5003"
+    with bbapp.test_request_context():
+        assert admits.coming_in_blackbaud() == {"5001", "5003"}       # Cy (a student) and Ana (a candidate)

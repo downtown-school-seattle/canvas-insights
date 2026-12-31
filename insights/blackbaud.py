@@ -563,8 +563,20 @@ def students(r: Reader) -> dict[int, dict]:
     """Every student in Blackbaud: {user id: {"host_id", "student_id",
     "email", "name"}}. Read from the extended user list: the plain one
     (/v1/users) leaves host and student IDs out. Needs only SKY API Data Sync."""
+    return _people(r.users_extended(student_base_roles(r)))
+
+
+def role_people(r: Reader, role_name: str) -> dict[int, dict]:
+    """Everyone with a role of this name (Candidate, say), in the same shape as students(). Empty if the school
+    has no role by that name."""
+    base = sorted({str(x["base_role_id"]) for x in r.values("/v1/roles")
+                   if str(x.get("name") or "").strip().lower() == role_name.strip().lower() and x.get("base_role_id")})
+    return _people(r.users_extended(",".join(base))) if base else {}
+
+
+def _people(users: list[dict]) -> dict[int, dict]:
     out = {}
-    for u in r.users_extended(student_base_roles(r)):
+    for u in users:
         first = u.get("preferred_name") or u.get("nick_name") or u.get("first_name") or ""
         info = u.get("student_info") if isinstance(u.get("student_info"), dict) else {}
         grad = str(u.get("grad_year") or u.get("graduation_year") or info.get("grad_year") or info.get("graduation_year") or "").strip()

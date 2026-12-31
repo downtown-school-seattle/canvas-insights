@@ -105,7 +105,7 @@ GROUPS = [
          "Next year's advisories, grade by grade: drag students between advisors, with each group's size, new students and "
          "support plans, who would change advisor, pairs to keep apart, and the Blackbaud import file at the end.", True),
         ("/demo/admits", "Avery, an administrator", "New students from Ravenna",
-         "Admitted students who are coming, compared with Blackbaud, and the six Blackbaud import files made for the new ones.", True),
+         "Admitted students who are coming, compared with Blackbaud, and the Blackbaud import files (candidates, parents, relationships, spouses, roles...) made for the new ones.", True),
         ("/demo/joining", "Avery, an administrator", "A new student's joining checklist",
          "A student from Ravenna, from admission to first day: their checklist ticks In Blackbaud and Google account "
          "itself, and names their last school for the records request.", True),

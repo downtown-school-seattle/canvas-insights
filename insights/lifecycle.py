@@ -130,7 +130,8 @@ DEFAULTS = {
     "student_groups": [], "class_groups": "", "staff_groups": [],
     "jumpcloud_on": False, "jumpcloud_groups": [],
     # New students enrolled for next year count as joining from this date (MM-DD; "" = only once they're students).
-    "incoming_from": "08-01", "incoming_status": "Enrolled",
+    # Who counts: those Ravenna says are coming and are in Blackbaud ("ravenna"), or Blackbaud's admissions status.
+    "incoming_from": "08-01", "incoming_by": "ravenna", "incoming_status": "Enrolled",
     "grace_student": 30, "grace_staff": 14,
     "never": [], "max_auto_suspend": 5,
     "automatic": {k: False for k in AUTO},
@@ -211,6 +212,8 @@ def save_config(body: dict) -> dict:
             except ValueError:
                 raise PlanError("Give the date new students count from as month and day, like 08-01.", 400) from None
         cfg["incoming_from"] = v
+    if body.get("incoming_by") in ("ravenna", "status"):
+        cfg["incoming_by"] = body["incoming_by"]
     if "incoming_status" in body:
         v = str(body["incoming_status"] or "").strip()[:60]
         if not v:
@@ -313,8 +316,15 @@ def records() -> list[dict]:
         cfg = config()
         have = {s["bb_id"] for s in out.values()}
         first_year = int(year[:4])
+        coming = None
+        if cfg.get("incoming_by") == "ravenna":
+            from . import admits
+
+            coming = admits.coming_in_blackbaud()     # None: Ravenna isn't set up, so Blackbaud's status decides
+        want = (cfg.get("incoming_status") or "").strip().lower()
         try:
-            joining = p.incoming(year, cfg["incoming_status"])
+            joining = [c for c in p.incoming(year)
+                       if (c["id"] in coming if coming is not None else c.get("status", "").lower() == want)]
         except Exception as e:  # noqa: BLE001 - students and staff still count without them
             current_app.logger.info("lifecycle: couldn't read incoming students: %s", e)
             joining = []
