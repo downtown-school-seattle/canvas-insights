@@ -803,6 +803,34 @@ def accounts_job(app=None) -> int:
     return 0 if ok else 1
 
 
+def calendars_job(app=None) -> int:
+    """The class calendars job (``python -m insights.jobs calendars``): everyone's classes from Blackbaud into
+    their Google Calendar (class_calendars.py). Reads Blackbaud, so like the accounts job it runs with the web
+    app's settings, secrets and service account (whose delegation has the calendar.events scope). Split
+    across tasks when the Cloud Run job has more than one."""
+    if app is None:
+        from . import create_app
+        from .config import Settings
+
+        app = create_app(Settings.from_env())
+    from . import class_calendars
+
+    try:
+        out = class_calendars.run(app)
+    except Exception as e:  # noqa: BLE001 - logged for the alert, and noted for the page
+        log.error("class calendars failed: %s", e)
+        try:
+            with app.app_context():
+                app.extensions["request_store"].put(*class_calendars.STATUS, {
+                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ok": False,
+                    "error": str(getattr(e, "message", "") or e)[:300]})
+        except Exception:  # noqa: BLE001
+            pass
+        return 1
+    log.info("class calendars: %s", {k: v for k, v in out.items() if k != "errors"})
+    return 0 if out.get("ok", True) else 1
+
+
 def main() -> int:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(CloudFormatter())
@@ -810,6 +838,8 @@ def main() -> int:
     app = job_app()
     if sys.argv[1:2] == ["accounts"]:  # the insights-accounts job: account changes and new students from Ravenna
         return accounts_job()
+    if sys.argv[1:2] == ["calendars"]:  # the insights-calendars job: classes into everyone's Google Calendar
+        return calendars_job()
     if sys.argv[1:2] == ["notices"]:  # the insights-notices job: just the waiting emails
         http = app.extensions["http"]
         with app.app_context():

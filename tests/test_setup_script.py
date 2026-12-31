@@ -214,3 +214,25 @@ def test_the_public_demo_is_its_own_service_with_nothing_of_the_school(env):
     # The school's own image still leaves the demo and the fakes out.
     assert {"tests", "scripts"} <= set((ROOT / ".dockerignore").read_text().split())
     assert "tests" not in (ROOT / "deploy/demo.Dockerfile.dockerignore").read_text().split()
+
+
+def test_calendars_adds_the_class_calendars_job_and_its_schedules(env):
+    repo, e, tmp = env
+    run(repo, e)
+    (tmp / "log").write_text("")
+    out = run(repo, e, "calendars", INSIGHTS_CALENDARS_TASKS="3")
+    c = [" ".join(x) for x in calls(tmp)]
+    job = next(x for x in c if x.startswith("run jobs deploy insights-calendars"))
+    assert "--args=-m,insights.jobs,calendars" in job and "canvas-insights@hill-insights" in job
+    assert "--tasks 3" in job and "--parallelism 3" in job and "--max-retries 0" in job
+    for who in ("insights-nightly@hill-insights", "canvas-insights@hill-insights"):
+        assert any(x.startswith("run jobs add-iam-policy-binding insights-calendars") and who in x for x in c), who
+    assert any(x.startswith("scheduler jobs create http insights-calendars ") and "*/20 6-17 * * 1-5" in x for x in c)
+    assert any(x.startswith("scheduler jobs create http insights-calendars-night") and "15 2 * * *" in x for x in c)
+    assert not any(x.startswith(("run deploy", "secrets create")) for x in c)
+    assert "calendar.events" in out
+
+
+def test_cloudbuild_updates_the_accounts_and_calendars_jobs_when_there_are():
+    text = (ROOT / "deploy/cloudbuild.yaml").read_text()
+    assert "for j in insights-accounts insights-calendars" in text

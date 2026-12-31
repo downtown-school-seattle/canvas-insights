@@ -542,22 +542,67 @@ def _periods_seed(today):
             roster += [person(5000 + i, k, "Student", kids[k] + "@example.org") for i, k in enumerate(studs)]
             sky.sections.append(section(sid, sid, course[:4].upper(), course, f"{course[:4].upper()}-1", 11, "1st Semester", roster))
         sky.blocks[sid] = block
-    times = {"Block 1": ("08:15", "09:05"), "Block 2": ("09:15", "10:05"), "Block 3": ("10:20", "11:10"), "Block 4": ("11:20", "12:10"),
+    # A rotating schedule from the first of the month for three months: on A days the morning blocks come first,
+    # on B days the afternoon ones do (today is always an A day, so Home's day sheet reads the same each visit).
+    a_day = {"Block 1": ("08:15", "09:05"), "Block 2": ("09:15", "10:05"), "Block 3": ("10:20", "11:10"), "Block 4": ("11:20", "12:10"),
              "Block 5": ("13:00", "13:50"), "Block 6": ("14:00", "14:50"), "Block 7": ("15:00", "15:45")}
+    b_day = {"Block 5": ("08:15", "09:05"), "Block 6": ("09:15", "10:05"), "Block 7": ("10:20", "11:10"), "Block 1": ("11:20", "12:10"),
+             "Block 2": ("13:00", "13:50"), "Block 3": ("14:00", "14:50"), "Block 4": ("15:00", "15:45")}
     rooms = {"Block 1": "112", "Block 2": "204", "Block 3": "Lab 2", "Block 4": "118", "Block 5": "204", "Block 6": "Lab 1", "Block 7": "Studio"}
     meetings = []
-    for n in range(periods.AHEAD):
-        day = today + timedelta(days=n)
-        if n and day.weekday() >= 5:
-            continue
-        for sid, block in sky.blocks.items():
-            a, b = times[block]
-            meetings.append({"section_id": sid, "block_name": block, "room_name": rooms[block],
-                             "meeting_date": day.isoformat() + "T00:00:00+00:00",
-                             "start_time": f"1900-01-01T{a}:00-08:00", "end_time": f"1900-01-01T{b}:00-08:00"})
+    day = today.replace(day=1)
+    while day < today + timedelta(days=90):
+        if day.weekday() < 5 or day == today:
+            times = a_day if (day - today).days % 2 == 0 else b_day
+            for sid, block in sky.blocks.items():
+                a, b = times[block]
+                meetings.append({"section_id": sid, "block_name": block, "room_name": rooms[block],
+                                 "meeting_date": day.isoformat() + "T00:00:00+00:00",
+                                 "start_time": f"1900-01-01T{a}:00-08:00", "end_time": f"1900-01-01T{b}:00-08:00"})
+        day += timedelta(days=1)
     sky.meetings = meetings
     with app.test_request_context():
         periods.read("Demo")
+
+
+def _calendars_seed():
+    """Class calendars switched on: the fake Blackbaud's rotating schedule (see _periods_seed), colour rules, and
+    a run into a fake Google Calendar (the demo has no Google), so the page shows a real result and "Try it on one
+    person" works."""
+    from datetime import date, timedelta
+
+    import requests
+
+    from insights import class_calendars as cc
+    from tests.fake_calendar import CALENDAR_HOST, FakeCalendar
+
+    st = app.extensions["request_store"]
+    if not getattr(cc, "_demo", False):
+        session_ = requests.Session()
+        session_.mount(CALENDAR_HOST, FakeCalendar())
+
+        class Auth:
+            def delegated_token(self, subject, scope):
+                return f"tok-{subject}-demo"
+
+        class DemoCalendar(cc.Calendar):
+            def __init__(self, http, auth, email, sleep=None):
+                super().__init__(session_, Auth(), email, sleep)
+        cc.Calendar, cc._demo = DemoCalendar, True
+    today = date.today()
+    _periods_seed(today)
+    if not (st.get(*cc.CONFIG) or {}).get("on"):
+        st.put(*cc.CONFIG, {**cc.DEFAULTS, "on": True, "until": (today + timedelta(days=89)).isoformat(),
+                            "rules": [{"match": "ALG", "color": "9"}, {"match": "Chem", "color": "10"}, {"match": "Biology", "color": "2"},
+                                      {"match": "Spanish", "color": "6"}, {"match": "Literature", "color": "3"}, {"match": "Design", "color": "5"}]})
+        cc.run(app, mode="full", task=0, tasks=1, execution="demo")
+
+
+@app.route("/demo/calendars")
+def demo_calendars():
+    """Class calendars: on, with a run's result, colour rules, and trying it on one person."""
+    _calendars_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/class-calendars")
 
 
 def _calendar_seed():

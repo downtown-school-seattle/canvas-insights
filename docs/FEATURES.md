@@ -789,6 +789,22 @@ the school's access policies for each person; turned off after the grace
 days; reached through an address such as a Cloudflare Tunnel), which
 replaces the door-access list.
 
+**Class calendars** (Admin, for admins and the people they name) keeps every
+teacher's and student's classes from Blackbaud in their own Google Calendar,
+colour-coded by course (colour rules by name or code first, otherwise a colour
+picked from the course's name), as them through the web app's
+`calendar.events` delegation. A class that meets at the same time and room
+through a month is one event with the other days as RDATEs (rotating schedules
+work), or one event per meeting if the school prefers. The `insights-calendars`
+job reads Blackbaud every 20 minutes in the school day and only calls Google for
+people whose classes changed (each person's events are fingerprinted), working
+many calendars at once and optionally split across Cloud Run tasks; each night
+it lists every calendar and puts back what was deleted or edited. It only
+touches its own events (marked as Insights', with ids made from the person and
+the class), never months before this one, and reads Blackbaud only. Admins can
+preview and try it on one person, start a run, and take it all out again; the
+setup check watches the job.
+
 **Email signatures** (Admin, for admins and the people they name) replaces a
 signature service like Signature Satori: templates made of blocks (lines of
 text with fields from Google's directory, an optional bold label, link and
