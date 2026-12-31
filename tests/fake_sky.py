@@ -5,6 +5,7 @@ Insights never sends anything it shouldn't."""
 from __future__ import annotations
 
 import json
+import re
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -81,8 +82,25 @@ class FakeSky(requests.adapters.BaseAdapter):
                 return self._resp(request, 403, {"message": "Requires the Attendance Manager role"})
             self.attendance.append(json.loads(request.body))
             return self._resp(request, 200, None)
+        # Adding new students directly (admits.py): users, candidate records, relationships, by a person.
+        if request.method == "POST" and path == "/v1/users" and me:
+            body = json.loads(request.body)
+            uid = 7000 + len(getattr(self, "made_users", []))
+            self.made_users = [*getattr(self, "made_users", []), {**body, "id": uid}]
+            return self._resp(request, 200, {"id": uid})
+        if request.method == "POST" and path == "/v1/admissions/candidates" and me:
+            self.made_candidates = [*getattr(self, "made_candidates", []), json.loads(request.body)]
+            return self._resp(request, 200, {"id": 1})
+        m = re.fullmatch(r"/v1/users/(\d+)/relationships", path)
+        if request.method == "POST" and m and me:
+            self.made_relationships = [*getattr(self, "made_relationships", []), {"user": int(m.group(1)), **json.loads(request.body)}]
+            return self._resp(request, 200, None)
         if request.method != "GET":
             return self._resp(request, 405, {"message": "not allowed in the fake"})
+        if path == "/v1/gradelevels":
+            return self._resp(request, 200, {"count": 4, "value": [{"id": 3000 + g, "abbreviation": f"{g:02d}", "name": f"{g}th Grade"} for g in (9, 10, 11, 12)]})
+        if path == "/v1/admissions/checklists":
+            return self._resp(request, 200, {"count": 1, "value": [{"id": 77, "name": "Enrollment Checklist 27-28"}]})
         if path == "/v1/users/me":
             if me:
                 return self._resp(request, 200, {"id": 950, "first_name": "Ari", "last_name": "Attendance",

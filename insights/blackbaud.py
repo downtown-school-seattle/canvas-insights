@@ -22,7 +22,9 @@ Two connections, kept apart on purpose:
 Every change Insights may make is listed in ``ALLOWED_WRITES``; ``Writer``
 refuses anything else, and tests/test_blackbaud.py checks that the code
 asks for nothing more. There's one PATCH (a user's email, in
-``Writer.update``) and no PUT or DELETE anywhere.
+``Writer.update``) and no PUT or DELETE anywhere. Adding new students from
+Ravenna directly (users, candidate records, relationships) is off unless a
+school turns it on, and each POST sends only the fields POST_FIELDS lists.
 
 SKY API limits: 10 calls a second and 25,000 a day per subscription. Reads
 are cached for ten minutes, and throttled calls wait and try again.
@@ -67,7 +69,19 @@ RETRY_DELAYS = (1, 2, 4, 8)
 ALLOWED_WRITES = frozenset({
     ("POST", "/v1/attendance"),   # one attendance record for a planned absence
     ("PATCH", "/v1/users"),       # a person's school email, after Account changes made their Google account
+    # New students from Ravenna, only when a school turns on adding them directly (admits.py; off by default):
+    ("POST", "/v1/users"),                              # the student, and each parent new to Blackbaud
+    ("POST", "/v1/admissions/candidates"),              # the student's candidate record (year, grade, checklist)
+    ("POST", "/v1/users/{id}/relationships"),           # student and parent, and two parents as spouses
 })
+# The only fields a POST may send, by path (attendance's are set in attendance.py and checked there).
+POST_FIELDS = {
+    "/v1/users": frozenset({"host_id", "student_id", "first_name", "middle_name", "preferred_name", "last_name",
+                            "gender", "dob", "email"}),
+    "/v1/admissions/candidates": frozenset({"user_id", "entering_year", "entering_grade_id", "checklist_id"}),
+    "/v1/users/{id}/relationships": frozenset({"left_user", "relationship_type", "resides_with", "list_as_parent",
+                                               "give_parental_access", "primary"}),
+}
 # The only fields a PATCH may send, by path: a user's email and nothing else about them.
 PATCH_FIELDS = {"/v1/users": frozenset({"id", "email"})}
 
@@ -236,10 +250,15 @@ class Writer(Reader):
     """A person's own Blackbaud sign-in: reads, plus the changes listed in
     ALLOWED_WRITES and nothing else."""
 
-    def create(self, path: str, body: dict) -> dict:
+    def create(self, path: str, body: dict, summary: dict | None = None) -> dict:
+        """One POST from ALLOWED_WRITES, with only the fields POST_FIELDS lists for it. `summary` is what the
+        history of outside changes keeps instead of the body (no birthdays there)."""
         path = _clean_path(path)
-        if ("POST", path) not in ALLOWED_WRITES:
+        shape = re.sub(r"/\d+(?=/|$)", "/{id}", path)
+        if ("POST", shape) not in ALLOWED_WRITES:
             raise BlackbaudError(f"Insights doesn't make changes at {path} in Blackbaud", 500)
+        if shape in POST_FIELDS and not set(body) <= POST_FIELDS[shape]:
+            raise BlackbaudError(f"Insights sends only {', '.join(sorted(POST_FIELDS[shape]))} to {shape} in Blackbaud", 500)
         resp = None
         for delay in (*RETRY_DELAYS, None):
             try:
@@ -256,7 +275,7 @@ class Writer(Reader):
         out = _check(resp, path)
         from .outside import record  # every change Blackbaud accepted, in one history (outside.py)
 
-        record("blackbaud", "POST", path, body)
+        record("blackbaud", "POST", path, summary if summary is not None else body)
         return out
 
     def update(self, path: str, body: dict) -> dict:

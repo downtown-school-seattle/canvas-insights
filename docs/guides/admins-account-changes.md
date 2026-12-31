@@ -119,6 +119,15 @@ admin opens the LTI developer key and saves it again.
    or last name) isn't added again: the new student's relationship uses the
    ID they have, and spouses who are both there already are left alone. A
    parent new to two brothers or sisters in the same files is added once.
+   - **Adding them directly** (optional, off unless an Insights admin turns
+     it on in Setup → Adding them to Blackbaud): **Add to Blackbaud directly**
+     previews the new students, the parents new to Blackbaud and the
+     relationships, then adds them as you, with your own Blackbaud sign-in
+     (**Sign in to Blackbaud** if it asks): each student with their
+     Blackbaud ID, their candidate record (year, grade, checklist), each new
+     parent, and the student, parent and spouse relationships. Anything
+     already made is never made again. Candidate roles, decisions, sending
+     schools and parents' addresses and phones still come from the files.
 4. **Joining checklists** (if you also handle Arrivals & exits): tick the
    students, then **Next: Their first day, then start**, give the first day
    and **Start N checklists**. Each opens in Arrivals & exits, with a step to

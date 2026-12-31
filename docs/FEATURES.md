@@ -836,6 +836,16 @@ parents, or IDs Insights generates and keeps: class year, start year and a
 number from 101, like 292103, the same as host and student ID; the enrolling year's label; level, checklist, status, decision and
 relationship words; how grades and dates are written).
 
+A school can instead let Insights admins **add new students to Blackbaud
+directly** (off unless an admin turns it on): after a preview, each new
+student (a user with their Blackbaud ID as host and student ID) and their
+candidate record, each parent new to Blackbaud and the student, parent and
+spouse relationships are made with the admin's own Blackbaud sign-in; each
+step is remembered so nothing is made twice, every POST sends only listed
+fields, and the history of outside changes keeps no birthdays. Candidate
+roles, decisions, sending schools and parents' contact details still come
+from the files.
+
 It reads only what the files need from Ravenna: names, grade, decision and
 its date, current school, gender and birthdate, and households' names and
 contact details, never race, ethnicity, test scores, financial aid or
