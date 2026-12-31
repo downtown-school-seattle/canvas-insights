@@ -149,3 +149,22 @@ def test_door_access_in_unifi_replaces_the_door_list(bbapp, fake, admin, google,
     assert all(c[3] == "Bearer uni-token" for c in doors.calls)
     assert "uni-token" not in str(store.get("app_meta", "unifi"))       # sealed
     assert admin.post("/api/lifecycle", {"unifi_url": "http://doors"}).status_code == 400
+
+
+def test_graduates_move_to_the_alumni_unit_and_are_suspended_later():
+    state = {"sam@school.test": {"first_seen": "2023-09-01", "name": "Sam Senior", "kind": "student", "year": "2027",
+                                 "missing_since": "2027-06-15"},
+             "lee@school.test": {"first_seen": "2025-09-01", "name": "Lee Left", "kind": "student", "year": "2029",
+                                 "missing_since": "2027-06-15"}}
+    cfg = {**CFG, "graduates_unit": "/Alumni", "graduates_keep_days": 90, "grace_student": 7}
+    gs = [g("sam@school.test", unit="/Students/2027"), g("lee@school.test", unit="/Students/2029")]
+    acts = {(a["email"], a["verb"]): a for a in lc.build([], state, gs, {}, None, cfg, TODAY)["actions"] if a["system"] == "google"}
+    assert acts[("sam@school.test", "move")]["target"] == "/Alumni" and acts[("sam@school.test", "move")]["due"] == "2027-06-22"
+    assert acts[("sam@school.test", "suspend")]["due"] == "2027-09-13"        # 90 days after they left
+    assert acts[("lee@school.test", "suspend")]["due"] == "2027-06-22"        # not a graduate: suspended after the grace days
+    # Once in /Alumni (a unit Insights may suspend in), only the later suspension is left; 0 days keeps them.
+    gs[0]["unit"] = "/Alumni"
+    acts = [(a["email"], a["verb"]) for a in lc.build([], state, gs, {}, None, cfg, TODAY)["actions"] if a["system"] == "google"]
+    assert ("sam@school.test", "suspend") in acts and ("sam@school.test", "move") not in acts
+    acts = [(a["email"], a["verb"]) for a in lc.build([], state, gs, {}, None, {**cfg, "graduates_keep_days": 0}, TODAY)["actions"]]
+    assert ("sam@school.test", "suspend") not in acts

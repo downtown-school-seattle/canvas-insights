@@ -73,6 +73,7 @@ AUTO = {
     "google_calendars": "Add the school's calendars to people's lists",
     "google_drives": "Make class shared drives and add their teachers and students",
     "google_transfer": "Hand leavers' Drive files to the person named, after the grace days",
+    "google_graduates": "Move graduates' accounts to the alumni unit",
     "unifi_create": "Give door access to people who join (or return)",
     "unifi_deactivate": "Turn off door access for people who've left, after the grace days",
 }
@@ -149,6 +150,7 @@ DEFAULTS = {
     "staff_calendars": [], "student_calendars": [],
     "drives_on": False, "drive_name": "{course} {identifier} {year}", "drive_student_role": "writer",
     "handover_to": "", "handover_kinds": ["staff"],
+    "graduates_unit": "", "graduates_keep_days": 180,
     "unifi_on": False, "unifi_url": "", "unifi_kinds": ["staff"], "unifi_staff_policies": [], "unifi_student_policies": [],
     "automatic": {k: False for k in AUTO},
 }
@@ -201,7 +203,7 @@ def save_config(body: dict) -> dict:
             if v and "@" not in v:
                 raise PlanError("An email pattern needs an @, like {first}.{last}@{domain}.", 400)
             cfg[k] = v
-    for k in ("student_unit", "staff_unit", "former_unit"):
+    for k in ("student_unit", "staff_unit", "former_unit", "graduates_unit"):
         if k in body:
             cfg[k] = _clean_unit(body[k])
     if "managed_units" in body:
@@ -266,7 +268,8 @@ def save_config(body: dict) -> dict:
         if not v:
             raise PlanError("Give the admissions status Blackbaud uses for enrolled students, like Enrolled.", 400)
         cfg["incoming_status"] = v
-    for k, lo, hi in (("grace_student", 0, 365), ("grace_staff", 0, 365), ("max_auto_suspend", 0, 200)):
+    for k, lo, hi in (("grace_student", 0, 365), ("grace_staff", 0, 365), ("max_auto_suspend", 0, 200),
+                      ("graduates_keep_days", 0, 1095)):
         if k in body:
             try:
                 cfg[k] = max(lo, min(hi, int(body[k])))
@@ -419,7 +422,7 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
     jc_by = {u["email"]: u for u in jumpcloud or []}
     taken = set(g_by) | set(jc_by) | {p["email"] for p in people if p["email"]}
     never = set(cfg.get("never") or [])
-    managed = cfg.get("managed_units") or []
+    managed = (cfg.get("managed_units") or []) + ([cfg["graduates_unit"]] if cfg.get("graduates_unit") else [])
     google_on = cfg.get("google_on") and google is not None
     jc_on = cfg.get("jumpcloud_on") and jumpcloud is not None
     first_run = not state
@@ -531,8 +534,20 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
             actions.append(_act("google", "transfer", p, target=cfg["handover_to"], due=due, auto="google_transfer",
                                 why=f"Left: their Drive files go to {cfg['handover_to']}.", **extra))
         if google_on and g and not g["suspended"] and _managed(g["unit"], managed) and not jc_staff:
-            actions.append(_act("google", "suspend", p, target=cfg.get("former_unit") or "", due=due, auto="google_suspend",
-                                why=f"Not in the school's records since {gone[:10]}.", **extra))
+            if graduated(s, gone, cfg):
+                # Graduates keep their account a while in the alumni unit, then it's suspended (or kept, with 0 days).
+                unit = cfg["graduates_unit"]
+                if g["unit"] != unit:
+                    actions.append(_act("google", "move", p, target=unit, due=due, auto="google_graduates",
+                                        why=f"Graduated (class of {s.get('year')}): to {unit}.", **extra))
+                keep = int(cfg.get("graduates_keep_days") or 0)
+                if keep:
+                    later = (date.fromisoformat(gone[:10]) + timedelta(days=keep)).isoformat()
+                    actions.append(_act("google", "suspend", p, target="", due=later, auto="google_suspend",
+                                        why=f"Graduated (class of {s.get('year')}): kept {keep} days.", graduate=True, **extra))
+            else:
+                actions.append(_act("google", "suspend", p, target=cfg.get("former_unit") or "", due=due, auto="google_suspend",
+                                    why=f"Not in the school's records since {gone[:10]}.", **extra))
         if google_on and g:
             for grp in managed_groups:
                 if email in groups.get(grp, set()):
@@ -550,6 +565,12 @@ def build(people: list[dict], state: dict[str, dict], google: list[dict] | None,
         notes.append("First check: Insights has noted everyone in the school's records. From now on, people who join or "
                      "leave show up here. Anyone who left before today can be marked as left below (accounts check).")
     return {"actions": actions, "notes": notes, "present": sorted(present), "who": who}
+
+
+def graduated(s: dict, gone: str, cfg: dict) -> bool:
+    """A student who left in (or after) their class year, when the school has an alumni unit for graduates."""
+    year = str(s.get("year") or "")
+    return bool(cfg.get("graduates_unit") and s.get("kind") == "student" and year.isdigit() and gone and int(year) <= int(gone[:4]))
 
 
 def _read_systems(cfg: dict, google: Google | None = None, jc: JumpCloud | None = None):

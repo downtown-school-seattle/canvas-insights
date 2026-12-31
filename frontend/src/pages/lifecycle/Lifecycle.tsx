@@ -246,6 +246,8 @@ function Setup({ d, onSaved }: { d: any; onSaved: (o: any) => void }) {
       <FieldGroup title="People who leave">
         <Labelled label="Grace days before suspending: students">{(id) => <NumberInput id={id} min={0} max={365} value={f.grace_student} onChange={up("grace_student")} />}</Labelled>
         <Labelled label="Grace days before suspending: staff">{(id) => <NumberInput id={id} min={0} max={365} value={f.grace_staff} onChange={up("grace_staff")} />}</Labelled>
+        {text("graduates_unit", "Graduates' unit (optional)", "Graduates move here after their grace days, instead of being suspended straight away.", "/Alumni")}
+        <Labelled label="Keep graduates' accounts for (days)" hint="Then suspended. 0 keeps them as alumni accounts.">{(id) => <NumberInput id={id} min={0} max={1095} value={f.graduates_keep_days} onChange={up("graduates_keep_days")} />}</Labelled>
         <Full>{text("never", "Never touch", "Shared and service accounts, and anyone else Insights should leave alone.", "office@yourschool.org, forms@yourschool.org")}</Full>
       </FieldGroup>
       <FieldGroup title="JumpCloud">

@@ -37,3 +37,4 @@
 .tr-years-pick { display: flex; margin-top: 8px; }
 .tr-reasons li.none { color: var(--pencil); }
 .tr-reasons li.none .tr-reason-bar > span { background: repeating-linear-gradient(135deg, var(--rule-strong) 0 3px, transparent 3px 6px); }
+.tr-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }

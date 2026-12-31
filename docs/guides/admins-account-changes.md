@@ -41,6 +41,10 @@ admin opens the LTI developer key and saves it again.
      until Blackbaud makes them students. Reading admissions needs an
      admissions role on Insights' Blackbaud account; the check says so if it
      can't.
+   - **Graduates:** name a **Graduates' unit** (/Alumni, say) under People
+     who leave: a student who leaves in their class year moves there after
+     the grace days instead of being suspended, and is suspended after
+     **Keep graduates' accounts for** (0 keeps them as alumni accounts).
    - **The rest of an account manager** (in place of Patronum or similar),
      each switched on in Setup and listed with the other changes:
      - **Signatures:** a template for staff (and one for students, if you

@@ -394,3 +394,29 @@ def test_new_students_generated_ids_reach_the_advisory_file(bbapp, fake, admin):
         admits.save_config({"enter_year": f"{label[:4]} - {int(label[:4]) + 1}"})
         people = advisory.roster(label)
         assert people["r:101"]["host_id"] == ana["host_id"] and ana["host_id"].endswith("101")
+
+
+def test_the_graduating_class_gets_exit_checklists_that_follow_their_accounts(bbapp, fake, admin):  # noqa: F811
+    from insights import lifecycle, planner, transitions
+
+    store = bbapp.extensions["request_store"]
+    store.put(planner.STUDENTS, "301", {"student_id": 301, "name": "Sam Senior", "class_of": 2027, "email": "sam@school.test"})
+    store.put(planner.STUDENTS, "302", {"student_id": 302, "name": "Jo Junior", "class_of": 2028, "email": "jo@school.test"})
+    d = admin.get("/api/transitions/graduates?date=2027-06-10").get_json()
+    assert d["year"] == 2027 and [s["name"] for s in d["students"]] == ["Sam Senior"]
+    assert admin.post("/api/transitions/graduates", {"date": "2027-06-10"}).status_code == 400          # confirm first
+    assert admin.post("/api/transitions/graduates", {"date": "2027-06-10", "confirm": True}).get_json()["made"] == 1
+    assert admin.get("/api/transitions/graduates?date=2027-06-10").get_json()["students"] == []        # once each
+    case = next(c for c in store.all(transitions.CASES) if c.get("student_id") == 301)
+    assert case["reason"] == "Graduated" and case["kind"] == "exit"
+    admin.post("/api/lifecycle", {"google_on": True, "google_admin": "it@school.test", "domain": "school.test",
+                                  "graduates_unit": "/Alumni"})
+    store.put(lifecycle.PEOPLE, "sam@school.test", {"name": "Sam Senior", "kind": "student", "first_seen": "2023-09-01"})
+    store.put(*lifecycle.PLAN, {"at": "2027-06-20T08:00:00+00:00", "actions": [
+        {"id": "m", "system": "google", "verb": "move", "email": "sam@school.test", "target": "/Alumni", "due": "2027-06-17",
+         "auto": "google_graduates", "done": {"at": "x"}},
+        {"id": "s", "system": "google", "verb": "suspend", "email": "sam@school.test", "due": "2027-12-07"}]})
+    steps = {s["key"]: s for s in admin.get(f"/api/transitions/{case['id']}").get_json()["steps"]}
+    assert steps["google_leave"]["state"] == "done" and "/Alumni until Dec 7" in steps["google_leave"]["detail"]
+    assert steps["drive_leave"]["manual"] and "Takeout" in steps["drive_leave"]["detail"]
+    assert steps["records"]["title"] == "Final transcript sent"

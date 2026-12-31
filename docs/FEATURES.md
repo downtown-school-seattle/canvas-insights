@@ -770,6 +770,12 @@ JumpCloud, for schools whose staff accounts start there) and plans:
   JumpCloud's Google Workspace integration suspends their Google account, so
   Insights doesn't suspend it in Google as well.
 
+**Graduates** (students who leave in their class year) can move to an
+alumni unit after the grace days and be suspended later (or kept), when the
+school names one. Arrivals & exits starts an exit checklist for the whole
+graduating class at once (reason Graduated), and every leaver's checklist
+follows their Google account, Drive handover and door access from here.
+
 The rest of an account manager is planned and made the same way, each part
 switched on in Setup: **signatures** from the school's template (staff and
 students can differ; filled in from Google's directory, escaped, set as the

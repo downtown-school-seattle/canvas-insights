@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Offboarding as complete as onboarding.** Graduates can move to an alumni unit and be suspended later (or kept);
+  Arrivals & exits starts exit checklists for the whole graduating class (reason Graduated); a leaver's checklist
+  follows their Google account, Drive files and door access from Account changes, and says Final transcript sent
+  for graduates. *(Hudson)*
 - **The rest of an account manager in Account changes** (in place of Patronum): signatures from the school's
   template, school calendars in people's lists, a shared drive for each class in Blackbaud, leavers' Drive files
   handed on after the grace days, and door access kept in step in UniFi Access through its API (replacing the
