@@ -56,6 +56,9 @@ STATE = "calendar_sync"                           # per person: what Insights pu
 PLAN = "calendar_sync_plan"                       # per person, only while a run is split across tasks
 LIST = "class_calendars"
 JOB = "insights-calendars"
+LIVE = ("app_meta", "class_calendars_live")       # the run going now (or last): who asked, which tasks finished
+PROGRESS = "class_calendars_progress"             # per task ("t0", "t1"...): how far it has got
+STUCK_AFTER = 3 * 3600                            # a run not finished after this long stopped without saying
 SCOPE = "https://www.googleapis.com/auth/calendar.events"
 CALENDAR = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 MARK = "class"                                    # extendedProperties.private.insights on every event Insights makes
@@ -577,6 +580,24 @@ def _shard(email: str, count: int) -> int:
 
 def run(app, mode: str = "", http=None, auth=None, task: int | None = None, tasks: int | None = None,
         execution: str = "", email: str = "") -> dict:
+    """One run, and how far it has got kept as it goes, so the page can show it and whoever asked for it hears
+    when it's done (see _run)."""
+    task = int(os.environ.get("CLOUD_RUN_TASK_INDEX", "0")) if task is None else task
+    tasks = int(os.environ.get("CLOUD_RUN_TASK_COUNT", "1")) if tasks is None else tasks
+    execution = execution or os.environ.get("CLOUD_RUN_EXECUTION", "") or f"local-{int(time.time())}"
+    try:
+        return _run(app, mode, http, auth, task, tasks, execution, email)
+    except Exception as e:  # noqa: BLE001 - noted for the page and the person who asked, then raised for the job
+        if mode != "person":
+            with app.app_context():
+                try:
+                    _finish(task, execution, {"ok": False, "error": str(getattr(e, "message", "") or e)[:300]})
+                except Exception:  # noqa: BLE001
+                    log.warning("class calendars: couldn't note the failure")
+        raise
+
+
+def _run(app, mode: str, http, auth, task: int, tasks: int, execution: str, email: str) -> dict:
     """One run. mode: "changes" (only people whose classes changed), "full" (check every calendar), "remove"
     (take Insights' class events out of everyone's calendar from this month on), or "person" (one email).
     Without a mode, the time decides: full in the night, changes otherwise; a run an admin asked for wins."""
@@ -584,15 +605,16 @@ def run(app, mode: str = "", http=None, auth=None, task: int | None = None, task
 
     http = http or app.extensions["http"]
     auth = auth or GoogleAuth(http)
-    task = int(os.environ.get("CLOUD_RUN_TASK_INDEX", "0")) if task is None else task
-    tasks = int(os.environ.get("CLOUD_RUN_TASK_COUNT", "1")) if tasks is None else tasks
-    execution = execution or os.environ.get("CLOUD_RUN_EXECUTION", "") or f"local-{int(time.time())}"
     started = time.time()
     with app.app_context():
         store = _store()
         cfg = config()
         tz = ss.school().timezone
         asked = store.get(*ASKED) or {}
+        if not mode and task > 0:
+            # The first task decides (it takes what an admin asked for, then clears it): wait for its word.
+            mode = _wait_for_mode(store, execution)
+            asked = {}
         if not mode:
             if asked.get("mode"):
                 mode, email = asked["mode"], asked.get("email", "")
@@ -600,6 +622,12 @@ def run(app, mode: str = "", http=None, auth=None, task: int | None = None, task
                 mode = "full" if datetime.now(_tz()).hour in FULL_HOURS else "changes"
         if mode != "remove" and not cfg["on"] and mode != "person":
             return {"skipped": "Class calendars are off"}
+        live = mode != "person"
+        if live:
+            if task == 0:
+                store.put(*LIVE, {"execution": execution, "mode": mode, "tasks": tasks, "started": _now(),
+                                  "by": asked.get("by", ""), "by_id": int(asked.get("by_id") or 0), "finished": [], "told": False})
+            _progress(task, execution, {"phase": "reading" if task == 0 else "waiting", "started": _now()}, fresh=True)
         month = today().strftime("%Y-%m")
         # The plan: read by the first task, shared with the others through the store when there are several.
         if mode == "remove":
@@ -615,6 +643,7 @@ def run(app, mode: str = "", http=None, auth=None, task: int | None = None, task
                            "email": email if mode == "person" else ""}
                 if mode != "person":
                     store.put(*STATUS, summary)
+                    _finish(task, execution, summary)
                 if task == 0 and asked:
                     store.delete(*ASKED)
                 log.warning("class calendars: %s", e.message)
@@ -645,30 +674,54 @@ def run(app, mode: str = "", http=None, auth=None, task: int | None = None, task
                 continue
             work.append((p, want, had))
         old = today().replace(day=1) if cfg.get("replace_old") and mode in ("full", "person") else None
-        results = _work(app, http, auth, work, month, full=mode in ("full", "person"), workers=cfg["workers"],
-                        replace_old=old, tz=tz)
         totals = {"made": 0, "changed": 0, "removed": 0, "replaced": 0, "calls": 0}
         errors = []
-        for p, want, out in results:
+        counts = {"done": 0, "last": 0.0}
+        if live:
+            _progress(task, execution, {"phase": "writing", "total": len(work), "people": len(wanted)})
+
+        def done(p, want, out):
+            """Each person saved as soon as their calendar is done, so a long run that stops keeps what it did."""
             if "error" in out:
                 errors.append({"email": p, "error": out["error"]})
                 prev = states.get(p) or {}
                 store.put(STATE, p, {**{k: v for k, v in prev.items() if k != "id"}, "error": out["error"], "at": _now()})
-                continue
-            for k in totals:
-                totals[k] += out[k]
-            if out["events"] or states.get(p):
-                store.put(STATE, p, {"fp": fingerprint(want), "events": out["events"], "error": "", "at": _now(),
-                                     "count": len(want)})
+            else:
+                for k in totals:
+                    totals[k] += out[k]
+                if out["events"] or states.get(p):
+                    store.put(STATE, p, {"fp": fingerprint(want), "events": out["events"], "error": "", "at": _now(),
+                                         "count": len(want)})
+            counts["done"] += 1
+            if live and (time.monotonic() - counts["last"] > 3 or counts["done"] == len(work)):
+                counts["last"] = time.monotonic()
+                _progress(task, execution, {"done": counts["done"], "errors": len(errors), **totals})
+
+        _work(app, http, auth, work, month, full=mode in ("full", "person"), workers=cfg["workers"],
+              replace_old=old, tz=tz, on_done=done)
         summary = {"at": _now(), "mode": mode, "task": task, "tasks": tasks, "execution": execution,
                    "people": len(wanted), "worked": len(work), **totals, **read,
                    "errors": errors[:50], "error_count": len(errors), "ok": not errors,
                    "seconds": round(time.time() - started, 1), "email": email if mode == "person" else ""}
         if task == 0 and mode != "person":        # trying one person doesn't hide how the job last went
             store.put(*STATUS, summary)
+        if live:
+            _finish(task, execution, summary)
         log.info("class calendars %s: %s people worked, %s made, %s changed, %s removed, %s errors in %ss",
                  mode, len(work), totals["made"], totals["changed"], totals["removed"], len(errors), summary["seconds"])
         return summary
+
+
+def _wait_for_mode(store, execution: str, wait: float = 120, sleep=None) -> str:
+    sleep = sleep or time.sleep
+    waited = 0.0
+    while waited < wait:
+        live = store.get(*LIVE) or {}
+        if live.get("execution") == execution:
+            return str(live.get("mode") or "")
+        sleep(2)
+        waited += 2
+    return ""
 
 
 def _wait_for_plan(store, execution: str, wait: float = 240, sleep=None) -> dict:
@@ -686,6 +739,103 @@ def _wait_for_plan(store, execution: str, wait: float = 240, sleep=None) -> dict
         sleep(5)
         waited += 5
     raise CalendarError("The first task didn't share what to put in calendars in time.", 504)
+
+
+def _progress(task: int, execution: str, fields: dict, fresh: bool = False) -> None:
+    """How far one task has got, for the page (best effort: progress never stops the work)."""
+    try:
+        doc = {} if fresh else (_store().get(PROGRESS, f"t{task}") or {})
+        doc.pop("id", None)
+        if doc.get("execution") not in (None, execution):
+            doc = {}
+        _store().put(PROGRESS, f"t{task}", {**doc, **fields, "execution": execution, "task": task, "at": _now()})
+    except Exception as e:  # noqa: BLE001
+        log.info("class calendars: couldn't note progress: %s", e)
+
+
+def _finish(task: int, execution: str, summary: dict) -> None:
+    """A task is done. The last of a run's tasks to finish tells whoever asked for it (or, for a scheduled run
+    that went wrong, the people named for class calendars)."""
+    _progress(task, execution, {"phase": "done" if summary.get("ok", True) else "failed", "finished": True,
+                                "error": summary.get("error", ""), "error_count": summary.get("error_count", 0)})
+    claimed = {"tell": False}
+
+    def mark(d: dict):
+        claimed["tell"] = False
+        if d.get("execution") != execution:
+            return d
+        fin = sorted(set(d.get("finished") or []) | {task})
+        d["finished"] = fin
+        if len(fin) >= int(d.get("tasks") or 1) and not d.get("told"):
+            d["told"], d["ended"] = True, _now()
+            claimed["tell"] = True
+        return d
+
+    try:
+        live = _store().update(*LIVE, mark)
+    except StoreError:
+        return
+    if claimed["tell"]:
+        _tell(live)
+
+
+def run_totals(execution: str) -> dict:
+    docs = [d for d in _store().all(PROGRESS) if d.get("execution") == execution]
+    out = {k: sum(int(d.get(k) or 0) for d in docs) for k in ("total", "done", "made", "changed", "removed", "replaced", "errors")}
+    out["people"] = max([int(d.get("people") or 0) for d in docs] or [0])
+    out["failed"] = [d.get("error") for d in docs if d.get("phase") == "failed" and d.get("error")]
+    return out
+
+
+def _tell(live: dict) -> None:
+    from . import notify
+
+    t = run_totals(live["execution"])
+    try:
+        secs = (datetime.fromisoformat(live["ended"]) - datetime.fromisoformat(live["started"])).total_seconds()
+    except (KeyError, ValueError):
+        secs = 0
+    took = f"{round(secs / 60)} minutes" if secs >= 90 else f"{round(secs)} seconds"
+    what = {"changes": "Checking for changes", "full": "Checking every calendar", "remove": "Taking the classes out"}.get(live.get("mode"), "The run")
+    if t["failed"]:
+        subject, body = f"Class calendars: {what.lower()} stopped", f"It stopped: {t['failed'][0]} See Admin → Class calendars."
+    else:
+        subject = f"Class calendars: {what.lower()} is done"
+        body = (f"{t['done']} of {t['total']} calendars updated in {took}: {t['made']} events made, {t['changed']} changed, "
+                f"{t['removed']} taken out." + (f" {t['errors']} had a problem: see Admin → Class calendars." if t["errors"] else ""))
+    if live.get("by_id"):
+        notify.log([int(live["by_id"])], subject, body)
+    elif t["failed"] or t["errors"]:
+        people = set(ss.editor_ids(LIST))
+        if people:
+            notify.log(people, subject, body)
+
+
+def live_view() -> dict | None:
+    """The run going now, for the page: phase, how many calendars of how many, and whether it seems stuck."""
+    live = _store().get(*LIVE) or {}
+    if not live.get("execution"):
+        return None
+    t = run_totals(live["execution"])
+    docs = [d for d in _store().all(PROGRESS) if d.get("execution") == live["execution"]]
+    running = not live.get("told")
+    phase = "done" if not running else ("reading" if any(d.get("phase") in ("reading", "waiting") for d in docs) or not docs else "writing")
+    stuck = False
+    if running:
+        try:
+            stuck = (datetime.now(timezone.utc) - datetime.fromisoformat(live["started"])).total_seconds() > STUCK_AFTER
+        except (KeyError, ValueError):
+            pass
+    return {"execution": live["execution"], "mode": live.get("mode"), "started": live.get("started"), "ended": live.get("ended", ""),
+            "by": live.get("by", ""), "running": running and not stuck, "stuck": stuck, "phase": phase,
+            "tasks": live.get("tasks", 1), "finished": len(live.get("finished") or []), **t}
+
+
+def _safe_live() -> dict | None:
+    try:
+        return live_view()
+    except StoreError:
+        return None
 
 
 class Pace:
@@ -709,8 +859,9 @@ class Pace:
 
 
 def _work(app, http, auth, work: list, month: str, full: bool, workers: int, replace_old=None, tz: str = "",
-          qps: float = 50) -> list:
-    """Each person's calendar on its own thread, many at once."""
+          qps: float = 50, on_done=None) -> list:
+    """Each person's calendar on its own thread, many at once. on_done(person, want, result) runs for each as it
+    finishes, one at a time, in the app's context."""
     out = []
     lock = threading.Lock()
     pace = Pace(qps)
@@ -724,6 +875,9 @@ def _work(app, http, auth, work: list, month: str, full: bool, workers: int, rep
             res = {"error": str(e)[:300]}
         with lock:
             out.append((p, want, res))
+            if on_done:
+                with app.app_context():
+                    on_done(p, want, res)
 
     if not work:
         return out
@@ -737,7 +891,7 @@ def ask(mode: str, by: str, email: str = "") -> dict:
     """Ask for a run: noted for the job, and the job started (if Insights may start it)."""
     if mode not in ("changes", "full", "remove", "person"):
         raise CalendarError("Ask for changes, full, remove or person.")
-    _store().put(*ASKED, {"mode": mode, "email": email, "at": _now(), "by": by})
+    _store().put(*ASKED, {"mode": mode, "email": email, "at": _now(), "by": by, "by_id": max(0, int(ss.my_id() or 0))})
     started = start_job()
     return {"asked": mode, "started": started}
 
@@ -785,7 +939,7 @@ def _view() -> dict:
         states = []
     return {"config": config(), "status": st, "colors": [{"id": k, "name": v[0], "hex": v[1]} for k, v in COLORS.items()],
             "connected": sis.connected() and sis.supports("meetings"),
-            "asked": _store().get(*ASKED) or {},
+            "asked": _store().get(*ASKED) or {}, "live": _safe_live(),
             "people": len(states), "with_errors": sum(1 for d in states if d.get("error")),
             "events": sum(d.get("count", 0) for d in states)}
 

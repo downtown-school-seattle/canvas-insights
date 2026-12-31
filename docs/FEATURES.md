@@ -817,10 +817,13 @@ doesn't add up stops the run before Google is touched (or is noted, if the
 school prefers); a Blackbaud with no meetings at all never empties calendars.
 Free-time words (lunch, clubs) and students' classes don't block free/busy.
 It can replace the events the school's earlier sync script made. The `insights-calendars`
-job reads Blackbaud every 20 minutes in the school day and only calls Google for
-people whose classes changed (each person's events are fingerprinted), working
-many calendars at once and optionally split across Cloud Run tasks; each night
-it lists every calendar and puts back what was deleted or edited. It only
+job runs each night (or each Monday) and lists every calendar, putting in what
+changed and back what was deleted or edited; **Check for changes now** only calls
+Google for people whose classes changed (each person's events are fingerprinted).
+It works many calendars at once, optionally split across Cloud Run tasks, on the
+server: the page shows a run's progress, each person is saved as they finish, and
+whoever started it is notified when it's done (the people named, if a scheduled run
+goes wrong). It only
 touches its own events (marked as Insights', with ids made from the person and
 the class), never months before this one, and reads Blackbaud only. Admins can
 preview and try it on one person, start a run, and take it all out again; the

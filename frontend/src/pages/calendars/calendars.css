@@ -26,3 +26,11 @@
 .cc-classes li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--rule); }
 .cc-classes .cc-swatch { margin-top: 4px; }
 .cc-classes .u-line { display: block; }
+
+.cc-live { border: 1px solid var(--rule); border-radius: 0.5rem; padding: 0.75rem 1rem; margin-block: 0.25rem 1rem; background: var(--paper-deep); }
+.cc-live-what { margin: 0 0 0.5rem; }
+.cc-live-bar { block-size: 0.5rem; border-radius: 999px; background: var(--ink-wash); overflow: hidden; }
+.cc-live-bar > span { display: block; block-size: 100%; inline-size: 0; border-radius: 999px; background: var(--brand); transition: inline-size 0.6s ease; }
+.cc-live-bar > span.is-waiting { inline-size: 30%; animation: cc-live-wait 1.6s ease-in-out infinite alternate; }
+@keyframes cc-live-wait { from { margin-inline-start: 0; } to { margin-inline-start: 70%; } }
+@media (prefers-reduced-motion: reduce) { .cc-live-bar > span { transition: none; } .cc-live-bar > span.is-waiting { animation: none; margin-inline-start: 0; } }

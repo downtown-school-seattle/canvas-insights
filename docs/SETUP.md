@@ -517,9 +517,8 @@ failed, so the alert in [Backups and alerts](#backups-and-alerts) notices.
 
 [Class calendars](guides/admins-class-calendars.md) keep everyone's classes from
 Blackbaud in their Google Calendar. The `insights-calendars` job does it,
-every 20 minutes from 6am to 6pm on weekdays (only people whose classes
-changed) and in full at 2:15am (every calendar, putting back what was
-deleted or edited by hand). Like the accounts job it reads Blackbaud, so it
+at 2:15am each night, or each Monday if you choose weekly (every calendar,
+putting in what changed and back what was deleted or edited by hand). Like the accounts job it reads Blackbaud, so it
 runs as the web app's service account with the app's settings and secrets.
 
 ```
@@ -529,7 +528,7 @@ python3 scripts/setup.py calendars
 That deploys the job from the app's image with the app's secrets, asks how
 many tasks to split the work across (one is plenty for a few hundred people;
 each works many calendars at once, and the first reads Blackbaud once and
-shares it), lets the nightly job's account start it on its two schedules and
+shares it), asks nightly or weekly, lets the nightly job's account start it on its schedule and
 the app start it when an admin asks, and turns on the Calendar API. Merges
 redeploy it along with the app.
 

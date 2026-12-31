@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Class calendars: nightly, with progress and a notice.** The job now runs once a night (or each Monday,
+  chosen in `python3 scripts/setup.py calendars`) instead of every 20 minutes; running setup again removes the
+  old schedules. Admin → Class calendars shows a run's progress while it goes, each person is saved as they
+  finish, and whoever started a run is notified when it's done (the people named for Class calendars, if a
+  scheduled run goes wrong). Runs split across tasks now all do what was asked. *(Hudson)*
 - **Sign-in.** Records → Sign-in brings in the school's own sign-in compliance script. It shows who signed in
   through Sign In App each school day, by grade, against the students Blackbaud expected (enrolled and not
   absent), plus staff from their group. It also shows students not regularly signing in, by rules an admin sets

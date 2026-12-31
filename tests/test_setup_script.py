@@ -227,10 +227,15 @@ def test_calendars_adds_the_class_calendars_job_and_its_schedules(env):
     assert "--tasks 3" in job and "--parallelism 3" in job and "--max-retries 0" in job
     for who in ("insights-nightly@hill-insights", "canvas-insights@hill-insights"):
         assert any(x.startswith("run jobs add-iam-policy-binding insights-calendars") and who in x for x in c), who
-    assert any(x.startswith("scheduler jobs create http insights-calendars ") and "*/20 6-17 * * 1-5" in x for x in c)
-    assert any(x.startswith("scheduler jobs create http insights-calendars-night") and "15 2 * * *" in x for x in c)
+    assert any(x.startswith("scheduler jobs create http insights-calendars ") and "15 2 * * *" in x for x in c)
+    assert not any("*/20" in x or "insights-calendars-night" in x for x in c if x.startswith("scheduler jobs create"))
+    assert any("--task-timeout 3h" in x for x in c if x.startswith("run jobs deploy insights-calendars"))
     assert not any(x.startswith(("run deploy", "secrets create")) for x in c)
     assert "calendar.events" in out
+    (tmp / "log").write_text("")
+    run(repo, e, "calendars", INSIGHTS_CALENDARS_SCHEDULE="weekly")
+    c = [" ".join(x) for x in calls(tmp)]
+    assert any(x.startswith("scheduler jobs") and "insights-calendars " in x and "15 2 * * 1" in x for x in c)
 
 
 def test_cloudbuild_updates_the_accounts_and_calendars_jobs_when_there_are():
