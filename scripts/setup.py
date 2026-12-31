@@ -426,6 +426,34 @@ Done. Next:
     {tool}/lti/docket.json   (docs/DOCKET.md, step 3)""")
 
 
+def demo() -> None:
+    """The public demo: Insights against a pretend Canvas with invented people, open to anyone, in its own Cloud Run
+    service with no secrets (deploy/demo.cloudbuild.yaml). Best in a Google Cloud project of its own."""
+    step("A public demo")
+    say("""  The demo runs on invented students and teachers (the same as scripts/demo.py), never a real Canvas,
+  Blackbaud or Google. Anyone with the address can open it and pick someone to be, and it starts fresh every
+  two hours. It gets none of your school's settings or secrets. Use a project of its own if you can.""")
+    project, region, _ = choose_project()
+    if not ASSUME_YES and ask("Deploy the public demo to this project? (yes/no)", "no").strip().lower() not in ("y", "yes"):
+        sys.exit("Nothing deployed.")
+    gcloud("services", "enable", "run.googleapis.com", "cloudbuild.googleapis.com", "artifactregistry.googleapis.com",
+           project=project)
+    if quiet(["gcloud", "artifacts", "repositories", "describe", "insights-demo", "--location", region,
+              "--project", project]).returncode != 0:
+        gcloud("artifacts", "repositories", "create", "insights-demo", "--repository-format=docker",
+               "--location", region, project=project)
+    root = Path(__file__).resolve().parent.parent
+    run(["gcloud", "builds", "submit", str(root), "--config", str(root / "deploy" / "demo.cloudbuild.yaml"),
+         "--substitutions", f"_REGION={region}", "--project", project, "--quiet"])
+    url = quiet(["gcloud", "run", "services", "describe", "insights-demo", "--region", region, "--project", project,
+                 "--format=value(status.url)"]).stdout.strip()
+    if url:
+        gcloud("run", "services", "update", "insights-demo", "--region", region,
+               "--update-env-vars", f"DEMO_BASE_URL={url}", project=project)
+    say(f"\nThe demo is at {url or 'the insights-demo service (Cloud Run)'}. To take it down: "
+        f"gcloud run services delete insights-demo --region {region} --project {project}")
+
+
 def public() -> None:
     """A school address for the links people open outside Canvas (the families' catalog link, calendar
     links, the logo in emails), through the Cloudflare Worker in deploy/cloudflare/. docs/PUBLIC-ADDRESS.md."""
@@ -684,7 +712,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -702,6 +730,8 @@ def main(argv: list[str] | None = None) -> None:
         docket()
     elif a.action == "public":
         public()
+    elif a.action == "demo":
+        demo()
     else:
         setup(only_canvas=a.action == "canvas")
 

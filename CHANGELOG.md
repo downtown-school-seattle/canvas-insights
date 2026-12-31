@@ -9,6 +9,9 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Adoptable by other schools.** docs/ADOPTING.md, the whole path from a Google Cloud project to the first week;
+  `python3 scripts/setup.py demo` hosts the public demo as its own Cloud Run service (invented people, no
+  secrets, one instance, starts fresh every two hours). *(Hudson)*
 - **Offboarding as complete as onboarding.** Graduates can move to an alumni unit and be suspended later (or kept);
   Arrivals & exits starts exit checklists for the whole graduating class (reason Graduated); a leaver's checklist
   follows their Google account, Drive files and door access from Account changes, and says Final transcript sent

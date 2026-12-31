@@ -39,6 +39,21 @@ small machine. Stop or delete the codespace when you're done, from
 [github.com/codespaces](https://github.com/codespaces). It costs the
 project nothing.
 
+## Host a public demo for your school
+
+To let colleagues (or another school) click around without Codespaces, deploy
+the demo to Google Cloud:
+
+    python3 scripts/setup.py demo
+
+It builds the demo (deploy/demo.Dockerfile) and runs it as its own Cloud Run
+service, **insights-demo**, open to anyone with the address. It has the same
+invented people as the other ways, none of your school's settings or secrets,
+and at most one copy running, so everyone sees the same demo. It starts fresh
+every two hours, so nothing visitors type lasts. Put it in a Google Cloud
+project of its own if you can. To take it down:
+`gcloud run services delete insights-demo --region <region>`.
+
 ## Run it on your own computer
 
 With Python 3.13 or later:

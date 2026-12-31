@@ -78,7 +78,7 @@ def _demo_tags():
 _demo_tags()
 app = create_app(
     Settings(
-        tool_base_url="http://localhost:8000",
+        tool_base_url=os.environ.get("DEMO_BASE_URL", "http://localhost:8000"),   # the public demo's own address
         canvas_base_url=CANVAS,
         lti_client_id=CLIENT_ID,
         api_client_id=API_CLIENT_ID,
@@ -1409,6 +1409,21 @@ def demo_start():
 @app.route("/demo/start.css")
 def demo_start_css():
     return Response(START_CSS, mimetype="text/css")
+
+
+def _reset_later() -> None:
+    """The public demo (deploy/demo.Dockerfile) starts fresh every DEMO_RESET_MINUTES: the worker exits, and gunicorn
+    starts a new one with the demo's invented data again, so nothing a visitor types lasts."""
+    import threading
+
+    minutes = int(os.environ.get("DEMO_RESET_MINUTES") or 0)
+    if minutes > 0:
+        t = threading.Timer(minutes * 60, os._exit, (0,))
+        t.daemon = True
+        t.start()
+
+
+_reset_later()
 
 
 @app.before_request

@@ -197,3 +197,20 @@ def test_a_public_address_must_be_https_with_no_path(env):
     r = subprocess.run([sys.executable, str(repo / "scripts/setup.py"), "public", "--yes"], text=True, capture_output=True,
                        env={**e, "INSIGHTS_PUBLIC_BASE_URL": "http://insights.hill.test/x"}, timeout=60)
     assert r.returncode != 0 and "https://insights.yourschool.org" in r.stderr
+
+
+def test_the_public_demo_is_its_own_service_with_nothing_of_the_school(env):
+    repo, e, tmp = env
+    out = run(repo, e, "demo")
+    c = [" ".join(x) for x in calls(tmp)]
+    build = next(x for x in c if x.startswith("builds submit"))
+    assert "demo.cloudbuild.yaml" in build
+    assert not any("canvas-insights" in x or x.startswith(("secrets", "run deploy")) for x in c)
+    assert "insights-demo" in out
+    cb = (ROOT / "deploy/demo.cloudbuild.yaml").read_text()
+    assert "--allow-unauthenticated" in cb and '"--max-instances", "1"' in cb and "--set-secrets" not in cb
+    df = (ROOT / "deploy/demo.Dockerfile").read_text()
+    assert "scripts.demo:app" in df and "--workers 1" in df and "COPY tests/__init__.py" in df
+    # The school's own image still leaves the demo and the fakes out.
+    assert {"tests", "scripts"} <= set((ROOT / ".dockerignore").read_text().split())
+    assert "tests" not in (ROOT / "deploy/demo.Dockerfile.dockerignore").read_text().split()
