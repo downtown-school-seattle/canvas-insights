@@ -994,6 +994,16 @@ def demo_joining():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to=f"/transitions/case/{jonah['id']}")
 
 
+@app.route("/demo/summer")
+def demo_summer():
+    """The new school year's guided run: terms ready to make, accounts waiting, advisories started."""
+    blackbaud_demo.seed(app, fake)
+    _admits_seed()
+    _lifecycle_seed()
+    _advisory_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/summer")
+
+
 @app.route("/demo/withdrawn")
 def demo_withdrawn():
     """Wren's checklist: she withdrew in Ravenna after joining began, so it lists what to undo."""

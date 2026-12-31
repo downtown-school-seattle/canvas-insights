@@ -1,0 +1,12 @@
+/* New school year: the steps as one numbered column, done ones quieter. */
+.sm-steps { list-style: none; margin: 12px 0 0; padding: 0; max-width: 80ch; }
+.sm-step { display: grid; grid-template-columns: 2rem 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.sm-step:first-child { border-top: 0; }
+.sm-mark { width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-sm);
+  border: 1px solid var(--rule-strong); color: var(--graphite); }
+.sm-step.is-done .sm-mark { background: var(--green); border-color: transparent; color: #fff; }
+.sm-step.is-ready .sm-mark { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.sm-step.is-waiting { color: var(--graphite); }
+.sm-title { font-size: var(--fs-md); margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sm-body p { margin: 2px 0; }
+.sm-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
