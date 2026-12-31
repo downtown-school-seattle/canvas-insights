@@ -9,6 +9,12 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Email signatures, in place of Signature Satori.** Admin → Email signatures designs them: templates of blocks
+  (text with fields from Google's directory, logo, links and icons, divider, campaign banner, pasted HTML that's
+  cleaned on save) for staff, students, units or departments; campaigns on dates; fields people fill in themselves
+  on Your settings, with their preview; images served publicly. Account changes sets each person's own on every
+  address they send as. *(Hudson)*
+
 - **Adoptable by other schools.** docs/ADOPTING.md, the whole path from a Google Cloud project to the first week;
   `python3 scripts/setup.py demo` hosts the public demo as its own Cloud Run service (invented people, no
   secrets, one instance, starts fresh every two hours). *(Hudson)*

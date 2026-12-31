@@ -56,6 +56,9 @@ class FakeGoogle(requests.adapters.BaseAdapter):
                                                 **({"externalIds": body["externalIds"]} if body.get("externalIds") else {})}
             return _resp(request, 200, {"primaryEmail": body["primaryEmail"]})
         m = re.fullmatch(rf"{base}/users/([^/]+)", path)
+        if m and request.method == "GET":
+            u = self.users.get(m.group(1))
+            return _resp(request, 200, {**u, "name": {"fullName": u.get("fullName") or ""}}) if u else _resp(request, 404, {"error": {"message": "Resource Not Found: userKey"}})
         if m and request.method == "PUT":
             u = self.users.get(m.group(1))
             if not u:
@@ -160,7 +163,8 @@ class FakeWorkspace(requests.adapters.BaseAdapter):
 
     def __init__(self):
         super().__init__()
-        self.signatures: dict[str, str] = {}
+        self.signatures: dict[str, str] = {}        # by the address it's on
+        self.aliases: dict[str, list[str]] = {}
         self.drives: dict[str, dict] = {}            # id -> {"name", "members": {email: role}}
         self.calendars: dict[str, set[str]] = {}
         self.calls: list[tuple[str, str, dict]] = []
@@ -171,9 +175,14 @@ class FakeWorkspace(requests.adapters.BaseAdapter):
         q = parse_qs(url.query)
         body = json.loads(request.body) if request.body else {}
         self.calls.append((request.method, path, body))
+        m = re.fullmatch(r"/gmail/v1/users/([^/]+)/settings/sendAs", path)
+        if m and request.method == "GET":
+            me = m.group(1)
+            return _resp(request, 200, {"sendAs": [{"sendAsEmail": me, "isPrimary": True},
+                                                   *[{"sendAsEmail": a} for a in self.aliases.get(me, [])]]})
         m = re.fullmatch(r"/gmail/v1/users/([^/]+)/settings/sendAs/([^/]+)", path)
         if m and request.method == "PATCH":
-            self.signatures[m.group(1)] = body["signature"]
+            self.signatures[m.group(2)] = body["signature"]
             return _resp(request, 200, {"sendAsEmail": m.group(2), "signature": body["signature"]})
         if path == "/drive/v3/drives" and request.method == "POST":
             rid = q["requestId"][0]

@@ -41,6 +41,7 @@ const Advisory = lazy(() => import("./pages/advisory/Advisory"));
 const Retention = lazy(() => import("./pages/retention/Retention"));
 const AdminTools = lazy(() => import("./pages/admintools/AdminTools"));
 const Summer = lazy(() => import("./pages/summer/Summer"));
+const Signatures = lazy(() => import("./pages/signatures/Signatures"));
 const History = lazy(() => import("./pages/history/History"));
 const Patterns = lazy(() => import("./pages/patterns/Patterns"));
 
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
   { path: "retention", element: wrap(<Retention />) },
   { path: "admin-tools", element: wrap(<AdminTools />) },
   { path: "summer", element: wrap(<Summer />) },
+  { path: "signatures", element: wrap(<Signatures />) },
   { path: "history", element: wrap(<History />) },
   { path: "patterns/:tab?", element: wrap(<Patterns />) },
   // A page without a new look yet: the server draws it (a full load).

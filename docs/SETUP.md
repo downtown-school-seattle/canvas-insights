@@ -486,7 +486,7 @@ control → API controls → Manage domain-wide delegation):
 * `https://www.googleapis.com/auth/admin.directory.user` (making, suspending and moving accounts)
 * `https://www.googleapis.com/auth/admin.directory.group.member` (adding and removing group members)
 * `https://www.googleapis.com/auth/admin.datatransfer` (Data retention, and Account changes' leavers' Drive handover: handing on a former account's Drive files)
-* `https://www.googleapis.com/auth/gmail.settings.basic` (Account changes: signatures, set as each person)
+* `https://www.googleapis.com/auth/gmail.settings.basic` (Account changes: signatures designed on Admin → Email signatures, set as each person on every address they send as)
 * `https://www.googleapis.com/auth/calendar` (Account changes: school calendars in each person's list)
 * `https://www.googleapis.com/auth/drive` (Account changes: class shared drives)
 

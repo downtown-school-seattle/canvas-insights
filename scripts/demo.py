@@ -1014,6 +1014,80 @@ def demo_summer():
     return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/summer")
 
 
+def _png(w, h, paint):
+    """A small PNG drawn pixel by pixel (paint(x, y) gives an (r, g, b)), so the demo needs no image library."""
+    import struct
+    import zlib
+
+    raw = b"".join(b"\x00" + b"".join(bytes(paint(x, y)) for x in range(w)) for y in range(h))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def _signatures_seed():
+    """Email signatures designed: a faculty template, a staff one, a pasted one for students, a campaign on now."""
+    from datetime import date, timedelta
+
+    from insights import signatures as sg
+
+    st = app.extensions["request_store"]
+    if sg.designed():
+        return
+    teal, sky, white, pale = (31, 92, 94), (120, 180, 176), (255, 255, 255), (206, 228, 225)
+
+    def logo(x, y):          # an emblem (a hill under a sun, in a circle) and two bars standing for the school's name
+        if (x - 24) ** 2 + (y - 24) ** 2 <= 22 ** 2:
+            if y > 30 - 8 * (1 - ((x - 24) / 22) ** 2):
+                return sky
+            return pale if (x - 30) ** 2 + (y - 16) ** 2 <= 25 else teal
+        if 56 <= x < 156 and 14 <= y < 22 or 56 <= x < 126 and 28 <= y < 33:
+            return teal
+        return white
+
+    def banner(x, y):        # a campaign banner: a circle, a headline and a line under it, a button
+        if (x - 36) ** 2 + (y - 32) ** 2 <= 18 ** 2:
+            return sky
+        if 70 <= x < 290 and 18 <= y < 29 or 70 <= x < 230 and 36 <= y < 42:
+            return white if y < 29 else pale
+        if 370 <= x < 456 and 20 <= y < 44:
+            return white
+        return teal
+    with app.test_request_context():
+        a1 = sg.save_asset("Logo", _png(160, 48, logo), "avery@example.org")["id"]
+        a2 = sg.save_asset("Open house banner", _png(480, 64, banner), "avery@example.org")["id"]
+        today = date.today()
+        sg.save({"color": "#1f3b3c", "font": "sans", "templates": [
+            {"id": "faculty", "name": "Faculty", "audience": {"kinds": ["staff"], "units": ["/Staff/Faculty"], "departments": []},
+             "blocks": [{"type": "text", "text": "{name} ({pronouns})", "style": "name"},
+                        {"type": "text", "text": "{title} · {department}", "style": "title"},
+                        {"type": "text", "text": "{school} · {phone}", "style": "normal"},
+                        {"type": "image", "asset": a1, "width": 120, "link": "https://example.org", "alt": "The school"},
+                        {"type": "links", "items": [{"label": "Website", "url": "https://example.org"},
+                                                    {"label": "Calendar", "url": "https://example.org/calendar"}]},
+                        {"type": "campaign"}]},
+            {"id": "staff", "name": "Staff", "audience": {"kinds": ["staff"], "units": [], "departments": []},
+             "blocks": [{"type": "text", "text": "{name}", "style": "name"}, {"type": "text", "text": "{title}, {school}", "style": "title"},
+                        {"type": "divider"}, {"type": "text", "text": "{phone}", "style": "small"}]},
+            {"id": "students", "name": "Students (pasted)", "audience": {"kinds": ["student"], "units": [], "departments": []},
+             "blocks": [{"type": "html", "html": "<table><tr><td style='font-size:13px;color:#1f3b3c'><b>{name}</b><br>Student, {school}</td></tr></table>"}]}],
+            "campaigns": [{"id": "openhouse", "name": "Open house", "asset": a2, "link": "https://example.org/visit", "alt": "Come to our open house",
+                           "start": (today - timedelta(days=3)).isoformat(), "end": (today + timedelta(days=25)).isoformat(), "templates": ["faculty"]}],
+            "fields": [{"label": "Pronouns", "hint": "Shown after your name, like she/her"}, {"label": "Office hours", "hint": ""}]},
+            "avery@example.org")
+        st.put(sg.MINE, "avery@example.org", {"values": {"pronouns": "she/her"}})
+
+
+@app.route("/demo/signatures")
+def demo_signatures():
+    """Email signatures: templates, a campaign on now, and the images they use."""
+    _lifecycle_seed()
+    _signatures_seed()
+    return _as(TEACHER_ID, "Avery Admin", "avery@example.org", admin=True, to="/signatures")
+
+
 @app.route("/demo/withdrawn")
 def demo_withdrawn():
     """Wren's checklist: she withdrew in Ravenna after joining began, so it lists what to undo."""

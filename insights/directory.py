@@ -81,6 +81,20 @@ def temporary_password(n: int = 16) -> str:
 # --- Google Workspace -----------------------------------------------------------------------------
 
 
+
+def _user_row(u: dict) -> dict:
+    name = u.get("name") or {}
+    orgs = u.get("organizations") or []
+    org = next((o for o in orgs if o.get("primary")), orgs[0] if orgs else {})
+    phones = u.get("phones") or []
+    phone = next((p.get("value") for p in phones if p.get("type") == "work"), phones[0].get("value") if phones else "")
+    mobile = next((p.get("value") for p in phones if p.get("type") == "mobile"), "")
+    return {"id": str(u.get("id") or ""), "email": str(u.get("primaryEmail") or "").lower(),
+            "name": name.get("fullName", ""), "suspended": bool(u.get("suspended") or u.get("archived")),
+            "unit": u.get("orgUnitPath") or "/", "last_login": u.get("lastLoginTime") or "",
+            "created": u.get("creationTime") or "", "title": str(org.get("title") or ""),
+            "department": str(org.get("department") or ""), "phone": str(phone or ""), "mobile": str(mobile or "")}
+
 class Google:
     """The directory, read and changed as one Workspace admin."""
 
@@ -102,7 +116,7 @@ class Google:
         except GoogleError as e:
             raise DirectoryError(str(e), 409) from e
 
-    def _call(self, what: str, method: str, url: str, as_user: str = "", **kw):
+    def _call(self, what: str, method: str, url: str, as_user: str = "", missing_ok: bool = False, **kw):
         headers = {"Authorization": f"Bearer {self._token(what, as_user)}"}
         resp = None
         for delay in (1, 2, 4, None):
@@ -111,6 +125,8 @@ class Google:
                 self.sleep(delay)
                 continue
             break
+        if resp.status_code == 404 and missing_ok:
+            return None
         if resp.status_code >= 400:
             raise DirectoryError(_refused(resp, self.admin, SCOPES[what]), 502 if resp.status_code >= 500 else 409)
         if resp.status_code == 204 or not resp.content:
@@ -124,21 +140,17 @@ class Google:
             params = {"customer": "my_customer", "maxResults": 500, "projection": "basic", "viewType": "admin_view",
                       "fields": USER_FIELDS, **({"pageToken": page} if page else {})}
             body = self._call("read", "GET", f"{DIRECTORY}/users", params=params)
-            for u in body.get("users") or []:
-                name = u.get("name") or {}
-                orgs = u.get("organizations") or []
-                org = next((o for o in orgs if o.get("primary")), orgs[0] if orgs else {})
-                phones = u.get("phones") or []
-                phone = next((p.get("value") for p in phones if p.get("type") == "work"), phones[0].get("value") if phones else "")
-                out.append({"id": str(u.get("id") or ""), "email": str(u.get("primaryEmail") or "").lower(),
-                            "name": name.get("fullName", ""), "suspended": bool(u.get("suspended") or u.get("archived")),
-                            "unit": u.get("orgUnitPath") or "/", "last_login": u.get("lastLoginTime") or "",
-                            "created": u.get("creationTime") or "", "title": str(org.get("title") or ""),
-                            "department": str(org.get("department") or ""), "phone": str(phone or "")})
+            out += [_user_row(u) for u in body.get("users") or []]
             page = body.get("nextPageToken")
             if not page:
                 break
         return out
+
+    def user(self, email: str) -> dict:
+        """One person's directory record, in users()' shape ({} when Google has no such account)."""
+        u = self._call("read", "GET", f"{DIRECTORY}/users/{quote(email)}", missing_ok=True,
+                       params={"projection": "basic", "viewType": "admin_view", "fields": USER_FIELDS.split("users(", 1)[-1][:-1]})
+        return _user_row(u) if u else {}
 
     def members(self, group: str) -> set[str]:
         out, page = set(), None
@@ -204,11 +216,16 @@ class Google:
         _record("google", "DELETE", "/users", {"email": email})
 
     # Signatures, shared drives and calendars (in place of an account manager like Patronum).
-    def set_signature(self, email: str, html: str) -> None:
-        """The person's Gmail signature, set as them (domain-wide delegation for gmail.settings.basic)."""
-        self._call("gmail", "PATCH", f"{GMAIL}/users/{quote(email)}/settings/sendAs/{quote(email)}", as_user=email,
-                   json={"signature": html})
-        _record("google", "PATCH", "/gmail/sendAs/signature", {"email": email})
+    def set_signature(self, email: str, html: str) -> int:
+        """The person's Gmail signature on every address they send as (their own, and any aliases), set as them
+        (domain-wide delegation for gmail.settings.basic). Returns how many addresses."""
+        body = self._call("gmail", "GET", f"{GMAIL}/users/{quote(email)}/settings/sendAs", as_user=email)
+        addresses = [a["sendAsEmail"] for a in body.get("sendAs") or [] if a.get("sendAsEmail")] or [email]
+        for addr in dict.fromkeys(addresses):
+            self._call("gmail", "PATCH", f"{GMAIL}/users/{quote(email)}/settings/sendAs/{quote(addr)}", as_user=email,
+                       json={"signature": html})
+        _record("google", "PATCH", "/gmail/sendAs/signature", {"email": email, "addresses": len(addresses)})
+        return len(addresses)
 
     def create_shared_drive(self, name: str, request_id: str) -> str:
         """A shared drive made by the admin (who's its first manager). The request ID makes a retry harmless."""

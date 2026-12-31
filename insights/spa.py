@@ -42,10 +42,10 @@ PAGES = {"scheduler": "scheduler.page", "home": "home.page", "requests": "desk.p
          "runbook": "runbook.page", "handover": "handover.page",
          "accounts": "accounts.page", "history": "outside.page", "patterns": "patterns.page",
          "expected": "expected.page", "lifecycle": "lifecycle.page", "admits": "admits.page", "retention": "retention.page", "advisory": "advisory.page",
-         "admin_tools": "admin_tools.page", "summer": "summer.page"}
+         "admin_tools": "admin_tools.page", "summer": "summer.page", "signatures": "signatures.page"}
 # Pages made after the classic look was frozen: drawn in the new look for everyone.
 NEW_ONLY = {"meetings", "accommodations", "runbook", "handover", "accounts", "history", "patterns", "expected",
-            "lifecycle", "admits", "retention", "admin_tools", "advisory", "summer"}
+            "lifecycle", "admits", "retention", "admin_tools", "advisory", "summer", "signatures"}
 
 LINKS = [
     # key, group, endpoint, text, nav flag. Grouped by the work people come to
@@ -84,6 +84,7 @@ LINKS = [
     ("admin_tools", "admin", "admin_tools.page", "Admin tools", "admin_tools"),
     ("accounts", "admin", "accounts.page", "Accounts check", "insights_admin"),
     ("lifecycle", "admin", "lifecycle.page", "Account changes", "insights_admin"),
+    ("signatures", "admin", "signatures.page", "Email signatures", "signatures"),
     ("retention", "admin", "retention.page", "Data retention", "insights_admin"),
     ("history", "admin", "outside.page", "Changes in Canvas & Blackbaud", "insights_admin"),
 ]

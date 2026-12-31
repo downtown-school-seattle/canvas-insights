@@ -29,7 +29,7 @@ from .store import StoreError
 META, DOC = "app_meta", "canvas_link"
 # Pages a shared link can open: the first part of the path.
 PAGES = {"home", "requests", "students", "support", "recovery", "eap", "planner", "curriculum", "evals",
-         "counseling", "settings", "usage", "admin-tools", "lifecycle", "admits", "retention", "advisory", "summer"}
+         "counseling", "settings", "usage", "admin-tools", "lifecycle", "admits", "retention", "advisory", "summer", "signatures"}
 
 
 def parse_canvas_link(url: str) -> dict | None:
