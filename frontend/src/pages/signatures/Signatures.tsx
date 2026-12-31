@@ -13,12 +13,22 @@ import { FieldGroup, Full } from "../../ui/fieldgroup";
 import { useConfirm } from "../../ui/overlay";
 import { Segmented } from "../../ui/pick";
 import { toast } from "../../ui/toast";
+import PhotoPicker from "./PhotoPicker";
 import "./signatures.css";
 
 const KEY = ["/api/signatures"];
-const BLOCK_NAMES: Record<string, string> = { text: "Line of text", image: "Image", links: "Links or icons", divider: "Divider",
-  campaign: "Campaign banner", html: "Pasted HTML" };
-const STYLE_NAMES: Record<string, string> = { name: "Name (bold)", title: "Title", normal: "Normal", small: "Small print" };
+const BLOCK_NAMES: Record<string, string> = { text: "Line of text", image: "Image", photo: "Person's photo", links: "Links or icons",
+  divider: "Divider", space: "Space", campaign: "Campaign banner", html: "Pasted HTML" };
+const STYLE_NAMES: Record<string, string> = { name: "Name (large, bold)", title: "Title (grey)", normal: "Normal", bold: "Bold", small: "Small print" };
+const NEW_BLOCK: Record<string, any> = { text: { text: "", style: "normal" }, image: { asset: "", width: 120 }, photo: { width: 120, shape: "round" },
+  links: { items: [{ label: "", url: "" }], size: 24 }, space: { height: 12 } };
+
+function ColorPick({ label, value, fallback, onChange, none = "Default" }: { label: string; value: string; fallback: string; onChange: (v: string) => void; none?: string }) {
+  return <Labelled label={label}>{(id) => <span className="sg-color-pick">
+    <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : fallback} onChange={(e) => onChange(e.target.value)} />
+    {value ? <><code>{value}</code><Button size="small" onClick={() => onChange("")}>{none}</Button></> : <span className="u-small u-muted">{none}</span>}
+  </span>}</Labelled>;
+}
 const FONT_NAMES: Record<string, string> = { sans: "Arial", serif: "Georgia", verdana: "Verdana", trebuchet: "Trebuchet" };
 const err = (e: unknown) => toast((e as Error).message, { kind: "error" });
 const split = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
@@ -53,12 +63,12 @@ function useSave() {
 }
 
 function Preview({ d, template, stamp }: { d: any; template?: string; stamp: number }) {
-  const [email, setEmail] = useState<string>(d.people[0]?.email || "");
-  const src = `/api/signatures/preview?${template ? `template=${encodeURIComponent(template)}&` : ""}email=${encodeURIComponent(email)}&v=${stamp}`;
+  const [email, setEmail] = useState<string>("");
+  const src = `/api/signatures/preview?${template ? `template=${encodeURIComponent(template)}&` : ""}${email ? `email=${encodeURIComponent(email)}&` : ""}v=${stamp}`;
   return (
     <div className="sg-preview">
       <Labelled label="Preview as">{(id) => <Select id={id} value={email} onChange={setEmail}
-        options={d.people.length ? d.people.map((p: any) => [p.email, `${p.name || p.email} (${p.kind || "person"})`] as [string, string]) : [["", "You"]]} />}</Labelled>
+        options={[["", "You"], ...d.people.map((p: any) => [p.email, `${p.name || p.email} (${p.kind || "person"})`] as [string, string])]} />}</Labelled>
       <iframe title="Signature preview" sandbox="" src={src} className="sg-frame" />
       <p className="u-fine">As saved. Save to see changes here.</p>
     </div>
@@ -104,18 +114,37 @@ function Templates({ d }: { d: any }) {
           <Labelled label="Only these Google units (optional)" hint="Prefixes, like /Staff/Faculty.">{(id) => <TextInput id={id} value={(t.audience.units || []).join(", ")} onChange={(v) => set({ audience: { ...t.audience, units: split(v) } })} />}</Labelled>
           <Labelled label="Only these departments (optional)" hint="As Google's directory has them.">{(id) => <TextInput id={id} value={(t.audience.departments || []).join(", ")} onChange={(v) => set({ audience: { ...t.audience, departments: split(v) } })} />}</Labelled>
         </FieldGroup>
+        <FieldGroup title="Layout">
+          <Labelled label="Blocks">{(id) => <Select id={id} value={t.layout || "stacked"} onChange={(v) => set({ layout: v })}
+            options={[["stacked", "One under another"], ["columns", "Side by side: a left and a right column"]]} />}</Labelled>
+          {t.layout === "columns" ? <ColorPick label="Line between the columns" value={t.divider || ""} fallback="#d0d0d0" none="No line" onChange={(v) => set({ divider: v })} /> : null}
+          <ColorPick label="Link colour" value={t.link_color || ""} fallback="#1155cc" onChange={(v) => set({ link_color: v })} />
+        </FieldGroup>
         <Preview d={d} template={t.id} stamp={stamp} />
-        <p className="u-small u-muted">Fields: {[...d.directory_fields, ...d.config.fields.map((f: any) => f.key)].map((k: string) => `{${k}}`).join(" ")}</p>
+        <p className="u-small u-muted">Fields: {[...d.directory_fields, ...d.config.fields.map((f: any) => f.key)].map((k: string) => `{${k}}`).join(" ")}; in pasted HTML, the person's photo too: {"{photo}"} (round) or {"{photo_square}"}.</p>
         <ol className="sg-blocks">{t.blocks.map((b: any, i: number) => <li key={i} className="sg-block">
-          <div className="sg-block-head"><strong>{BLOCK_NAMES[b.type]}</strong>
+          <div className="sg-block-head"><strong>{BLOCK_NAMES[b.type]}{t.layout === "columns" ? <span className="u-fine u-muted"> · {b.column === "left" ? "left column" : "right column"}</span> : null}</strong>
             <span className="sg-block-tools">
+              {t.layout === "columns" ? <Button size="small" onClick={() => setBlock(i, { column: b.column === "left" ? "right" : "left" })}
+                aria-label={`Move ${BLOCK_NAMES[b.type]} to the ${b.column === "left" ? "right" : "left"} column`}>{b.column === "left" ? "To the right" : "To the left"}</Button> : null}
               <Button size="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${BLOCK_NAMES[b.type]} up`}>Up</Button>
               <Button size="small" disabled={i === t.blocks.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${BLOCK_NAMES[b.type]} down`}>Down</Button>
               <Button size="small" onClick={() => set({ blocks: t.blocks.filter((_: any, j: number) => j !== i) })} aria-label={`Take out ${BLOCK_NAMES[b.type]}`}>Take out</Button>
             </span></div>
           {b.type === "text" ? <div className="sg-row">
+            <Labelled label="Label before it (optional)" hint="In bold, like Email:">{(id) => <TextInput id={id} value={b.label || ""} onChange={(v) => setBlock(i, { label: v })} />}</Labelled>
             <Labelled label="Text">{(id) => <TextInput id={id} value={b.text} onChange={(v) => setBlock(i, { text: v })} spellCheck={false} />}</Labelled>
+            <Labelled label="Link (optional)" hint="mailto:{email}, tel:{phone} or https://">{(id) => <TextInput id={id} value={b.link || ""} onChange={(v) => setBlock(i, { link: v })} spellCheck={false} />}</Labelled>
             <Labelled label="Style">{(id) => <Select id={id} value={b.style} onChange={(v) => setBlock(i, { style: v })} options={d.styles.map((s: string) => [s, STYLE_NAMES[s] || s] as [string, string])} />}</Labelled>
+            <ColorPick label="Colour" value={b.color || ""} fallback={color} onChange={(v) => setBlock(i, { color: v })} />
+          </div> : null}
+          {b.type === "photo" ? <><div className="sg-row">
+            <Labelled label="Size (pixels)">{(id) => <NumberInput id={id} min={40} max={300} value={b.width || 120} onChange={(v) => setBlock(i, { width: v })} />}</Labelled>
+            <Labelled label="Shape">{(id) => <Select id={id} value={b.shape || "round"} onChange={(v) => setBlock(i, { shape: v })} options={[["round", "Round"], ["square", "Square"]]} />}</Labelled>
+          </div>
+          <p className="u-small u-muted">Each person's own, from Your settings → Your email signature (or set for them under People's fields). Left out for people without one.</p></> : null}
+          {b.type === "space" ? <div className="sg-row">
+            <Labelled label="Height (pixels)">{(id) => <NumberInput id={id} min={2} max={60} value={b.height || 12} onChange={(v) => setBlock(i, { height: v })} />}</Labelled>
           </div> : null}
           {b.type === "image" ? <div className="sg-row">
             <Labelled label="Image">{(id) => <Select id={id} value={b.asset || ""} onChange={(v) => setBlock(i, { asset: v })} options={assets} />}</Labelled>
@@ -129,14 +158,17 @@ function Templates({ d }: { d: any }) {
               <Labelled label="Link">{(id) => <TextInput id={id} value={it.url} onChange={(v) => setBlock(i, { items: b.items.map((x: any, m: number) => (m === k ? { ...x, url: v } : x)) })} placeholder="https://, mailto: or tel:" />}</Labelled>
               <Labelled label="Icon (optional)">{(id) => <Select id={id} value={it.asset || ""} onChange={(v) => setBlock(i, { items: b.items.map((x: any, m: number) => (m === k ? { ...x, asset: v } : x)) })} options={[["", "No icon: the label"], ...assets.slice(1)]} />}</Labelled>
             </div>)}
-            <Button size="small" onClick={() => setBlock(i, { items: [...(b.items || []), { label: "", url: "" }] })}>Add a link</Button>
+            <div className="sg-actions">
+              <Button size="small" onClick={() => setBlock(i, { items: [...(b.items || []), { label: "", url: "" }] })}>Add a link</Button>
+              <Labelled label="Icon size (pixels)">{(id) => <NumberInput id={id} min={12} max={48} value={b.size || 20} onChange={(v) => setBlock(i, { size: v })} />}</Labelled>
+            </div>
           </div> : null}
           {b.type === "campaign" ? <p className="u-small u-muted">The banner of whichever campaign is on today, if any (Campaigns).</p> : null}
-          {b.type === "html" ? <Labelled label="HTML" hint="Paste a signature designed elsewhere (Signature Satori's, say). It's cleaned when you save: tables, text, links and images stay; scripts and anything else go. Fields in braces still work.">{(id) =>
+          {b.type === "html" ? <Labelled label="HTML" hint="Paste a signature designed elsewhere (Signature Satori's, say). It's cleaned when you save: tables, text, links and images stay; scripts and anything else go. Fields in braces still work, in links and images too: src=&quot;{photo}&quot;, href=&quot;mailto:{email}&quot;.">{(id) =>
             <TextArea id={id} rows={6} value={b.html || ""} onChange={(v) => setBlock(i, { html: v })} spellCheck={false} />}</Labelled> : null}
         </li>)}</ol>
         <div className="sg-actions">
-          <Select aria-label="Add a block" value="" onChange={(v: string) => v && set({ blocks: [...t.blocks, v === "links" ? { type: v, items: [{ label: "", url: "" }] } : v === "text" ? { type: v, text: "", style: "normal" } : v === "image" ? { type: v, asset: "", width: 120 } : { type: v }] })}
+          <Select aria-label="Add a block" value="" onChange={(v: string) => v && set({ blocks: [...t.blocks, { type: v, column: "right", ...(NEW_BLOCK[v] || {}) }] })}
             options={[["", "Add a block…"], ...Object.entries(BLOCK_NAMES)] as [string, string][]} />
           <Button onClick={async () => { if (await confirm({ title: `Take out ${t.name}?`, yes: "Take it out", no: "Keep it", danger: true })) { setList(list.filter((x) => x.id !== cur)); setCur(list[0]?.id || ""); } }}>Take out this template</Button>
           <Button variant="primary" busy={busy} onClick={doSave}>Save templates</Button>
@@ -173,12 +205,27 @@ function Campaigns({ d }: { d: any }) {
   );
 }
 
+function SomeonesPhoto({ d }: { d: any }) {
+  const [email, setEmail] = useState<string>(d.people[0]?.email || "");
+  const q = useQuery<any>({ queryKey: [`/api/signatures/photo?email=${encodeURIComponent(email)}`], enabled: !!email });
+  const qc = useQueryClient();
+  return (
+    <FieldGroup title="Someone's photo">
+      <Full><p className="u-small u-muted">For people who haven't added their own, or to bring over the photos from your old signatures.</p></Full>
+      <Labelled label="Person">{(id) => <Select id={id} value={email} onChange={setEmail}
+        options={d.people.map((p: any) => [p.email, `${p.name || p.email} (${p.kind || "person"})`] as [string, string])} />}</Labelled>
+      {email ? <Full><PhotoPicker key={email} email={email} photo={q.data?.photo || ""} label={`Photo for ${d.people.find((p: any) => p.email === email)?.name || email}`}
+        onDone={(v) => qc.setQueryData([`/api/signatures/photo?email=${encodeURIComponent(email)}`], v)} /></Full> : null}
+    </FieldGroup>
+  );
+}
+
 function Fields({ d }: { d: any }) {
   const [busy, save] = useSave();
   const [list, setList] = useState<any[]>(() => JSON.parse(JSON.stringify(d.config.fields)));
   const set = (i: number, patch: any) => setList(list.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   return (
-    <Sheet title="People's fields" hint="What each person fills in themselves, on Your settings → Your email signature. Use them in templates in braces.">
+    <Sheet title="People's fields" hint="What each person fills in themselves, on Your settings → Your email signature, along with their photo. Use them in templates in braces.">
       <p className="u-small u-muted">From Google's directory and the school, already: {d.directory_fields.map((k: string) => `{${k}}`).join(" ")}.</p>
       {list.map((f, i) => <div key={i} className="sg-row">
         <Labelled label="Label">{(id) => <TextInput id={id} value={f.label} onChange={(v) => set(i, { label: v })} />}</Labelled>
@@ -190,6 +237,7 @@ function Fields({ d }: { d: any }) {
         <Button onClick={() => setList([...list, { key: "", label: "", hint: "" }])}>Add a field</Button>
         <Button variant="primary" busy={busy} onClick={() => save({ fields: list })}>Save fields</Button>
       </div>
+      {d.people.length ? <SomeonesPhoto d={d} /> : null}
     </Sheet>
   );
 }

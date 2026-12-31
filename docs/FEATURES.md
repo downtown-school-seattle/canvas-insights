@@ -791,9 +791,12 @@ replaces the door-access list.
 
 **Email signatures** (Admin, for admins and the people they name) replaces a
 signature service like Signature Satori: templates made of blocks (lines of
-text with fields from Google's directory, an image, links or social icons, a
-divider, the current campaign's banner, or pasted HTML, cleaned to an
-allowlist of tags, attributes and styles when it's saved), each for staff or
+text with fields from Google's directory, an optional bold label, link and
+colour; an image; each person's photo, cropped in the browser and kept round
+with clear corners; links or social icons; a divider or space; the current
+campaign's banner; or pasted HTML, cleaned to an allowlist of tags,
+attributes and styles when it's saved), one under another or side by side
+in two columns with a line between, each for staff or
 students and optionally some Google units or departments, the first that fits
 winning; campaigns (a banner and link between two dates, in chosen
 templates); fields people fill in themselves on Your settings, where they see

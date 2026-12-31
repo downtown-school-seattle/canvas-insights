@@ -210,8 +210,9 @@ def read(cfg: dict, google, today: date) -> tuple[dict, list[str]]:
 
             scfg = signatures.config()
             if scfg.get("templates"):
-                out["designed"] = {"cfg": scfg, "urls": {a["id"]: a["url"] for a in signatures.assets()},
-                                   "mine": {d["id"]: d.get("values") or {} for d in _store().all(signatures.MINE)}}
+                out["designed"] = {"cfg": scfg, "urls": signatures.urls(),
+                                   "mine": {d["id"]: {**(d.get("values") or {}), "_photo": d.get("photo") or {}}
+                                            for d in _store().all(signatures.MINE)}}
         except Exception as e:  # noqa: BLE001
             notes.append(f"Designed signatures weren't read: {str(e)[:200]}")
     if cfg.get("unifi_on"):

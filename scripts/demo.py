@@ -1015,28 +1015,61 @@ def demo_summer():
 
 
 def _png(w, h, paint):
-    """A small PNG drawn pixel by pixel (paint(x, y) gives an (r, g, b)), so the demo needs no image library."""
+    """A small PNG drawn pixel by pixel (paint(x, y) gives (r, g, b), or (r, g, b, a) for see-through corners), so
+    the demo needs no image library."""
     import struct
     import zlib
 
+    alpha = len(paint(0, 0)) == 4
     raw = b"".join(b"\x00" + b"".join(bytes(paint(x, y)) for x in range(w)) for y in range(h))
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if alpha else 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
+# What Google's directory would say about a few demo staff, for signature previews (the demo has no Google).
+DEMO_DIRECTORY = {"avery@example.org": {"title": "Assistant Head of School for Operations", "department": "Administration",
+                                        "phone": "(206) 555-0142", "unit": "/Staff/Faculty"},
+                  "sam.sub@example.org": {"title": "Substitute Teacher", "phone": "(206) 555-0177", "unit": "/Staff"}}
+
+
+def _avatar(skin, shirt, bg, round_):
+    """A made-up headshot: a head and shoulders on a soft background, square or round."""
+    def paint(x, y):
+        r = 120
+        if round_ and (x - r) ** 2 + (y - r) ** 2 > r * r:
+            return (0, 0, 0, 0)
+        if (x - 120) ** 2 + (y - 96) ** 2 <= 46 ** 2:
+            c = skin
+        elif y > 150 and (x - 120) ** 2 / 95 ** 2 + (y - 250) ** 2 / 100 ** 2 <= 1:
+            c = shirt
+        else:
+            c = bg
+        return (*c, 255) if round_ else c
+    return _png(240, 240, paint)
+
+
 def _signatures_seed():
-    """Email signatures designed: a faculty template, a staff one, a pasted one for students, a campaign on now."""
+    """Email signatures designed: The Downtown School's layout (photo and logo beside a line, name in orange,
+    labelled links, the school's address and icons) for faculty, a simple one for staff, a pasted one for students,
+    a campaign on now, and photos for two people."""
     from datetime import date, timedelta
 
     from insights import signatures as sg
 
     st = app.extensions["request_store"]
+    if not getattr(sg, "_demo_directory", False):
+        real = sg._directory_person
+
+        def with_demo(email):
+            person, g = real(email)
+            return person, {**DEMO_DIRECTORY.get(email, {}), **{k: v for k, v in g.items() if v}}
+        sg._directory_person, sg._demo_directory = with_demo, True
     if sg.designed():
         return
-    teal, sky, white, pale = (31, 92, 94), (120, 180, 176), (255, 255, 255), (206, 228, 225)
+    teal, sky, white, pale, orange = (31, 92, 94), (120, 180, 176), (255, 255, 255), (206, 228, 225), (245, 158, 11)
 
     def logo(x, y):          # an emblem (a hill under a sun, in a circle) and two bars standing for the school's name
         if (x - 24) ** 2 + (y - 24) ** 2 <= 22 ** 2:
@@ -1055,22 +1088,44 @@ def _signatures_seed():
         if 370 <= x < 456 and 20 <= y < 44:
             return white
         return teal
+
+    def icon(mark):          # an orange round icon with a simple white mark (made-up, not any site's logo)
+        def paint(x, y):
+            d = (x - 24) ** 2 + (y - 24) ** 2
+            if d > 24 * 24:
+                return (0, 0, 0, 0)
+            inner = {"dot": d <= 7 * 7, "square": abs(x - 24) <= 7 and abs(y - 24) <= 7,
+                     "ring": 6 * 6 <= d <= 10 * 10, "play": 18 <= x <= 32 and abs(y - 24) <= (32 - x) * 0.6}[mark]
+            return (*white, 255) if inner else (*orange, 255)
+        return _png(48, 48, paint)
     with app.test_request_context():
         a1 = sg.save_asset("Logo", _png(160, 48, logo), "avery@example.org")["id"]
         a2 = sg.save_asset("Open house banner", _png(480, 64, banner), "avery@example.org")["id"]
+        icons = {m: sg.save_asset(f"Icon: {m}", icon(m), "avery@example.org")["id"] for m in ("dot", "square", "ring", "play")}
         today = date.today()
-        sg.save({"color": "#1f3b3c", "font": "sans", "templates": [
-            {"id": "faculty", "name": "Faculty", "audience": {"kinds": ["staff"], "units": ["/Staff/Faculty"], "departments": []},
-             "blocks": [{"type": "text", "text": "{name} ({pronouns})", "style": "name"},
-                        {"type": "text", "text": "{title} · {department}", "style": "title"},
-                        {"type": "text", "text": "{school} · {phone}", "style": "normal"},
-                        {"type": "image", "asset": a1, "width": 120, "link": "https://example.org", "alt": "The school"},
-                        {"type": "links", "items": [{"label": "Website", "url": "https://example.org"},
-                                                    {"label": "Calendar", "url": "https://example.org/calendar"}]},
+        sg.save({"color": "#3c4043", "font": "sans", "templates": [
+            {"id": "faculty", "name": "Faculty and administration", "layout": "columns", "divider": "#c8c8c8", "link_color": "#1a73e8",
+             "audience": {"kinds": ["staff"], "units": ["/Staff/Faculty"], "departments": []},
+             "blocks": [{"type": "photo", "column": "left", "width": 120, "shape": "round"},
+                        {"type": "image", "column": "left", "asset": a1, "width": 140, "link": "https://example.org", "alt": "The school"},
+                        {"type": "text", "text": "{name} ({pronouns})", "style": "name", "color": "#f59e0b"},
+                        {"type": "text", "text": "{title}", "style": "title"},
+                        {"type": "space", "height": 8},
+                        {"type": "text", "label": "Email:", "text": "{email}", "link": "mailto:{email}", "style": "normal"},
+                        {"type": "text", "label": "Phone:", "text": "{phone}", "link": "tel:{phone}", "style": "normal"},
+                        {"type": "space", "height": 18},
+                        {"type": "text", "text": "{school}", "style": "bold"},
+                        {"type": "text", "text": "100 Example Street", "style": "normal"},
+                        {"type": "text", "text": "Seattle, WA 98109", "style": "normal"},
+                        {"type": "text", "text": "example.org", "link": "https://example.org", "style": "normal"},
+                        {"type": "links", "size": 22, "items": [{"label": "Facebook", "url": "https://example.org/facebook", "asset": icons["dot"]},
+                                                                {"label": "LinkedIn", "url": "https://example.org/linkedin", "asset": icons["square"]},
+                                                                {"label": "Instagram", "url": "https://example.org/instagram", "asset": icons["ring"]},
+                                                                {"label": "YouTube", "url": "https://example.org/youtube", "asset": icons["play"]}]},
                         {"type": "campaign"}]},
             {"id": "staff", "name": "Staff", "audience": {"kinds": ["staff"], "units": [], "departments": []},
              "blocks": [{"type": "text", "text": "{name}", "style": "name"}, {"type": "text", "text": "{title}, {school}", "style": "title"},
-                        {"type": "divider"}, {"type": "text", "text": "{phone}", "style": "small"}]},
+                        {"type": "divider"}, {"type": "text", "label": "Phone:", "text": "{phone}", "link": "tel:{phone}", "style": "small"}]},
             {"id": "students", "name": "Students (pasted)", "audience": {"kinds": ["student"], "units": [], "departments": []},
              "blocks": [{"type": "html", "html": "<table><tr><td style='font-size:13px;color:#1f3b3c'><b>{name}</b><br>Student, {school}</td></tr></table>"}]}],
             "campaigns": [{"id": "openhouse", "name": "Open house", "asset": a2, "link": "https://example.org/visit", "alt": "Come to our open house",
@@ -1078,6 +1133,10 @@ def _signatures_seed():
             "fields": [{"label": "Pronouns", "hint": "Shown after your name, like she/her"}, {"label": "Office hours", "hint": ""}]},
             "avery@example.org")
         st.put(sg.MINE, "avery@example.org", {"values": {"pronouns": "she/her"}})
+        sg.save_photo("avery@example.org", _avatar((224, 180, 150), (52, 84, 120), (226, 232, 236), False),
+                      _avatar((224, 180, 150), (52, 84, 120), (226, 232, 236), True), "avery@example.org")
+        sg.save_photo("sam.sub@example.org", _avatar((150, 105, 80), (120, 60, 60), (236, 230, 222), False),
+                      _avatar((150, 105, 80), (120, 60, 60), (236, 230, 222), True), "avery@example.org")
 
 
 @app.route("/demo/signatures")

@@ -1,0 +1,5 @@
+/* A signature photo beside its file field: round, as most templates show it. */
+.sg-photo { display: flex; gap: 16px; align-items: flex-start; margin: 4px 0 14px; }
+.sg-photo img, .sg-photo-empty { width: 72px; height: 72px; border-radius: 50%; flex: none; }
+.sg-photo-empty { background: var(--ink-wash); border: 1px dashed var(--rule-strong); }
+.sg-photo .u-btn { margin-top: 6px; }

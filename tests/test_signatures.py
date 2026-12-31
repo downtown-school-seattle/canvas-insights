@@ -110,3 +110,78 @@ def test_account_changes_sets_designed_signatures_on_every_address(bbapp, fake, 
     assert admin.post("/api/lifecycle/apply", {"ids": [sig["id"]]}).get_json()["done"] == 1
     assert set(ws.signatures) == {"old@school.test", "principal@school.test"}
     assert not [a for a in admin.post("/api/lifecycle", {"check": True}).get_json()["plan"]["actions"] if a["verb"] == "signature"]
+
+
+def _dts_template():
+    """The Downtown School's Signature Satori layout: photo and logo on the left, a line, then name, title, labelled
+    links, the school's address and social icons on the right."""
+    return {"id": "dts", "name": "Faculty", "layout": "columns", "divider": "#d0d0d0", "link_color": "#1a73e8",
+            "audience": {"kinds": ["staff"]},
+            "blocks": [{"type": "photo", "column": "left", "width": 120, "shape": "round"},
+                       {"type": "image", "column": "left", "asset": "logo", "width": 140, "alt": "The Downtown School"},
+                       {"type": "text", "text": "{name} ({pronouns})", "style": "name", "color": "#f59e0b"},
+                       {"type": "text", "text": "{title}", "style": "title"},
+                       {"type": "space", "height": 8},
+                       {"type": "text", "label": "Email:", "text": "{email}", "link": "mailto:{email}", "style": "normal"},
+                       {"type": "text", "label": "Phone:", "text": "{phone}", "link": "tel:{phone}", "style": "normal"},
+                       {"type": "text", "label": "Mobile:", "text": "{mobile}", "link": "tel:{mobile}", "style": "normal"},
+                       {"type": "space", "height": 24},
+                       {"type": "text", "text": "The Downtown School", "style": "bold"},
+                       {"type": "text", "text": "downtownschoolseattle.org", "link": "https://downtownschoolseattle.org"},
+                       {"type": "links", "size": 24, "items": [{"label": "Facebook", "url": "https://facebook.com/x", "asset": "fb"}]},
+                       {"type": "text", "label": "Bad:", "text": "x", "link": "javascript:{email}"}]}
+
+
+def test_side_by_side_with_a_photo_labels_and_links():
+    saved_blocks = [sg._clean_block(b) for b in _dts_template()["blocks"]]
+    assert saved_blocks[-1]["link"] == ""                                  # only https, mailto and tel links
+    t = {**_dts_template(), "blocks": saved_blocks}
+    cfg = {**sg.DEFAULTS, "templates": [t]}
+    urls = {"logo": "https://i.test/logo.png", "fb": "https://i.test/fb.png", "p1": "https://i.test/round.png"}
+    p = {"name": "Hudson Harper", "email": "hudson.harper@school.test", "kind": "staff"}
+    g = {"title": "Assistant Head of School", "phone": "(206)-717-2854", "mobile": ""}
+    out = sg.render(t, sg.values_for(p, g, {"pronouns": "he/him", "_photo": {"round": "p1"}}, "DTS", urls), cfg, urls, None)
+    left, right = out.split("</td>", 1)
+    assert "round.png" in left and "logo.png" in left and "(he/him)" not in left
+    assert "border-left:2px solid #d0d0d0" in right
+    assert 'color:#f59e0b">Hudson Harper (he/him)' in right
+    assert '<b>Email:</b> <a href="mailto:hudson.harper@school.test" style="color:#1a73e8' in right
+    assert 'href="tel:2067172854"' in right and "Mobile:" not in right     # no mobile: the line goes
+    assert "height:24px" in right and "fb.png" in right
+    # No photo: the left column keeps the logo; stacked when one side is empty.
+    nophoto = sg.render(t, sg.values_for(p, g, {}, "DTS", urls), cfg, urls, None)
+    assert "round.png" not in nophoto and "logo.png" in nophoto
+
+
+def test_pasted_html_keeps_field_links_and_drops_missing_photos():
+    raw = '<img src="{photo}" width="120"><a href="mailto:{email}">{email}</a><a href="java{x}script:1">x</a>'
+    kept = sg.sanitize(raw)
+    assert 'src="{photo}"' in kept and 'href="mailto:{email}"' in kept and "script" not in kept
+    filled = sg.sanitize(kept, {"photo": "https://i.test/p.png", "email": "a@school.test"})
+    assert 'src="https://i.test/p.png"' in filled and 'href="mailto:a@school.test"' in filled
+    assert "<img" not in sg.sanitize(kept, {"photo": "", "email": "a@school.test"})
+
+
+ROUND = PNG + b"r"
+
+
+def test_people_set_their_own_photo_and_managers_set_anyones(bbapp, fake, admin):  # noqa: F811
+    b64 = lambda b: "data:image/png;base64," + base64.b64encode(b).decode()  # noqa: E731
+    admin.post("/api/signatures", {"templates": [_dts_template()]})
+    r = admin.post("/api/signatures/photo", {"square": b64(PNG), "round": b64(ROUND)}).get_json()
+    assert r["photo"].startswith("/signature-assets/") and r["uses_photo"]
+    assert admin.get("/api/signatures").get_json()["assets"] == []        # photos aren't among the school's images
+    assert admin.get(r["photo"]).data == ROUND
+    pv = admin.get("/api/signatures/preview?template=dts").get_data(as_text=True)
+    assert r["photo"] in pv
+    # Fields saved later keep the photo; a new photo replaces the old one's images.
+    admin.post("/api/signatures/me", {"values": {"pronouns": "he/him"}})
+    assert admin.get("/api/signatures/me").get_json()["photo"] == r["photo"]
+    r2 = admin.post("/api/signatures/photo", {"square": b64(PNG + b"2"), "round": b64(ROUND + b"2")}).get_json()
+    assert admin.get(r["photo"]).status_code == 404 and admin.get(r2["photo"]).status_code == 200
+    assert admin.post("/api/signatures/photo", {"email": "dean@school.test", "square": b64(PNG), "round": b64(ROUND)}).status_code == 200
+    teacher = Person(bbapp, fake, 2003, INSTRUCTOR_ROLE, "dean@school.test", "Dana Dean")
+    assert teacher.get("/api/signatures/me").get_json()["photo"]
+    assert teacher.post("/api/signatures/photo", {"email": "head@school.test", "remove": True}).status_code == 403
+    assert teacher.post("/api/signatures/photo", {"remove": True}).get_json()["photo"] == ""
+    assert admin.post("/api/signatures/photo", {"square": "nope!", "round": "x"}).status_code == 400

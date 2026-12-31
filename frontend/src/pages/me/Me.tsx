@@ -8,6 +8,7 @@ import { boot, appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
 import { Button, Field, Labelled, Loading, Notice, PageHead, Select, Sheet, TextInput } from "../../ui/basics";
 import { toast } from "../../ui/toast";
+import PhotoPicker from "../signatures/PhotoPicker";
 import "./me.css";
 
 type Opt = [string, string, string?, string?];
@@ -162,6 +163,7 @@ function SlackChoice() {
 // yours looks. Shown once the school has designed signatures.
 function MySignature() {
   const q = useQuery<any>({ queryKey: ["/api/signatures/me"] });
+  const qc = useQueryClient();
   const [vals, setVals] = useState<Record<string, string> | null>(null);
   const [stamp, setStamp] = useState(Date.now());
   const [busy, setBusy] = useState(false);
@@ -174,6 +176,7 @@ function MySignature() {
   };
   return (
     <Sheet id="signature" title="Your email signature" hint="Made from the school's template with your details from Google; the school updates it in Gmail for you.">
+      {q.data.uses_photo ? <PhotoPicker photo={q.data.photo} label="Your photo" onDone={(view) => { qc.setQueryData(["/api/signatures/me"], view); setStamp(Date.now()); }} /> : null}
       <div className="me-sig-fields">{q.data.fields.map((f: any) => <Labelled key={f.key} label={f.label} hint={f.hint}>{(id) =>
         <TextInput id={id} value={v[f.key] || ""} onChange={(x) => setVals({ ...v, [f.key]: x })} />}</Labelled>)}</div>
       {q.data.fields.length ? <p><Button busy={busy} onClick={save}>Save</Button></p> : null}

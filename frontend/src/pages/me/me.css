@@ -6,4 +6,4 @@
 .me-feed-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .me-feed-names { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
 .me-sig-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; max-width: 70ch; }
-.me-sig-frame { width: 100%; max-width: 640px; min-height: 180px; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; margin-top: 8px; }
+.me-sig-frame { width: 100%; max-width: 640px; height: 380px; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; margin-top: 8px; }
