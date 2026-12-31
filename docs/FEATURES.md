@@ -1590,6 +1590,20 @@ a Canvas admin role, since changes are made with their own Canvas sign-in.
   absence, who recorded it in Blackbaud and when; a person's own Blackbaud
   sign-in for an hour (`blackbaud_people`).
 
+## New school year
+
+**New school year** (Admin menu, for Insights admins) puts August's work in
+the order it depends on: the year's Canvas terms, Courses & rosters' new
+courses, sections and class lists, last year's content in the new courses,
+advisories, accounts for new students and staff, the year's dates and the
+course setup checklist. Each step says where it stands from what Insights
+already keeps (it reads nothing from Canvas, Blackbaud or Google to draw the
+page), waits while a step it depends on isn't done, and does the step with
+the same calls as its own page after a preview and a yes: making the
+missing terms, comparing and making the changes ticked by default (never
+making enrollments inactive), making the accounts Account changes has
+ready and new students' Canvas accounts. The runbook opens it on August 1.
+
 ## Advisory planner
 
 **Advisory planner** (Support menu, for Insights admins and the people named

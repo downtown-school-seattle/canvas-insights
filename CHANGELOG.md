@@ -9,6 +9,9 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **New school year** (Admin menu): August's work as one guided run in the order it depends on (Canvas terms →
+  courses, sections and class lists → content → advisories → accounts → dates and course setup), each step with
+  where it stands, a preview and a yes, using the same calls as its own page. *(Hudson)*
 - **Joining, step by step.** New students from Ravenna shows each coming student in one row: Blackbaud ID,
   Blackbaud, Google, Canvas, classes, advisor and checklist, each ticking itself. Insights admins make new students'
   Canvas accounts from it once their Google account is there (school email login, Blackbaud ID as SIS ID, as
