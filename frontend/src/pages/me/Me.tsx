@@ -2,12 +2,13 @@
 // guides, in one place. As the classic page (prefs.js).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { boot, appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
-import { Button, Field, Loading, Notice, PageHead, Select, Sheet } from "../../ui/basics";
+import { Button, Field, Labelled, Loading, Notice, PageHead, Select, Sheet, TextInput } from "../../ui/basics";
 import { toast } from "../../ui/toast";
+import PhotoPicker from "../signatures/PhotoPicker";
 import "./me.css";
 
 type Opt = [string, string, string?, string?];
@@ -72,6 +73,7 @@ export default function Me() {
           }} options={[["daily", "When something's new or due soon, and Mondays"], ["weekly", "Mondays only"], ["off", "Never"]]} /></Field>
         </Sheet> : null}
         {!p.student ? <SlackChoice /> : null}
+        {!p.student ? <MySignature /> : null}
         <CalendarLink />
         <Sheet title="Guides" hint={p.student
           ? "The first time you plan next year, ask for something on Requests, or open a plan made for you, a short guide shows you around. Guide, at the top of those pages, starts it again."
@@ -152,6 +154,33 @@ function SlackChoice() {
         ["both", "Slack and email", "A Slack message as well as the email (or Canvas message)"],
         ["slack", "Slack instead of email", "Email only if Slack can't reach you"],
         ["off", "No Slack"]]} />
+    </Sheet>
+  );
+}
+
+
+// Your email signature: the fields the school asks people to fill in themselves (insights/signatures.py), and how
+// yours looks. Shown once the school has designed signatures.
+function MySignature() {
+  const q = useQuery<any>({ queryKey: ["/api/signatures/me"] });
+  const qc = useQueryClient();
+  const [vals, setVals] = useState<Record<string, string> | null>(null);
+  const [stamp, setStamp] = useState(Date.now());
+  const [busy, setBusy] = useState(false);
+  if (q.isPending || q.error || !q.data?.designed) return null;
+  const v = vals ?? q.data.values ?? {};
+  const save = async () => {
+    setBusy(true);
+    try { await api("/api/signatures/me", { values: v }); toast("Saved. Your signature changes in Gmail at the next update."); setStamp(Date.now()); }
+    catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet id="signature" title="Your email signature" hint="Made from the school's template with your details from Google; the school updates it in Gmail for you.">
+      {q.data.uses_photo ? <PhotoPicker photo={q.data.photo} label="Your photo" onDone={(view) => { qc.setQueryData(["/api/signatures/me"], view); setStamp(Date.now()); }} /> : null}
+      <div className="me-sig-fields">{q.data.fields.map((f: any) => <Labelled key={f.key} label={f.label} hint={f.hint}>{(id) =>
+        <TextInput id={id} value={v[f.key] || ""} onChange={(x) => setVals({ ...v, [f.key]: x })} />}</Labelled>)}</div>
+      {q.data.fields.length ? <p><Button busy={busy} onClick={save}>Save</Button></p> : null}
+      <iframe title="Your signature" sandbox="" className="me-sig-frame" src={`/api/signatures/preview?v=${stamp}`} />
     </Sheet>
   );
 }

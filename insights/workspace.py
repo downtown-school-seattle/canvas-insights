@@ -88,7 +88,8 @@ def classes(rows: list[dict], today: date) -> list[dict]:
 
 def plan(who: dict[str, dict], present: set[str], state: dict[str, dict], g_by: dict[str, dict], cfg: dict, today: date,
          school: str = "", classes_now: list[dict] | None = None, drives: dict | None = None,
-         drive_members: dict | None = None, unifi_users: list[dict] | None = None, year: str = "") -> list[dict]:
+         drive_members: dict | None = None, unifi_users: list[dict] | None = None, year: str = "",
+         designed: dict | None = None) -> list[dict]:
     """The extra changes, as Account changes actions. Pure: everything it needs is passed in."""
     from .lifecycle import _act
 
@@ -99,10 +100,17 @@ def plan(who: dict[str, dict], present: set[str], state: dict[str, dict], g_by: 
     if cfg.get("signatures_on"):
         for e in sorted(active):
             p = who[e]
-            tmpl = cfg.get("signature_staff") if p["kind"] == "staff" else cfg.get("signature_students")
-            if not tmpl:
-                continue
-            sig = render_signature(tmpl, {**p, "email": e}, g_by[e], school)
+            if designed and designed["cfg"].get("templates"):
+                # Templates designed on Email signatures (signatures.py) take the place of the plain ones here.
+                from . import signatures
+
+                sig = signatures.for_person({**p, "email": e}, g_by[e], designed["cfg"], today, school,
+                                            mine=designed["mine"].get(e, {}), urls=designed["urls"])
+            else:
+                tmpl = cfg.get("signature_staff") if p["kind"] == "staff" else cfg.get("signature_students")
+                if not tmpl:
+                    continue
+                sig = render_signature(tmpl, {**p, "email": e}, g_by[e], school)
             if sig and (state.get(e) or {}).get("signature") != fingerprint(sig):
                 actions.append(_act("gmail", "signature", {**p, "email": e}, target="from the school's template",
                                     auto="google_signatures", why="Their signature isn't the school's template.",
@@ -196,6 +204,17 @@ def read(cfg: dict, google, today: date) -> tuple[dict, list[str]]:
             out["drive_members"] = {k: google.drive_members(v["drive_id"]) for k, v in drives.items()}
         except Exception as e:  # noqa: BLE001 - the rest of the check still runs
             notes.append(f"Class shared drives weren't checked: {str(getattr(e, 'message', '') or e)[:200]}")
+    if cfg.get("signatures_on"):
+        try:
+            from . import signatures
+
+            scfg = signatures.config()
+            if scfg.get("templates"):
+                out["designed"] = {"cfg": scfg, "urls": signatures.urls(),
+                                   "mine": {d["id"]: {**(d.get("values") or {}), "_photo": d.get("photo") or {}}
+                                            for d in _store().all(signatures.MINE)}}
+        except Exception as e:  # noqa: BLE001
+            notes.append(f"Designed signatures weren't read: {str(e)[:200]}")
     if cfg.get("unifi_on"):
         try:
             out["unifi_users"] = UniFi(cfg.get("unifi_url", "")).users()
