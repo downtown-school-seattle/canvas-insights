@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/api";
 import { appName } from "../../lib/boot";
 import { remember } from "../../shell/Find";
-import { Button, Check, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Switch, Tag, TextInput, plural } from "../../ui/basics";
+import { Button, Check, Figure, Figures, Labelled, Loading, Notice, NumberInput, PageHead, Select, Sheet, Switch, Tag, TextArea, TextInput, plural } from "../../ui/basics";
 import { FieldGroup, Full } from "../../ui/fieldgroup";
 import { Dialog } from "../../ui/overlay";
 import { Segmented } from "../../ui/pick";
@@ -29,7 +29,7 @@ export default function SignIn() {
   if (q.isPending) return <><PageHead kicker="Records" title="Sign-in" /><Loading /></>;
   if (q.error) return <><PageHead kicker="Records" title="Sign-in" /><Notice tone="error">{(q.error as Error).message}</Notice></>;
   const d = q.data;
-  const tabs: [string, string][] = [["today", "Today"], ["regular", `Not signing in${d.flagged.length ? ` (${d.flagged.length})` : ""}`], ["staff", "Staff"]];
+  const tabs: [string, string][] = [["today", "Today"], ["regular", `Not signing in${d.flagged.length ? ` (${d.flagged.length})` : ""}`], ["least", "Least signed in"], ["staff", "Staff"]];
   if (d.admin) tabs.push(["setup", "Setup"]);
   const open = (id: string, kind = "students") => setWho({ id, kind });
   return (
@@ -37,7 +37,7 @@ export default function SignIn() {
       <PageHead kicker="Records" title="Sign-in" actions={<Segmented label="Show" value={tab} onChange={setTab} options={tabs} />} />
       {!d.config.on && tab !== "setup" ? <Notice>Sign-in isn't switched on yet.{d.admin ? " Set it up under Setup." : " An Insights admin sets it up."}</Notice> : null}
       {d.status?.error && tab !== "setup" ? <Notice tone="error">The last run stopped: {d.status.error}</Notice> : null}
-      {tab === "today" ? <Today d={d} open={open} /> : tab === "regular" ? <Regular d={d} open={open} /> : tab === "staff" ? <Staff open={open} /> : <Setup d={d} />}
+      {tab === "today" ? <Today d={d} open={open} /> : tab === "regular" ? <Regular d={d} open={open} /> : tab === "least" ? <Least d={d} open={open} /> : tab === "staff" ? <Staff open={open} /> : <Setup d={d} />}
       {who ? <Person who={who} onClose={() => setWho(null)} /> : null}
     </div>
   );
@@ -100,18 +100,99 @@ function Today({ d, open }: { d: any; open: (id: string) => void }) {
   );
 }
 
+/** Ticked rows, and the button that writes to those students and/or their advisors. */
+function usePick() {
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const pick = { has: (r: any) => ticked.has(r.id), label: (r: any) => `Tick ${r.name}`,
+    set: (rows: any[], on: boolean) => setTicked((t) => { const n = new Set(t); rows.forEach((r) => (on ? n.add(r.id) : n.delete(r.id))); return n; }) };
+  return { ticked, pick, clear: () => setTicked(new Set()) };
+}
+
 function Regular({ d, open }: { d: any; open: (id: string) => void }) {
   const c = d.config;
   const rules = [c.use_streak ? `missed ${c.streak} school days in a row` : "", c.use_share ? `signed in on under ${c.share}% of the last ${c.window} school days` : ""].filter(Boolean);
+  const { ticked, pick, clear } = usePick();
   return (
     <Sheet title="Not regularly signing in" hint={rules.length ? `By the school's rules: ${rules.join(", or ")}. Days absent in Blackbaud don't count either way.` : "No rules are switched on (Setup)."}>
       <DataTable id="signin-flagged" rows={d.flagged} rowKey={(f: any) => f.id} noun={["student", "students"]} findText={(f: any) => f.name}
-        onOpen={(f: any) => open(f.id)} empty={<p className="u-muted">Nobody, by the school's rules.</p>}
+        onOpen={(f: any) => open(f.id)} empty={<p className="u-muted">Nobody, by the school's rules.</p>} pick={pick}
+        tools={<Write d={d} ids={[...ticked]} done={clear} />}
         columns={[{ key: "name", label: "Student", rowHeader: true, sort: (f: any) => f.name, render: (f: any) => <>{f.name}{f.unmatched ? <> <Tag tone="amber">not matched</Tag></> : null}</> },
           { key: "grade", label: "Grade", sort: (f: any) => f.grade, render: (f: any) => f.grade },
           { key: "streak", label: "Missed in a row", num: true, sort: (f: any) => f.streak, render: (f: any) => f.streak },
-          { key: "share", label: "Lately", num: true, sort: (f: any) => f.share, render: (f: any) => `${f.share}% of ${f.days}` }]} />
+          { key: "share", label: "Lately", num: true, sort: (f: any) => f.share, render: (f: any) => `${f.share}% of ${f.days}` },
+          { key: "advisors", label: "Advisor", sort: (f: any) => f.advisors, render: (f: any) => f.advisors || <span className="u-muted">None set</span> },
+          { key: "told", label: "Since", sort: (f: any) => f.told, render: (f: any) => (f.told ? shortDay(f.told) : "") }]} />
     </Sheet>
+  );
+}
+
+function Least({ d, open }: { d: any; open: (id: string) => void }) {
+  const q = useQuery<any>({ queryKey: ["/api/signin/everyone"] });
+  const { ticked, pick, clear } = usePick();
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Notice tone="error">{(q.error as Error).message}</Notice>;
+  const rows = q.data?.students || [];
+  return (
+    <Sheet title="Least signed in" hint="Every student this school year, fewest school days signed in first. Days absent in Blackbaud aren't counted.">
+      <DataTable id="signin-least" rows={rows} rowKey={(r: any) => r.id} noun={["student", "students"]} findText={(r: any) => `${r.name} ${r.advisors}`}
+        onOpen={(r: any) => open(r.id)} pick={pick} tools={<Write d={d} ids={[...ticked]} done={clear} />}
+        empty={<p className="u-muted">No school days read yet.</p>}
+        columns={[{ key: "name", label: "Student", rowHeader: true, sort: (r: any) => r.name, render: (r: any) => <>{r.name}{r.unmatched ? <> <Tag tone="amber">not matched</Tag></> : null}</> },
+          { key: "grade", label: "Grade", sort: (r: any) => r.grade, render: (r: any) => r.grade },
+          { key: "share", label: "Signed in", num: true, sort: (r: any) => r.share ?? -1, render: (r: any) => <span className="si-share"><span className="si-bar" aria-hidden="true"><span style={{ width: `${r.share ?? 0}%` }} /></span>{r.in} of {r.of} ({pct(r.share)})</span> },
+          { key: "streak", label: "Missed in a row", num: true, sort: (r: any) => r.streak, render: (r: any) => r.streak || "" },
+          { key: "last", label: "Last signed in", sort: (r: any) => r.last, render: (r: any) => (r.last ? shortDay(r.last) : "Never") },
+          { key: "advisors", label: "Advisor", sort: (r: any) => r.advisors, render: (r: any) => r.advisors || <span className="u-muted">None set</span> }]} />
+    </Sheet>
+  );
+}
+
+const FIELDS_HINT = "You can use {first}, {name}, {grade} and {why}.";
+
+function Write({ d, ids, done }: { d: any; ids: string[]; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState<string[]>(["advisor"]);
+  const [m, setM] = useState<any>(() => ({ student_subject: d.config.student_subject, student_message: d.config.student_message,
+    advisor_subject: d.config.advisor_subject, advisor_message: d.config.advisor_message }));
+  const [busy, setBusy] = useState(false);
+  const up = (k: string) => (v: string) => setM((x: any) => ({ ...x, [k]: v }));
+  const flip = (k: string) => (v: boolean) => setTo((t) => (v ? [...t, k] : t.filter((x) => x !== k)));
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await api<any>("/api/signin/message", { ids, to, ...m });
+      const said = [to.includes("student") ? plural(r.sent.student, "student") : "", to.includes("advisor") ? plural(r.sent.advisor, "advisor") : ""].filter(Boolean).join(" and ");
+      toast(`Sent to ${said} in Canvas.${r.not_found.length ? ` No Canvas account found for ${r.not_found.join(", ")}.` : ""}`);
+      setOpen(false); done();
+    } catch (e) { err(e); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Button disabled={!ids.length} onClick={() => setOpen(true)}>{ids.length ? `Message about ${plural(ids.length, "student")}` : "Tick students to message"}</Button>
+      {open ? (
+        <Dialog open onOpenChange={setOpen} wide title={`Message about ${plural(ids.length, "student")}`}
+          description="Each person gets their own Canvas message, from you, with the student's details filled in.">
+          <div className="si-checks">
+            <Check checked={to.includes("advisor")} onChange={flip("advisor")}>Their advisors</Check>
+            <Check checked={to.includes("student")} onChange={flip("student")} disabled={!d.students_on}>The students</Check>
+          </div>
+          {!d.students_on ? <p className="u-small u-muted">Messages to students are off for Insights (Settings → Messages and emails).</p> : null}
+          {to.includes("advisor") ? <FieldGroup title="To advisors">
+            <Full><Labelled label="Subject">{(id) => <TextInput id={id} value={m.advisor_subject} onChange={up("advisor_subject")} />}</Labelled></Full>
+            <Full><Labelled label="Message" hint={FIELDS_HINT}>{(id) => <TextArea id={id} rows={4} value={m.advisor_message} onChange={up("advisor_message")} />}</Labelled></Full>
+          </FieldGroup> : null}
+          {to.includes("student") ? <FieldGroup title="To students">
+            <Full><Labelled label="Subject">{(id) => <TextInput id={id} value={m.student_subject} onChange={up("student_subject")} />}</Labelled></Full>
+            <Full><Labelled label="Message" hint={FIELDS_HINT}>{(id) => <TextArea id={id} rows={4} value={m.student_message} onChange={up("student_message")} />}</Labelled></Full>
+          </FieldGroup> : null}
+          <div className="si-actions">
+            <Button variant="primary" busy={busy} disabled={!to.length} onClick={send}>Send in Canvas</Button>
+            <Button onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 
@@ -205,6 +286,13 @@ function Setup({ d }: { d: any }) {
           <Labelled label="Slack channel for the daily summary" hint="Invite Insights' Slack app to the channel. Blank for none.">{(id) =>
             <TextInput id={id} value={f.slack_channel} onChange={up("slack_channel")} placeholder="attendance" />}</Labelled>
           <Full><p className="u-small u-muted">The people named for Sign-in (Settings → People) hear when a student starts not signing in regularly, in their notifications and in Slack if they use it.</p></Full>
+          <Full><Switch checked={!!f.tell_advisors} onChange={up("tell_advisors")} label="Tell the student's advisors too, when it starts" /></Full>
+          <Labelled label="Advisors' subject">{(id) => <TextInput id={id} value={f.advisor_subject} onChange={up("advisor_subject")} />}</Labelled>
+          <Full><Labelled label="Advisors' message" hint={`${FIELDS_HINT} Advisors come from Settings → Advisees.`}>{(id) => <TextArea id={id} rows={3} value={f.advisor_message} onChange={up("advisor_message")} />}</Labelled></Full>
+          <Labelled label="Students' subject">{(id) => <TextInput id={id} value={f.student_subject} onChange={up("student_subject")} />}</Labelled>
+          <Full><Labelled label="Students' message" hint={`${FIELDS_HINT} Students are written to only when someone ticks them and presses Message, in Canvas, from that person.`}>{(id) =>
+            <TextArea id={id} rows={3} value={f.student_message} onChange={up("student_message")} />}</Labelled></Full>
+          <Full><p className="u-small u-muted">{d.linked} of {d.students} students are linked to their Canvas account (each read links them).</p></Full>
         </FieldGroup>
         <div className="si-actions"><Button variant="primary" busy={busy === "save"} onClick={() => save()}>Save</Button></div>
       </Sheet>

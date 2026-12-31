@@ -18,6 +18,10 @@ under **Unreleased**; a test checks that each one is signed.
   (`python3 scripts/setup.py signin`) posts the grade summary to a Slack channel at a set time and tells the
   people named for Sign-in about students newly not signing in, then looks again in the evening. History is kept
   for the school year. *(Hudson)*
+- **Sign-in: least signed in, advisors and messages.** A Least signed in list ranks every student by school
+  days signed in this year. When a student starts not signing in regularly, their advisors hear too. Admins and
+  the people named for Sign-in can tick students and send each student and/or advisor a Canvas message from
+  themselves, with the student's name and the reason filled in.  *(Hudson)*
 
 - **Class calendars.** Admin → Class calendars puts every teacher's and student's classes from Blackbaud in their
   own Google Calendar, colour-coded (colour rules by course name or code), and keeps them up to date: the

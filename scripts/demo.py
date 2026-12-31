@@ -1259,6 +1259,18 @@ def _signin_seed():
                             "staff_group": "20", "window": 10, "slack_channel": "attendance"})
         si.work_out(days)
         st.put(*si.STATUS, {"at": si._now(), "ok": True, "kind": "summary", "day": days[0].isoformat()})
+        people = st.get(*si.PEOPLE) or {}
+        people.pop("id", None)
+        for sid, p in (people.get("students") or {}).items():
+            p["canvas"] = 76000 + int(sid) - 6000                  # as a read links them to Canvas
+        st.put(*si.PEOPLE, people)
+        from insights import planner
+
+        amap = (st.get(planner.META, "advisees") or {}).get("map") or {}
+        pair = [[{"id": 8101, "name": "Riley Advisor"}], [{"id": 8102, "name": "Sam Rivera"}], [{"id": 8103, "name": "Morgan Lee"}]]
+        for i in range(48):
+            amap.setdefault(str(76000 + i), pair[i % 3])
+        st.put(planner.META, "advisees", {"map": amap})
 
 
 @app.route("/demo/signin")

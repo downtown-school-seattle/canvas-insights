@@ -189,3 +189,61 @@ def test_the_setup_check_watches_the_job(bbapp, admin, sia):  # noqa: F811
         si.run(bbapp, "summary")
     with bbapp.test_request_context():
         assert setup_check._signin_line()["status"] in ("ok", "fail")
+
+
+def _advisees(app, amap):
+    from insights import planner
+
+    app.extensions["request_store"].put(planner.META, "advisees", {"map": amap})
+
+
+def test_least_signed_in_advisors_hear_and_messages_go_in_canvas(bbapp, fake, admin, sia, monkeypatch):  # noqa: F811
+    from .fake_canvas import ACCOUNT_ID  # noqa: F401
+    from .test_desk import let_students_hear
+
+    fake.account_users = [{"id": 9101, "name": "Ana Aspen", "sis_user_id": "101", "login_id": "ana@school.test"},
+                          {"id": 9102, "name": "Ben Rivera", "sis_user_id": "102", "login_id": "ben@school.test"},
+                          {"id": 9103, "name": "Cy Chen", "login_id": "cy@school.test"}]
+    _advisees(bbapp, {"9102": [{"id": 7001, "name": "Ari Advisor"}, {"id": 7002, "name": "Sam Rivera"}]})
+    days = days_back(bbapp, 4)
+    for d in days:
+        for who in (1, 3, 4):
+            visit(sia, who, d.isoformat(), "16:00:00")
+    visit(sia, 2, days[0].isoformat(), "16:00:00")
+    admin.post("/api/signin", {"streak": 3, "share": 80, "window": 4})
+    admin.post("/api/signin/read", {"days": 4})                   # also links students to Canvas
+    v = admin.get("/api/signin").get_json()
+    assert v["linked"] == 3 and v["students"] == 5
+    ben = next(f for f in v["flagged"] if f["name"] == "Ben Rivera")
+    assert ben["advisors"] == "Ari Advisor, Sam Rivera"
+
+    least = admin.get("/api/signin/everyone").get_json()["students"]
+    assert [r["name"] for r in least[:2]] == ["Eve Evans", "Ben Rivera"]   # fewest days signed in first
+    assert least[1]["in"] == 1 and least[1]["of"] == 4 and least[1]["last"] == days[0].isoformat()
+    assert least[-1]["share"] == 100
+
+    told = []
+    monkeypatch.setattr("insights.notify.log", lambda people, subject, body, slack=True: told.append((set(people), subject, body)))
+    with bbapp.test_request_context():
+        out = si.tell(days[-1].isoformat(), False, si.config())
+    assert out["advisors"] == 2                                   # Eve has no Canvas account: nobody to tell
+    assert ({7001, 7002}, "Ben Rivera isn't signing in regularly") in [(p, s) for p, s, _ in told]
+    adv = next(b for p, s, b in told if p == {7001, 7002})
+    assert "grade 10" in adv and "in a row" in adv
+
+    assert admin.post("/api/signin/message", {"ids": ["102"], "to": ["advisor"], "advisor_message": "Hi {nope}"}).status_code == 400
+    r = admin.post("/api/signin/message", {"ids": ["102", "105"], "to": ["student", "advisor"],
+                                          "student_message": "Hi {first}, please sign in."}).get_json()
+    assert r["sent"] == {"student": 0, "advisor": 2} and r["not_found"] == ["Eve Evans"]   # students off by default
+    assert not any(m["recipients"] == ["9102"] for m in fake.messages)
+    let_students_hear(bbapp)
+    r = admin.post("/api/signin/message", {"ids": ["102"], "to": ["student"], "student_message": "Hi {first}, please sign in."}).get_json()
+    assert r["sent"]["student"] == 1
+    sent = next(m for m in fake.messages if m["recipients"] == ["9102"])
+    assert sent["body"] == "Hi Ben, please sign in." and sent["from"] == fake.token_user
+
+
+def test_only_the_people_who_see_sign_in_may_message(bbapp, fake, admin, sia):  # noqa: F811
+    teacher = Person(bbapp, fake, TEACHER_ID, INSTRUCTOR_ROLE, "tara@school.test", "Tara Teacher")
+    assert teacher.post("/api/signin/message", {"ids": ["102"], "to": ["advisor"]}).status_code == 403
+    assert teacher.get("/api/signin/everyone").status_code == 403

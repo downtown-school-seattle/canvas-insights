@@ -48,7 +48,14 @@ DEFAULTS = {"on": False, "base_url": "", "site_id": "", "student_group": "", "st
             "absent_ids": [], "absent_words": ["absent", "absence"],
             "not_absent_words": ["tardy", "late", "early dismissal", "left early", "dismissed early", "present", "on time"],
             "offering_type": 1, "streak": 3, "share": 80, "window": 10, "use_streak": True, "use_share": True,
-            "slack_channel": "", "matches": {}, "notify": []}
+            "slack_channel": "", "matches": {}, "notify": [], "tell_advisors": True,
+            "student_subject": "Signing in when you arrive",
+            "student_message": "Hi {first}, we've noticed you haven't been signing in when you arrive ({why}). "
+                               "Please sign in on Sign In App every morning. Thank you!",
+            "advisor_subject": "{name} isn't signing in regularly",
+            "advisor_message": "{name} (grade {grade}) hasn't been signing in regularly: {why}. You can see their "
+                               "sign-in history on Records → Sign-in."}
+FIELDS = ("first", "name", "grade", "why")     # what the messages may say about the student
 
 
 class SignInError(Exception):
@@ -101,7 +108,14 @@ def _words(v) -> list[str]:
 
 def save(body: dict, by: str) -> dict:
     cfg = config()
-    for k in ("on", "use_streak", "use_share"):
+    for k in ("student_subject", "student_message", "advisor_subject", "advisor_message"):
+        if k in body:
+            v = str(body.get(k) or "").strip()[:1000 if k.endswith("message") else 150]
+            bad = [f for f in re.findall(r"\{(\w+)\}", v) if f not in FIELDS]
+            if bad or not v:
+                raise SignInError(f"Messages can use {', '.join('{' + f + '}' for f in FIELDS)}." if bad else "A message can't be empty.")
+            cfg[k] = v
+    for k in ("on", "use_streak", "use_share", "tell_advisors"):
         if k in body:
             cfg[k] = bool(body[k])
     if "base_url" in body:
@@ -299,7 +313,8 @@ def students(r, role: int) -> list[dict]:
         email = u.get("email")
         if isinstance(u.get("email_address"), dict):
             email = email or u["email_address"].get("email")
-        out.append({"id": str(u["id"]), "name": name, "names": list(dict.fromkeys(n for n in (name, legal, str(u.get("display_name") or "")) if n)),
+        out.append({"id": str(u["id"]), "name": name, "first": pref or first, "host": str(u.get("host_id") or u.get("student_id") or ""),
+                    "names": list(dict.fromkeys(n for n in (name, legal, str(u.get("display_name") or "")) if n)),
                     "email": str(email or "").strip().lower(), "grade": grade,
                     "level": str(lvl.get("id") or info.get("school_level_id") or "")})
     return out
@@ -462,7 +477,9 @@ def work_out(days: list[date], cfg: dict | None = None, sia: SignInApp | None = 
         _store().put(DAYS, iso, {"students": rec, "staff": st, "at": _now()})
         out.append(iso)
     by_sia = {m["id"]: m for m in members}
-    _store().put(*PEOPLE, {"students": {s["id"]: {"name": s["name"], "grade": s["grade"], "email": s["email"],
+    kept = (_store().get(*PEOPLE) or {}).get("students") or {}
+    _store().put(*PEOPLE, {"students": {s["id"]: {"name": s["name"], "first": s["first"], "grade": s["grade"], "email": s["email"],
+                                                  "host": s["host"], "canvas": (kept.get(s["id"]) or {}).get("canvas", 0),
                                                   "sia": matched.get(s["id"], ""), "sia_name": by_sia.get(matched.get(s["id"], ""), {}).get("name", "")}
                                         for s in studs},
                            "staff": {m["id"]: {"name": m["name"], "email": m["email"]} for m in staff},
@@ -613,7 +630,57 @@ def tell(day_iso: str, summary: bool, cfg: dict) -> dict:
         more = f" and {len(new) - 20} more" if len(new) > 20 else ""
         notify.log(who, f"Sign-in: {len(new)} student{'s' if len(new) != 1 else ''} not signing in regularly",
                    f"{names}{more}. See Records → Sign-in.")
-    return {"posted": posted, "flagged": len(flags), "new": len(new), "told": len(who) if new else 0}
+    advisors = 0
+    for f in new:
+        p = (people.get("students") or {}).get(f["id"]) or {}
+        canvas = int(p.get("canvas") or 0)
+        if not canvas:
+            continue
+        if cfg.get("tell_advisors"):
+            ids = [a["id"] for a in _advisors(canvas)]
+            if ids:
+                notify.log(ids, fill(cfg["advisor_subject"], p, f), fill(cfg["advisor_message"], p, f))
+                advisors += len(ids)
+    return {"posted": posted, "flagged": len(flags), "new": len(new), "told": len(who) if new else 0,
+            "advisors": advisors}
+
+
+def fill(text: str, p: dict, f: dict) -> str:
+    vals = {"first": p.get("first") or (p.get("name") or "").split(" ")[0], "name": p.get("name") or "",
+            "grade": p.get("grade") or "", "why": f.get("why") or "not signing in regularly"}
+    return re.sub(r"\{(\w+)\}", lambda m: str(vals.get(m.group(1), m.group(0))), text)
+
+
+def _advisors(canvas_id: int) -> list[dict]:
+    from .planner import advisors_of
+
+    try:
+        return advisors_of(canvas_id)
+    except Exception:  # noqa: BLE001 - no advisories set
+        return []
+
+
+def link_canvas(client, account: str) -> int:
+    """Each student's Canvas account, by Canvas's SIS ID (the Blackbaud student ID) or login, kept so the job can
+    reach them and their advisors without Canvas. Returns how many were linked."""
+    people = _store().get(*PEOPLE) or {}
+    studs = people.get("students") or {}
+    if not studs:
+        return 0
+    by_sis, by_login = {}, {}
+    for u in client.get_all(f"/accounts/{account}/users", {"per_page": 100}):
+        if u.get("sis_user_id"):
+            by_sis[str(u["sis_user_id"])] = int(u["id"])
+        if u.get("login_id"):
+            by_login[str(u["login_id"]).lower()] = int(u["id"])
+    linked = 0
+    for sid, p in studs.items():
+        cid = by_sis.get(p.get("host") or "") or by_sis.get(sid) or by_login.get(p.get("email") or "")
+        p["canvas"] = cid or 0
+        linked += bool(cid)
+    people.pop("id", None)
+    _store().put(*PEOPLE, {**people, "students": studs, "linked_at": _now()})
+    return linked
 
 
 def run(app, when: str = "") -> dict:
@@ -670,10 +737,22 @@ def _view() -> dict:
             "latest": days[-1] if days else None,
             "trend": [{"day": x["day"], "share": x["share"], "in": x["total"]["in"], "expected": x["total"]["expected"],
                        "staff": _pct(x["staff"]["in"], x["staff"]["of"])} for x in days],
-            "flagged": flagged(docs, people, cfg), "notes": people.get("notes") or [],
+            "flagged": [{**f, "advisors": ", ".join(a["name"] for a in _advisors(int(((people.get("students") or {}).get(f["id"]) or {}).get("canvas") or 0))),
+                         "told": (_store().get(*ALERTED) or {}).get(f["id"], "")} for f in flagged(docs, people, cfg)],
+            "notes": people.get("notes") or [], "linked": sum(1 for p in (people.get("students") or {}).values() if p.get("canvas")),
             "unmatched": sorted(({"id": sid, "name": p["name"], "grade": p["grade"]} for sid, p in (people.get("students") or {}).items()
                                  if not p.get("sia")), key=lambda x: x["name"].casefold()),
-            "members": people.get("members") or [], "admin": ss.is_admin(), "read_at": people.get("at", "")}
+            "members": people.get("members") or [], "admin": ss.is_admin(), "read_at": people.get("at", ""),
+            "students_on": _students_on(), "students": len(people.get("students") or {})}
+
+
+def _students_on() -> bool:
+    from . import notify
+
+    try:
+        return notify.students_on()
+    except Exception:  # noqa: BLE001
+        return False
 
 
 @bp.route("/api/signin", methods=["GET", "POST"])
@@ -725,8 +804,88 @@ def read_now():
         res = work_out(days)
     except SignInError as e:
         return jsonify({"error": "signin", "message": e.message}), e.status
+    try:
+        from .desk import _client
+
+        link_canvas(_client(), str((session.get("desk") or {}).get("account_id") or "1"))
+    except Exception as e:  # noqa: BLE001 - linking to Canvas is for messages; the read still counts
+        current_app.logger.info("sign-in: couldn't link students to Canvas: %s", e)
     ss.record("signin", f"Sign-in: read {len(res['days'])} school day(s)")
     return jsonify({**_view(), "read": res["days"]})
+
+
+def everyone(docs: list[dict], people: dict) -> list[dict]:
+    """Every student, least signed in first: school days signed in of those they were expected (not absent)."""
+    docs = sorted(docs, key=lambda d: d["id"])
+    out = []
+    for sid, p in (people.get("students") or {}).items():
+        marks = [(d["id"], (d.get("students") or {}).get(sid, {})) for d in docs]
+        marks = [(day, r) for day, r in marks if r.get("s") in ("in", "missing", "unmatched")]
+        if not marks:
+            continue
+        ins = [day for day, r in marks if r["s"] == "in"]
+        streak = 0
+        for _, r in reversed(marks):
+            if r["s"] == "in":
+                break
+            streak += 1
+        out.append({"id": sid, "name": p.get("name") or sid, "grade": p.get("grade") or "?", "in": len(ins), "of": len(marks),
+                    "share": _pct(len(ins), len(marks)), "streak": streak, "last": ins[-1] if ins else "",
+                    "advisors": ", ".join(a["name"] for a in _advisors(int(p.get("canvas") or 0))) if p.get("canvas") else "",
+                    "unmatched": marks[-1][1]["s"] == "unmatched"})
+    return sorted(out, key=lambda x: (x["share"] if x["share"] is not None else 101, -x["streak"], x["name"].casefold()))
+
+
+@bp.route("/api/signin/everyone")
+def everyone_list():
+    refused = _guard()
+    if refused:
+        return refused
+    return jsonify({"students": everyone(_store().all(DAYS), _store().get(*PEOPLE) or {})})
+
+
+@bp.route("/api/signin/message", methods=["POST"])
+def message():
+    """A Canvas message, as the signed-in person, to students and/or their advisors: the ones ticked on the page."""
+    from . import notify
+    from .desk import _client
+
+    refused = _guard(write=True)
+    if refused:
+        return refused
+    body = request.get_json(silent=True) or {}
+    ids = [str(x) for x in body.get("ids") or [] if str(x).isdigit()][:200]
+    to = set(body.get("to") or [])
+    if not ids or not to & {"student", "advisor"}:
+        return jsonify({"error": "signin", "message": "Choose students, and whether to write to them, their advisors or both."}), 400
+    cfg = config()
+    try:
+        cfg = {**cfg, **{k: v for k, v in body.items() if k in ("student_subject", "student_message", "advisor_subject", "advisor_message")}}
+        for k in ("student_message", "advisor_message"):
+            if [f for f in re.findall(r"\{(\w+)\}", cfg[k]) if f not in FIELDS]:
+                raise SignInError(f"Messages can use {', '.join('{' + f + '}' for f in FIELDS)}.")
+        client = _client()
+        if any(not ((_store().get(*PEOPLE) or {}).get("students") or {}).get(i, {}).get("canvas") for i in ids):
+            link_canvas(client, str((session.get("desk") or {}).get("account_id") or "1"))
+    except SignInError as e:
+        return jsonify({"error": "signin", "message": e.message}), 400
+    people = (_store().get(*PEOPLE) or {}).get("students") or {}
+    flags = {f["id"]: f for f in flagged(_store().all(DAYS), _store().get(*PEOPLE) or {}, config())}
+    sent, missing = {"student": 0, "advisor": 0}, []
+    for sid in ids:
+        p = people.get(sid) or {}
+        f = flags.get(sid) or {"why": "not signing in regularly"}
+        canvas = int(p.get("canvas") or 0)
+        if not canvas:
+            missing.append(p.get("name") or sid)
+            continue
+        if "student" in to and notify.students_on() and notify.send(client, [canvas], fill(cfg["student_subject"], p, f), fill(cfg["student_message"], p, f)):
+            sent["student"] += 1
+        adv = [a["id"] for a in _advisors(canvas)]
+        if "advisor" in to and adv and notify.to_staff(client, adv, fill(cfg["advisor_subject"], p, f), fill(cfg["advisor_message"], p, f)):
+            sent["advisor"] += len(adv)
+    ss.record("signin", f"Sign-in: messaged {sent['student']} student(s) and {sent['advisor']} advisor(s)")
+    return jsonify({"sent": sent, "not_found": missing, "students_on": notify.students_on()})
 
 
 @bp.route("/api/signin/person")
