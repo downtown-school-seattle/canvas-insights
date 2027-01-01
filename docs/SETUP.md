@@ -534,8 +534,12 @@ redeploy it along with the app.
 
 It acts as each person through the web app's domain-wide delegation entry,
 which needs `https://www.googleapis.com/auth/calendar.events` (already there
-if calendar invites are set up). Nothing happens until an admin switches it
-on in Admin → Class calendars.
+if calendar invites are set up). For the school's own colours (a colour rule
+with its own hex, added to each calendar as a custom event label), add
+`https://www.googleapis.com/auth/calendar.calendars` to the same entry too:
+adding a label changes the calendar's settings, which `calendar.events`
+doesn't allow. Without it, events use the nearest of Google's eleven colours.
+Nothing happens until an admin switches it on in Admin → Class calendars.
 
 ## The sign-in job
 

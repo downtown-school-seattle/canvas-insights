@@ -9,6 +9,10 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Class calendars: the school's own colours need one more scope.** Adding custom event labels changes each
+  calendar's settings, which `calendar.events` doesn't allow, so Insights now asks for
+  `https://www.googleapis.com/auth/calendar.calendars` just for that, and falls back to Google's colours without
+  it. Add it to the web app's domain-wide delegation entry. *(Hudson)*
 - **Running now.** A button next to the bell lists long work going on the server, with how far each has got:
   schedule builds (now run in the new `insights-tasks` job for up to 10 minutes, with their stages), course copies
   Canvas is making, Drive handovers Google is doing, and class calendar runs. Whoever started each gets a
