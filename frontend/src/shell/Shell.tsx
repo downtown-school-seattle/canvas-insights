@@ -13,6 +13,7 @@ import * as I from "../ui/icons";
 import { Menu, Popover, Tip, type MenuItem } from "../ui/overlay";
 import { toast } from "../ui/toast";
 import { hasDocket, useDocketBell } from "../ui/docket";
+import { TaskRow, dismiss, useTasks } from "../ui/tasks";
 import { YearRibbon } from "./YearRibbon";
 import { Offline, useRememberPlace, useTabIndicator } from "./motion";
 import { Find } from "./Find";
@@ -75,6 +76,27 @@ function Bell() {
             return m.link ? <a key={i} href={m.link} target="_top" className={"u-inbox-item" + (m.read ? "" : " unread")}>{inner}</a> : <div key={i} className={"u-inbox-item" + (m.read ? "" : " unread")}>{inner}</div>;
           }) : list.error || docket.failed ? null : <p className="u-muted">Nothing yet. When Insights tells you about something (a request, a plan, a reminder), a copy shows here.</p>}
       </div>
+    </Popover>
+  );
+}
+
+/** Running now: long work (builds, copies, calendar runs) going on the server, with how far each has got.
+ * Shows only while something is running or has just finished. */
+function RunningNow() {
+  const [open, setOpen] = useState(false);
+  const q = useTasks();
+  const all = q.data?.tasks || [];
+  if (!all.length) return null;
+  const going = all.filter((t) => t.state === "running" || t.state === "queued").length;
+  return (
+    <Popover open={open} onOpenChange={setOpen} label="Running now" className="u-pop-tasks" trigger={
+      <Button variant="quiet" icon className={"u-running" + (going ? " is-going" : "")} aria-label={going ? `Running now: ${going}` : "Running now: finished"}
+        title={going ? "Long work running on the server" : "Long work that just finished"}>
+        <I.Running />{going ? <span className="u-bell-count" aria-hidden="true">{going}</span> : <span className="u-running-done" aria-hidden="true">✓</span>}
+      </Button>
+    }>
+      <div className="u-row between" style={{ marginBottom: 6 }}><strong>Running now</strong><span className="u-fine">On the server: closing Insights won't stop it</span></div>
+      <div className="u-tasks">{all.map((t) => <TaskRow key={t.id} t={t} onDismiss={t.mine ? () => dismiss(t.id) : undefined} />)}</div>
     </Popover>
   );
 }
@@ -242,6 +264,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <button type="button" className="u-find-btn" onClick={() => setFinding(true)} aria-keyshortcuts="Control+K Meta+K" title={`Find (${MAC ? "⌘K" : "Ctrl K"})`}>
             <I.Search /><span className="label">{b.nav.students ? "Find a student or page" : "Go to a page"}</span><kbd className="u-kbd">{MAC ? "⌘K" : "Ctrl K"}</kbd>
           </button>
+          <RunningNow />
           <Bell />
           <Tip text="Get the latest without leaving this page">
             <Button variant="quiet" icon aria-label="Refresh" onClick={() => { queryClient.invalidateQueries(); toast("Up to date."); }}><I.Refresh /></Button>

@@ -406,7 +406,18 @@ def copy_mine():
     me = _me()
     _store().put(CHOICES, str(cid), {"course_id": cid, "year": year, "source_id": src, "source_name": own[src]["name"],
                                      "blank": False, "by": me["name"], "by_id": me["id"], "at": _now()})
-    return jsonify({"copy": start_copy(client, cid, src, own[src]["name"], me["name"], "teacher", year)})
+    copy = start_copy(client, cid, src, own[src]["name"], me["name"], "teacher", year)
+    return jsonify({"copy": copy, "task": _track([cid], f"Copying {own[src]['name']} into {course['name']}")})
+
+
+def _track(course_ids: list[int], title: str) -> dict | None:
+    """Canvas copies in the background: Running now follows them, and says when they're done."""
+    from . import tasks
+
+    if not course_ids:
+        return None
+    return tasks.view(tasks.start("rollover", title, link="/rollover", total=len(course_ids), unit="courses",
+                                  refs=[int(c) for c in course_ids], stage="Canvas is copying"))
 
 
 @bp.route("/api/rollover/copy", methods=["POST"])
@@ -449,7 +460,9 @@ def copy_many():
             done.append(start_copy(client, cid, int(src["id"]), src["name"], me["name"], "rollover", year))
         except CanvasError as e:
             skipped.append({"id": cid, "name": c["name"], "why": "Canvas refused: " + str(e)})
-    return jsonify({"copied": done, "skipped": skipped})
+    n = len(done)
+    task = _track([d["course_id"] for d in done], f"Copying {n} course{'s' if n != 1 else ''} from earlier years")
+    return jsonify({"copied": done, "skipped": skipped, "task": task})
 
 
 # --- Home -----------------------------------------------------------------------------------

@@ -48,7 +48,8 @@ RUNS = "scheduler_runs"
 DRAFTS = "scheduler_drafts"   # drafts: a copy of a year's setup and students to try things in
 RUNS_KEPT = 30
 MAX_STUDENTS = 2000
-MAX_TIME = 90  # seconds: a build answers well within the web server's two minutes
+MAX_TIME = 90  # seconds: a build that runs while the page waits answers well within the web server's two minutes
+MAX_TIME_JOB = 600  # seconds: a build in the insights-tasks job, where nobody waits on the page
 
 DEFAULT_BLOCKS = [{"id": str(i), "name": f"Block {i}", "day": "A" if i <= 3 else "B"} for i in range(1, 7)]
 TERM_WORDS = (("S1", ("fall", "semester 1", "sem 1", "s1", "first semester", "1st semester")),
@@ -570,7 +571,7 @@ def _payload(key: str) -> dict:
 
     return {"year": year, "years": years, "next_year": next_year(), "setup": setup, "students": students,
             "runs": [_run_meta(r) for r in runs], "issues": issues(setup, students),
-            "demand": demand(setup, students), "fields": EXPORT_FIELDS, "bb_layouts": BB_LAYOUTS, "max_time": MAX_TIME,
+            "demand": demand(setup, students), "fields": EXPORT_FIELDS, "bb_layouts": BB_LAYOUTS, "max_time": max_time(),
             "has_previous": any(y < year for y in years if _store().get(SETUP, y)),
             "me": _me(), "blackbaud": _blackbaud_connected(),
             "draft": schedule_versions.draft_meta(draft_of(key)) if draft_of(key) else None,
@@ -1103,9 +1104,24 @@ def apply_templates():
 # --- Building --------------------------------------------------------------------------------
 
 
+def max_time() -> int:
+    """How long a build may take: longer once the insights-tasks job has shown it's set up."""
+    from . import tasks
+
+    return MAX_TIME_JOB if tasks.job_known() else MAX_TIME
+
+
+STAGES = {"checking": "Checking the setup", "sections": "Placing sections in blocks with teachers",
+          "students": "Placing students in sections", "rooms": "Giving sections rooms", "saving": "Saving the build"}
+
+
 @bp.route("/api/scheduler/build", methods=["POST"])
 @_guard
 def build():
+    """A build runs in the insights-tasks job, on the server, and reports how far it has got; whoever started it
+    hears when it's done. Until IT has set that job up, it runs while the page waits (up to 90 seconds)."""
+    from . import schedule_versions, tasks
+
     body = request.get_json(silent=True) or {}
     year = _year(body.get("year"))
     key = _space(year)
@@ -1114,27 +1130,74 @@ def build():
     stops = [i["text"] for i in issues(setup, students) if i["level"] == "stop"]
     if stops:
         raise Refusal(400, "Not ready to build: " + " ".join(stops[:3]))
-    limit = _n(body.get("time_limit"), setup["options"]["time_limit"], 10, MAX_TIME)
-    result = schedule_solver.solve(problem(setup, students, limit))
-    me = _me()
-    runs = sorted((r for r in _store().query(RUNS, "year", "==", year) if _space_of(r) == key),
-                  key=lambda r: r.get("at", ""))
-    n = len(runs) + 1
-    from . import schedule_versions
-
+    limit = _n(body.get("time_limit"), setup["options"]["time_limit"], 10, MAX_TIME_JOB)
+    runs = [r for r in _store().query(RUNS, "year", "==", year) if _space_of(r) == key]
+    name = _text(body.get("name"), 80) or f"Build {len(runs) + 1}"
     # The version it was built from is kept as long as the build is.
     version = schedule_versions.keep_head(key)
-    doc = {"year": year, "space": key, "draft": draft_of(key), "version": version, "at": _now(), "by": me["name"],
-           "name": _text(body.get("name"), 80) or f"Build {n}", "chosen": False, "result": result,
+    qs = f"?year={year}" + (f"&draft={draft_of(key)}" if draft_of(key) else "")
+    task = tasks.start("build", f"Schedule build: {name}", link=f"/scheduler/build{qs}", state="queued",
+                       stage="Waiting for the server", limit=limit, year=year, space=key, version=version, name=name)
+    if tasks.start_job():
+        return jsonify({"task": tasks.view(task), **_payload(key)})
+    # No job (yet): build now, while the page waits.
+    tasks.update(task["id"], state="running", limit=min(limit, MAX_TIME))
+    doc = tasks._store().get(tasks.COLL, task["id"])
+    run_id = build_now({**doc, "id": task["id"], "limit": min(limit, MAX_TIME)})
+    return jsonify({"run": _run_view(_store().get(RUNS, run_id)), "task": tasks.view(tasks._store().get(tasks.COLL, task["id"])),
+                    **_payload(key)})
+
+
+def build_now(task: dict) -> str:
+    """Build the schedule a task asks for, noting each stage on the task, keep it, and finish the task."""
+    from . import tasks
+
+    key, year, limit = task["space"], task["year"], int(task.get("limit") or MAX_TIME)
+    tasks.update(task["id"], stage=STAGES["checking"])
+    setup, students = _setup(key), _students(key)
+
+    def progress(stage: str, **info):
+        tasks.update(task["id"], stage=STAGES.get(stage, stage), **({"step": info["step"]} if "step" in info else {}))
+
+    result = schedule_solver.solve(problem(setup, students, limit), progress=progress)
+    tasks.update(task["id"], stage=STAGES["saving"])
+    runs = sorted((r for r in _store().query(RUNS, "year", "==", year) if _space_of(r) == key),
+                  key=lambda r: r.get("at", ""))
+    doc = {"year": year, "space": key, "draft": draft_of(key), "version": task.get("version") or "", "at": _now(),
+           "by": task.get("by", ""), "name": task.get("name") or f"Build {len(runs) + 1}", "chosen": False, "result": result,
            "students": {s["id"]: {"name": s["name"], "grade": s["grade"]} for s in students}}
     run_id = _store().create(RUNS, doc)
     # Keep the newest; a chosen one is always kept.
     extra = [r for r in runs if not r.get("chosen")][:max(0, len(runs) + 1 - RUNS_KEPT)]
     for r in extra:
         _store().delete(RUNS, r["id"])
-    current_app.logger.info("scheduler: built %s for %s in %ss (%s)", run_id, year,
-                            (result.get("stats") or {}).get("seconds"), result.get("status"))
-    return jsonify({"run": _run_view(_store().get(RUNS, run_id)), **_payload(key)})
+    secs = (result.get("stats") or {}).get("seconds")
+    current_app.logger.info("scheduler: built %s for %s in %ss (%s)", run_id, year, secs, result.get("status"))
+    st = result.get("status")
+    placed = result.get("stats") or {}
+    if st in ("optimal", "feasible"):
+        msg = (f"{doc['name']} is ready, built in {round(secs or 0)} seconds"
+               + (f": {placed['met']} of {placed['requests']} requests met." if placed.get("requests") else ".")
+               + (" It's the best schedule for this setup." if st == "optimal" else ""))
+    else:
+        msg = f"{doc['name']} didn't find a schedule: {result.get('message') or st}"
+    qs = f"?year={year}" + (f"&draft={draft_of(key)}" if draft_of(key) else "")
+    tasks.finish(task["id"], ok=st in ("optimal", "feasible"), message=msg, result={"run": run_id},
+                 link=f"/scheduler/run/{run_id}/grid{qs}")
+    return run_id
+
+
+def _run_build(app, task: dict) -> None:
+    build_now(task)
+
+
+def _register():
+    from . import tasks
+
+    tasks.runner("build")(_run_build)
+
+
+_register()
 
 
 def _run_view(r: dict) -> dict:

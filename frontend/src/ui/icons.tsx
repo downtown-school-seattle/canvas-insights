@@ -9,6 +9,7 @@ const base = (size = 17): SVGProps<SVGSVGElement> => ({
 
 export const Search = ({ size, ...p }: P) => (<svg {...base(size ?? 15)} {...p}><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>);
 export const Bell = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8 17.5a2 2 0 0 0 4 0" /></svg>);
+export const Running = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><circle cx="10" cy="10" r="6.5" /><path d="M10 6v4l2.6 1.6" /></svg>);
 export const Refresh = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.7h-3.7" /></svg>);
 export const LinkIcon = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" /></svg>);
 export const Sliders = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M3 5.5h8M15 5.5h2M3 10h3M10 10h7M3 14.5h9M16 14.5h1" /><circle cx="13" cy="5.5" r="1.9" /><circle cx="8" cy="10" r="1.9" /><circle cx="14" cy="14.5" r="1.9" /></svg>);

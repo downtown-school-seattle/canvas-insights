@@ -9,6 +9,7 @@
     python3 scripts/setup.py docket     make the database for Docket, team tasks for staff (optional)
     python3 scripts/setup.py calendars  add the job that keeps everyone's classes in Google Calendar (optional)
     python3 scripts/setup.py signin     add the job for the daily sign-in summary and alerts (optional)
+    python3 scripts/setup.py tasks      add the job that runs long work like schedule builds on the server
 
 It runs gcloud for you, so the only things to have ready are a Google Cloud
 project with billing turned on, your Canvas address, and a Canvas admin for
@@ -414,6 +415,31 @@ It acts as each person with the web app's domain-wide delegation, which needs
 Manage domain-wide delegation → the web app's entry).
 
 Then in Insights: Admin → Class calendars. Try it on one person, then switch it on.""")
+
+
+TASKS_JOB = "insights-tasks"
+
+
+def tasks() -> None:
+    """The tasks job (insights/tasks.py): long work people start in Insights, such as building next year's
+    schedule, done on the server so nobody has to keep a page open, with its progress in Running now and a notice
+    when it's done. Insights starts it when needed; there's no schedule. Runs as the web app."""
+    project, region, _ = choose_project()
+    app_sa, _job_sa = accounts(project, region)
+    step("The tasks job")
+    image = quiet(["gcloud", "run", "services", "describe", "canvas-insights", "--region", region, "--project", project,
+                   "--format=value(spec.template.spec.containers[0].image)"]).stdout.strip()
+    source = ["--image", image] if image else ["--source", str(ROOT)]
+    secrets = _app_secrets(project, region)
+    gcloud("run", "jobs", "deploy", TASKS_JOB, *source, "--region", region, "--service-account", app_sa,
+           "--env-vars-file", str(ENV), *(["--set-secrets", ",".join(secrets)] if secrets else []),
+           "--command", "python", "--args=-m,insights.jobs,tasks", "--tasks", "1", "--max-retries", "0",
+           "--task-timeout", "30m", "--cpu", "2", "--memory", "2Gi", project=project)
+    gcloud("run", "jobs", "add-iam-policy-binding", TASKS_JOB, "--region", region,
+           f"--member=serviceAccount:{app_sa}", "--role=roles/run.invoker", "--format=none", project=project)
+    say("""
+Done. Schedule builds now run on the server, for up to 10 minutes, and whoever starts one can close the page:
+Running now (in Insights' top bar) shows how far it has got, and they get a notice when it's done.""")
 
 
 SIGNIN_JOB = "insights-signin"
@@ -826,7 +852,7 @@ def autodeploy() -> None:
 def main(argv: list[str] | None = None) -> None:
     global DRY, ASSUME_YES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo", "calendars", "signin"])
+    parser.add_argument("action", nargs="?", default="setup", choices=["setup", "canvas", "update", "autodeploy", "notices", "blackbaud", "docket", "public", "demo", "calendars", "signin", "tasks"])
     parser.add_argument("version", nargs="?", help="for update: a release tag, like v1.2.0")
     parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     parser.add_argument("--yes", action="store_true", help="take the defaults instead of asking")
@@ -850,6 +876,8 @@ def main(argv: list[str] | None = None) -> None:
         calendars()
     elif a.action == "signin":
         signin()
+    elif a.action == "tasks":
+        tasks()
     else:
         setup(only_canvas=a.action == "canvas")
 

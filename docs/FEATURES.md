@@ -829,6 +829,11 @@ the class), never months before this one, and reads Blackbaud only. Admins can
 preview and try it on one person, start a run, and take it all out again; the
 setup check watches the job.
 
+**Running now** (the top bar, next to the bell) lists long work going on the server with how far it
+has got: schedule builds (in the `insights-tasks` job, stage by stage), course copies and Drive handovers
+(Insights asks Canvas and Google how they're going), and class calendar runs. People see their own; admins see
+everything running. Whoever started each hears when it's done.
+
 **Email signatures** (Admin, for admins and the people they name) replaces a
 signature service like Signature Satori: templates made of blocks (lines of
 text with fields from Google's directory, an optional bold label, link and

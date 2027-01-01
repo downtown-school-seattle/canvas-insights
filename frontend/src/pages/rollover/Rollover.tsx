@@ -16,6 +16,7 @@ import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./rollover.css";
 import { appName } from "../../lib/boot";
+import { tasksChanged } from "../../ui/tasks";
 
 const STATE: Record<string, [string, "amber" | "green" | "red" | undefined]> = {
   empty: ["Empty", "amber"], failed: ["Copy failed", "red"], copying: ["Copying", "amber"],
@@ -113,8 +114,9 @@ function All({ d, queryKey }: { d: any; queryKey: string }) {
     setBusy(true);
     try {
       const out = await api<any>("/api/rollover/copy", { year: d.year, course_ids: [...chosen] });
-      toast(`${plural(out.copied.length, "copy", "copies")} started${out.skipped.length ? `; ${out.skipped.length} skipped: ${out.skipped.map((s: any) => `${s.name || s.id} (${s.why})`).join("; ")}` : ""}. They take a few minutes; Refresh to see them finish.`, { kind: out.skipped.length ? "error" : undefined });
+      toast(`${plural(out.copied.length, "copy", "copies")} started${out.skipped.length ? `; ${out.skipped.length} skipped: ${out.skipped.map((s: any) => `${s.name || s.id} (${s.why})`).join("; ")}` : ""}. They take a few minutes: follow them in Running now, at the top, and you'll get a notification when they're done.`, { kind: out.skipped.length ? "error" : undefined });
       setPicked(null);
+      tasksChanged();
       await qc.invalidateQueries({ queryKey: [queryKey] });
       go(null);
     } catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(false); }
@@ -208,7 +210,7 @@ function Card({ d, c, queryKey }: { d: any; c: any; queryKey: string }) {
         {choice?.source_id ? <div className="u-row end"><Button variant="primary" busy={busy && "Starting the copy in Canvas…"} onClick={async () => {
           if (!(await confirm({ title: `Copy ${choice.source_name || "that course"} into ${c.name} now?`, yes: "Copy it now", no: "Not yet" }))) return;
           setBusy(true);
-          try { await api("/api/rollover/copy-mine", { year: d.year, course_id: c.id, source_id: choice.source_id }); await qc.invalidateQueries({ queryKey: [queryKey] }); toast("Copy started. It takes a few minutes."); }
+          try { await api("/api/rollover/copy-mine", { year: d.year, course_id: c.id, source_id: choice.source_id }); await qc.invalidateQueries({ queryKey: [queryKey] }); tasksChanged(); toast("Copy started. It takes a few minutes: follow it in Running now, at the top."); }
           catch (e) { toast((e as Error).message, { kind: "error" }); } finally { setBusy(false); }
         }}>Copy it now</Button></div> : null}
       </div>

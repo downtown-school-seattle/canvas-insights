@@ -847,6 +847,22 @@ def signin_job(app=None) -> int:
     return 0 if out.get("ok", True) else 1
 
 
+def tasks_job(app=None) -> int:
+    """The tasks job (``python -m insights.jobs tasks``): long work people start in Insights, such as building a
+    schedule, done on the server one after another (tasks.py). Started by the app when someone starts such work;
+    runs with the web app's settings, secrets and service account, so it can send notices."""
+    if app is None:
+        from . import create_app
+        from .config import Settings
+
+        app = create_app(Settings.from_env())
+    from . import tasks
+
+    n = tasks.run_queued(app)
+    log.info("tasks: did %s", n)
+    return 0
+
+
 def main() -> int:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(CloudFormatter())
@@ -856,6 +872,8 @@ def main() -> int:
         return accounts_job()
     if sys.argv[1:2] == ["calendars"]:  # the insights-calendars job: classes into everyone's Google Calendar
         return calendars_job()
+    if sys.argv[1:2] == ["tasks"]:  # the insights-tasks job: long work people started, such as schedule builds
+        return tasks_job()
     if sys.argv[1:2] == ["signin"]:  # the insights-signin job: the day's sign-in summary and alerts
         return signin_job()
     if sys.argv[1:2] == ["notices"]:  # the insights-notices job: just the waiting emails

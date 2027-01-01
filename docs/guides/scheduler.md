@@ -17,7 +17,11 @@ teachers. The page has a step-by-step guide too: **Guide** at the top.
 6. **Students**: **Bring in 4-year plans** turns each student's plan into
    requests. Add incoming students or your SIS's course requests from a CSV,
    or by hand.
-7. **Build the schedule** (up to a minute or so). Each build is kept: the
+7. **Build the schedule**. It runs on the server for as long as you allow
+   (up to 10 minutes), so you can close the page: the build page and
+   **Running now**, next to the bell, show which stage it's at and how long
+   it has been going, and you get a notification when it's done. Each build
+   is kept: the
    share of requests met, every student's schedule, the master grid, and
    each request not met with why. **Pin these sections** keeps part of a
    build for the next one.
