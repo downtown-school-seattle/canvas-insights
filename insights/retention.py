@@ -504,7 +504,15 @@ def act():
     emails = [str(x).strip().lower() for x in body.get("emails") or [] if "@" in str(x)][:200]
     try:
         if what == "transfer":
-            out = {"results": transfer(emails, str(body.get("to") or config()["drive_to"]).strip().lower(), _who())}
+            to = str(body.get("to") or config()["drive_to"]).strip().lower()
+            out = {"results": transfer(emails, to, _who())}
+            started = [{"email": e, "id": (config()["transfers"].get(e) or {}).get("id", "")} for e, r in out["results"].items() if r.get("ok")]
+            if started:
+                from . import tasks
+
+                out["task"] = tasks.view(tasks.start("drive", f"Handing on Drive files to {to}", link="/retention",
+                                                     total=len(started), unit="accounts", refs=started,
+                                                     stage="Google is moving the files"))
         elif what == "delete":
             out = {"results": delete_accounts(emails, str(body.get("confirm") or ""), _who(),
                                               without_transfer=bool(body.get("without_transfer")))}

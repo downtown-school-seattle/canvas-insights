@@ -13,6 +13,7 @@ import { Review, Steps, useStep } from "../../ui/steps";
 import { DataTable, Hl } from "../../ui/table";
 import { toast } from "../../ui/toast";
 import "./retention.css";
+import { tasksChanged } from "../../ui/tasks";
 
 const KEY = ["/api/retention"];
 const when = (s: string) => new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -32,6 +33,7 @@ export default function Retention() {
     setBusy(label);
     try {
       const o = await api<any>(path, body); set(o);
+      if (o.task) tasksChanged();
       const failed = Object.values(o.results || {}).filter((r: any) => !r.ok) as any[];
       toast(failed.length ? `${failed.length} didn't go through: ${failed[0].message}` : said, failed.length ? { kind: "error" } : {});
       return o;
@@ -140,7 +142,7 @@ function Finding({ f, d, busy, post }: { f: any; d: any; busy: string; post: (p:
             <p className="u-small">{waiting.length ? `${plural(waiting.length, "account")} still ${waiting.length === 1 ? "has its" : "have their"} Drive files: ${waiting.map((i) => i.email).join(", ")}.` : "Every chosen account's files have been handed on."}</p>
             <div className="rt-act">
               <Labelled label="Hand their Drive files to">{(id) => <TextInput id={id} type="email" value={to} onChange={setTo} spellCheck={false} />}</Labelled>
-              <Button disabled={!waiting.length || !to} busy={busy === "transfer"} onClick={() => post("/api/retention/act", { action: "transfer", emails: waiting.map((i) => i.email), to }, "transfer", "Started. Google may take a while to finish.")}>Hand on files ({waiting.length})</Button>
+              <Button disabled={!waiting.length || !to} busy={busy === "transfer"} onClick={() => post("/api/retention/act", { action: "transfer", emails: waiting.map((i) => i.email), to }, "transfer", "Started. Google may take a while: follow it in Running now, at the top, and you'll get a notification when it's done.")}>Hand on files ({waiting.length})</Button>
             </div>
             <Check checked={noFiles} onChange={setNoFiles}>None of their files need handing on</Check>
           </div> },

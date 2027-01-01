@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { api } from "../../lib/api";
+import { api, queryClient } from "../../lib/api";
 import { shortDate, when } from "../../lib/time";
 import { Button, ButtonLink, Figure, Figures, Issues, Labelled, Loading, Notice, NumberInput, Progress, Sheet, Tag, TextInput, pct, plural } from "../../ui/basics";
 import * as I from "../../ui/icons";
@@ -12,6 +12,7 @@ import { useAdjust, type Run } from "./adjust";
 import { useSched, type RunMeta } from "./data";
 import { RoomGrid, RunPanel, SectionsBoard, StudentsView, TeacherGrid, UnmetView } from "./RunViews";
 import { usePanel, WithPanel } from "../../ui/panel";
+import { TaskRow, tasksChanged, useTasks, type Task } from "../../ui/tasks";
 
 export function Build() {
   const { D, qs, send } = useSched();
@@ -27,14 +28,25 @@ export function Build() {
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, [building]);
+  // Builds run on the server (insights-tasks job): this page only follows along, and any build still going
+  // (this person's, or anyone's, for admins) shows here when the page is opened again.
+  const all = useTasks().data?.tasks || [];
+  const builds = all.filter((t: Task) => t.kind === "build" && (t.state === "running" || t.state === "queued" || t.mine));
+  const finished = builds.filter((t) => t.state === "done").map((t) => t.id).join(",");
+  useEffect(() => {   // a build that finished on the server joins the list below
+    if (finished) queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0] || "").startsWith("/api/scheduler") });
+  }, [finished]);
   const go = async () => {
     const limit = Number(secs) || D.setup.options.time_limit;
     setErr("");
     setBuilding({ started: Date.now(), limit });
     try {
-      const out = await send<{ run: Run }>("/api/scheduler/build", { name, time_limit: limit });
-      toast(`Built ${out.run.name}.`);
-      nav(`/scheduler/run/${encodeURIComponent(out.run.id)}/grid${qs}`);
+      const out = await send<{ run?: Run; task?: Task }>("/api/scheduler/build", { name, time_limit: limit });
+      tasksChanged();
+      if (out.run) {
+        toast(`Built ${out.run.name}.`);
+        nav(`/scheduler/run/${encodeURIComponent(out.run.id)}/grid${qs}`);
+      } else toast("Building on the server. Follow it here or in Running now; you'll get a notification when it's done.");
     } catch (e) { setErr((e as Error).message); } finally { setBuilding(null); }
   };
   const elapsed = building ? Math.round((now - building.started) / 1000) : 0;
@@ -49,8 +61,10 @@ export function Build() {
             <Labelled label="Seconds">{(i) => <NumberInput id={i} min={10} max={D.max_time} value={secs} onChange={setSecs} />}</Labelled>
             <Button variant="primary" disabled={stops.length > 0} busy={building ? "Building…" : false} onClick={go}>Build the schedule</Button>
           </div>
-          {building ? <Progress value={Math.min(elapsed, building.limit)} max={building.limit}
+          {building && !builds.some((t) => t.state !== "done" && t.state !== "failed") ? <Progress value={Math.min(elapsed, building.limit)} max={building.limit}
             label={elapsed < building.limit ? `Placing sections, teachers and students together: ${elapsed} of up to ${building.limit} seconds.` : "Finishing up…"} /> : null}
+          {builds.map((t) => <TaskRow key={t.id} t={t} />)}
+          <p className="u-fine">{D.max_time > 90 ? `Builds run on the server for up to ${Math.round(D.max_time / 60)} minutes: you can close this page, and you'll get a notification when one is done.` : "Builds run for up to 90 seconds while this page waits. Once IT adds the tasks job (setup.py tasks), they run on the server for up to 10 minutes."}</p>
           {err ? <Notice tone="error">{err}</Notice> : null}
         </div>
       </Sheet>

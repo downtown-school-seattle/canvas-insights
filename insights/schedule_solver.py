@@ -338,8 +338,11 @@ def precheck(p: dict) -> list[str]:
 # --- The model ------------------------------------------------------------------------------
 
 
-def solve(problem: dict) -> dict:
+def solve(problem: dict, progress=None) -> dict:
+    """progress(stage, **info), if given, hears each stage: "sections", "students", "rooms" (and each step of a
+    big search, as step=n)."""
     started = time.monotonic()
+    say = progress or (lambda stage, **info: None)
     try:
         p = normalize(problem)
     except ProblemError as e:
@@ -358,12 +361,13 @@ def solve(problem: dict) -> dict:
     m = built["model"]
     limit = p["options"]["time_limit"]
     deadline = started + limit * 0.85
+    say("sections")
     if len(m.lb) <= DIRECT_LIMIT:
         res = m.solve(deadline - time.monotonic(), p["options"]["gap"])
         sol, proven, timed_out = res.x, res.status == 0, res.status == 1
         gap = getattr(res, "mip_gap", None)
     else:
-        sol, timed_out = _search(p, built, deadline)
+        sol, timed_out = _search(p, built, deadline, say)
         proven, gap = False, None
     if sol is None:
         return {"status": "infeasible" if not timed_out else "timeout",
@@ -374,6 +378,7 @@ def solve(problem: dict) -> dict:
                 "stats": {"seconds": round(time.monotonic() - started, 1)}}
 
     secs = _sections_from(p, built, sol)
+    say("students")
     left = max(5.0, limit * 0.95 - (time.monotonic() - started))
     mine = _assign_students(p, secs, left, 0.005)
     if mine is None:
@@ -383,6 +388,7 @@ def solve(problem: dict) -> dict:
                 "sections": [], "students": {}, "duties": [], "warnings": [],
                 "stats": {"seconds": round(time.monotonic() - started, 1)}}
     out = _read(p, built, sol, secs, mine)
+    say("rooms")
     rooms_ok = _assign_rooms(p, out)
     status = "optimal" if proven else "feasible"
     out.update({"status": status,
@@ -396,7 +402,7 @@ def solve(problem: dict) -> dict:
     return out
 
 
-def _search(p: dict, built: dict, deadline: float):
+def _search(p: dict, built: dict, deadline: float, say=None):
     """For problems too big to solve outright in the time (many students
     asking for different things): start from a quick schedule that looks
     only at required courses and singletons, then improve it piece by piece.
@@ -428,7 +434,11 @@ def _search(p: dict, built: dict, deadline: float):
     rnd = random.Random(len(p["students"]) * 7919 + len(x))
     best, best_x = None, None
     share = 0.3
+    step = 0
     while time.monotonic() < deadline - 0.5:
+        step += 1
+        if say and step % 3 == 1:
+            say("sections", step=step)
         moving = set(rnd.sample(range(n), max(1, int(n * share)))) if best is not None else set()
         m.lb, m.ub = list(lb0), list(ub0)
         for key, v in x.items():

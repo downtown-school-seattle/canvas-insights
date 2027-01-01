@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Running now.** A button next to the bell lists long work going on the server, with how far each has got:
+  schedule builds (now run in the new `insights-tasks` job for up to 10 minutes, with their stages), course copies
+  Canvas is making, Drive handovers Google is doing, and class calendar runs. Whoever started each gets a
+  notification when it's done. IT adds the job with `python3 scripts/setup.py tasks`; until then builds run while
+  the page waits, as before. *(Hudson)*
 - **Class calendars: nightly, with progress and a notice.** The job now runs once a night (or each Monday,
   chosen in `python3 scripts/setup.py calendars`) instead of every 20 minutes; running setup again removes the
   old schedules. Admin → Class calendars shows a run's progress while it goes, each person is saved as they

@@ -240,7 +240,7 @@ def test_calendars_adds_the_class_calendars_job_and_its_schedules(env):
 
 def test_cloudbuild_updates_the_accounts_and_calendars_jobs_when_there_are():
     text = (ROOT / "deploy/cloudbuild.yaml").read_text()
-    assert "for j in insights-accounts insights-calendars insights-signin" in text
+    assert "for j in insights-accounts insights-calendars insights-signin insights-tasks" in text
 
 
 def test_signin_adds_the_sign_in_job_at_the_schools_time(env):
@@ -254,3 +254,16 @@ def test_signin_adds_the_sign_in_job_at_the_schools_time(env):
     assert any(x.startswith("scheduler jobs create http insights-signin ") and "45 9 * * 1-5" in x for x in c)
     assert any(x.startswith("scheduler jobs create http insights-signin-evening") and "30 18 * * 1-5" in x for x in c)
     assert "API clients" in out
+
+
+def test_tasks_adds_the_job_long_work_runs_in(env):
+    repo, e, tmp = env
+    run(repo, e)
+    (tmp / "log").write_text("")
+    out = run(repo, e, "tasks")
+    c = [" ".join(x) for x in calls(tmp)]
+    job = next(x for x in c if x.startswith("run jobs deploy insights-tasks"))
+    assert "--args=-m,insights.jobs,tasks" in job and "canvas-insights@hill-insights" in job and "--memory 2Gi" in job
+    assert any(x.startswith("run jobs add-iam-policy-binding insights-tasks") and "run.invoker" in x for x in c)
+    assert not any(x.startswith("scheduler jobs") for x in c)          # Insights starts it; no schedule
+    assert "Running now" in out

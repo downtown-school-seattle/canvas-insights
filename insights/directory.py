@@ -277,6 +277,12 @@ class Google:
         return str(out.get("id") or "")
 
 
+    def transfer_status(self, transfer_id: str) -> str:
+        """How a Drive handover is going: "new", "inProgress", "completed" or "failed"."""
+        out = self._call("transfer", "GET", f"{TRANSFER}/transfers/{transfer_id}")
+        return str(out.get("overallTransferStatusCode") or "inProgress")
+
+
 def _refused(resp, admin: str, scope: str) -> str:
     try:
         err = (resp.json() or {}).get("error") or {}

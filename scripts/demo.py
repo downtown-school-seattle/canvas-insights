@@ -420,6 +420,32 @@ def demo_scheduler():
     return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/scheduler")
 
 
+@app.route("/demo/running")
+def demo_running():
+    """Running now with a schedule build on the server, course copies and a Drive handover that just finished."""
+    from datetime import datetime, timedelta, timezone
+
+    from insights import tasks
+
+    scheduler_demo.seed(app.extensions["request_store"])
+    st = app.extensions["request_store"]
+    p = flows_demo.DEAN
+    ago = lambda s: (datetime.now(timezone.utc) - timedelta(seconds=s)).isoformat(timespec="seconds")
+    base = {"by": p["name"], "by_id": p["id"], "told": False, "seen": False, "message": "", "ended": "", "refs": []}
+    st.put(tasks.COLL, "demo-build", {**base, "kind": "build", "title": "Schedule build: Seniors first", "link": "/scheduler/build",
+                                      "state": "running", "stage": "Placing students in sections", "stage_at": ago(20),
+                                      "done": 0, "total": 0, "unit": "", "limit": 300, "started": ago(140), "at": ago(5)})
+    st.put(tasks.COLL, "demo-copy", {**base, "kind": "rollover", "title": "Copying 8 courses from earlier years", "link": "/rollover",
+                                     "state": "running", "stage": "Canvas is copying", "stage_at": ago(300), "done": 3, "total": 8,
+                                     "unit": "courses", "started": ago(300), "at": ago(4), "asked": ago(1)})
+    st.put(tasks.COLL, "demo-drive", {**base, "kind": "drive", "title": "Handing on Drive files to hr@example.org", "link": "/retention",
+                                      "state": "done", "stage": "", "stage_at": ago(60), "done": 2, "total": 2, "unit": "accounts",
+                                      "started": ago(1800), "ended": ago(60), "at": ago(60), "told": True, "asked": ago(60),
+                                      "message": "Drive files handed on for 2 of 2 accounts."})
+    st.put(*tasks.JOB_SEEN, {"at": ago(3600)})
+    return _as(p["id"], p["name"], "morgan@example.org", admin=True, to="/scheduler/build")
+
+
 @app.route("/demo/scheduler-adjust")
 def demo_scheduler_adjust():
     run_id = scheduler_demo.seed_build(app.extensions["request_store"])

@@ -554,6 +554,24 @@ python3 scripts/setup.py signin
 Sign In App's API key and secret are pasted on Records → Sign-in → Setup,
 where they're sealed before they're stored.
 
+## The tasks job
+
+Long work people start in Insights, such as building next year's schedule,
+runs in the `insights-tasks` job, on the server, so nobody has to keep a page
+open. **Running now**, next to the bell in Insights' top bar, shows how far
+each task has got, and whoever started one gets a notification when it's
+done. Insights starts the job when someone starts such work; it has no
+schedule. It runs as the web app's service account with the app's settings
+and secrets (2 CPUs and 2 GiB, for the schedule solver).
+
+```
+python3 scripts/setup.py tasks
+```
+
+Until it's set up, builds run while the page waits, for up to 90 seconds;
+with it, for up to 10 minutes. Course copies (done by Canvas) and Drive
+handovers (done by Google) show in Running now either way.
+
 ## Optional extras
 
 ### Blackbaud
