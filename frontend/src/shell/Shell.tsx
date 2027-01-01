@@ -180,9 +180,24 @@ function useOwnPagesStayInCanvas() {
   }, [navigate]);
 }
 
+// Once per page load, for people who can open Student support: start its read of every course from Home, so
+// Support (and Patterns) are ready by the time they're opened. The read is kept in the server's memory, never
+// in the browser.
+let warmed = false;
+function useWarmSupport(path: string) {
+  useEffect(() => {
+    const b = boot();
+    if (warmed || !b.nav.links.some((l) => l.key === "support") || !/^\/(home)?$/.test(path)) return;
+    warmed = true;
+    const t = setTimeout(() => { queryClient.prefetchQuery({ queryKey: ["/api/support/students"], staleTime: 9 * 60_000 }); }, 2500);
+    return () => clearTimeout(t);
+  }, [path]);
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const b = boot();
   const loc = useLocation();
+  useWarmSupport(loc.pathname);
   const navigate = useNavigate();
   const [finding, setFinding] = useState(false);
   // Five quick clicks on the wordmark: a little turn and a colour of the day.

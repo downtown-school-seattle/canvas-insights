@@ -9,6 +9,11 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Student support opens much faster.** Each course is read in three lanes at once, ten courses at a time (was
+  one after another, six at a time), over kept-open connections. The page shows how far the read has got, Home
+  starts it for the people who can open Student support, a read up to an hour old shows at once while a new one
+  runs, and each person stays on the same instance (one web worker with more threads, session affinity) so the
+  read in memory is found again. Patterns shares all of it. *(Hudson)*
 - **Conway's Game of Life.** Type **life** (or **conway**) in Find: the Game of Life plays behind the page in the
   school's colours, starting from Gosper's glider gun and a scatter of cells, with pause, step, draw and a new board.
   A little surprise: off for anyone who switched surprises off, never for students, never over the page's words. *(Hudson)*

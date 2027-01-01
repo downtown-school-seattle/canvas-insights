@@ -325,3 +325,46 @@ def test_report_card_readiness_for_every_course(sflow):
     other = data["periods"][-1]
     assert sflow.client.get("/api/support/readiness?period=" + other).get_json()["period"] == other
     assert sflow.client.get("/api/support/readiness?period=Nope").get_json()["period"] == data["period"]
+
+
+def test_a_recent_read_comes_back_at_once_and_says_when_it_is_older(sflow, fake):
+    import time as _time
+
+    from insights import school
+
+    sign_in(sflow)
+    first = sflow.client.get("/api/support/students").get_json()
+    assert first["stale"] is False and first["students"]
+    calls = len(fake.calls)
+    assert sflow.client.get("/api/support/students").get_json()["stale"] is False
+    assert len(fake.calls) == calls                                   # straight from memory
+    for data in school._cache.values():                               # twenty minutes later
+        data.fetched_at = _time.time() - 20 * 60
+    older = sflow.client.get("/api/support/students").get_json()
+    assert older["stale"] is True and older["students"] == first["students"] and len(fake.calls) == calls
+    fresh = sflow.client.get("/api/support/students?refresh=1").get_json()
+    assert fresh["stale"] is False and len(fake.calls) > calls
+    for data in school._cache.values():                               # over an hour: read again before answering
+        data.fetched_at = _time.time() - 2 * 3600
+    calls = len(fake.calls)
+    assert sflow.client.get("/api/support/students").get_json()["stale"] is False and len(fake.calls) > calls
+
+
+def test_the_page_can_ask_how_far_the_read_has_got(sflow, monkeypatch):
+    from insights import school
+
+    sign_in(sflow)
+    assert sflow.client.get("/api/support/progress").get_json() == {"progress": None}
+    seen = []
+    real = school.build_school
+
+    def watching(*a, on_progress=None, **k):
+        def say(done, total):
+            on_progress(done, total)
+            seen.append(sflow.client.get("/api/support/progress").get_json()["progress"])
+        return real(*a, on_progress=say, **k)
+    monkeypatch.setattr(school, "build_school", watching)
+    sflow.client.get("/api/support/students")
+    assert seen[0]["done"] == 0 and seen[0]["total"] >= 1
+    assert seen[-1]["done"] == seen[-1]["total"]
+    assert sflow.client.get("/api/support/progress").get_json() == {"progress": None}   # done: nothing running

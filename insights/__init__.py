@@ -33,7 +33,13 @@ LEGACY_COOKIES = ("insights_session",)
 
 def create_app(settings: Settings | None = None, http: requests.Session | None = None) -> Flask:
     settings = settings or Settings.from_env()
-    http = http or requests.Session()
+    if http is None:
+        http = requests.Session()
+        # Student support reads many courses at once, several reads each: keep enough connections to Canvas
+        # open that none has to be made afresh (a new TLS handshake every time).
+        adapter = requests.adapters.HTTPAdapter(pool_connections=8, pool_maxsize=48)
+        http.mount("https://", adapter)
+        http.mount("http://", adapter)
     http.headers["User-Agent"] = "canvas-insights"
 
     app = Flask(__name__)

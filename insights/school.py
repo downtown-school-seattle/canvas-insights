@@ -21,8 +21,9 @@ from .canvas import CanvasClient, CanvasError, CanvasPermissionError
 from .config import SchoolSettings
 from .sources import LiveCanvasSource, parse_time
 
-PARALLEL_COURSES = 6
-CACHE_SECONDS = 600
+PARALLEL_COURSES = 10     # courses read at once (each in three lanes: see LiveCanvasSource.fetch_course)
+CACHE_SECONDS = 600       # a read this recent is used as it is
+STALE_SECONDS = 3600      # one up to an hour old is shown straight away while the page reads Canvas again
 CACHE_MAX = 20
 
 
@@ -105,7 +106,7 @@ def _course_result(make_client, course: dict, settings: SchoolSettings, now: dat
     return result, client.requests_made, source.tag_catalog
 
 
-def build_school(make_client, account_id: str, settings: SchoolSettings, now: datetime) -> SchoolData:
+def build_school(make_client, account_id: str, settings: SchoolSettings, now: datetime, on_progress=None) -> SchoolData:
     from zoneinfo import ZoneInfo
 
     from .patterns import weeks_to
@@ -114,9 +115,20 @@ def build_school(make_client, account_id: str, settings: SchoolSettings, now: da
     courses = current_courses(lister, account_id, now)
     weeks = weeks_to(now.astimezone(ZoneInfo(settings.timezone)).date())
     school = SchoolData(courses=courses, canvas_requests=lister.requests_made, weeks=weeks)
+    say = on_progress or (lambda done, total: None)
+    say(0, len(courses))
 
     with ThreadPoolExecutor(max_workers=PARALLEL_COURSES) as pool:
         futures = {pool.submit(_course_result, make_client, c, settings, now, weeks): c for c in courses}
+        finished = {"n": 0}
+        lock = threading.Lock()
+
+        def tick(_fut):
+            with lock:
+                finished["n"] += 1
+                say(finished["n"], len(courses))
+        for fut in futures:
+            fut.add_done_callback(tick)
         results = []
         for fut, course in futures.items():
             try:
@@ -237,15 +249,36 @@ def detail(rec: dict) -> dict:
 _cache: "OrderedDict[tuple[str, str], SchoolData]" = OrderedDict()
 _lock = threading.Lock()
 _building: dict[tuple[str, str], threading.Lock] = {}
+_progress: dict[tuple[str, str], dict] = {}
 
 
-def get_school(key: tuple[str, str], build, fresh: bool = False) -> SchoolData:
+def progress(key: tuple[str, str]) -> dict | None:
+    """How far this person's read of every course has got, while it runs: {"done", "total", "started"}."""
+    with _lock:
+        p = _progress.get(key)
+        return dict(p) if p else None
+
+
+def note_progress(key: tuple[str, str], done: int, total: int) -> None:
+    with _lock:
+        p = _progress.setdefault(key, {"started": time.time()})
+        p.update(done=done, total=total)
+
+
+def is_stale(data: SchoolData) -> bool:
+    return time.time() - data.fetched_at >= CACHE_SECONDS
+
+
+def get_school(key: tuple[str, str], build, fresh: bool = False, stale_ok: bool = False) -> SchoolData:
     """The cached school data for this person, building it at most once at a
     time per person (a second tab waits for the first instead of re-reading
-    every course)."""
+    every course). With stale_ok, a read up to an hour old comes back straight away (is_stale says so, and the
+    page then asks for a fresh one in the background)."""
     with _lock:
         hit = _cache.get(key)
         if hit and not fresh and time.time() - hit.fetched_at < CACHE_SECONDS:
+            return hit
+        if hit and not fresh and stale_ok and time.time() - hit.fetched_at < STALE_SECONDS:
             return hit
         building = _building.setdefault(key, threading.Lock())
     with building:
@@ -253,7 +286,11 @@ def get_school(key: tuple[str, str], build, fresh: bool = False) -> SchoolData:
             hit = _cache.get(key)
             if hit and not fresh and time.time() - hit.fetched_at < CACHE_SECONDS:
                 return hit
-        school = build()
+        try:
+            school = build()
+        finally:
+            with _lock:
+                _progress.pop(key, None)
         with _lock:
             _cache[key] = school
             _cache.move_to_end(key)
