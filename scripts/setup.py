@@ -293,6 +293,8 @@ def deploy_app(project: str, region: str, app_sa: str) -> None:
     wanted.update({k: v for k, v in {**BLACKBAUD_SECRETS, **DOCKET_SECRETS}.items() if secret_exists(project, v)})
     gcloud("run", "deploy", "canvas-insights", "--source", str(ROOT), "--region", region,
            "--allow-unauthenticated", "--service-account", app_sa, "--env-vars-file", str(ENV),
+           # The same person keeps reaching the same instance, where their last read of Canvas is kept in memory.
+           "--session-affinity",
            "--set-secrets", ",".join(f"{k}={v}:latest" for k, v in wanted.items()), project=project)
 
 

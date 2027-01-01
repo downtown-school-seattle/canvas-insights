@@ -16,5 +16,10 @@ school's courses. You see only the courses your role can read.
 - **Gradebook check** shows which courses' gradebooks aren't finished for a
   grading period. **Copy a list for teachers** copies what to fix, to send.
 
-The first read takes up to a minute; it's kept for ten minutes. **Refresh**
-reads Canvas again. Nothing is stored outside Canvas.
+The first read shows how far it has got ("14 of 38 courses"). Opening
+Insights' Home starts it, so Student support is often ready by the time you
+open it. After that, it opens instantly: a read from the last ten minutes is
+used as it is, and one up to an hour old shows straight away while Insights
+reads Canvas again and swaps in the new one. **Refresh** reads Canvas now.
+Nothing is stored outside Canvas; the read is kept only in the server's
+memory.

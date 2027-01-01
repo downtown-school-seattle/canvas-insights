@@ -79,6 +79,7 @@ def test_first_run_sets_up_everything_without_canvas_yet(env):
     assert c.index(next(x for x in c if x.startswith(grant))) < c.index(next(x for x in c if x.startswith("run deploy")))
     deploy = next(x for x in calls(tmp) if x[:2] == ["run", "deploy"])
     assert "--allow-unauthenticated" in deploy and "canvas-insights@hill-insights.iam.gserviceaccount.com" in deploy
+    assert "--session-affinity" in deploy         # each person's read of Canvas stays on one instance
     assert any(x.startswith("scheduler jobs create http insights-nightly") for x in c)
     text = (repo / "deploy/env.yaml").read_text()
     assert 'TOOL_BASE_URL: "https://canvas-insights-123456.us-west1.run.app"' in text
@@ -241,6 +242,7 @@ def test_calendars_adds_the_class_calendars_job_and_its_schedules(env):
 def test_cloudbuild_updates_the_accounts_and_calendars_jobs_when_there_are():
     text = (ROOT / "deploy/cloudbuild.yaml").read_text()
     assert "for j in insights-accounts insights-calendars insights-signin insights-tasks" in text
+    assert '"--session-affinity"' in text
 
 
 def test_signin_adds_the_sign_in_job_at_the_schools_time(env):

@@ -14,6 +14,7 @@ import { Segmented } from "../../ui/pick";
 import { DataTable, Hl } from "../../ui/table";
 import "./patterns.css";
 import { appName } from "../../lib/boot";
+import { ReadingCanvas } from "../../ui/canvasRead";
 
 const TABS = [["", "Who's changing"], ["support", "Did the support work?"], ["courses", "Courses and support"], ["accommodations", "Accommodations used"]] as const;
 const day = (d: string) => (d ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
@@ -72,7 +73,7 @@ function GradeChange({ week, change: given }: { week: (number | null)[]; change?
 }
 
 function Waiting() {
-  return <><Loading label="Reading every current course from Canvas…" /><p className="u-muted u-small">The same read as Student support. The first time can take up to a minute.</p></>;
+  return <ReadingCanvas note="The same read as Student support: after this, both open instantly for a while." />;
 }
 
 function Changes() {

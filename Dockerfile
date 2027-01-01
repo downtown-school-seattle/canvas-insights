@@ -35,6 +35,8 @@ COPY CHANGELOG.md .
 RUN useradd --create-home app
 USER app
 
-# Cloud Run sets PORT. Two workers handle a school's traffic comfortably;
-# threads let one worker wait on Canvas while serving another teacher.
-CMD exec gunicorn --bind :${PORT:-8080} --workers 2 --threads 4 --timeout 120 main:app
+# Cloud Run sets PORT. One worker, so every request on an instance shares the
+# short-lived memory of what was last read from Canvas (Student support's read
+# of every course, above all); plenty of threads, since nearly all the time is
+# spent waiting on Canvas, not computing.
+CMD exec gunicorn --bind :${PORT:-8080} --workers 1 --threads 16 --timeout 120 main:app

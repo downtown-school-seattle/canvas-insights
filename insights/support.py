@@ -71,8 +71,11 @@ def _school(fresh: bool):
 
     who = session["user"].get("name") or ""
 
+    key = (session["user"]["canvas_user_id"], account_id)
+
     def build():
-        data = school.build_school(make_client, account_id, school_settings(), datetime.now(timezone.utc))
+        data = school.build_school(make_client, account_id, school_settings(), datetime.now(timezone.utc),
+                                   on_progress=lambda done, total: school.note_progress(key, done, total))
         # Students can't read their own differentiation tags, so the booking
         # form uses the ones read here (accommodation_tags.py).
         try:
@@ -82,9 +85,8 @@ def _school(fresh: bool):
             current_app.logger.warning("couldn't write down differentiation tags: %s", e)
         return data
 
-    key = (session["user"]["canvas_user_id"], account_id)
     try:
-        return school.get_school(key, build, fresh=request.args.get("refresh") == "1"), None
+        return school.get_school(key, build, fresh=request.args.get("refresh") == "1", stale_ok=True), None
     except CanvasAuthError:
         clear_token()
         return None, _error(401, "reauth", "Canvas needs you to sign in again.", reauth_url=url_for("oauth.start", next="support"))
@@ -101,6 +103,7 @@ def _meta(data: school.SchoolData) -> dict:
     s = current_app.config["SETTINGS"]
     return {
         "generated_at": datetime.fromtimestamp(data.fetched_at, timezone.utc).isoformat(),
+        "stale": school.is_stale(data),
         "course_count": len(data.courses),
         "terms": school.terms(data),
         "skipped": data.skipped,
@@ -192,6 +195,15 @@ def students():
             },
         }
     )
+
+
+@bp.route("/api/support/progress")
+def read_progress():
+    """How far reading every course has got, for the page to show while it waits."""
+    if not _allowed():
+        return _error(403, "forbidden", "Open Student support from the left-hand menu in Canvas.")
+    key = (session["user"]["canvas_user_id"], session["support"]["account_id"])
+    return jsonify({"progress": school.progress(key)})
 
 
 @bp.route("/api/support/students/<int:student_id>")

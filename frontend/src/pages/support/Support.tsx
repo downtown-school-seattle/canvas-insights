@@ -24,6 +24,7 @@ import { Tags, changeTag, useCatalog } from "./Tags";
 import "../course/course.css";
 import "./support.css";
 import { appName } from "../../lib/boot";
+import { ReadingCanvas } from "../../ui/canvasRead";
 
 export type SupportData = {
   generated_at: string; school?: { timezone: string }; canvas_url: string; course_count: number; term_course_count: number; term: string;
@@ -59,6 +60,18 @@ export default function Support() {
     qc.invalidateQueries({ predicate: (x) => String(x.queryKey[0]).startsWith("/api/support/") && x.queryKey[0] !== key });
   };
   const d = q.data;
+  // A read up to an hour old comes back at once; Insights then reads Canvas again quietly and swaps it in.
+  const stale = !!(d as any)?.stale;
+  useEffect(() => {
+    if (!stale || refreshing) return;
+    let gone = false;
+    setRefreshing(true);
+    api<SupportData>(`/api/support/students?refresh=1${term ? `&term=${encodeURIComponent(term)}` : ""}`)
+      .then((fresh) => { if (!gone) qc.setQueryData([key], fresh); })
+      .catch(() => { /* the older read stays, with its time showing */ })
+      .finally(() => { if (!gone) setRefreshing(false); });
+    return () => { gone = true; };
+  }, [stale, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const tz = d?.school?.timezone;
   const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: tz }) : "");
   const sid = panel?.startsWith("student:") ? panel.slice(8) : null;
@@ -66,7 +79,7 @@ export default function Support() {
   return (
     <WithPanel panel={sid && d ? <StudentPanel key={sid} id={sid} d={d} date={date} onClose={close} /> : null}>
       <PageHead kicker="Student support" title={sub === "tags" ? "Differentiation tags" : sub === "reports" ? "Gradebook check" : "Students"} actions={<>
-        {d ? <span className="u-fine" aria-live="polite">{refreshing ? "Refreshing… this reads every course" : `Updated ${new Date(d.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz })}`}</span> : null}
+        {d ? <span className="u-fine" aria-live="polite">{refreshing ? (stale ? `Showing ${new Date(d.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz })}'s read; updating from Canvas…` : "Refreshing… this reads every course") : `Updated ${new Date(d.generated_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz })}`}</span> : null}
         <Button onClick={refresh} busy={refreshing && "Refreshing…"}>Refresh</Button>
       </>} />
       <nav className="u-tabs" aria-label="Student support">
@@ -74,7 +87,7 @@ export default function Support() {
         <Link to="/support/tags" aria-current={sub === "tags" ? "page" : undefined}>Differentiation tags</Link>
         <Link to="/support/reports" aria-current={sub === "reports" ? "page" : undefined}>Gradebook check</Link>
       </nav>
-      {q.isPending ? <><Loading /><p className="u-muted u-small">Reading every current course from Canvas. The first time can take up to a minute.</p></>
+      {q.isPending ? <ReadingCanvas />
         : q.error && !d ? <Notice tone="error">{(q.error as Error).message}</Notice>
         : (
           <Routes>
@@ -83,7 +96,7 @@ export default function Support() {
             <Route path="*" element={<List d={d!} term={term} setTerm={setTerm} busy={q.isFetching && q.isPlaceholderData} />} />
           </Routes>
         )}
-      <p className="u-fine sp-foot">Read from Canvas with your own account. Insights keeps this in memory for ten minutes so moving between students is quick, and writes nothing down. Refresh reads Canvas again.</p>
+      <p className="u-fine sp-foot">Read from Canvas with your own account. Insights keeps this in its memory (never written down) so moving between students is quick: for ten minutes as it is, and for up to an hour it shows straight away while it reads Canvas again. Refresh reads Canvas now.</p>
     </WithPanel>
   );
 }

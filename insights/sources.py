@@ -188,71 +188,24 @@ class LiveCanvasSource:
         self.tag_catalog: list[dict] = []
 
     def fetch_course(self, course_id: int) -> CourseData:
+        """One course, read in three lanes at once (who's in it and their tags; its assignments; every submission),
+        so it takes as long as the slowest lane rather than all of them one after another."""
+        from concurrent.futures import ThreadPoolExecutor
+
         c = self.client
-        course = c.get(f"/courses/{course_id}")
-
-        sections = [
-            Section(id=s["id"], name=s.get("name") or "", sis_id=s.get("sis_section_id"))
-            for s in c.get_all(f"/courses/{course_id}/sections")
-        ]
-
-        by_student: dict[int, Student] = {}
-        for e in c.get_all(
-            f"/courses/{course_id}/enrollments",
-            {"type[]": ["StudentEnrollment"], "state[]": ["active"]},
-        ):
-            u = e.get("user") or {}
-            uid = e["user_id"]
-            sec = e.get("course_section_id")
-            score = (e.get("grades") or {}).get("current_score")
-            if uid in by_student:
-                st = by_student[uid]
-                if sec and sec not in st.section_ids:
-                    st.section_ids = (*st.section_ids, sec)
-            else:
-                by_student[uid] = Student(
-                    id=uid,
-                    name=u.get("name") or u.get("short_name") or f"Student {uid}",
-                    sortable_name=u.get("sortable_name") or u.get("name") or "",
-                    section_ids=(sec,) if sec else (),
-                    current_score=float(score) if score is not None else None,
-                )
-
-        assignments = [
-            Assignment(
-                id=a["id"],
-                name=a.get("name") or "",
-                due_at=parse_time(a.get("due_at")),
-                points_possible=a.get("points_possible"),
-                submission_types=tuple(a.get("submission_types") or ()),
-                published=bool(a.get("published", True)),
-                grading_type=a.get("grading_type") or "points",
-                html_url=a.get("html_url") or "",
-                all_due_dates=tuple(
-                    d for d in (parse_time(x.get("due_at")) for x in a.get("all_dates") or []) if d
-                ),
-                group_id=a.get("assignment_group_id"),
-                rubric={str(r["id"]): r.get("description") or "" for r in a.get("rubric") or [] if "id" in r},
-                counts=not a.get("omit_from_final_grade"),
-            )
-            for a in c.get_all(
-                f"/courses/{course_id}/assignments",
-                {"order_by": "due_at", "include[]": ["all_dates"]},
-            )
-        ]
-
-        groups = [
-            AssignmentGroup(id=g["id"], name=g.get("name") or "")
-            for g in c.get_all(f"/courses/{course_id}/assignment_groups")
-        ]
+        with ThreadPoolExecutor(max_workers=3) as lanes:
+            people = lanes.submit(self._people, course_id)
+            work = lanes.submit(self._work, course_id)
+            raw = lanes.submit(lambda: list(c.iter_all(
+                f"/courses/{course_id}/students/submissions",
+                {"student_ids[]": ["all"], "include[]": ["submission_comments", "rubric_assessment"]},
+            )))
+            course, sections, by_student, diff_tags = people.result()
+            assignments, groups, periods = work.result()
+            raw_submissions = raw.result()
         rubric_by_assignment = {a.id: a.rubric for a in assignments}
-        diff_tags = self._diff_tags(course_id, by_student)
-
         submissions = []
-        for s in c.iter_all(
-            f"/courses/{course_id}/students/submissions",
-            {"student_ids[]": ["all"], "include[]": ["submission_comments", "rubric_assessment"]},
-        ):
+        for s in raw_submissions:
             uid = s.get("user_id")
             if uid not in by_student:
                 continue  # dropped or inactive student
@@ -305,9 +258,71 @@ class LiveCanvasSource:
             submissions=submissions,
             groups=groups,
             diff_tags=diff_tags,
-            periods=self._grading_periods(course_id),
+            periods=periods,
             diff_tags_note=self.diff_tags_note,
         )
+
+    def _people(self, course_id: int):
+        """The course, its sections, its students (with their current scores) and their differentiation tags."""
+        c = self.client
+        course = c.get(f"/courses/{course_id}")
+        sections = [
+            Section(id=s["id"], name=s.get("name") or "", sis_id=s.get("sis_section_id"))
+            for s in c.get_all(f"/courses/{course_id}/sections")
+        ]
+        by_student: dict[int, Student] = {}
+        for e in c.get_all(
+            f"/courses/{course_id}/enrollments",
+            {"type[]": ["StudentEnrollment"], "state[]": ["active"]},
+        ):
+            u = e.get("user") or {}
+            uid = e["user_id"]
+            sec = e.get("course_section_id")
+            score = (e.get("grades") or {}).get("current_score")
+            if uid in by_student:
+                st = by_student[uid]
+                if sec and sec not in st.section_ids:
+                    st.section_ids = (*st.section_ids, sec)
+            else:
+                by_student[uid] = Student(
+                    id=uid,
+                    name=u.get("name") or u.get("short_name") or f"Student {uid}",
+                    sortable_name=u.get("sortable_name") or u.get("name") or "",
+                    section_ids=(sec,) if sec else (),
+                    current_score=float(score) if score is not None else None,
+                )
+        return course, sections, by_student, self._diff_tags(course_id, by_student)
+
+    def _work(self, course_id: int):
+        """The course's assignments, assignment groups and grading periods."""
+        c = self.client
+        assignments = [
+            Assignment(
+                id=a["id"],
+                name=a.get("name") or "",
+                due_at=parse_time(a.get("due_at")),
+                points_possible=a.get("points_possible"),
+                submission_types=tuple(a.get("submission_types") or ()),
+                published=bool(a.get("published", True)),
+                grading_type=a.get("grading_type") or "points",
+                html_url=a.get("html_url") or "",
+                all_due_dates=tuple(
+                    d for d in (parse_time(x.get("due_at")) for x in a.get("all_dates") or []) if d
+                ),
+                group_id=a.get("assignment_group_id"),
+                rubric={str(r["id"]): r.get("description") or "" for r in a.get("rubric") or [] if "id" in r},
+                counts=not a.get("omit_from_final_grade"),
+            )
+            for a in c.get_all(
+                f"/courses/{course_id}/assignments",
+                {"order_by": "due_at", "include[]": ["all_dates"]},
+            )
+        ]
+        groups = [
+            AssignmentGroup(id=g["id"], name=g.get("name") or "")
+            for g in c.get_all(f"/courses/{course_id}/assignment_groups")
+        ]
+        return assignments, groups, self._grading_periods(course_id)
 
     def _diff_tags(self, course_id: int, by_student: dict[int, Student]) -> list[DiffTag]:
         """Differentiation tags and who has them.

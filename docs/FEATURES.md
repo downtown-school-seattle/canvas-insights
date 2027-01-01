@@ -1092,10 +1092,13 @@ course and to SpeedGrader.
   account's courses and read grades and submissions (read-only course access
   is enough). Courses they can't read are listed as skipped.
 - It reads every current course (published, with students, in a term whose
-  dates cover today; never the Default Term or other undated terms), six at a
-  time. The first load takes a while (roughly 15 to 60
-  seconds for a school of a few hundred courses); it's then kept in memory for
-  ten minutes per person. Refresh reads Canvas again.
+  dates cover today; never the Default Term or other undated terms), ten at a
+  time, each in three lanes at once (who's in it, its assignments, its
+  submissions). The page shows how far the read has got, and Home starts it
+  for the people who can open Student support. It's then kept in memory per
+  person: used as it is for ten minutes, and for up to an hour shown straight
+  away while a new read runs. Each person stays on the same server instance
+  (session affinity), where their read is. Refresh reads Canvas again.
 
 ### Managing differentiation tags
 

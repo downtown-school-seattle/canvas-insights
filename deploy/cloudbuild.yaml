@@ -15,7 +15,8 @@ steps:
   - id: app
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: gcloud
-    args: ["run", "services", "update", "${_SERVICE}", "--image", "${_IMAGE}:${COMMIT_SHA}",
+    # --session-affinity: each person keeps reaching the same instance, where their last read of Canvas is in memory.
+    args: ["run", "services", "update", "${_SERVICE}", "--image", "${_IMAGE}:${COMMIT_SHA}", "--session-affinity",
            "--region", "${_REGION}", "--quiet"]
   - id: job
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim

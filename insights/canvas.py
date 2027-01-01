@@ -11,6 +11,8 @@ import re
 import time
 from typing import Callable, Iterator
 
+import threading
+
 import requests
 from urllib.parse import urlparse
 
@@ -93,6 +95,11 @@ class CanvasClient:
         self.max_pages = max_pages
         self.headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
         self.requests_made = 0
+        self._count = threading.Lock()      # one course is read on several threads at once
+
+    def _counted(self) -> None:
+        with self._count:
+            self.requests_made += 1
 
     def _request(self, url: str, params: dict | None) -> requests.Response:
         for attempt, delay in enumerate((*RETRY_DELAYS, None)):
@@ -104,7 +111,7 @@ class CanvasClient:
                     raise CanvasError(f"Couldn't reach Canvas ({type(e).__name__})", 504) from e
                 self.sleep(delay)
                 continue
-            self.requests_made += 1
+            self._counted()
             if _throttled(resp) and delay is not None:
                 self.sleep(delay)
                 continue
@@ -143,7 +150,7 @@ class CanvasClient:
             except requests.RequestException as e:
                 # Not retried: Canvas may have made the change before the connection dropped.
                 raise CanvasError(f"Couldn't reach Canvas ({type(e).__name__}); check whether it went through", 504) from e
-            self.requests_made += 1
+            self._counted()
             if _throttled(resp) and delay is not None:
                 self.sleep(delay)
                 continue
