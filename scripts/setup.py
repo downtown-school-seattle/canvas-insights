@@ -412,7 +412,9 @@ from Admin → Class calendars hears when it's done.
 It acts as each person with the web app's domain-wide delegation, which needs
   https://www.googleapis.com/auth/calendar.events
 (already there if calendar invites are set up; otherwise Google Admin → Security → API controls →
-Manage domain-wide delegation → the web app's entry).
+Manage domain-wide delegation → the web app's entry), and, for the school's own colours,
+  https://www.googleapis.com/auth/calendar.calendars
+on the same entry (without it, events use Google's nearest colour).
 
 Then in Insights: Admin → Class calendars. Try it on one person, then switch it on.""")
 

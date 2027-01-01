@@ -60,6 +60,9 @@ LIVE = ("app_meta", "class_calendars_live")       # the run going now (or last):
 PROGRESS = "class_calendars_progress"             # per task ("t0", "t1"...): how far it has got
 STUCK_AFTER = 3 * 3600                            # a run not finished after this long stopped without saying
 SCOPE = "https://www.googleapis.com/auth/calendar.events"
+# Adding the school's colours as custom event labels changes the calendar's own settings, which calendar.events
+# doesn't allow. Asked for separately, so a school that hasn't added it keeps Google's colours and nothing else changes.
+LABEL_SCOPE = "https://www.googleapis.com/auth/calendar.calendars"
 CALENDAR = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 MARK = "class"                                    # extendedProperties.private.insights on every event Insights makes
 TAG = "insights"
@@ -411,10 +414,10 @@ class Calendar:
         self.calls = 0
         self.labels_ok: bool | None = None
 
-    def _call(self, method: str, url: str, **kw):
+    def _call(self, method: str, url: str, scope: str = SCOPE, **kw):
         delay = 1.0
         for attempt in range(6):
-            token = self.auth.delegated_token(self.email, SCOPE)
+            token = self.auth.delegated_token(self.email, scope)
             if self.pace:
                 self.pace()
             self.calls += 1
@@ -454,18 +457,18 @@ class Calendar:
             return self.labels_ok
         url = "https://www.googleapis.com/calendar/v3/calendars/primary"
         try:
-            resp = self._call("GET", url, params={"fields": "labelProperties"})
+            resp = self._call("GET", url, scope=LABEL_SCOPE, params={"fields": "labelProperties"})
             if resp.status_code >= 400:
                 raise CalendarError(_why(resp, self.email), 502)
             have = list(((resp.json() or {}).get("labelProperties") or {}).get("eventLabels") or [])
             ids = {x.get("id") for x in have}
             new = [{"id": label_id(h), "name": f"Insights {h}", "backgroundColor": h} for h in sorted(hexes) if label_id(h) not in ids]
             if new:
-                resp = self._call("PATCH", url, json={"labelProperties": {"eventLabels": have + new}})
+                resp = self._call("PATCH", url, scope=LABEL_SCOPE, json={"labelProperties": {"eventLabels": have + new}})
                 if resp.status_code >= 400:
                     raise CalendarError(_why(resp, self.email), 502)
             self.labels_ok = True
-        except (CalendarError, ValueError) as e:
+        except Exception as e:  # noqa: BLE001 - no calendar.calendars delegation, or Google said no: Google's colours
             log.info("class calendars: no custom colours for %s (%s); using Google's colours", self.email, e)
             self.labels_ok = False
         return self.labels_ok

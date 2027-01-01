@@ -247,6 +247,26 @@ def test_the_schools_own_colours_are_custom_labels_with_googles_as_fallback(bbap
     assert admin.post("/api/class-calendars", {"rules": [{"match": "x", "color": "1", "hex": "teal"}]}).status_code == 400
 
 
+def test_without_the_calendar_settings_scope_events_keep_googles_colours(bbapp, admin, cal, monkeypatch):  # noqa: F811
+    from insights.google import GoogleError
+
+    asked = []
+
+    def token(self, subject, scope):
+        asked.append(scope)
+        if scope == cc.LABEL_SCOPE:
+            raise GoogleError("unauthorized_client: Client is unauthorized to retrieve access tokens using this method")
+        return f"tok-{subject}-{scope[-10:]}"
+    monkeypatch.setattr("insights.google.GoogleAuth.delegated_token", token)
+    school(bbapp, admin, on=True, rules=[{"match": "Block 2", "color": "7", "hex": "#006272"}])
+    with bbapp.app_context():
+        out = run(bbapp, mode="full")
+    assert out["ok"], out["errors"]                                          # every calendar still done
+    assert cc.LABEL_SCOPE in asked and cc.SCOPE in asked
+    ev = next(e for e in cal.live("ana@school.test") if e["summary"] != "Lunch")
+    assert "eventLabelId" not in ev and ev["colorId"]
+
+
 def test_it_takes_over_from_the_old_sync_script(bbapp, admin, cal):  # noqa: F811
     d = school(bbapp, admin, on=True)
     old = lambda i, day: {"id": f"old{i}", "summary": "Chemistry", "status": "confirmed",  # noqa: E731
