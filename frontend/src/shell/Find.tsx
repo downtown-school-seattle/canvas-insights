@@ -11,6 +11,7 @@ import * as I from "../ui/icons";
 import { NewDocketTask, hasDocket, useDocketFind } from "../ui/docket";
 import { toast } from "../ui/toast";
 import { recess, surprisesOn } from "../lib/surprise";
+import { startLife } from "./Life";
 
 type Item = { group: string; text: string; hint?: string; href?: string; run?: () => void | Promise<void> };
 
@@ -77,6 +78,8 @@ export function Find({ open, onClose }: { open: boolean; onClose: () => void }) 
       toast(`${appName()} ${b.version || ""}: made at The Downtown School in Seattle, with Claude, for teachers, advisors and everyone who keeps a school running.`.replace("  ", " "),
         { action: { label: "Settings", run: () => go("/me#surprises") } });
     } });
+    if (surprisesOn() && ["life", "conway", "game of life", "conway's game of life", "conways game of life"].includes(t))
+      out.push({ group: "Found it", text: "Conway's Game of Life", hint: "Cells that live, die and are born, behind the page", run: () => { startLife(); } });
     if (surprisesOn() && t === "recess") out.push({ group: "Found it", text: "Recess", hint: "A new colour for this tab", run: () => { toast(recess()); } });
     if (!t && prefs.data) out.push({ group: "This page", text: pinned ? "Unpin this page" : "Pin this page to Home", hint: document.title.split(" · ")[0], run: async () => {
       const next = pinned ? pins.filter((p) => p.href !== here) : [...pins, { href: here, text: document.title.split(" · ")[0] }];

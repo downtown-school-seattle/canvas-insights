@@ -9,6 +9,9 @@ under **Unreleased**; a test checks that each one is signed.
 
 ## Unreleased
 
+- **Conway's Game of Life.** Type **life** (or **conway**) in Find: the Game of Life plays behind the page in the
+  school's colours, starting from Gosper's glider gun and a scatter of cells, with pause, step, draw and a new board.
+  A little surprise: off for anyone who switched surprises off, never for students, never over the page's words. *(Hudson)*
 - **Class calendars: the school's own colours need one more scope.** Adding custom event labels changes each
   calendar's settings, which `calendar.events` doesn't allow, so Insights now asks for
   `https://www.googleapis.com/auth/calendar.calendars` just for that, and falls back to Google's colours without

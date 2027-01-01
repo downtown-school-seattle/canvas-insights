@@ -17,6 +17,7 @@ import { TaskRow, dismiss, useTasks } from "../ui/tasks";
 import { YearRibbon } from "./YearRibbon";
 import { Offline, useRememberPlace, useTabIndicator } from "./motion";
 import { Find } from "./Find";
+import { Life } from "./Life";
 import { GuidePanel } from "./guides";
 import { SetupWalk } from "./setupWalk";
 import { applyAccent, colourOfTheDay, surprisesOn } from "../lib/surprise";
@@ -274,6 +275,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Me />
         </div>
       </nav>
+      <Life />
       <YearRibbon />
       <main id="main" className="u-main wide" tabIndex={-1}><div key={section} className="u-fade-in">{children}</div></main>
       <Offline />

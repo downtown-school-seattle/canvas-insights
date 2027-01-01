@@ -599,3 +599,15 @@ a.u-task-title:hover { text-decoration: underline; }
 .u-task-status { margin: 0; font-size: var(--fs-sm); }
 .u-task.compact { padding: 8px 10px; }
 @media (prefers-reduced-motion: reduce) { .u-task-bar > span { transition: none; } .u-task-bar.is-waiting > span { animation: none; margin-inline-start: 0; } }
+
+/* Conway's Game of Life (shell/Life.tsx): under the page, never over its words. */
+.u-life { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .26; }
+.u-life.is-drawing { z-index: 30; pointer-events: auto; opacity: .45; cursor: crosshair; touch-action: none; }
+.u-life-on .u-nav, .u-life-on .u-main, .u-life-on .u-yr { position: relative; z-index: 1; }
+.u-life-bar { position: fixed; left: 12px; bottom: 12px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  max-width: calc(100vw - 24px); box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--paper); box-shadow: 0 6px 24px rgba(0, 0, 0, .12); }
+.u-life-name { font-weight: 600; color: var(--ink-strong); }
+.u-life-gen { font-variant-numeric: tabular-nums; min-width: 14ch; }
+@media (max-width: 700px) { .u-life-bar { bottom: 72px; } }
+@media print { .u-life, .u-life-bar { display: none; } }

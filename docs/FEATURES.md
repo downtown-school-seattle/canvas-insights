@@ -231,10 +231,13 @@ A few quiet touches for staff, on unless someone switches them off in Your
 settings (students never see them): small marks on the year strip for the 100th
 school day, the last day before winter break and the last day of school (with
 a line when you point at them, or on the day); the words **credits** and
-**recess** in Find; a line the first time Home has nothing waiting that day, or
+**recess** in Find; **life** (or **conway**) in Find, which starts Conway's
+Game of Life behind the page in the school's colours, with a glider gun, a
+scatter of cells at the sides, and buttons to pause, step, draw cells and
+stop (Esc stops it too; it starts paused for anyone who turns motion down); a line the first time Home has nothing waiting that day, or
 the runbook is done for the year; five quick clicks on the wordmark; the odd
 playful word after an undo; and a gentler "page not found". None of them makes
-a sound, moves while you work, or prints.
+a sound or prints, and only the Game of Life moves, when someone asks for it.
 
 ## Settings and who can change what
 
